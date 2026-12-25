@@ -3,7 +3,6 @@
 //
 //   kind:       which fixture (fixed list in code)
 //   name:       shown in the build menu, tooltips and the right-click menu
-//   palette:    the free camera's build palette tab it is under
 //   mounts_on:  [tile kind, ...] the walls it hangs on; the tile in front
 //               must be walkable
 //   power_draw: power it takes while switched on, from a cable touching
@@ -19,5 +18,5 @@
 //               shines toward (`_s`, `_n`, `_e`; west mirrors `_e`)
 //               (default: none, drawn as a plain bar)
 [
-    (kind: WallLight, name: "Wall light", palette: DoorsPower, mounts_on: [Wall], power_draw: 2, light: 15, light_color: (238, 243, 255), cost: [(4, 1), (5, 1)], sprite: "entities/fixtures/wall_light"),
+    (kind: WallLight, name: "Wall light", mounts_on: [Wall], power_draw: 2, light: 15, light_color: (238, 243, 255), cost: [(4, 1), (5, 1)], sprite: "entities/fixtures/wall_light"),
 ]

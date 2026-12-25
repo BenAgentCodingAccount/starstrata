@@ -79,7 +79,7 @@ The table below lists every mapped action and its key bindings in each mode.
 | Interact | `E` | `E` |
 | Climb up / down a ladder | `Page Up` / `Page Down` | `Page Up` / `Page Down` |
 | Free camera: look at the grid before / after (those of the sector in view, then your own in other sectors) | `[` / `]` | `[` / `]`, or the grid tabs on the bar |
-| Free camera: the bar along the bottom | — | Build (B) opens the build palette (tabs: Walls & Floors, Doors & Power, Furniture, Materials, Floor Paint, Orders & Zones; click a tab, or the arrows beside them, or press Left/Right to switch, each row shows its picture and cost, amber where you have too little to build one; what is in hand shows bluish and see-through under the mouse, red where it can't go, amber where its front would be blocked, and **R** turns anything with a front a quarter round, the arrow head marking the side it faces; Floor Paint has a row of colours to click and what to paint in it: the whole tile, a pattern such as a border, runner line or hazard stripes, or Remove paint; drag it out, **R** turns it, and it is free and done at once; Orders & Zones has a stockpile of each kind (All, Materials, Fuel, Medical, Weapons, Food) to drag out on floor and storage tiles, and Remove stockpile: idle crew carry loose things there, into storage first); Deconstruct and Cancel take the drag tools in hand (click again to put away; Cancel takes out blueprints and sites, giving back what sites cost); a chip per crew member (dot, and the line round it when not well: green well, amber hurt or bleeding, red down) selects, two quick clicks possess; grid tabs; alert pills (red: REACTOR FAULT, VACUUM, LOW OXYGEN, HOSTILES, CREW DOWN; amber: LOW FUEL, HIGH CO2) point the view where it is |
+| Free camera: the bar along the bottom | — | Build (B) opens the build window (categories down the left: Structure, Power & Light, Air & Water, Production, Living, Medical, Ship & Defence, Signals, Floor Paint, Orders & Zones; each thing is a card with its picture and cost, amber where you have too little; point at one, or go to it with the arrows, and the right side says what it does, what it needs and how much of that you have, where it goes and its power; click it or press Enter to take it in hand; the search box finds things by name and by what they are for, such as "oxygen"; what is in hand shows bluish and see-through under the mouse, red where it can't go, amber where its front would be blocked, and **R** turns anything with a front a quarter round, the arrow head marking the side it faces; Floor Paint has a row of colours to click and what to paint in it: the whole tile, a pattern such as a border, runner line or hazard stripes, or Remove paint; drag it out, **R** turns it, and it is free and done at once; Orders & Zones has a stockpile of each kind (All, Materials, Fuel, Medical, Weapons, Food) to drag out on floor and storage tiles, and Remove stockpile: idle crew carry loose things there, into storage first); Deconstruct and Cancel take the drag tools in hand (click again to put away; Cancel takes out blueprints and sites, giving back what sites cost); a chip per crew member (dot, and the line round it when not well: green well, amber hurt or bleeding, red down) selects, two quick clicks possess; grid tabs; alert pills (red: REACTOR FAULT, VACUUM, LOW OXYGEN, HOSTILES, CREW DOWN; amber: LOW FUEL, HIGH CO2) point the view where it is |
 | At a helm: thrust / strafe / turn | — | `W`/`S`, `A`/`D`, Left/Right Arrow (held) |
 | System map of a helm: fly to a site | — | Double click it, or choose it and press `Enter` |
 | At a helm: dock or undock / mining on or off / system map, to set a destination / stand up | — | `F` / `X` / `M` / `E`, or click the display's buttons |
@@ -212,7 +212,7 @@ A **hostile outpost** is held by three to six raiders, and what they took from o
 
 ### Hull sensors
 
-The other sites are found and identified by sensors on the outside of a hull. The station and the shuttle each start with one of every kind: the station's on command's south wall at (64, 103), (67, 103) and (70, 103), the shuttle's across its stern. Command has two **sensor consoles** and the shuttle has one beside its helm. More can be built (build palette, Hull & Sensors), as a mining module is: on a Space tile against a hull wall with floor behind it and a cable in or beside that wall. They work on a ship too, from wherever it is.
+The other sites are found and identified by sensors on the outside of a hull. The station and the shuttle each start with one of every kind: the station's on command's south wall at (64, 103), (67, 103) and (70, 103), the shuttle's across its stern. Command has two **sensor consoles** and the shuttle has one beside its helm. More can be built (build window, Ship & Defence), as a mining module is: on a Space tile against a hull wall with floor behind it and a cable in or beside that wall. They work on a ship too, from wherever it is.
 
 | Sensor | Best at | Costs |
 |---|---|---|
@@ -262,7 +262,7 @@ Its recipes are in `assets/defs/fabricator.ron`.
 
 ### Cooking
 
-The galley's **stove**, at (80, 80), turns crops into meals. To build another: 4 steel sheets, 2 cable coils and 1 machine part (build palette, Furniture). It works just like a fabricator: click it to choose what to cook or keep ready, and crew bring the crops and cook. It starts out keeping some of each dish ready.
+The galley's **stove**, at (80, 80), turns crops into meals. To build another: 4 steel sheets, 2 cable coils and 1 machine part (build window, Production). It works just like a fabricator: click it to choose what to cook or keep ready, and crew bring the crops and cook. It starts out keeping some of each dish ready.
 
 | Dish | From | Takes hunger off | For a while |
 |---|---|---|---|
@@ -279,7 +279,7 @@ Crew eat the best food there is. Cooking goes by the Farming skill: anyone can b
 
 ### Laser turrets
 
-A **laser turret** (build palette, Hull & Sensors: 6 steel sheets, 4 cable coils, 1 machine parts, 4 refined titanium, 4 refined alloy and 2 cut flux crystals) shoots raiders by itself. The demo starts without the last three: mine their ores in the asteroid belt and refine them first.
+A **laser turret** (build window, Ship & Defence: 6 steel sheets, 4 cable coils, 1 machine parts, 4 refined titanium, 4 refined alloy and 2 cut flux crystals) shoots raiders by itself. The demo starts without the last three: mine their ores in the asteroid belt and refine them first.
 
 1. Build it on a floor tile next to a cable. It fills its tile: nobody walks through it. Or plan it on a Space tile against a hull wall, where it takes its power from a cable in or beside that wall: crew in suits build it. Both work on the station and the shuttle.
 2. While it has power (6), from a reactor or a battery bank, it shoots the nearest enemy in sight up to 14 tiles off, all round, on any grid beside it too. Its head turns to whoever it aims at. Enemies who are down are left alone until nobody who is up is in range or in sight. It holds its fire while a crew mate, a window or a machine is in the way.
@@ -338,8 +338,8 @@ the terminal) only where the subfloor is bare (a Subfloor tile) or a
 construction site is open on its tile, and everywhere while the subfloor
 view (**F2**), which takes the floor plates away, is on.
 
-- **From the free camera:** pick a cable under **Under Floor** in the build
-  palette and drag a line. The floors are seen through while you hold it, and
+- **From the free camera:** pick a cable under **Power & Light** in the build
+  window and drag a line. The floors are seen through while you hold it, and
   the crew lay it under floors, walls and doors without taking them down, at
   half their speed. **R** switches to taking that cable up instead.
 - **Possessed:** deconstruct the floor down to its subfloor, then build

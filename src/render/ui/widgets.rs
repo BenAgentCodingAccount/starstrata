@@ -138,6 +138,33 @@ pub fn button_width(text: &str) -> i32 {
     text_width(text, theme::BODY) + 28
 }
 
+/// A box to search with, `typing` when keys go to it. Room for a button that
+/// empties it is left at its right.
+pub fn search_box(r: Rect, search: &str, typing: bool, hovered: bool) -> Vec<UiElement> {
+    let edge = match (typing, hovered) {
+        (true, _) => theme::ACCENT_EDGE,
+        (false, true) => theme::WINDOW_EDGE,
+        _ => theme::EDGE,
+    };
+    let words = Rect::new(r.x + 10, r.y, r.w as i32 - 20 - r.h as i32, r.h as i32);
+    let (text, color) = match (search, typing) {
+        ("", false) => ("Search".to_string(), theme::TEXT_OFF),
+        (search, typing) => {
+            let caret = if typing { "|" } else { "" };
+            (format!("{search}{caret}"), theme::TEXT)
+        }
+    };
+    // The end of a long search shows: that is where it is typed.
+    let mut from = text.as_str();
+    while text_width(from, theme::SMALL) > words.w as i32 {
+        let mut rest = from.chars();
+        rest.next();
+        from = rest.as_str();
+    }
+    let well = boxed(r, theme::WELL, edge);
+    vec![well, label(words, Align::Left, theme::SMALL, color, from)]
+}
+
 /// The background of a row that can be clicked: filled while under the
 /// mouse or chosen.
 pub fn row_back(r: Rect, on: bool, hovered: bool) -> Option<UiElement> {

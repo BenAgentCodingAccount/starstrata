@@ -53,7 +53,7 @@ pub(super) fn options(world: &World, map: &TileMap, at: Position) -> Vec<SiteAct
     if map.tile(at.x, at.y) != Some(TileKind::Floor) {
         return Vec::new();
     }
-    let kinds = defs.decorations.iter().filter(|d| d.palette.is_some());
+    let kinds = defs.decorations.iter().filter(|d| d.buildable);
     kinds
         .filter(|d| fits(world, map, d.kind, at))
         .map(|d| SiteAction::BuildObject(d.kind))

@@ -4,6 +4,7 @@ use starstrata::game::world::{PlayerCommand, Position};
 use starstrata::game::GameEngine;
 use starstrata::render::mouse::ClickEffect;
 
+use super::build_palette::BuildPalette;
 use super::screens::{MachineScreen, UnderFloorScreen};
 use super::state::UiState;
 
@@ -79,6 +80,5 @@ fn open_build_at(
     if let Some((dx, dy)) = face {
         engine.enqueue(PlayerCommand::Face { dx, dy });
     }
-    ui.screens
-        .push(starstrata::render::ui::BuildScreen::open(&rows));
+    ui.screens.push(BuildPalette::beside(engine, &rows));
 }

@@ -1,114 +1,102 @@
-//! Tests of the palette's layout: every tab and thing is a button of its
-//! own, on the window, whatever the screen's size.
+//! Tests of the build window's layout: everything on it is clicked where it
+//! is drawn, whatever the screen's size.
 
 use super::*;
 
-fn view(rows: usize) -> PaletteView {
+/// Menus never have less room than the last (`ui_scale::LEAST_ROOM`).
+const WINS: [(u32, u32); 3] = [(2560, 1369), (1920, 1010), (1280, 720)];
+
+fn view(groups: &[usize]) -> PaletteView {
+    let card = |i| Card {
+        name: format!("Thing {i}"),
+        line: "1 Steel Sheet".into(),
+        icon: Some(1),
+    };
+    let names = ["Structure", "Power & Light", "Orders"];
     PaletteView {
-        tabs: ["Walls and floors", "Doors and power", "Orders"]
-            .map(String::from)
-            .to_vec(),
-        tab: 1,
-        rows: (0..rows)
-            .map(|i| (format!("Thing {i}"), "1 Steel Sheet".into()))
-            .collect(),
-        icons: vec![Some(1); rows],
-        selected: 0,
-        most_rows: rows,
+        tabs: names.map(|n| (n.to_string(), true)).to_vec(),
+        tab: Some(1),
+        groups: groups.iter().map(|&n| ("Group".into(), n)).collect(),
+        cards: (0..groups.iter().sum()).map(card).collect(),
+        detail: Some(Detail {
+            name: "Thing 0".into(),
+            icon: Some(1),
+            about: "Does a thing, and says so at some length for the wrapping.".into(),
+            needs: vec![("Steel Sheet".into(), 1, 2)],
+            facts: vec![("Goes on".into(), "Floor".into())],
+            hint: "Click".into(),
+        }),
         ..PaletteView::default()
     }
 }
 
-/// As [`view`], with fourteen colours, the third chosen.
-fn painted(rows: usize) -> PaletteView {
-    PaletteView {
-        swatches: (0..14).map(|i| (format!("Dye {i}"), (i, 0, 0))).collect(),
-        swatch: 2,
-        most_rows: rows + SWATCH_ROOM,
-        ..view(rows)
-    }
-}
-
 #[test]
-fn every_colour_is_a_square_of_its_own_over_the_things() {
-    for win in [(2176, 1224), (1280, 720), (1000, 600)] {
-        for rows in [1, 14] {
-            let v = painted(rows);
-            let at = layout(&v, win);
-            assert_eq!(at.swatches.len(), 14);
-            for (i, r) in at.swatches.iter().enumerate() {
-                let hit = palette_hit(&v, win, r.centre());
-                assert_eq!(hit, PaletteHit::Swatch(i), "{win:?}");
-                assert!(r.w >= 20 && r.right() <= at.window.right());
-            }
-            for (i, r) in at.rows.iter().enumerate() {
-                assert_eq!(palette_hit(&v, win, r.centre()), PaletteHit::Row(i));
-                assert!(r.y >= at.swatch_name.bottom() && r.bottom() <= at.hint.y);
-            }
+fn everything_is_clicked_where_it_is_drawn() {
+    for (win, beside) in WINS.into_iter().flat_map(|w| [(w, false), (w, true)]) {
+        let v = PaletteView {
+            beside,
+            search: "a".into(),
+            swatches: (0..14).map(|i| (format!("Dye {i}"), (i, 0, 0))).collect(),
+            ..view(&[2, 7])
+        };
+        let at = layout(&v, win);
+        let hit = |r: &Rect| palette_hit(&v, win, r.centre());
+        for (i, r) in at.tabs.iter().enumerate() {
+            assert_eq!(hit(r), PaletteHit::Tab(i), "{win:?}");
         }
-    }
-}
-
-#[test]
-fn the_pictures_are_in_the_chosen_colour_and_a_pointed_one_is_named() {
-    let (v, win) = (painted(2), (1280, 720));
-    let named = |cursor| {
-        let drawn = palette_elements(&v, win, cursor);
-        let icons = drawn.iter().filter_map(|e| match e {
-            UiElement::Sprite { tint, .. } => Some(*tint),
-            _ => None,
-        });
-        assert!(icons.into_iter().all(|t| t == Some((2, 0, 0))));
-        let mut words = drawn.iter().filter_map(|e| e.text());
-        let said = words.find(|t| t.starts_with("Colour"));
-        said.map(String::from).unwrap()
-    };
-    assert_eq!(named(None), "Colour: Dye 2");
-    let fifth = layout(&v, win).swatches[5].centre();
-    assert_eq!(named(Some(fifth)), "Colour: Dye 5");
-}
-
-#[test]
-fn every_tab_and_thing_is_clicked_where_it_is_drawn() {
-    for win in [(2176, 1224), (1280, 720), (1000, 600)] {
-        for rows in [1, 7, 18] {
-            let v = view(rows);
-            let at = layout(&v, win);
-            let hit = |r: &Rect| palette_hit(&v, win, r.centre());
-            for (i, r) in at.tabs.iter().enumerate() {
-                assert_eq!(hit(r), PaletteHit::Tab(i), "{win:?}");
-            }
-            for (i, r) in at.rows.iter().enumerate() {
-                assert_eq!(hit(r), PaletteHit::Row(i), "{win:?} {rows}");
-                assert!(r.bottom() <= at.hint.y, "{win:?} {rows}");
-            }
-            assert_eq!(hit(&at.previous), PaletteHit::Previous);
-            assert_eq!(hit(&at.next), PaletteHit::Next);
-            let bottom = at.window.bottom();
-            assert!(at.window.x >= 0 && at.window.y >= 0 && bottom <= win.1 as i32);
+        for (i, r) in at.cards.iter().enumerate() {
+            assert_eq!(hit(r), PaletteHit::Card(i), "{win:?}");
+            assert!(r.bottom() <= at.window.bottom() && r.right() < at.detail.x);
         }
+        for (i, r) in at.swatches.iter().enumerate() {
+            assert_eq!(hit(r), PaletteHit::Swatch(i), "{win:?}");
+        }
+        assert_eq!(hit(&at.clear), PaletteHit::Clear);
+        assert_eq!(hit(&at.detail), PaletteHit::Panel);
+        let search = (at.search.x + 5, at.search.y + 5);
+        assert_eq!(palette_hit(&v, win, search), PaletteHit::Search);
+        assert_eq!(palette_hit(&v, win, (1, 1)), PaletteHit::Outside);
     }
-    assert_eq!(
-        palette_hit(&view(3), (1280, 720), (2, 2)),
-        PaletteHit::Outside
-    );
 }
 
 #[test]
-fn the_window_keeps_its_size_from_tab_to_tab() {
+fn beside_someone_it_leaves_them_and_the_tile_in_front_in_view() {
+    for win in WINS {
+        let v = PaletteView {
+            beside: true,
+            ..view(&[4])
+        };
+        // They stand four fifths across, tiles 64 pixels wide.
+        let tile_in_front = win.0 as i32 * 4 / 5 - 96;
+        assert!(layout(&v, win).window.right() <= tile_in_front, "{win:?}");
+    }
+}
+
+#[test]
+fn the_arrows_go_to_the_card_beside_and_the_nearest_in_the_next_line() {
     let win = (1280, 720);
-    let few = PaletteView {
-        most_rows: 18,
-        ..view(2)
+    let step = |selected, by| {
+        let v = PaletteView {
+            selected,
+            ..view(&[2, 7])
+        };
+        palette_step(&v, win, by)
     };
-    assert_eq!(layout(&few, win).window, layout(&view(18), win).window);
+    // Three to a line: 0 1 | 2 3 4 | 5 6 7 | 8
+    assert_eq!(step(0, (1, 0)), Some(1));
+    assert_eq!(step(1, (0, 1)), Some(3));
+    assert_eq!(step(4, (0, -1)), Some(1), "none right above");
+    assert_eq!(step(7, (0, 1)), Some(8));
+    assert_eq!(step(8, (0, 1)), None);
+    assert_eq!((step(0, (-1, 0)), step(8, (1, 0))), (None, None));
 }
 
 #[test]
-fn each_thing_says_its_name_and_cost() {
-    let drawn = palette_elements(&view(2), (1280, 720), None);
-    let texts: Vec<_> = drawn.iter().filter_map(|e| e.text()).collect();
-    for want in ["BUILD", "Doors and power", "Thing 1", "1 Steel Sheet"] {
-        assert!(texts.contains(&want), "{want} in {texts:?}");
-    }
+fn what_there_is_too_little_of_stands_out() {
+    let drawn = palette_elements(&view(&[1]), (1280, 720), None);
+    let warns = drawn.iter().filter_map(|e| match e {
+        UiElement::Label { color, text, .. } if *color == theme::WARN => Some(text.to_string()),
+        _ => None,
+    });
+    assert_eq!(warns.collect::<Vec<_>>(), ["2 Steel Sheet", "have 1"]);
 }

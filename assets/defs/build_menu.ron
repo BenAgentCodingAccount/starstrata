@@ -1,0 +1,139 @@
+// The build window: its categories in order, each split into groups of
+// things that do one job, with what each thing is for.
+//
+//   name:    the category, or the heading over a group
+//   what:    Structure(structures.ron), Material(materials.ron),
+//            Laid(subfloor.ron), Fixture(fixtures.ron) or
+//            Object(decorations.ron): everything that can be built, once
+//   about:   what it does, and how it differs from what is like it
+//   goes_on: where it goes, when the tile kinds it is built on don't say it
+//
+// What it costs, its power, size and room are read from its own entry.
+[
+    (name: "Structure", groups: [
+        (name: "Hull and floors", things: [
+            (what: Structure(Subfloor), about: "The bare frame everything stands on. Pipes, cables and wires are laid on it, under the floor plate."),
+            (what: Structure(Floor), about: "The plate over the subfloor. Furniture, machines and walls stand on it, and it hides what is laid underneath."),
+            (what: Structure(Wall), about: "Keeps the air in, and stops light and shots. The strongest thing between you and space."),
+            (what: Structure(Window), about: "Keeps the air in and lets light through, but breaks far more easily than a wall."),
+            (what: Material(1), about: "A window three times as strong. Pistol shots don't hurt it."),
+        ]),
+        (name: "Ways through", things: [
+            (what: Structure(Door), about: "Joins two rooms and keeps their air apart while it is closed. Not for the outside: use an airlock there."),
+            (what: Structure(Airlock), about: "The way out into space, and where ships dock. It stays sealed until someone unseals it."),
+        ]),
+        (name: "Between levels", things: [
+            (what: Structure(Stairs), about: "The easy way to the next level up, shut off from it: no draught and no light."),
+            (what: Structure(Ladder), about: "A way to the next level through an open hatch: air, light and sight pass between the levels. Cheaper than stairs."),
+        ]),
+    ]),
+    (name: "Power & Light", groups: [
+        (name: "Making and keeping power", things: [
+            (what: Object(1), about: "Makes power from fuel canisters, which the crew bring. Keep an engineer near: at full load it can go wrong."),
+            (what: Structure(Battery), about: "Keeps spare power and gives it back when the network runs short. It makes none itself."),
+        ]),
+        (name: "Carrying power", things: [
+            (what: Laid(Cable), about: "Carries power under the floor to what stands on it or beside it. The three colours are separate networks."),
+            (what: Laid(Cable2), about: "The same as yellow cable, as a network of its own. The colours never join."),
+            (what: Laid(Cable3), about: "The same as yellow cable, as a network of its own. The colours never join."),
+            (what: Structure(CableRiser), about: "Takes every cable, pipe and signal wire up or down to the next level."),
+        ]),
+        (name: "Lights", things: [
+            (what: Fixture(WallLight), about: "Lights a room from the wall and takes up no floor.", goes_on: Some("A wall, facing the room")),
+            (what: Structure(Lamp), about: "As bright as a wall light, but stands on the floor: for the middle of a large room."),
+        ]),
+        (name: "Other", things: [
+            (what: Structure(Recharger), about: "Refills the power cells put in it."),
+            (what: Structure(Machine), about: "Runs on power and does no work of its own. Use it to put a load on a network."),
+        ]),
+    ]),
+    (name: "Air & Water", groups: [
+        (name: "One room, no pipes", things: [
+            (what: Structure(Scrubber), about: "Takes carbon dioxide out of the air within 3 tiles. It adds no oxygen: pair it with an oxygen generator."),
+            (what: Structure(OxygenGenerator), about: "Tops up the oxygen within 3 tiles and fills gas tanks put in it. It takes nothing out: pair it with a scrubber."),
+        ]),
+        (name: "Many rooms, by pipe", things: [
+            (what: Structure(AirSupply), about: "The heart of piped air. Takes stale air from the pipe behind it, turns it back into good air and pushes it ahead to the vents."),
+            (what: Structure(AirVent), about: "Lets good air from a pipe INTO the room, up to the pressure you set."),
+            (what: Structure(AirIntake), about: "Takes stale air OUT of the room into a pipe, back to an air supply."),
+        ]),
+        (name: "Pipes", things: [
+            (what: Laid(Pipe1), about: "Carries gas or water under the floor. By habit blue is for good air: vents join it by themselves."),
+            (what: Laid(Pipe2), about: "Carries gas or water under the floor, apart from the other colours. By habit green is for water."),
+            (what: Laid(Pipe3), about: "Carries gas or water under the floor, apart from the other colours."),
+            (what: Laid(Pipe4), about: "Carries gas or water under the floor. By habit orange is for stale air: intakes join it by themselves."),
+            (what: Laid(Pipe5), about: "Carries gas or water under the floor, apart from the other colours."),
+        ]),
+        (name: "On the pipes", things: [
+            (what: Structure(GasPump), about: "Pushes gas from the pipe behind to the pipe ahead, up to the pressure you set. With no pipe on a side it works on the room."),
+            (what: Structure(PipeValve), about: "Open, it evens out the pipes on its two sides. It needs no power and pushes nothing: for that, use a pump."),
+            (what: Structure(GasFilter), about: "A pump that lets only one gas through: the one you choose in its window."),
+            (what: Structure(GasTank), about: "Holds a lot of gas for the pipe beside it."),
+        ]),
+        (name: "Water", things: [
+            (what: Structure(WaterMelter), about: "Melts ice from asteroids into the pipe under or beside it. The crew bring the ice."),
+            (what: Structure(WaterTank), about: "Holds a lot of water for the pipe beside it."),
+        ]),
+    ]),
+    (name: "Production", groups: [
+        (name: "Materials and goods", things: [
+            (what: Structure(Refinery), about: "Turns ore into what is built with, and ice into fuel. The crew bring the ore and work it. It makes no items: that is the fabricator."),
+            (what: Structure(Fabricator), about: "Makes items to order from refined materials: tools, suits, medicines, weapons."),
+        ]),
+        (name: "Food", things: [
+            (what: Structure(Hydroponics), about: "Grows crops. It needs water from a pipe under or beside it, and someone to plant and harvest."),
+            (what: Structure(Stove), about: "Cooks what is grown into meals."),
+        ]),
+    ]),
+    (name: "Living", groups: [
+        (name: "Furniture", things: [
+            (what: Structure(Bunk), about: "Someone sleeps here. The hurt are treated on a medical bed."),
+            (what: Structure(Table), about: "A surface to put things on."),
+        ]),
+        (name: "Keeping things", things: [
+            (what: Structure(Storage), about: "A large unit for anything, opened from any side. To pile things on the floor instead, mark a stockpile in Orders & Zones."),
+            (what: Structure(Locker), about: "Holds less than a storage unit, and can't be opened from behind."),
+        ]),
+    ]),
+    (name: "Medical", groups: [
+        (name: "Beds", things: [
+            (what: Structure(MedicalBed), about: "Where the hurt lie to be treated."),
+            (what: Structure(OperatingTable), about: "The place for surgery. For a rest or first aid, use a medical bed."),
+            (what: Structure(Sleeper), about: "Keeps whoever lies in it from getting worse, and can inject a few medicines. It does not operate."),
+        ]),
+        (name: "Beside the bed", things: [
+            (what: Structure(IvStand), about: "Hang a blood bag or a bottle on it, and hook up someone lying beside it."),
+            (what: Structure(BodyScanner), about: "Shows in full what is wrong with whoever lies on it. It treats nothing."),
+        ]),
+    ]),
+    (name: "Ship & Defence", groups: [
+        (name: "Flying", things: [
+            (what: Structure(ShipFrame), about: "Begins a new ship, docked at an airlock. Build its hull out from there.", goes_on: Some("Space, just outside a free airlock")),
+            (what: Structure(Helm), about: "Where a ship is flown from. Take it with E."),
+            (what: Structure(Engine), about: "Pushes the ship, whichever way it faces. A heavier ship needs more of them, and a ship with none can't move.", goes_on: Some("Space, against the outside of a hull wall")),
+            (what: Structure(MiningModule), about: "Cuts ore out of asteroids up to 6 tiles ahead of it. Switched on from the helm.", goes_on: Some("Space, against the outside of a hull wall")),
+        ]),
+        (name: "Finding places", things: [
+            (what: Structure(SensorConsole), about: "Where the system map is read. Someone sitting at it makes every sensor here better."),
+            (what: Structure(Telescope), about: "Finds heat and light: asteroid fields, reactors. Works by itself, unheard.", goes_on: Some("Space, against the outside of a hull wall")),
+            (what: Structure(PassiveRadar), about: "Listens for radio: beacons, outposts. Works by itself, unheard.", goes_on: Some("Space, against the outside of a hull wall")),
+            (what: Structure(ActiveRadar), about: "Finds cold, dark hulls by pinging when told to, which takes a burst of power. Hostile outposts in reach hear it.", goes_on: Some("Space, against the outside of a hull wall")),
+        ]),
+        (name: "Defence", things: [
+            (what: Structure(LaserTurret), about: "Shoots raiders by itself while it has power. Its refined metals and flux come from asteroid ore.", goes_on: Some("Floor, or space against a hull wall")),
+        ]),
+    ]),
+    (name: "Signals", groups: [
+        (name: "Wires", things: [
+            (what: Laid(Wire1), about: "Carries a number under the floor, not power. Doors, lights and machines over it can be set to go by that number."),
+            (what: Laid(Wire2), about: "The same as pink wire, apart from it. The colours never join."),
+            (what: Laid(Wire3), about: "The same as pink wire, apart from it. The colours never join."),
+        ]),
+        (name: "What sends a number", things: [
+            (what: Structure(SignalButton), about: "Sends its number for a second after each press."),
+            (what: Structure(SignalSwitch), about: "Sends its number for as long as it is on."),
+            (what: Structure(SignalSensor), about: "Sends what it reads: air pressure, a gas, heat, people near, a pipe, a battery."),
+            (what: Structure(LogicBox), about: "Makes one number out of two: sums, comparisons, a memory or a delay."),
+        ]),
+    ]),
+]

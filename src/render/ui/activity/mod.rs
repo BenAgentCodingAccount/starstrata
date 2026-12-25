@@ -10,7 +10,7 @@ mod tests;
 
 pub use text::{shorten, wrap};
 
-use super::widgets::{self, boxed, label, text_width, Look, Rich};
+use super::widgets::{self, boxed, label, Look, Rich};
 use super::{filled, theme, Align, Lexicon, Rect, UiElement};
 use crate::game::activity::{Tone, Topic};
 
@@ -301,28 +301,8 @@ fn closed(view: &ActivityView, lexicon: &Lexicon, r: Rect, hovered: bool) -> Vec
 
 fn search_box(view: &ActivityView, r: Rect, under: Option<LogHit>) -> Vec<UiElement> {
     let s = search_rect(r);
-    let edge = match (view.typing, under) {
-        (true, _) => theme::ACCENT_EDGE,
-        (false, Some(LogHit::Search)) => theme::WINDOW_EDGE,
-        _ => theme::EDGE,
-    };
-    let mut out = vec![boxed(s, theme::WELL, edge)];
-    let words = Rect::new(s.x + 10, s.y, s.w as i32 - 20 - s.h as i32, s.h as i32);
-    let (text, color) = match (view.search, view.typing) {
-        ("", false) => ("Search".to_string(), theme::TEXT_OFF),
-        (search, typing) => {
-            let caret = if typing { "|" } else { "" };
-            (format!("{search}{caret}"), theme::TEXT)
-        }
-    };
-    // The end of a long search shows: that is where it is typed.
-    let mut from = text.as_str();
-    while text_width(from, SIZE) > words.w as i32 {
-        let mut rest = from.chars();
-        rest.next();
-        from = rest.as_str();
-    }
-    out.push(label(words, Align::Left, SIZE, color, from));
+    let hovered = under == Some(LogHit::Search);
+    let mut out = widgets::search_box(s, view.search, view.typing, hovered);
     if !view.search.is_empty() {
         let color = match under {
             Some(LogHit::Clear) => theme::TEXT,

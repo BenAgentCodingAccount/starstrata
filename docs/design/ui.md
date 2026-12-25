@@ -44,7 +44,8 @@ lines, little glow. Consoles are the loud one ("Consoles", below).
 
   Add a scene there for each new window.
 - **Keys:** `W`/`S` move in a menu and `A`/`D` turn its pages or change a value,
-  but the build palette takes only the arrow keys and the mouse.
+  but the build window takes only the arrow keys and the mouse while planning,
+  and what is typed in a search box is text.
 
 ## What the colours mean
 
@@ -130,16 +131,38 @@ player can change that for each group, or pin or hide a kind. The choices are in
 
 ## Building
 
+There is one build window (B, `src/render/ui/build_palette/`, and
+`src/app/graphics/build_palette/` for what is in it and what a pick does):
+categories at the left, cards in groups in the middle, all about the one pointed
+at on the right.
+
+- **What is where, and what it says it is for, is
+  `assets/defs/build_menu.ron`.** Everything that can be built must be in it
+  exactly once, or the game doesn't start. A new thing that can be built needs a
+  line there and nothing else. Its cost, where it goes, its power, size,
+  strength and what it holds are read from its own definition, so they can't be
+  out of date. Saves don't hold this file.
+- **Things that do one job stand together** under a heading that says the job,
+  and things that are easily mixed up say how they differ ("It adds no oxygen:
+  pair it with an oxygen generator").
+- **Everything in a category fits without scrolling**, at the smallest window
+  too: cards get lower before they would not fit. A category that outgrows that
+  should be split.
+- **Search** finds the starts of words, in names first, then in what things are
+  for.
+
 What is planned is drawn as the real thing, bluish grey and partly see-through,
-the way it will face: under the mouse, in the build palette, as a blueprint, and
+the way it will face: under the mouse, in the build window, as a blueprint, and
 as a site, which gets more solid as the work goes on. Under the mouse it is red
 where it can't go. An arrow head marks the side it faces. R turns it a quarter
 clockwise; once round, it sits by itself again: a mining module or an outside
 turret against the wall by the mouse, anything else facing south.
 
-Someone possessed has the same with their build screen (B): what is picked shows
-on the tile in front of them, its front toward them until R turns it. The camera
-moves aside while it is open, so the menu doesn't cover them.
+Someone possessed has the same window (B), at the left, with only what can go on
+the tile before them, amber where they carry too little for it, and under "This
+tile" what can be done to what is there. What is pointed at shows on the tile in
+front of them, its front toward them until R turns it. The camera moves aside
+while it is open, so the window doesn't cover them.
 
 **Sides.** Machines, helms, rechargers and body scanners are used only from the
 side they face, lockers from every side but the back, storage and beds from all

@@ -450,8 +450,16 @@ impl Shown {
         self.console((x, y), with);
     }
 
-    /// Put the mouse at `at`.
-    pub fn point(&mut self, (x, y): (i32, i32)) {
+    /// The window's pixel at the UI's pixel `at`: what the mouse is in.
+    fn in_window(&mut self, (x, y): (i32, i32)) -> (i32, i32) {
+        let scale = glue::camera(&mut self.backend).unwrap().scale();
+        let to = |v: i32| (v as f32 * scale) as i32;
+        (to(x), to(y))
+    }
+
+    /// Put the mouse at the UI's pixel `at`.
+    pub fn point(&mut self, at: (i32, i32)) {
+        let (x, y) = self.in_window(at);
         self.handler.cursor = Some((f64::from(x), f64::from(y)));
         self.handler.cursor_moved = true;
         menu_mouse::hover(
@@ -462,7 +470,9 @@ impl Shown {
         );
     }
 
-    pub fn click(&mut self, (x, y): (i32, i32), right: bool) {
+    /// Click on the UI's pixel `at`.
+    pub fn click(&mut self, at: (i32, i32), right: bool) {
+        let (x, y) = self.in_window(at);
         self.send(&[if right {
             I::MouseRight { x, y }
         } else {
@@ -535,8 +545,16 @@ impl Shown {
 
 type Scene = (&'static str, fn(&mut Shown));
 
+/// The build window, for planning, on the category `name`.
+fn build_tab(s: &mut Shown, name: &str) {
+    s.free();
+    s.send(&[I::Build]);
+    let on = s.find(name);
+    s.click(on, false);
+}
+
 /// Every window, and how to come to it.
-const SCENES: [Scene; 79] = [
+const SCENES: [Scene; 85] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -845,7 +863,7 @@ const SCENES: [Scene; 79] = [
     }),
     ("build-under-floor", |s| {
         s.free();
-        s.send(&[I::Build, I::Right]);
+        s.send(&[I::Build, I::Down, I::Down]);
     }),
     ("plan-reactor", |s| {
         use super::build_mode::BuildTool;
@@ -931,23 +949,19 @@ const SCENES: [Scene; 79] = [
         let on = s.find("Fuel and batteries  ▼");
         s.point(on);
     }),
-    ("build-walls", |s| {
-        s.free();
-        s.send(&[I::Build]);
-        let on = s.find("Doors & Power");
-        s.point(on);
-    }),
-    ("build-furniture", |s| {
-        s.free();
-        s.send(&[I::Build]);
-        let on = s.find("Furniture");
+    ("build-walls", |s| build_tab(s, "Structure")),
+    ("build-power", |s| build_tab(s, "Power & Light")),
+    ("build-air", |s| build_tab(s, "Air & Water")),
+    ("build-production", |s| build_tab(s, "Production")),
+    ("build-furniture", |s| build_tab(s, "Living")),
+    ("build-medical", |s| build_tab(s, "Medical")),
+    ("build-hull", |s| build_tab(s, "Ship & Defence")),
+    ("build-signals", |s| build_tab(s, "Signals")),
+    ("build-search", |s| {
+        build_tab(s, "Structure");
+        let on = s.find("Search");
         s.click(on, false);
-    }),
-    ("build-hull", |s| {
-        s.free();
-        s.send(&[I::Build]);
-        let on = s.find("Hull & Sensors");
-        s.click(on, false);
+        s.send(&"air".chars().map(I::TextChar).collect::<Vec<_>>());
     }),
     ("build-orders", |s| {
         s.free();

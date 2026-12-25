@@ -5,9 +5,10 @@ use starstrata::game::world::PlayerCommand;
 use starstrata::game::{GameEngine, MoveIntent};
 use starstrata::render::mouse::{ClickEffect, ContextMenu, LookScreen};
 use starstrata::render::snapshot::faced_site_menu;
-use starstrata::render::ui::{pick_up_pressed, BuildScreen, PickUpStart};
+use starstrata::render::ui::{pick_up_pressed, PickUpStart};
 use starstrata::render::{RenderBackend, StarstrataInput};
 
+use super::build_palette::BuildPalette;
 use super::click::apply_click;
 use super::glue::{camera, player_at, tile_under, window_to_fb};
 use super::possession;
@@ -115,7 +116,7 @@ pub(super) fn handle_game_input(
             if site_menu.is_empty() {
                 ui.say("Nothing to build here");
             } else {
-                ui.screens.push(BuildScreen::open(&site_menu));
+                ui.screens.push(BuildPalette::beside(engine, &site_menu));
             }
         }
         I::PickUp => match pick_up_pressed(&engine.ground_items()) {

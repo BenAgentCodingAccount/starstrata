@@ -403,6 +403,7 @@ fn sample_defs() -> starstrata::game::Defs {
                 sprite: "tiles/crops/potato".to_string(),
             }],
         },
+        build_menu: Vec::new(),
         signals: starstrata::game::defs::SignalsDef {
             button_ticks: 1,
             people_reach: 2,
@@ -582,7 +583,6 @@ fn sample_defs() -> starstrata::game::Defs {
         structures: vec![StructureDef {
             structure: Structure::Wall,
             name: "Wall".to_string(),
-            palette: starstrata::game::defs::PaletteTab::Linear,
             cost: vec![(1, 1)],
             builds_on: vec![TileKind::Floor],
             becomes: TileKind::Wall,
@@ -685,7 +685,7 @@ fn sample_defs() -> starstrata::game::Defs {
             size: (2, 2),
             walkable: false,
             cost: vec![(4, 5), (6, 3)],
-            palette: Some(starstrata::game::defs::PaletteTab::DoorsPower),
+            buildable: true,
             sprite: "entities/reactor".to_string(),
             fuel: Some(starstrata::game::defs::FuelDef {
                 item: 95,
@@ -708,7 +708,6 @@ fn sample_defs() -> starstrata::game::Defs {
         fixtures: vec![starstrata::game::defs::FixtureDef {
             kind: starstrata::game::world::FixtureKind::WallLight,
             name: "Wall light".to_string(),
-            palette: starstrata::game::defs::PaletteTab::DoorsPower,
             mounts_on: vec![TileKind::Wall],
             power_draw: 2,
             light: 15,
@@ -776,7 +775,6 @@ fn sample_defs() -> starstrata::game::Defs {
             kind: SubfloorKind::Cable,
             name: "Cable".to_string(),
             color: (250, 214, 78),
-            palette: starstrata::game::defs::PaletteTab::Linear,
             cost: vec![(1, 1)],
             lays_on: vec![TileKind::Subfloor],
             joins: vec![TileKind::Machine],
@@ -1620,6 +1618,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (113, 0xad2f025b1f9e5c1e),
     // 114: 114: a grid says whether it is a ship not launched yet; ship frame tiles
     (114, 0x47bcb6c4ba24529c),
+    // 115: 115: `palette` gives way to `DecorationDef::buildable` (`build_menu.ron` is not saved)
+    (115, 0x65fa5e8c8302802e),
 ];
 
 /// Check the save-format history against the current version and fingerprint.
