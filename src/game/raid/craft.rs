@@ -1,12 +1,15 @@
 //! The raiders' ship: a narrow boarding craft with its airlock in its nose,
 //! so it fits against any stretch of hull.
 
+use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use crate::game::ai::raiders::spawn_raider;
 use crate::game::atmosphere::Atmosphere;
+use crate::game::defs::Defs;
 use crate::game::demo_scene::plan::Plan;
 use crate::game::dock::PortRef;
+use crate::game::equipment::{EquipSlot, Equipment};
 use crate::game::grid::{GridId, GridOwner, GridTransform, Grids};
 use crate::game::level::{Level, Levels};
 use crate::game::power::fuel::ReactorFuel;
@@ -42,8 +45,11 @@ pub(super) const LENGTH: u16 = 8;
 const REACTOR: (u16, u16) = (2, 5);
 const FUEL: u32 = 24_000;
 
+/// The backpack.
+const BACKPACK: u16 = 18;
+
 /// Where the raiders stand, those nearest the airlock first.
-const PLACES: [(u16, u16); 7] = [(2, 1), (1, 1), (3, 1), (2, 2), (1, 2), (3, 2), (2, 4)];
+pub(super) const PLACES: [(u16, u16); 7] = [(2, 1), (1, 1), (3, 1), (2, 2), (1, 2), (3, 2), (2, 4)];
 
 /// The most it carries.
 pub const MOST: u16 = PLACES.len() as u16;
@@ -85,13 +91,26 @@ pub(super) fn spawn(
     let crew = PLACES
         .iter()
         .take(usize::from(people))
-        .map(|&(x, y)| spawn_raider(world, Position::new(id, x, y, 0), side))
+        .map(|&(x, y)| {
+            let who = spawn_raider(world, Position::new(id, x, y, 0), side);
+            give_bag(world, who);
+            who
+        })
         .collect::<Vec<_>>();
     let ids = crew
         .into_iter()
         .filter_map(|who| world.get::<PersistId>(who).map(|p| p.0))
         .collect();
     (id, ids)
+}
+
+/// Something for `who` to carry loot in, on their back.
+fn give_bag(world: &mut World, who: Entity) {
+    let bag = world.resource::<Defs>().new_item(BACKPACK, 1);
+    let bag = spawn_with_id(world, bag);
+    if let Some(mut worn) = world.get_mut::<Equipment>(who) {
+        worn.set(EquipSlot::Back, Some(bag));
+    }
 }
 
 #[cfg(test)]

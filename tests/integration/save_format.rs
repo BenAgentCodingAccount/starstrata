@@ -487,6 +487,7 @@ fn sample_defs() -> starstrata::game::Defs {
             max_stack: 1,
             mass_g: 300,
             volume_ml: 200,
+            value: 4,
             default_use: starstrata::game::Use::PickUp,
             slots: vec![EquipSlot::Belt],
             storage: Some(StorageDef {
@@ -791,6 +792,22 @@ fn sample_defs() -> starstrata::game::Defs {
                 from_tiles: 60,
                 speed: 16384,
                 cut_ticks: 150,
+                stay_ticks: 1800,
+                loot_stacks: 3,
+            },
+            menace: starstrata::game::defs::MenaceDef {
+                calm_ticks: 18000,
+                rest_ticks: 6000,
+                needed: 1000,
+                each_minute: 30,
+                wealth_per_point: 1500,
+                per_ping: 25,
+                people: (3, 7),
+                wealth_per_raider: 25000,
+                annoyed_at: 1500,
+                kill_percent: 60,
+                grudge: 500,
+                travel_ticks: 1800,
             },
         },
         fire: starstrata::game::defs::FireDef {
@@ -834,19 +851,37 @@ fn sample_overrides() -> starstrata::game::StatOverrides {
 /// A raid on its way.
 fn sample_raids() -> starstrata::game::raid::Raids {
     use starstrata::game::dock::{DockLink, PortRef};
-    use starstrata::game::raid::{Raid, Raids, Stage};
+    use starstrata::game::raid::{Aim, Coming, Raid, Raids, Stage};
+    use starstrata::game::sector::SectorId;
     let port = |grid, normal| PortRef {
         grid: starstrata::game::GridId(grid),
         tile: (1, 1),
         z: 0,
         normal,
     };
-    Raids(vec![Raid {
+    let raid = Raid {
         ship: starstrata::game::GridId(1),
+        from: Some(SectorId(3)),
+        aim: Aim::Rob,
         link: DockLink::new(port(0, (1, 0)), port(1, (0, -1))),
         crew: vec![5],
+        tried: vec![2],
+        sated: vec![5],
         stage: Stage::Coming { stuck: 2 },
-    }])
+    };
+    Raids {
+        here: vec![raid],
+        coming: Some(Coming {
+            from: SectorId(3),
+            aim: Aim::Kill,
+            people: 4,
+            left: 900,
+            seen: true,
+        }),
+        menace: 300,
+        rest: 20,
+        heard: 40,
+    }
 }
 
 /// An activity log with an entry.
@@ -1064,6 +1099,7 @@ fn sample_state() -> SimState {
             id: 1,
             components: sample_components(),
         }],
+        first_free_grid: starstrata::game::GridId(4),
         raids: sample_raids(),
         alarm: true,
         activity: sample_log(),
@@ -1531,6 +1567,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (104, 0x02b1da658ff08582),
     // 105: 105: raider ships: SimState::raids, threats.ron
     (105, 0x06fb927895324994),
+    // 106: 106: raids that rob or kill and leave again, what is brewing and what is on its way, items' worth, and grid ids never used twice
+    (106, 0x83b4f581b09d5bf6),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

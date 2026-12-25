@@ -3,11 +3,42 @@
 // hit hurts or how fast people work.
 //
 //   raid: raiders in a ship of their own (docs/design/raids.md):
-//     people:     how many are in it (at most 7)
+//     people:     how many are in one the debug key sends (at most 7)
 //     from_tiles: how far out it is first seen, in tiles
 //     speed:      how far it moves a tick, in 1/65536 tiles (16384 is 2.5
 //                 tiles a second)
 //     cut_ticks:  how long they cut at a wall when no airlock is free
+//     stay_ticks: how long they stay aboard at the most
+//     loot_stacks: how many stacks each robber takes
+//   menace: when a raid sets out from a hostile outpost on the system map
+//     (with none there, never):
+//     calm_ticks: none before this, at the start of a game
+//     rest_ticks: after a raid nothing brews for this long
+//     needed:     how much menace makes a raid. Each minute brings
+//                 `each_minute`, one more for every `wealth_per_point`
+//                 credits the player owns, and `per_ping` percent of what
+//                 the outposts heard of the player's radar pings
+//     people:     how many come, (least, most); one more than the least for
+//                 every `wealth_per_raider` credits
+//     annoyed_at, kill_percent, grudge: an outpost that heard this much
+//                 sends killers this often, in percent, instead of robbers;
+//                 beating its raid counts as hearing `grudge` more
+//     travel_ticks: how long they fly before they are here; sensors see
+//                 them on the way (`raid_warning` in sensors.ron)
 (
-    raid: (people: 4, from_tiles: 60, speed: 16384, cut_ticks: 150),
+    raid: (people: 4, from_tiles: 60, speed: 16384, cut_ticks: 150, stay_ticks: 1800, loot_stacks: 3),
+    menace: (
+        calm_ticks: 18000,
+        rest_ticks: 6000,
+        needed: 1000,
+        each_minute: 30,
+        wealth_per_point: 1500,
+        per_ping: 25,
+        people: (3, 7),
+        wealth_per_raider: 25000,
+        annoyed_at: 1500,
+        kill_percent: 60,
+        grudge: 500,
+        travel_ticks: 1800,
+    ),
 )

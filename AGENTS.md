@@ -82,7 +82,7 @@ starstrata/
 │   │   ├── allegiance.rs # `Allegiance`: whose side a person is on (a `GridOwner`; the player's by default); who fights whom (`are_hostile`)
 │   │   ├── ai/          # The combat AI for everyone nobody possesses: `combat_system`, before crew_plan (`combat.rs`, marks the `Engaged`); who sees which enemy (`foes.rs`); aiming off by `handling.ron` `ai` through `Fire` (`shoot.rs`); never through a friend, stepping aside for a clear shot (`angle.rs`), whom a shot puts at risk, for turrets too (`line_of_fire.rs`); the unarmed out of sight (`hide.rs`); a faction closing in (`advance.rs`); raiders for scenes, tests and the debug key (`raiders.rs`)
 │   │   ├── defence/     # The alarm (see docs/design/alarm.md): who fights and who shelters (`stand_to`), who took up arms (`UnderArms`)
-│   │   ├── raid/        # Raiders' ships (see docs/design/raids.md): coming in, docking or cutting in, `raid_system` (after flight) (`mod.rs`), the way in (`entry.rs`), their craft (`craft.rs`); numbers in `threats.ron`
+│   │   ├── raid/        # Raiders' ships (see docs/design/raids.md): a raid from start to end, `raid_system` (after flight) (`mod.rs`), when the next comes and from where (`menace.rs`), the way in (`entry.rs`), their craft (`craft.rs`) and its moves (`flight.rs`), robbing and going back (`crew.rs`); numbers in `threats.ron`
 │   │   ├── schedule.rs  # `default_schedule()` (chained bevy `Schedule`, fixed order); `TickCount`, `with_grids`
 │   │   ├── orders.rs    # Commands per actor: `ActorCommand`, everyone's queues, `TickCommands`, `take_commands`
 │   │   ├── pawn_orders/ # Whole jobs for people nobody possesses: `PawnOrder`, `OrderQueue`, `GraceWait`; walking and acting on them, for jobs too (`carry_out.rs`, run by `crew_plan_system`); who of several should go (`select.rs`); going after an enemy (`attack.rs`)
@@ -105,6 +105,7 @@ starstrata/
 │   │   ├── state.rs     # `SimState` save records
 │   │   ├── grid.rs      # `Grids` (a World resource): stations and ships, transforms, whose each is (`GridOwner`)
 │   │   ├── level.rs     # `Levels`, `Level`: a grid's stack of tile layers by `z` (see docs/design/z-levels.md)
+│   │   ├── worth.rs     # What things are worth (`value` in `items.ron`)
 │   │   ├── vertical.rs  # Between levels: `passes`, `vertical_moves` (stairs, ladders), `fall_target`, `openings`, `SEE_BELOW_LEVELS`
 │   │   ├── sight/       # Seeing down through floors: `SightDown` (where the view stops, roofs), `inside_rooms` (rooms vs the outside), `roofed_tiles` (what a sealed roof covers); line of sight on a level, and what blocks it, shared with the renderer, and across the grids of a sector (`line.rs`)
 │   │   ├── heading.rs   # `Heading` (N/E/S/W, south default), local-direction rotation, `HeadingDef`

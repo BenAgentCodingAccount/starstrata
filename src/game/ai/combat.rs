@@ -7,6 +7,8 @@
 //!   clear shot if they must ([`fight`]); the unarmed of the player's side get
 //!   out of sight ([`hide`]), and a faction's close in anyway.
 //! - A faction's people who see no enemy close in ([`advance`]).
+//! - Raiders ([`crate::game::raid`]) who came to rob shoot only at the armed
+//!   and else go for loot; on their way out they run.
 //! - Orders come first: someone with orders is never moved, and shoots
 //!   back only while standing still with a gun; someone sent after an enemy
 //!   ([`PawnOrder::Attack`](crate::game::pawn_orders::PawnOrder)) goes for that one.
@@ -24,12 +26,14 @@ use super::advance::advance;
 use super::angle::fight;
 use super::foes::{any_hostile, everyone, foes_in_sight, Fighter};
 use super::hide::hide;
+use crate::game::defence::is_armed;
 use crate::game::defs::Defs;
 use crate::game::engine::PossessedActor;
 use crate::game::grid::{GridOwner, Grids};
 use crate::game::guns::{ammo, stance};
 use crate::game::medical::is_downed;
 use crate::game::pawn_orders::{target_of, OrderQueue};
+use crate::game::raid::Role;
 use crate::game::schedule::with_grids;
 use crate::game::world::Path;
 
@@ -68,11 +72,32 @@ pub fn combat_system(world: &mut World) {
 /// What `me` does this tick.
 fn decide(world: &mut World, grids: &Grids, fighters: &[Fighter], me: &Fighter) {
     let defs = world.resource::<Defs>();
-    let seen: Vec<Fighter> = foes_in_sight(defs, grids, fighters, me)
+    let mut seen: Vec<Fighter> = foes_in_sight(defs, grids, fighters, me)
         .into_iter()
         .copied()
         .collect();
+    let role = crate::game::raid::role(world, me.id);
+    if matches!(role, Some(Role::Robber | Role::Leaving { kills: false })) {
+        seen.retain(|foe| is_armed(world, foe.who));
+    }
+    if role == Some(Role::Robber) {
+        if seen.is_empty() {
+            crate::game::raid::rob(world, grids, me.who, me.id);
+            world.entity_mut(me.who).insert(Engaged { foe_seen: false });
+            return;
+        }
+        // Someone shoots back: that comes first.
+        world.entity_mut(me.who).remove::<OrderQueue>();
+    }
     let ordered = world.get::<OrderQueue>(me.who).is_some();
+    if matches!(role, Some(Role::Leaving { .. })) && !ordered {
+        // In the craft already: they only cover the others.
+        world.entity_mut(me.who).insert(Engaged { foe_seen: false });
+        if is_armed(world, me.who) && !seen.is_empty() {
+            fight(world, grids, fighters, me, &seen, false);
+        }
+        return;
+    }
     let faction = matches!(me.side, GridOwner::Faction(_));
     if seen.is_empty() {
         if faction && !ordered {

@@ -47,6 +47,7 @@ pub enum AlertKind {
     LowFood,
     Hunger,
     Hostiles,
+    RaidComing,
     CrewDown,
 }
 
@@ -70,6 +71,7 @@ impl GameEngine {
             (AlertKind::LowFood, self.low_food()),
             (AlertKind::Hunger, self.weak_with_hunger()),
             (AlertKind::Hostiles, self.hostile_near()),
+            (AlertKind::RaidComing, self.raid_coming()),
             (AlertKind::CrewDown, self.crew_down()),
         ];
         let found = found.into_iter();
@@ -204,6 +206,13 @@ impl GameEngine {
             .filter(|b| b.2.is_hostile_to(GridOwner::Player) && !b.4)
             .find(|b| ours.contains(&docks.root(b.1.grid)) || coming(b.1.grid))
             .map(|b| b.1)
+    }
+
+    /// Somebody of the player's, while raiders are known to be on their way.
+    fn raid_coming(&self) -> Option<Position> {
+        crate::game::raid::expected(&self.ecs)?;
+        let who = self.first_person()?;
+        self.ecs.get::<Position>(who).copied()
     }
 
     fn crew_down(&self) -> Option<Position> {

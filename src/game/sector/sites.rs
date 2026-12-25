@@ -84,7 +84,7 @@ pub struct SectorSite {
     pub scan_part: u32,
     /// How much whoever is there has heard of the player's pings
     /// ([`crate::game::sensors`]): only a hostile outpost listens, and
-    /// nothing comes of it yet.
+    /// sends raids for it ([`crate::game::raid`]).
     pub hostile_exposure: u32,
     /// What the place is made from.
     pub seed: u64,

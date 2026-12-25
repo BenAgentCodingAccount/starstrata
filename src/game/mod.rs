@@ -90,6 +90,7 @@ pub mod vertical;
 pub mod view;
 pub mod workplace;
 pub mod world;
+pub mod worth;
 
 // Re-export core types for convenient imports.
 pub use action::{PlayerAction, PlayerActionKind};

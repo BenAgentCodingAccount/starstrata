@@ -115,6 +115,16 @@ pub struct OrderQueue {
     pub acted: bool,
 }
 
+impl OrderQueue {
+    /// Just this one, not begun.
+    pub(crate) fn of(order: PawnOrder) -> Self {
+        Self {
+            orders: VecDeque::from([order]),
+            acted: false,
+        }
+    }
+}
+
 /// Ticks left to stay put after the last order, or after what they were let
 /// go of in the middle of. Saved.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]

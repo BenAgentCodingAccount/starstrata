@@ -118,7 +118,7 @@ pub use slots::{SlotDef, SlotFit};
 pub use stockpiles::{StockpileDef, StockpileFilter};
 pub use subfloor::SubfloorDef;
 pub use surgery::{SurgeryDef, SurgeryToolDef};
-pub use threats::{RaidDef, ThreatsDef};
+pub use threats::{MenaceDef, RaidDef, ThreatsDef};
 pub use toughness::Toughness;
 pub use turrets::TurretDef;
 pub use wound_care::WoundCareDef;
