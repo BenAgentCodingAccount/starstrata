@@ -785,6 +785,14 @@ fn sample_defs() -> starstrata::game::Defs {
         sizes: starstrata::game::Defs::builtin().sizes.clone(),
         handling: starstrata::game::Defs::builtin().handling.clone(),
         hitbox: starstrata::game::Defs::builtin().hitbox.clone(),
+        threats: starstrata::game::defs::ThreatsDef {
+            raid: starstrata::game::defs::RaidDef {
+                people: 4,
+                from_tiles: 60,
+                speed: 16384,
+                cut_ticks: 150,
+            },
+        },
         fire: starstrata::game::defs::FireDef {
             spread_every: 20,
             spread_reach: 2,
@@ -821,6 +829,24 @@ fn sample_overrides() -> starstrata::game::StatOverrides {
     o.set(starstrata::game::Stat::PowerOutput, 30);
     o.set(starstrata::game::Stat::PowerDraw, 4);
     o
+}
+
+/// A raid on its way.
+fn sample_raids() -> starstrata::game::raid::Raids {
+    use starstrata::game::dock::{DockLink, PortRef};
+    use starstrata::game::raid::{Raid, Raids, Stage};
+    let port = |grid, normal| PortRef {
+        grid: starstrata::game::GridId(grid),
+        tile: (1, 1),
+        z: 0,
+        normal,
+    };
+    Raids(vec![Raid {
+        ship: starstrata::game::GridId(1),
+        link: DockLink::new(port(0, (1, 0)), port(1, (0, -1))),
+        crew: vec![5],
+        stage: Stage::Coming { stuck: 2 },
+    }])
 }
 
 /// An activity log with an entry.
@@ -1038,6 +1064,7 @@ fn sample_state() -> SimState {
             id: 1,
             components: sample_components(),
         }],
+        raids: sample_raids(),
         alarm: true,
         activity: sample_log(),
         system_map: starstrata::game::sector::SectorMap::generate(
@@ -1502,6 +1529,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (103, 0xf2f66f9af3f4e4a6),
     // 104: 104: the alarm (SimState::alarm), who took up arms (UnderArms, JobKind::Arm), orders to attack and hold; alarm in handling.ron
     (104, 0x02b1da658ff08582),
+    // 105: 105: raider ships: SimState::raids, threats.ron
+    (105, 0x06fb927895324994),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

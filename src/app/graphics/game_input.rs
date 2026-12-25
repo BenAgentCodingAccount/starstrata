@@ -160,6 +160,9 @@ pub(super) fn handle_game_input(
         I::DebugSpawnRaiders => {
             engine.debug_spawn_raiders();
         }
+        I::DebugRaidShip => {
+            engine.debug_raid_ship();
+        }
         I::DebugStartFire => {
             engine.debug_start_fire();
         }

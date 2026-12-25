@@ -77,11 +77,12 @@ starstrata/
 │   ├── lib.rs
 │   ├── game/            # Pure simulation (no rendering deps, no dt)
 │   │   ├── mod.rs       # Re-exports and `spawn_with_id`
-│   │   ├── engine/      # `GameEngine`: constructors, `tick()`, read-only accessors (`mod.rs`); possessing and letting go of people, the view with nobody possessed, its level and grid (`possess.rs`); debug keys acting between ticks: raiders, a fire (`debug.rs`); giving and taking back orders (`pawn_orders.rs`); the alarm, telling people to arm (`defence.rs`); planning blueprints from the free camera (`designate.rs`); painting floors (`paint.rs`); `tests.rs`
+│   │   ├── engine/      # `GameEngine`: constructors, `tick()`, read-only accessors (`mod.rs`); possessing and letting go of people, the view with nobody possessed, its level and grid (`possess.rs`); debug keys acting between ticks: raiders, a raider ship, a fire (`debug.rs`); giving and taking back orders (`pawn_orders.rs`); the alarm, telling people to arm (`defence.rs`); planning blueprints from the free camera (`designate.rs`); painting floors (`paint.rs`); `tests.rs`
 │   │   ├── people.rs    # Who counts as a person (crew, the possessed, anyone with a body), never only the possessed
 │   │   ├── allegiance.rs # `Allegiance`: whose side a person is on (a `GridOwner`; the player's by default); who fights whom (`are_hostile`)
 │   │   ├── ai/          # The combat AI for everyone nobody possesses: `combat_system`, before crew_plan (`combat.rs`, marks the `Engaged`); who sees which enemy (`foes.rs`); aiming off by `handling.ron` `ai` through `Fire` (`shoot.rs`); never through a friend, stepping aside for a clear shot (`angle.rs`), whom a shot puts at risk, for turrets too (`line_of_fire.rs`); the unarmed out of sight (`hide.rs`); a faction closing in (`advance.rs`); raiders for scenes, tests and the debug key (`raiders.rs`)
 │   │   ├── defence/     # The alarm (see docs/design/alarm.md): who fights and who shelters (`stand_to`), who took up arms (`UnderArms`)
+│   │   ├── raid/        # Raiders' ships (see docs/design/raids.md): coming in, docking or cutting in, `raid_system` (after flight) (`mod.rs`), the way in (`entry.rs`), their craft (`craft.rs`); numbers in `threats.ron`
 │   │   ├── schedule.rs  # `default_schedule()` (chained bevy `Schedule`, fixed order); `TickCount`, `with_grids`
 │   │   ├── orders.rs    # Commands per actor: `ActorCommand`, everyone's queues, `TickCommands`, `take_commands`
 │   │   ├── pawn_orders/ # Whole jobs for people nobody possesses: `PawnOrder`, `OrderQueue`, `GraceWait`; walking and acting on them, for jobs too (`carry_out.rs`, run by `crew_plan_system`); who of several should go (`select.rs`); going after an enemy (`attack.rs`)
@@ -161,7 +162,7 @@ starstrata/
 │   │                    #   `ui/inventory/`: the paperdoll screen: view, layout (`layout.rs`, `paperdoll.rs`, `panes.rs`), clicks (`actions.rs`), item menu, cursor, drawing (`elements.rs`, `mass_bar.rs`), terminal text, refusal words, the window's tab (`tab.rs`), medicine rows and labels (`medicine.rs`), ammunition rows and labels (`ammo.rs`)
 │   ├── launcher/        # CLI, options, save system (`SAVE_VERSION`), named saves (`named_saves.rs`)
 │   └── assets/          # Embedded and on-disk assets
-├── assets/defs/         # Human-editable definitions (items, structures, tiles, materials, paint, repair, decorations, fixtures, routines, characters, slots, layers, encumbrance, outfits, medical, reagents, subfloor, surgery, sizes, handling, hitbox, fire, stockpiles, skills, refining, fabricator, sectors, sensors, pipes, signals, crops; `sprite` keys name the art)
+├── assets/defs/         # Human-editable definitions (items, structures, tiles, materials, paint, repair, decorations, fixtures, routines, characters, slots, layers, encumbrance, outfits, medical, reagents, subfloor, surgery, sizes, handling, hitbox, fire, threats, stockpiles, skills, refining, fabricator, sectors, sensors, pipes, signals, crops; `sprite` keys name the art)
 ├── art/                 # Draws every picture in `assets/sprites/`: `python art/build.py`; change `draw/`, never the PNGs (style: docs/design/art.md)
 ├── tests/integration/   # All integration tests, one binary (`main.rs` lists the modules)
 ├── examples/            # Benchmarks and render tools

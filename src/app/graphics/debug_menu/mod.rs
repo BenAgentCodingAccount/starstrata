@@ -103,6 +103,7 @@ fn use_tool(
         DebugTool::Hurt => I::DebugHurt,
         DebugTool::Heal => I::DebugHeal,
         DebugTool::Raiders => I::DebugSpawnRaiders,
+        DebugTool::RaidShip => I::DebugRaidShip,
         DebugTool::Fire => I::DebugStartFire,
     };
     handle_game_input(input, engine, backend, handler, ui);

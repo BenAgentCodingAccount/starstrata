@@ -437,6 +437,7 @@ mod find;
 mod overlap;
 
 pub use airlocks::{open_docked_airlocks, sealed_docked_airlock};
+pub(crate) use find::join;
 pub use find::{dock, drop_broken_links, find_dock, undock};
 
 #[cfg(test)]

@@ -163,7 +163,7 @@ impl Hulk {
 
 /// Turn what is on `grid` to where it can be used from, and give its
 /// storage tiles their units.
-fn fit_out(world: &mut World, grid: &mut Grid) {
+pub(crate) fn fit_out(world: &mut World, grid: &mut Grid) {
     crate::game::front::turn_grid_to_open(world.resource(), grid);
     crate::game::storage::spawn_units_on(world, grid);
 }
