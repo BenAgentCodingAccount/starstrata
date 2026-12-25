@@ -21,6 +21,8 @@ pub const SPLIT: i32 = 20;
 pub const BAR_H: u32 = 14;
 /// Height of one text line below the paperdoll.
 pub const LINE_H: i32 = 23;
+/// What stays free at the window's right side, for the log and the skills.
+const RIGHT_SIDE: i32 = 490;
 /// How much of the panel stays on screen when dragged off an edge.
 pub const KEEP_ON_SCREEN: i32 = 60;
 
@@ -73,9 +75,17 @@ impl Layout {
         let lines = (left, bar.bottom() + 8);
         let left_bottom = lines.1 + TEXT_LINES * LINE_H;
         let panes_x = left + doll_w as i32 + SPLIT;
-        let floor = (oy + max_height(win) - PAD).max(left_bottom);
-        // Below the title bar, level with the paperdoll.
-        let panes = pane_layouts(&view.panes, (panes_x, doll.1), floor);
+        // Below the title bar, level with the paperdoll. Side by side while
+        // there is room, so that the window stays low and leaves the person
+        // in view; else down to where the window ends.
+        let to = |floor| pane_layouts(&view.panes, (panes_x, doll.1), floor);
+        let low = to(left_bottom);
+        let room = win.0 as i32 - MARGIN - RIGHT_SIDE;
+        let fits = low.iter().all(|p| p.rect.right() + PAD - ox <= room);
+        let panes = match fits {
+            true => low,
+            false => to((oy + max_height(win) - PAD).max(left_bottom)),
+        };
         let right = panes
             .iter()
             .map(|p| p.rect.right())

@@ -100,6 +100,32 @@ fn panes_wrap_into_a_new_column_at_the_bottom() {
 }
 
 #[test]
+fn in_a_large_window_panes_stand_side_by_side_and_it_stays_low() {
+    let mut view = empty_view();
+    for i in 0..4 {
+        let c = container(200 + i, "Box", 3000);
+        let rows = (0..8)
+            .map(|n| item(300 + i * 10 + n, "Ration", 1))
+            .collect();
+        open_pane(&mut view, &c, rows);
+    }
+    let with = |win| Layout::new(&view, win);
+    let (large, none) = (with((2560, 1369)), {
+        let panes = Vec::new();
+        Layout::new(
+            &InventoryView {
+                panes,
+                ..view.clone()
+            },
+            (2560, 1369),
+        )
+    });
+    assert_eq!(large.panel.h, none.panel.h);
+    let right = large.panes.iter().map(|p| p.rect.right()).max().unwrap();
+    assert!(right < large.panel.right() && right < 2560 - 490);
+}
+
+#[test]
 fn the_elements_draw_names_items_and_the_active_hand() {
     let mut view = backpack_view();
     wear(&mut view, EquipSlot::LeftHand, item(7, "Wrench", 1));

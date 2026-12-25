@@ -108,6 +108,13 @@ readings, meters, buttons. Its words are as large as other windows'.
   too. A click with nobody possessed switches a machine from afar.
   A sleeper injects only for someone beside it.
 
+## Large windows
+
+Text and buttons are one size in every window, so a larger window has room for
+more, not for larger things. Long lists go in two columns where they fit
+(`widgets::Rows`: the fabricator, the stove, trade), and open containers stand
+side by side in the inventory, which keeps it low enough to see the person.
+
 ## Fewer clicks
 
 - **What is meant most happens at once:** a right click on open floor sends the
@@ -173,7 +180,7 @@ same. Anything is built, mended and taken apart from any side
 
 ## The activity log
 
-- Closed it is one slim bar with the newest line, so it never takes the screen; open it is at most 680 x 560.
+- Closed it is one slim bar with the newest line, so it never takes the screen; open it is 680 wide and at most 560 high, or 65% of the room there is in a tall window.
 - It sits bottom right: above the free camera's bar where that reaches under it, and with someone possessed above their health display and clear of the middle of the window, where they are.
 - The strip before an entry says its topic, as the strip under its tab does; the colour of its time says how good or bad it is. The text is plain but for the words that matter.
 - It follows the newest entry until scrolled back; then it stays put and offers a button back.

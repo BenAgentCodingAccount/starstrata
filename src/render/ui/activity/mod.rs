@@ -19,6 +19,8 @@ const OPEN_W: i32 = 680;
 const CLOSED_W: i32 = 460;
 /// How tall it is at most, and closed.
 const OPEN_H: i32 = 560;
+/// In a tall window it is this much of the room, in percent.
+const OPEN_PCT: i32 = 65;
 const CLOSED_H: i32 = 38;
 /// The least it is worth opening to.
 const LEAST_H: i32 = 220;
@@ -100,7 +102,8 @@ pub enum LogHit {
 
 /// The panel's box.
 pub fn activity_rect(open: bool, room: Room) -> Rect {
-    let tall = OPEN_H.min(room.bottom - room.top).max(LEAST_H);
+    let high = room.bottom - room.top;
+    let tall = (high * OPEN_PCT / 100).max(OPEN_H).min(high).max(LEAST_H);
     let (w, h) = if open {
         (OPEN_W, tall)
     } else {

@@ -117,7 +117,7 @@ impl Screen for TradeScreen {
             TradeHit::Tab(group) => self.shown = (group, 0),
             TradeHit::NextPage => {
                 let view = cx.engine.trade_view();
-                let pages = view.map_or(1, |v| trade_pages(&v, self.shown.0));
+                let pages = view.map_or(1, |v| trade_pages(&v, self.shown.0, win(cx.backend)));
                 self.shown.1 = (self.shown.1 + 1) % pages;
             }
             TradeHit::Set(item, amount) => {

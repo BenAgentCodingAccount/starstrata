@@ -5,14 +5,17 @@
 //! something queued or kept has a dot.
 
 use super::console::{frame, open_over};
-use super::widgets::{self, boxed, button, label, Ink, Look, Rich};
+use super::widgets::{self, boxed, button, label, Ink, Look, Rich, Rows};
 use super::{theme, Align, ItemIcons, Rect, UiElement};
 use crate::game::defs::{Boost, FabTab};
 use crate::game::view::{FabItem, FabRecipe, FabricatorView};
 use crate::game::world::TileKind;
 
-const W: i32 = 760;
+/// How wide a recipe's box is.
+const W: i32 = 732;
 const ROW_H: i32 = 80;
+/// This many recipes stay in one column.
+const SHORT: usize = 4;
 const LINE: i32 = theme::BUTTON_H - 4;
 /// What the line above the recipes takes.
 const STATUS_H: i32 = 34;
@@ -45,19 +48,36 @@ pub fn recipes_in(view: &FabricatorView, tab: FabTab) -> impl Iterator<Item = &F
     view.recipes.iter().filter(move |r| r.tab == tab)
 }
 
-/// The window: as high as the tab with the most in it needs, so that it
-/// keeps one size.
-fn panel(view: &FabricatorView, (w, h): (u32, u32)) -> Rect {
+/// The window and the boxes of its recipes, in two columns where a long tab
+/// and a wide window allow. As high as the tab with the most in it needs, so
+/// that it keeps one size.
+fn panel(view: &FabricatorView, tab: FabTab, (w, h): (u32, u32)) -> (Rect, Rows) {
     let most = FabTab::of(view.kind).map(|tab| recipes_in(view, tab).count());
-    let rows = most.max().unwrap_or(0) as i32 * ROW_H;
-    let high = theme::TITLE_H + STATUS_H + TABS_H + rows + theme::PAD;
-    Rect::new((w as i32 - W) / 2, (h as i32 - high) / 2, W, high)
+    let most = most.max().unwrap_or(0);
+    let wide = |columns| Rows::width(columns, W) + 2 * theme::PAD;
+    let room = w as i32 - 2 * theme::SCREEN_MARGIN;
+    let columns = if most > SHORT && wide(2) <= room {
+        2
+    } else {
+        1
+    };
+    let (wide, lines) = (wide(columns), most.div_ceil(columns));
+    let above = theme::TITLE_H + STATUS_H + TABS_H;
+    let high = above + lines as i32 * ROW_H + theme::PAD;
+    let panel = Rect::new((w as i32 - wide) / 2, (h as i32 - high) / 2, wide, high);
+    let (x, y) = (panel.x + theme::PAD, panel.y + above);
+    let rows = Rows {
+        first: Rect::new(x, y, W, ROW_H - theme::GAP),
+        step: ROW_H,
+        lines: recipes_in(view, tab).count().div_ceil(columns),
+    };
+    (panel, rows)
 }
 
 /// The buttons of the tabs.
 fn tabs(view: &FabricatorView, panel: Rect) -> Vec<(FabTab, Rect)> {
     let count = FabTab::of(view.kind).count() as i32;
-    let each = (W - 2 * theme::PAD + theme::GAP) / count;
+    let each = (panel.w as i32 - 2 * theme::PAD + theme::GAP) / count;
     let y = panel.y + theme::TITLE_H + STATUS_H;
     let first = panel.x + theme::PAD;
     let place = |(i, tab)| {
@@ -65,17 +85,6 @@ fn tabs(view: &FabricatorView, panel: Rect) -> Vec<(FabTab, Rect)> {
         (tab, Rect::new(x, y, each - theme::GAP, TAB_H))
     };
     (0..).zip(FabTab::of(view.kind)).map(place).collect()
-}
-
-/// The box of recipe `i`.
-fn row(panel: Rect, i: usize) -> Rect {
-    let y = panel.y + theme::TITLE_H + STATUS_H + TABS_H + i as i32 * ROW_H;
-    Rect::new(
-        panel.x + theme::PAD,
-        y,
-        W - 2 * theme::PAD,
-        ROW_H - theme::GAP,
-    )
 }
 
 /// The buttons of `recipe` in `row`: where, their word, what they do and
@@ -121,7 +130,7 @@ pub fn fabricator_hit(
     win: (u32, u32),
     (x, y): (i32, i32),
 ) -> FabHit {
-    let panel = panel(view, win);
+    let (panel, rows) = panel(view, tab, win);
     if !panel.contains(x, y) {
         return FabHit::Outside;
     }
@@ -136,7 +145,7 @@ pub fn fabricator_hit(
     }
     let mut all = recipes_in(view, tab).enumerate();
     let found = all.find_map(|(i, recipe)| {
-        let mut on = buttons(row(panel, i), recipe).into_iter();
+        let mut on = buttons(rows.at(i), recipe).into_iter();
         on.find(|(r, _, _, live)| *live && r.contains(x, y))
     });
     found.map_or(FabHit::Panel, |(_, _, does, _)| does)
@@ -169,7 +178,7 @@ pub fn fabricator_elements(
     (tab, selected): (FabTab, usize),
     cursor: Option<(i32, i32)>,
 ) -> Vec<UiElement> {
-    let panel = panel(view, win);
+    let (panel, rows) = panel(view, tab, win);
     let tag = match view.kind {
         TileKind::Stove => "GAL-1",
         _ => "IND-2",
@@ -178,7 +187,7 @@ pub fn fabricator_elements(
     let top = Rect::new(
         panel.x + theme::PAD,
         panel.y + theme::TITLE_H,
-        W - 2 * theme::PAD,
+        panel.w as i32 - 2 * theme::PAD,
         STATUS_H,
     );
     let says = view.says.as_str();
@@ -190,7 +199,7 @@ pub fn fabricator_elements(
         out.extend(button(r, &word, Look::on(of == tab), hovered));
     }
     for (i, recipe) in recipes_in(view, tab).enumerate() {
-        let r = row(panel, i);
+        let r = rows.at(i);
         let edge = match i == selected {
             true => theme::ACCENT_EDGE,
             false => theme::EDGE,
@@ -261,10 +270,10 @@ mod tests {
 
     /// The middle of the button that does `does`.
     fn on(view: &FabricatorView, does: FabHit) -> (i32, i32) {
-        let panel = panel(view, WIN);
-        let mut rows = view.recipes.iter().enumerate();
-        let found = rows.find_map(|(i, r)| {
-            let mut all = buttons(row(panel, i), r).into_iter();
+        let (_, rows) = panel(view, FabTab::Parts, WIN);
+        let mut all = view.recipes.iter().enumerate();
+        let found = all.find_map(|(i, r)| {
+            let mut all = buttons(rows.at(i), r).into_iter();
             all.find(|b| b.2 == does)
         });
         let r = found.expect("a button does that").0;
@@ -308,19 +317,21 @@ mod tests {
     fn each_tab_fits_the_window_and_shows_its_own() {
         let engine = GameEngine::new_demo_scene();
         let seen = view(&engine);
-        let panel = panel(&seen, WIN);
-        assert!(panel.y >= 0 && panel.bottom() <= WIN.1 as i32, "{panel:?}");
-        for (tab, r) in tabs(&seen, panel) {
-            assert_eq!(
-                fabricator_hit(&seen, tab, WIN, r.centre()),
-                FabHit::Tab(tab)
-            );
-            let first = recipes_in(&seen, tab).next().expect("something to make");
-            let at = buttons(row(panel, 0), first)[0].0.centre();
-            assert_eq!(
-                fabricator_hit(&seen, tab, WIN, at),
-                FabHit::Queue(first.id, 1)
-            );
+        for (win, columns) in [(WIN, 1), ((2560, 1369), 2)] {
+            let (panel, _) = panel(&seen, FabTab::Parts, win);
+            assert!(panel.y >= 0 && panel.bottom() <= win.1 as i32, "{panel:?}");
+            assert!(panel.w as i32 >= Rows::width(columns, W));
+            for (tab, r) in tabs(&seen, panel) {
+                let (_, rows) = super::panel(&seen, tab, win);
+                let hit = |at| fabricator_hit(&seen, tab, win, at);
+                assert_eq!(hit(r.centre()), FabHit::Tab(tab));
+                for (i, recipe) in recipes_in(&seen, tab).enumerate() {
+                    let r = rows.at(i);
+                    assert!(panel.contains(r.x, r.y) && r.bottom() < panel.bottom());
+                    let queue = buttons(r, recipe)[0].0.centre();
+                    assert_eq!(hit(queue), FabHit::Queue(recipe.id, 1));
+                }
+            }
         }
     }
 
