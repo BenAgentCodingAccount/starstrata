@@ -25,15 +25,15 @@ pub(in crate::app::graphics) struct FabricatorScreen {
 impl FabricatorScreen {
     /// The window of the player's fabricator at `at`, if there is one.
     pub fn open(engine: &GameEngine, at: Position) -> Option<Self> {
-        engine.fabricator_view(at)?;
+        let first = FabTab::of(engine.players_maker(at)?).next()?;
         let mut screen = Self {
             at,
             icons: ItemIcons::of(engine.defs()),
-            tab: FabTab::Parts,
+            tab: first,
             menu: MenuState::new(0),
             cursor: None,
         };
-        screen.show(FabTab::Parts, engine);
+        screen.show(first, engine);
         Some(screen)
     }
 
@@ -45,10 +45,11 @@ impl FabricatorScreen {
         self.menu = MenuState::new(count);
     }
 
-    /// The tab `by` after the one shown, round again at the ends.
-    fn tab_after(&self, by: usize) -> FabHit {
-        let all = FabTab::ALL;
+    /// The tab after the one shown, or before it, round again at the ends.
+    fn tab_after(&self, forward: bool) -> FabHit {
+        let all: Vec<FabTab> = FabTab::of(self.tab.maker()).collect();
         let now = all.iter().position(|&t| t == self.tab).unwrap_or(0);
+        let by = if forward { 1 } else { all.len() - 1 };
         FabHit::Tab(all[(now + by) % all.len()])
     }
 
@@ -71,8 +72,8 @@ impl FabricatorScreen {
                     view.and_then(|v| Some(recipes_in(&v, self.tab).nth(self.menu.selected)?.id));
                 recipe.map_or(FabHit::Panel, |id| FabHit::Queue(id, 1))
             }
-            I::Right | I::FaceRight => self.tab_after(1),
-            I::Left | I::FaceLeft => self.tab_after(FabTab::ALL.len() - 1),
+            I::Right | I::FaceRight => self.tab_after(true),
+            I::Left | I::FaceLeft => self.tab_after(false),
             _ => {
                 self.menu.handle(input);
                 FabHit::Panel

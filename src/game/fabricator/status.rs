@@ -4,7 +4,7 @@ use super::runs;
 use crate::game::defs::Defs;
 use crate::game::grid::Grids;
 use crate::game::workplace::level_of;
-use crate::game::world::{Position, TileKind};
+use crate::game::world::Position;
 
 /// What a fabricator is doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,7 +51,7 @@ pub fn status(grids: &Grids, defs: &Defs, at: Position) -> Option<Status> {
     level
         .tile_map
         .tile(at.x, at.y)
-        .filter(|&k| k == TileKind::Fabricator)?;
+        .filter(|k| k.is_fabricator())?;
     let its = level.fabricators.get(&at.xy());
     let making = its.and_then(|f| Some((f, defs.fabricator.recipe(f.making?)?)));
     let Some((its, def)) = making else {

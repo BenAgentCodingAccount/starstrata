@@ -104,3 +104,58 @@ fn a_meal_is_eaten_in_a_while_and_brings_the_starving_back() {
     }
     assert_eq!(body(&engine, who).starved, 0, "it wears off once fed");
 }
+
+#[test]
+fn a_good_meal_does_some_good_for_a_while() {
+    use crate::game::defs::Boost;
+    let mut engine = engine_with_test_room();
+    let who = engine.player().unwrap();
+    engine.tick();
+    let (build, aim) = (Work::Build, Work::Shooting);
+    let rates = |e: &GameEngine| (rate(&e.ecs, who, build), rate(&e.ecs, who, aim));
+    let plain = rates(&engine);
+    let give = |e: &mut GameEngine, boost| {
+        e.ecs.get_mut::<Body>(who).unwrap().boost = Some((boost, 3));
+    };
+    give(&mut engine, Boost::Energy);
+    assert_eq!(rates(&engine), (plain.0 * 120 / 100, plain.1));
+    assert!(body(&engine, who).is_unhurt());
+    give(&mut engine, Boost::Steady);
+    assert_eq!(rates(&engine), (plain.0, plain.1 * 125 / 100));
+
+    give(&mut engine, Boost::Mending);
+    let status = engine.health_of(who).unwrap().statuses;
+    assert!(status.contains(&HealthStatus::Mending));
+    let def = engine.defs().medical.clone();
+    let mut hurt = body(&engine, who);
+    hurt.hurt(&def, DamageKind::Brute, Some(BodyPart::Chest), 1000);
+    let mut plain = hurt.clone();
+    plain.boost = None;
+    let after = |engine: &mut GameEngine, start: Body| {
+        *engine.ecs.get_mut::<Body>(who).unwrap() = start;
+        for _ in 0..50 {
+            engine.tick();
+        }
+        body(engine, who)
+    };
+    let without = after(&mut engine, plain);
+    let with = after(&mut engine, hurt);
+    assert_eq!(with.damage() + 15, without.damage(), "three seconds of it");
+    assert_eq!(with.boost, None, "it wears off");
+}
+
+#[test]
+fn the_last_good_meal_counts_and_plain_food_leaves_it() {
+    use crate::game::defs::Boost;
+    let defs = Defs::builtin();
+    let mut body = Body::default();
+    let mut eat = |kind: u16| {
+        let food = defs.item(kind).unwrap().food.clone().unwrap();
+        body.eat(&defs.medical, &food);
+        body.boost
+    };
+    assert_eq!(eat(RATION), None);
+    assert_eq!(eat(130), Some((Boost::Steady, 600)));
+    assert_eq!(eat(RATION), Some((Boost::Steady, 600)));
+    assert_eq!(eat(131), Some((Boost::Energy, 900)));
+}

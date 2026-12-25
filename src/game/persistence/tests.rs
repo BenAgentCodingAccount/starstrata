@@ -62,6 +62,8 @@ fn save_load_keeps_machine_state_and_power_status() {
         Some(TileState::Machine { on: false })
     );
 
+    // The stove has settled on what to cook, and draws for it from the next.
+    engine.tick();
     let hash_before = engine.canonical_hash();
     let status_before = engine.power_status().clone();
 

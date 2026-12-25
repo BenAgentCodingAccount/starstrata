@@ -552,7 +552,12 @@ fn sample_defs() -> starstrata::game::Defs {
                 contents: vec![(starstrata::game::medical::Reagent::Kelotane, 500)],
                 ticks: 30,
             }),
-            food: Some(starstrata::game::defs::FoodDef { feeds: 1, ticks: 2 }),
+            food: Some(starstrata::game::defs::FoodDef {
+                feeds: 1,
+                ticks: 2,
+                taste: 3,
+                boost: Some((starstrata::game::defs::Boost::Energy, 4)),
+            }),
             wound_care: Some(starstrata::game::defs::WoundCareDef {
                 heal: vec![(starstrata::game::medical::DamageKind::Burn, 2000)],
                 stops_bleeding: true,
@@ -1447,6 +1452,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // items 118 to 125, trays draw power, the `Farm` command, order and
     // job, `Skill::Farming`, `Work::Farm`).
     (98, 0xc6a26cbd8f01bfb8),
+    // 99: a stove in the galley, kept meals, and what a good meal still does (Body.boost)
+    (99, 0x24aad2f530d93bd8),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

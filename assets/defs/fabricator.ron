@@ -1,4 +1,5 @@
-// What a fabricator makes (src/game/fabricator). What it draws while idle
+// What a fabricator makes, and a stove, which works the same
+// (src/game/fabricator): the tab says which. What it draws while idle
 // is in tiles.ron.
 //
 //   recipes:  in the order its window lists them
@@ -58,5 +59,14 @@
         (id: 53, name: "Welding Tool", tab: Tools, inputs: [(4, 2), (6, 1)], output: (83, 1), work_ticks: 200, power_draw: 20, min_skill: (Construction, 1), xp_reward: 60),
         (id: 54, name: "Flashlight", tab: Tools, inputs: [(117, 1), (3, 1)], output: (23, 1), work_ticks: 100, power_draw: 16, min_skill: (Construction, 1), xp_reward: 40),
         (id: 55, name: "Toolbelt", tab: Tools, inputs: [(117, 3)], output: (17, 1), work_ticks: 120, power_draw: 12, min_skill: (Construction, 1), xp_reward: 40),
+        // Cooked at a stove: these two tabs.
+        (id: 100, name: "Bread", tab: Basics, inputs: [(119, 2)], output: (126, 2), work_ticks: 100, power_draw: 8, min_skill: (Farming, 0), xp_reward: 30),
+        (id: 101, name: "Baked Potato", tab: Basics, inputs: [(118, 2)], output: (127, 2), work_ticks: 80, power_draw: 8, min_skill: (Farming, 0), xp_reward: 25),
+        (id: 102, name: "Ration", tab: Basics, inputs: [(123, 2), (119, 1), (117, 1)], output: (2, 2), work_ticks: 120, power_draw: 8, min_skill: (Farming, 1), xp_reward: 35),
+        (id: 110, name: "Vegetable Soup", tab: Meals, inputs: [(121, 1), (122, 1), (118, 1)], output: (128, 3), work_ticks: 150, power_draw: 8, min_skill: (Farming, 1), xp_reward: 50),
+        (id: 111, name: "Tofu Stir-Fry", tab: Meals, inputs: [(123, 2), (122, 1), (124, 1)], output: (129, 3), work_ticks: 150, power_draw: 10, min_skill: (Farming, 2), xp_reward: 60),
+        (id: 112, name: "Chilli Stew", tab: Meals, inputs: [(123, 1), (120, 1), (124, 1)], output: (130, 2), work_ticks: 180, power_draw: 10, min_skill: (Farming, 2), xp_reward: 60),
+        (id: 113, name: "Pizza", tab: Meals, inputs: [(119, 2), (120, 1)], output: (131, 2), work_ticks: 200, power_draw: 12, min_skill: (Farming, 3), xp_reward: 80),
+        (id: 114, name: "Strawberry Cake", tab: Meals, inputs: [(119, 2), (125, 3)], output: (132, 4), work_ticks: 250, power_draw: 12, min_skill: (Farming, 3), xp_reward: 90),
     ],
 )

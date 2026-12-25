@@ -1,7 +1,8 @@
 //! Hunger (`docs/design/food.md`): it grows by a second at a time, and a
 //! meal takes some of it off. Hungry people eat when they are free; long
 //! unfed they are weak, slow to walk and to work; past that they starve,
-//! which counts against health and only eating takes away. The numbers are
+//! which counts against health and only eating takes away. A cooked meal
+//! also does some good for a while ([`Boost`]). The numbers are
 //! in `medical.ron` (`hunger`), what food is worth in `items.ron` (`food`).
 //!
 //! Only the player's people go hungry: nobody feeds the others.
@@ -9,9 +10,9 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use super::Body;
+use super::{Body, DamageKind};
 use crate::game::allegiance::allegiance_of;
-use crate::game::defs::{Defs, FoodDef, MedicalDef};
+use crate::game::defs::{Boost, Defs, FoodDef, MedicalDef};
 use crate::game::schedule::TickCount;
 use crate::game::world::Item;
 
@@ -43,6 +44,12 @@ impl Body {
     fn hunger_on(&mut self, def: &MedicalDef) {
         let h = &def.hunger;
         self.hunger = self.hunger.saturating_add(1).min(h.starving);
+        if self.boost_is(Boost::Mending) {
+            self.heal_worst(DamageKind::Brute, h.mends);
+            self.heal_worst(DamageKind::Burn, h.mends);
+        }
+        let left = self.boost.map(|(kind, s)| (kind, s.saturating_sub(1)));
+        self.boost = left.filter(|&(_, s)| s > 0);
         match self.appetite(def) {
             Appetite::Starving => {
                 self.starved = self
@@ -60,6 +67,13 @@ impl Body {
     pub fn eat(&mut self, def: &MedicalDef, food: &FoodDef) {
         self.hunger = self.hunger.saturating_sub(food.feeds);
         self.starved = self.starved.saturating_sub(def.hunger.relief);
+        // The last good meal counts.
+        self.boost = food.boost.or(self.boost);
+    }
+
+    /// Whether a meal still gives it `boost`.
+    pub fn boost_is(&self, boost: Boost) -> bool {
+        self.boost.is_some_and(|(kind, _)| kind == boost)
     }
 }
 

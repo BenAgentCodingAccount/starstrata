@@ -1,6 +1,8 @@
-//! Fabricators make parts from materials, as each is told to.
+//! Fabricators make parts from materials, and stoves meals from crops, as
+//! each is told to. Both work alike; only their recipes differ
+//! ([`FabTab::maker`](crate::game::defs::FabTab::maker)).
 //!
-//! A fabricator ([`TileKind::Fabricator`]) has a queue of recipes with how
+//! One ([`TileKind::is_fabricator`]) has a queue of recipes with how
 //! many runs of each, and for any recipe a number to keep in stock
 //! ([`orders`]). From those it settles on what to make next ([`plan`]):
 //! the first queued whose materials there are, else what is kept and has
@@ -119,8 +121,8 @@ impl Fabricating {
 /// Whether the fabricator at `(x, y)` of `level` has power; false where
 /// there is none.
 pub fn runs(level: &Level, (x, y): (u16, u16)) -> bool {
-    level.tile_map.tile(x, y) == Some(TileKind::Fabricator)
-        && level.power.powered.binary_search(&(x, y)).is_ok()
+    let kind = level.tile_map.tile(x, y);
+    kind.is_some_and(TileKind::is_fabricator) && level.power.powered.binary_search(&(x, y)).is_ok()
 }
 
 /// What the fabricator at `at` makes, if it has power and something to
@@ -173,13 +175,17 @@ pub fn is_able(world: &World, grids: &Grids, who: Entity, at: Position) -> bool 
     making.is_some_and(|(_, r)| skills::level(world, who, r.min_skill.0) >= r.min_skill.1)
 }
 
+/// The fabricator or stove `who` faces from its front.
+pub fn faced_maker(world: &World, grids: &Grids, who: Entity) -> Option<Position> {
+    let kinds = [TileKind::Fabricator, TileKind::Stove];
+    kinds.into_iter().find_map(|k| faced(world, grids, who, k))
+}
+
 /// `who` sees to the fabricator they face: puts in what the run lacks of
 /// the stack `item` they carry, and works at it if all is in and they are
 /// skilled enough. Whether there was anything to do.
 pub fn tend(world: &mut World, grids: &mut Grids, who: Entity, item: Option<Entity>) -> bool {
-    let Some(at) =
-        faced(world, grids, who, TileKind::Fabricator).filter(|&at| !has_site(world, at))
-    else {
+    let Some(at) = faced_maker(world, grids, who).filter(|&at| !has_site(world, at)) else {
         return false;
     };
     let loaded = item.is_some_and(|item| load(world, grids, who, at, item));
@@ -270,7 +276,8 @@ fn fabricate(
     let Some(mut its) = level.fabricators.remove(&at.xy()) else {
         return;
     };
-    if level.tile_map.tile(at.x, at.y) != Some(TileKind::Fabricator) {
+    let kind = level.tile_map.tile(at.x, at.y);
+    if !kind.is_some_and(TileKind::is_fabricator) {
         give_back(world, at, &mut its);
         return;
     }

@@ -244,6 +244,7 @@ impl GameEngine {
             ));
         }
         crate::game::demo_scene::plant_crops(&mut engine);
+        crate::game::demo_scene::plan_meals(&mut engine);
         // The demo shuttle: a second grid, docked to the station's airlock.
         let shuttle = engine.grids_mut().spawn_grid(
             Levels::single(Level::new(crate::game::demo_scene::build_demo_shuttle())),

@@ -414,7 +414,7 @@ mod tests {
         // two consoles x 2, the medbay's sleeper (6) and body scanner (4), two rechargers x 4,
         // the refinery (40), the fabricator (2), 19 air intakes and 11 vents x 1, two air
         // supplies x 8, the ice melter (3), an oxygen generator (2) (the decks' too), 54 wall lights here and 19 on
-        // the decks x 2, and 21 hydroponics trays x 1.
+        // the decks x 2, 21 hydroponics trays and the stove x 1.
         assert_eq!(
             net.demand,
             4 * 8
@@ -434,9 +434,10 @@ mod tests {
                 + 2
                 + (54 + 19) * 2
                 + 21
+                + 1
         );
-        assert_eq!((net.machines, net.powered_machines), (71, 70));
-        assert_eq!(status.powered.len(), 64);
+        assert_eq!((net.machines, net.powered_machines), (72, 71));
+        assert_eq!(status.powered.len(), 65);
         assert_eq!(
             status.powered_fixtures.len(),
             engine.tile_map().fixtures().len()

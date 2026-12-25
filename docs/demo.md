@@ -88,7 +88,7 @@ The table below lists every mapped action and its key bindings in each mode.
 | Free camera: select all of the crew / look at who is selected / look at the next alert | — | `O` / `H` / `N` |
 | Pick up | `G` | `G` |
 | Drop slot 0–9 (terminal: whole stack) | `1`–`0` | `4`–`0` (open the inventory) |
-| A machine's console (reactor, battery bank, refinery, scrubber, oxygen generator, hydroponics tray, air vent, air supply, sleeper, body scanner, fabricator): how it stands, and buttons to switch it or inject whoever lies in it | — | Left click on it, possessed or not, or `E` facing it with nothing to put in or work at; its buttons are clicked or pressed with their numbers |
+| A machine's console (reactor, battery bank, refinery, scrubber, oxygen generator, hydroponics tray, air vent, air supply, sleeper, body scanner, fabricator, stove): how it stands, and buttons to switch it or inject whoever lies in it | — | Left click on it, possessed or not, or `E` facing it with nothing to put in or work at; its buttons are clicked or pressed with their numbers |
 | Look at a tile (outline and tooltip, bottom right) | — | Hover the mouse |
 | Use, pick up or look at a tile | — | Left click |
 | Tile menu (use, pick up, build, deconstruct, inspect, detailed look) | — | Right click |
@@ -128,7 +128,7 @@ The demo spawns a **space station** in the middle of a 180×180 map (x 62..116, 
 |------|----------|-------------|
 | **Corridor** | x 69..115, y 89..91 | Joins every room; you start in the middle, at (90, 90) |
 | **Hydroponics** (green) | x 63..71, y 79..87 | Three rows of trays, eight crops at different stages (`docs/design/farming.md`); click a tray to choose what it grows; open doorway at (70, 88) |
-| **Galley** (yellow) | x 73..81, y 79..87 | Tables, food in the units along the north wall; open doorway at (77, 88) |
+| **Galley** (yellow) | x 73..81, y 79..87 | Tables, the stove at (80, 80), food in the units along the north wall; open doorway at (77, 88) |
 | **Crew quarters** (purple) | x 83..95, y 79..87 | Five bunks with lockers, the stairs up at (84, 85); open doorway at (89, 88) |
 | **Medbay** (teal) | x 97..107, y 79..87 | Beds, sleeper, body scanner, medicine; door at (102, 88) |
 | **Armoury** (red) | x 109..115, y 79..87 | One of each gun on the tables, ammunition and spares behind them, a recharger at (110, 85); door at (112, 88) |
@@ -237,6 +237,23 @@ A **fabricator** makes parts, ammunition, dressings, medicines, suits and tools,
 
 Its recipes are in `assets/defs/fabricator.ron`.
 
+### Cooking
+
+The galley's **stove**, at (80, 80), turns crops into meals. To build another: 4 steel sheets, 2 cable coils and 1 machine part (build palette, Furniture). It works just like a fabricator: click it to choose what to cook or keep ready, and crew bring the crops and cook. It starts out keeping some of each dish ready.
+
+| Dish | From | Takes hunger off | For a while |
+|---|---|---|---|
+| **Bread** (2) | 2 wheat | 8 min | |
+| **Baked potato** (2) | 2 potatoes | 8 min | |
+| **Ration** (2) | 2 soybeans, wheat, plastic sheet | 15 min | |
+| **Vegetable soup** (3) | carrot, cabbage, potato | 12 min | wounds heal, 5 min |
+| **Tofu stir-fry** (3) | 2 soybeans, cabbage, chilli | 15 min | works faster, 10 min |
+| **Chilli stew** (2) | soybeans, tomato, chilli | 15 min | aims better, 10 min |
+| **Pizza** (2) | 2 wheat, tomato | 17 min | works faster, 15 min |
+| **Strawberry cake** (4) | 2 wheat, 3 strawberries | 12 min | wounds heal, 10 min |
+
+Crew eat the best food there is. Cooking goes by the Farming skill: anyone can bake bread, pizza and cake take level 3.
+
 ### Laser turrets
 
 A **laser turret** (build palette, Hull & Sensors: 6 steel sheets, 4 cable coils, 1 machine parts, 4 refined titanium, 4 refined alloy and 2 cut flux crystals) shoots raiders by itself. The demo starts without the last three: mine their ores in the asteroid belt and refine them first.
@@ -342,7 +359,7 @@ before red before white. The starting scenes are wired in yellow.
 >
 > **Airlock at (116, 90):** Starts **sealed** (blocks movement). Press **E** while facing it to **unseal** it, then move through. Press **E** again to **seal** it (cannot seal if an entity stands on it).
 >
-> **Machines at (76, 95), (80, 95), (84, 95):** Stand at its front (the side it faces, south for these) and press **E** while facing it to switch it on or off; machines, helms, rechargers and body scanners are used from the front only, lockers from any side but the back, storage from all round. A machine only receives power if it is on and connected by cable to the reactor; in the demo the station's reactors supply 420 and everything on it draws 324, so all of it runs. When the supply falls short and the batteries are empty, what comes last in `(y, x)` order is shed first. Unpowered machines are drawn darkened (or with `machine_off.png` when that art exists) and show as `m` in terminal mode; powered machines show as `M`.
+> **Machines at (76, 95), (80, 95), (84, 95):** Stand at its front (the side it faces, south for these) and press **E** while facing it to switch it on or off; machines, helms, rechargers and body scanners are used from the front only, lockers from any side but the back, storage from all round. A machine only receives power if it is on and connected by cable to the reactor; in the demo the station's reactors supply 420 and everything on it draws 325, so all of it runs. When the supply falls short and the batteries are empty, what comes last in `(y, x)` order is shed first. Unpowered machines are drawn darkened (or with `machine_off.png` when that art exists) and show as `m` in terminal mode; powered machines show as `M`.
 
 ---
 

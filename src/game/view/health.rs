@@ -4,6 +4,7 @@
 
 use bevy_ecs::entity::Entity;
 
+use crate::game::defs::Boost;
 use crate::game::engine::GameEngine;
 use crate::game::grid::Grids;
 use crate::game::medical::exposure::exposure;
@@ -58,6 +59,10 @@ pub enum HealthStatus {
     Weak,
     /// Being hurt by hunger.
     Starving,
+    /// What a good meal does for a while: works faster, heals, aims better.
+    Energetic,
+    Mending,
+    Steady,
 }
 
 /// A body, as the HUD shows it.
@@ -151,5 +156,10 @@ fn statuses(engine: &GameEngine, who: Entity, body: &Body) -> Vec<HealthStatus> 
         Appetite::Weak => out.push(HealthStatus::Weak),
         Appetite::Starving => out.push(HealthStatus::Starving),
     }
+    out.extend(body.boost.map(|(boost, _)| match boost {
+        Boost::Energy => HealthStatus::Energetic,
+        Boost::Mending => HealthStatus::Mending,
+        Boost::Steady => HealthStatus::Steady,
+    }));
     out
 }

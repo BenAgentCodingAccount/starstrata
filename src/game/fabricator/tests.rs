@@ -352,3 +352,32 @@ fn saves_keep_the_queue_and_the_run() {
     state.grids[0].levels[0].fabricators.insert(AT, wrong);
     assert!(GameEngine::from_sim_state(&state).is_err());
 }
+
+/// Recipes made at a stove, and what they take and make.
+const BREAD: u16 = 100;
+const SOUP: u16 = 110;
+const WHEAT: u16 = 119;
+const LOAF: u16 = 126;
+
+#[test]
+fn a_stove_cooks_and_neither_makes_what_the_other_does() {
+    let mut engine = room(2);
+    engine.queue_fabrication(at(), BREAD, 1);
+    assert_eq!(its(&mut engine), Fabricating::default(), "no oven");
+    let map = &mut engine.base_level_mut().tile_map;
+    map.set_tile(AT.0, AT.1, TileKind::Stove).unwrap();
+    engine.queue_fabrication(at(), COIL, 1);
+    assert_eq!(its(&mut engine), Fabricating::default(), "no press");
+    // Anyone can bake bread, crew nobody taught too.
+    let who = worker(&mut engine, (2, 9), 0);
+    put(&mut engine, (9, 9), WHEAT, 5);
+    engine.keep_fabricated(at(), BREAD, 2);
+    until(&mut engine, 900, |e| in_front(e, LOAF) == 2);
+    assert_eq!(count(&engine, WHEAT), 3);
+    let earned = engine.ecs.get::<skills::Practice>(who);
+    assert!(earned.is_some(), "cooking teaches");
+    let view = engine.fabricator_view(at()).unwrap();
+    assert_eq!((view.kind, view.name.as_str()), (TileKind::Stove, "Stove"));
+    assert!(view.recipes.iter().any(|r| r.id == SOUP));
+    assert!(view.recipes.iter().all(|r| r.id != COIL));
+}

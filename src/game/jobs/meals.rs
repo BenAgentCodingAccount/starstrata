@@ -1,6 +1,8 @@
 //! The hungry eat (`docs/design/food.md`): a job of their own, handed out
-//! before the board's. They fetch one of the nearest food there is and eat
+//! before the board's. They fetch one of the best food there is and eat
 //! it where they stand; still hungry, they go for another.
+
+use std::collections::BTreeSet;
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
@@ -52,7 +54,7 @@ pub(super) fn assign(world: &mut World, grids: &Grids, people: &[Entity], free: 
     }
 }
 
-/// What `who` would eat: food they carry, else the nearest there is.
+/// What `who` would eat: food they carry, else some there is.
 fn meal_for(world: &World, grids: &Grids, who: Entity) -> Option<(Load, JobStage)> {
     let here = *world.get::<Position>(who)?;
     let load = |source, item| Load {
@@ -67,8 +69,16 @@ fn meal_for(world: &World, grids: &Grids, who: Entity) -> Option<(Load, JobStage
         return Some((load(here, id.0), JobStage::Work));
     }
     let defs = world.resource::<Defs>();
-    let is_food = |kind: u16| defs.item(kind).is_some_and(|d| d.food.is_some());
-    let (source, item) = nearest_stack(world, grids, is_food, here)?;
+    let taste = |kind: u16| Some(defs.item(kind)?.food.as_ref()?.taste);
+    // The best there is, the nearest of it; the starving take anything.
+    let any = |world, grids| nearest_stack(world, grids, |k| taste(k).is_some(), here);
+    let (source, item) = if appetite(world, who) >= Appetite::Starving {
+        any(world, grids)?
+    } else {
+        let tastes: BTreeSet<u8> = defs.items.iter().filter_map(|i| taste(i.id)).collect();
+        let mut best = tastes.into_iter().rev();
+        best.find_map(|t| nearest_stack(world, grids, |k| taste(k) == Some(t), here))?
+    };
     Some((load(source, item), JobStage::Fetch))
 }
 

@@ -127,6 +127,8 @@ pub enum TileVisual {
     WaterMelter,
     /// Water tank: holds the water of the pipe beside it.
     WaterTank,
+    /// Stove: where crops are cooked into meals.
+    Stove,
     /// A window's empty frame.
     BrokenWindow,
     /// What is left of a machine, any of them.
@@ -141,7 +143,7 @@ pub enum TileVisual {
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 67] = [
+    pub const ALL: [TileVisual; 68] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -206,6 +208,7 @@ impl TileVisual {
         TileVisual::LogicBox,
         TileVisual::WaterMelter,
         TileVisual::WaterTank,
+        TileVisual::Stove,
         TileVisual::RoofWindow,
         TileVisual::RoofDoor,
         TileVisual::RoofAirlock,
@@ -344,6 +347,7 @@ impl TileVisual {
             TileVisual::LogicBox => TileKind::LogicBox,
             TileVisual::WaterMelter => TileKind::WaterMelter,
             TileVisual::WaterTank => TileKind::WaterTank,
+            TileVisual::Stove => TileKind::Stove,
             TileVisual::BrokenWindow => TileKind::BrokenWindow,
             TileVisual::BrokenMachine => TileKind::BrokenMachine,
             TileVisual::Roof
@@ -420,9 +424,10 @@ impl TileVisual {
             TileVisual::LogicBox => 61,
             TileVisual::WaterMelter => 62,
             TileVisual::WaterTank => 63,
-            TileVisual::RoofWindow => 64,
-            TileVisual::RoofDoor => 65,
-            TileVisual::RoofAirlock => 66,
+            TileVisual::Stove => 64,
+            TileVisual::RoofWindow => 65,
+            TileVisual::RoofDoor => 66,
+            TileVisual::RoofAirlock => 67,
         }
     }
 }
@@ -491,6 +496,7 @@ pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
         (TileKind::LogicBox, _) => TileVisual::LogicBox,
         (TileKind::WaterMelter, _) => TileVisual::WaterMelter,
         (TileKind::WaterTank, _) => TileVisual::WaterTank,
+        (TileKind::Stove, _) => TileVisual::Stove,
         (TileKind::BrokenWindow, _) => TileVisual::BrokenWindow,
         (TileKind::BrokenMachine, _) => TileVisual::BrokenMachine,
     }
