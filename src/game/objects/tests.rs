@@ -148,8 +148,9 @@ fn deconstructing_any_reactor_tile_removes_it_and_refunds_its_cost() {
         "the reactor is gone"
     );
     assert_eq!(sites_at(&mut engine, 5, 6), 0, "its site went with it");
-    assert_eq!(held(&engine, player, 4), 5, "steel sheets back");
-    assert_eq!(held(&engine, player, 6), 3, "machine parts back");
+    for &(kind, count) in &Defs::builtin().decoration(1).unwrap().cost {
+        assert_eq!(held(&engine, player, kind), count, "{kind} back");
+    }
     assert_eq!(engine.tile_map().tile(5, 6), tile_before, "the floor stays");
     engine.tick();
     for (x, y) in REACTOR_TILES {

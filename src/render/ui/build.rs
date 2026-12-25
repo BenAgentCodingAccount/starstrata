@@ -175,6 +175,7 @@ pub fn build_hint(command: &crate::game::world::PlayerCommand) -> Option<String>
         | crate::game::world::PlayerCommand::PlaceTurned { action, .. } => match action {
             crate::game::construction::SiteAction::Build(_)
             | crate::game::construction::SiteAction::BuildMaterial(_)
+            | crate::game::construction::SiteAction::BuildObject(_)
             | crate::game::construction::SiteAction::Mount { .. }
             | crate::game::construction::SiteAction::Lay(_) => {
                 Some("Building… stand still (moving pauses, E resumes)".to_string())

@@ -31,6 +31,7 @@ use crate::game::defs::Defs;
 use crate::game::facing::{can_face, planned_facing};
 use crate::game::grid::Grids;
 use crate::game::heading::Heading;
+use crate::game::objects::build::tiles_of;
 use crate::game::read;
 use crate::game::reservations::ReservedFor;
 use crate::game::world::{Item, PersistId, Position};
@@ -60,7 +61,7 @@ pub fn place_blueprint(
     action: SiteAction,
     auto: bool,
 ) -> Option<Entity> {
-    if !can_be_done(world, grids, at, action) || planned(world, at) {
+    if !can_be_done(world, grids, at, action) || planned_for(world, at, action) {
         return None;
     }
     let required = action.cost(world.resource::<Defs>()).into_owned();
@@ -112,13 +113,33 @@ pub(crate) fn can_be_done(world: &World, grids: &Grids, at: Position, action: Si
 }
 
 /// Whether a blueprint or a site is on `at`, or on another tile of the
-/// object there.
+/// object there, or is for an object that will take it up.
 pub fn planned(world: &World, at: Position) -> bool {
-    let tiles = crate::game::objects::site_tiles(world, at);
-    let on =
-        |e: &bevy_ecs::world::EntityRef| e.get::<Position>().is_some_and(|p| tiles.contains(p));
-    read::with::<Blueprint>(world).any(|(e, _)| on(&e))
-        || read::with::<ConstructionSite>(world).any(|(e, _)| on(&e))
+    any_planned(world, &crate::game::objects::site_tiles(world, at))
+}
+
+/// [`planned`], for any of the tiles `action` at `at` would take up.
+pub fn planned_for(world: &World, at: Position, action: SiteAction) -> bool {
+    match action {
+        SiteAction::BuildObject(_) => {
+            any_planned(world, &tiles_of(world.resource::<Defs>(), action, at))
+        }
+        _ => planned(world, at),
+    }
+}
+
+/// Whether a blueprint or a site takes up any of `tiles`.
+fn any_planned(world: &World, tiles: &[Position]) -> bool {
+    let Some(defs) = world.get_resource::<Defs>() else {
+        return false;
+    };
+    let on = |e: &bevy_ecs::world::EntityRef, action| {
+        e.get::<Position>().is_some_and(|&p| {
+            tiles.contains(&p) || tiles_of(defs, action, p).iter().any(|t| tiles.contains(t))
+        })
+    };
+    read::with::<Blueprint>(world).any(|(e, b)| on(&e, b.action))
+        || read::with::<ConstructionSite>(world).any(|(e, s)| on(&e, s.action))
 }
 
 /// The blueprint for `action` on the very tile `at`, if there is one.
@@ -191,10 +212,12 @@ pub fn try_promote_blueprint(world: &mut World, grids: &Grids, bp: Entity) -> Op
     {
         return None;
     }
-    if blocks(world.resource::<Defs>(), blueprint.action)
-        && crate::game::systems::person_at(world, at)
-    {
-        return None;
+    let defs = world.resource::<Defs>();
+    if blocks(defs, blueprint.action) {
+        let tiles = tiles_of(defs, blueprint.action, at);
+        if (tiles.into_iter()).any(|t| crate::game::systems::person_at(world, t)) {
+            return None;
+        }
     }
     use_up(world, id, at, &blueprint.required);
     free_claims(world, id);
@@ -216,6 +239,7 @@ pub(crate) fn blocks(defs: &Defs, action: SiteAction) -> bool {
     match action {
         SiteAction::Build(structure) => build_blocks(defs.structure(structure).becomes),
         SiteAction::BuildMaterial(id) => defs.material(id).is_some_and(|m| build_blocks(m.of)),
+        SiteAction::BuildObject(kind) => defs.decoration(kind).is_some_and(|d| !d.walkable),
         SiteAction::Repair(repair) => build_blocks(repair.of),
         _ => false,
     }

@@ -457,3 +457,31 @@ mod reagents;
 mod sleeper;
 mod surgery;
 mod treatment;
+
+#[test]
+fn an_oxygen_generator_fills_the_tank_in_it_while_it_has_power() {
+    use crate::game::atmosphere::GasMix;
+    use crate::game::storage;
+    let mut engine = GameEngine::new_demo_scene();
+    let generator = |t: &&crate::game::defs::TileDef| t.tank_fill > 0;
+    let fill = Defs::builtin().tiles.iter().find(generator).unwrap();
+    let powered = &engine.view_level().power.powered;
+    let map = engine.tile_map();
+    let &(x, y) = powered
+        .iter()
+        .find(|&&(x, y)| map.tile(x, y) == Some(fill.kind))
+        .expect("the station runs one");
+    let unit = storage::unit_at(&engine.ecs, Position::primary(x, y)).expect("it holds tanks");
+    let item = crate::game::items::item_of_kind(OXYGEN_TANK, 1);
+    let empty = GasTank(GasMix::empty());
+    let tank = crate::game::spawn_with_id(&mut engine.ecs, (item, empty));
+    let held = crate::game::equipment::Contents(vec![tank]);
+    engine.ecs.entity_mut(unit).insert(held);
+    let gas = |engine: &GameEngine| gear::tank_gas(&engine.ecs, tank).total();
+    ticks(&mut engine, 10);
+    assert_eq!(gas(&engine), u64::from(fill.tank_fill) * 10);
+    let full = Defs::builtin().item(OXYGEN_TANK).unwrap().gas_capacity;
+    engine.ecs.entity_mut(tank).remove::<GasTank>();
+    ticks(&mut engine, 10);
+    assert_eq!(gas(&engine), u64::from(full), "never past full");
+}

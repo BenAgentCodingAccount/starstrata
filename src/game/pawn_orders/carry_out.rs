@@ -16,6 +16,7 @@ use crate::game::front::Access;
 use crate::game::grid::Grids;
 use crate::game::heading::Heading;
 use crate::game::medical::{Lying, Treating};
+use crate::game::objects::build::{site_over, tiles_of};
 use crate::game::orders::give_next_tick;
 use crate::game::pathfinding::{crew_can_stand, find_path_across};
 use crate::game::read;
@@ -137,7 +138,7 @@ fn finishes_step(world: &mut World, who: Entity) -> bool {
             let (x, y) = at.faced(heading)?;
             Some(at.with_xy(x, y))
         });
-        if faced != Some(site) {
+        if !faced.is_some_and(|f| crate::game::objects::build::faces(world, f, site)) {
             // No work gets done from here: don't wait for it.
             world.entity_mut(who).remove::<WorkingOn>();
         }
@@ -487,6 +488,20 @@ fn stands(world: &World, grids: &Grids, order: &PawnOrder) -> Vec<Stand> {
             let stands = stands.into_iter().flatten();
             stands
                 .map(|((x, y), side)| (at.with_xy(x, y), Some(side.opposite())))
+                .collect()
+        }
+        // An object is begun from beside its anchor, then built from beside
+        // any of its tiles, never from on them.
+        PawnOrder::Build {
+            action: action @ SiteAction::BuildObject(_),
+            ..
+        } => {
+            let tiles = tiles_of(world.resource::<Defs>(), action, at);
+            let begun = site_over(world, at).is_some();
+            let from = if begun { &tiles[..] } else { &tiles[..1] };
+            from.iter()
+                .flat_map(|&t| beside(t))
+                .filter(|(p, _)| !tiles.contains(p))
                 .collect()
         }
         // A fixture is on one side of its wall.

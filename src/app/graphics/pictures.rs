@@ -379,7 +379,7 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 50] = [
+const SCENES: [Scene; 52] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -465,6 +465,26 @@ const SCENES: [Scene; 50] = [
             s.engine.tick();
         }
         s.send(&[I::Interact]);
+        assert!(s.ui.screens.any_open(), "E opens it");
+    }),
+    ("plan-reactor", |s| {
+        use super::build_mode::BuildTool;
+        use starstrata::game::construction::SiteAction;
+        let reactor = SiteAction::BuildObject(1);
+        let at = s.engine.player_position().unwrap();
+        s.engine.release_player();
+        let planned = s.engine.place_line(at, at, reactor, None);
+        assert_eq!(planned, 1, "room for one in the corridor");
+        s.ui.build.take(BuildTool::Place(reactor));
+    }),
+    ("fabricator-medicines", |s| {
+        use starstrata::game::demo_scene::STATION_FABRICATOR as AT;
+        use starstrata::game::world::{Heading, Position};
+        let front = Position::primary(AT.0, AT.1 + 1);
+        let player = s.engine.player().unwrap();
+        let mut person = s.engine.ecs.entity_mut(player);
+        person.insert((front, Heading::N));
+        s.send(&[I::Interact, I::Right, I::Right, I::Right]);
         assert!(s.ui.screens.any_open(), "E opens it");
     }),
     ("reactor", |s| {

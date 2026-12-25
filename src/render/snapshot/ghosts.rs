@@ -25,8 +25,10 @@ const FRONT: Color = (190, 225, 255, 230);
 /// Something not built yet, on a tile.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Ghost {
-    /// The tile its picture is on.
+    /// The tile its picture is on; the bottom left one of a big thing's.
     pub at: (u16, u16),
+    /// How many tiles it covers, right and up from `at`.
+    pub size: (u8, u8),
     /// Its picture ([`SpriteRegistry::ghost`]), if it has one.
     pub picture: Option<SpriteId>,
     /// What the picture is multiplied by, with its opacity.
@@ -54,8 +56,13 @@ impl Ghost {
             SiteAction::Mount { side, .. } => side.step(at.0, at.1).zip(Some(side)),
             _ => None,
         };
+        let size = match action {
+            SiteAction::BuildObject(kind) => crate::game::objects::size(defs, kind),
+            _ => (1, 1),
+        };
         Ghost {
             at: hung.map_or(at, |(front, _)| front),
+            size,
             picture,
             color: (255, 255, 255, 235),
             facing: hung.map(|(_, side)| side).or(facing),

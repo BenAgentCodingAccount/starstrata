@@ -213,3 +213,10 @@ def refined_alloy(c):
     ingots(c, YELLOW, 3)
     for x, y in ((9, 24), (20, 24), (14, 15)):
         c.rect(x, y, 4, 1, PURPLE[3])
+
+
+def plastic_sheet(c):
+    for dy in (6, 3, 0):
+        c.add(poly((8, 8 + dy), (27, 8 + dy), (24, 19 + dy), (5, 19 + dy)),
+              WHITE, 3 if dy else 4, round=1)
+    c.flat(poly((13, 9.5), (17, 9.5), (13, 17.5), (9, 17.5)), WHITE[6])

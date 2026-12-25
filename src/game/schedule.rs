@@ -52,7 +52,7 @@ pub fn every_nth_tick(n: u64) -> impl FnMut(Res<TickCount>) -> bool + Clone {
 /// objects → downed_input → face → place_site → cancel_site → movement →
 /// interact → refuel → board → dock → flight → tile_damage → work → power → mining → life_support →
 /// fault → atmosphere → fire
-/// → light → item → projectile → turret → gun → recharge → combat → spacing → crew_plan → crew_move → medical →
+/// → light → item → projectile → turret → gun → recharge → fill_tanks → combat → spacing → crew_plan → crew_move → medical →
 /// fall.
 pub(crate) fn default_schedule() -> Schedule {
     let mut schedule = Schedule::new(Tick);
@@ -120,6 +120,7 @@ pub(crate) fn default_schedule() -> Schedule {
                 crate::game::turrets::turret_system,
                 crate::game::guns::gun_system,
                 crate::game::guns::recharge_system,
+                crate::game::medical::fill_tanks_system,
             )
                 .chain(),
             // The combat AI decides before crew plan, so those it engages

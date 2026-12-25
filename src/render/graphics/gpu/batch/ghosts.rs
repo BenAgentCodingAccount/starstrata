@@ -23,7 +23,9 @@ pub fn push_ghosts(
     for ghost in ghosts {
         let first = quads.len();
         let (x, y) = (f32::from(ghost.at.0), f32::from(ghost.at.1));
-        let tile = [x, y, x + 1.0, y + 1.0];
+        let (w, h) = (f32::from(ghost.size.0), f32::from(ghost.size.1));
+        let (top, right) = (y + 1.0 - h, x + w);
+        let tile = [x, top, right, y + 1.0];
         let facing = ghost.facing.unwrap_or_default().turned(turns);
         if let Some(fill) = ghost.fill {
             quads.push(solid(tile, fill));
@@ -38,10 +40,10 @@ pub fn push_ghosts(
             quads.push(quad);
         }
         for rect in [
-            [x, y, x + 1.0, y + EDGE],
-            [x, y + 1.0 - EDGE, x + 1.0, y + 1.0],
-            [x, y + EDGE, x + EDGE, y + 1.0 - EDGE],
-            [x + 1.0 - EDGE, y + EDGE, x + 1.0, y + 1.0 - EDGE],
+            [x, top, right, top + EDGE],
+            [x, y + 1.0 - EDGE, right, y + 1.0],
+            [x, top + EDGE, x + EDGE, y + 1.0 - EDGE],
+            [right - EDGE, top + EDGE, right, y + 1.0 - EDGE],
         ] {
             quads.extend(ghost.edge.map(|edge| solid(rect, edge)));
         }

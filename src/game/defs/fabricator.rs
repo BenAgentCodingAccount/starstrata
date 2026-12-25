@@ -4,12 +4,37 @@ use serde::{Deserialize, Serialize};
 
 use super::{Defs, Skill, MAX_SKILL};
 
+/// A tab of the fabricator's window: what kind of thing a recipe makes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FabTab {
+    Parts,
+    Ammunition,
+    Dressings,
+    Medicines,
+    Suits,
+    Tools,
+}
+
+impl FabTab {
+    /// Every tab, in the order the window shows them.
+    pub const ALL: [Self; 6] = [
+        Self::Parts,
+        Self::Ammunition,
+        Self::Dressings,
+        Self::Medicines,
+        Self::Suits,
+        Self::Tools,
+    ];
+}
+
 /// One thing a fabricator makes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FabRecipeDef {
     /// Its own number: queues and saves name it by this.
     pub id: u16,
     pub name: String,
+    /// The tab of the window it is under.
+    pub tab: FabTab,
     /// The item kinds and how many of each one run takes.
     pub inputs: Vec<(u16, u16)>,
     /// The item kind and how many of it a run makes.

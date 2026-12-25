@@ -22,6 +22,8 @@ pub enum PlayerActionKind {
     Build(Structure),
     /// Building something of this material on a construction site.
     BuildMaterial(MaterialId),
+    /// Building the object (decoration) of this kind.
+    BuildObject(u16),
     /// Deconstructing the top layer of a tile, currently of this kind and
     /// material.
     Deconstruct(TileKind, Option<MaterialId>),

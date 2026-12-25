@@ -8,8 +8,10 @@ use crate::game::activity::build as activity;
 use crate::game::construction::{
     apply_build, apply_material, build_blocks, deconstruct, ConstructionSite, SiteAction, SITE_WORK,
 };
+use crate::game::engine::PossessedActor;
 use crate::game::equipment::stock;
 use crate::game::grid::Grids;
+use crate::game::objects::build::{put_up, site_over, tiles_of};
 use crate::game::orders::take_commands;
 use crate::game::schedule::with_grids;
 use crate::game::skills;
@@ -88,13 +90,19 @@ fn place_site(
     // Nor does a blueprint for this very job stand in the way: it gives way
     // to the site.
     let waiting = crate::game::blueprint::waiting_for(world, here, command);
-    if waiting.is_none() && crate::game::blueprint::planned(world, here) {
+    if waiting.is_none() && crate::game::blueprint::planned_for(world, here, command) {
         return;
     }
 
-    // A person on the tile blocks placement. (An object covering
-    // it allows only Deconstruct, checked above.)
-    if crate::game::systems::person_at(world, here) {
+    // A person on the tile (or another it takes up) blocks placement. (An
+    // object covering it allows only Deconstruct, checked above.)
+    let tiles = tiles_of(defs(world), command, here);
+    if someone_on(world, &tiles) {
+        if world.get_resource::<PossessedActor>().and_then(|p| p.0) == Some(actor)
+            && tiles.len() > 1
+        {
+            world.insert_resource(crate::game::systems::Notice(NO_ROOM));
+        }
         return;
     }
 
@@ -154,7 +162,8 @@ fn cancel_site(world: &mut World, actor: Entity) {
     let Some((tx, ty)) = player_pos.faced(facing) else {
         return;
     };
-    let here = player_pos.with_xy(tx, ty);
+    let faced = player_pos.with_xy(tx, ty);
+    let here = site_over(world, faced).map_or(faced, |(_, at)| at);
 
     // Find the site on the faced tile.
     let mut site_entity = None;
@@ -233,11 +242,10 @@ fn work(world: &mut World, grids: &mut Grids, actor: Entity) {
 
     // The player must still face the site, from its own grid and level,
     // to make progress (after a fall to another level it waits).
-    if player_pos
+    let faced = player_pos
         .faced(facing)
-        .map(|(x, y)| player_pos.with_xy(x, y))
-        != Some(site_pos)
-    {
+        .map(|(x, y)| player_pos.with_xy(x, y));
+    if !faced.is_some_and(|f| crate::game::objects::build::faces(world, f, site_pos)) {
         return;
     }
     let Some(grid) = grids.get_mut(site_pos.grid) else {
@@ -319,6 +327,7 @@ fn work(world: &mut World, grids: &mut Grids, actor: Entity) {
         SiteAction::BuildMaterial(id) => {
             defs(world).material(id).is_some_and(|m| build_blocks(m.of))
         }
+        SiteAction::BuildObject(_) => true,
         // A whole window blocks where a broken one did not.
         SiteAction::Repair(repair) => tile_map.wreck(wx, wy).is_some() && build_blocks(repair.of),
         // Taking an object down never blocks a tile.
@@ -343,12 +352,22 @@ fn work(world: &mut World, grids: &mut Grids, actor: Entity) {
         | SiteAction::RepairObject(_) => false,
     };
 
-    if would_block && crate::game::systems::person_at(world, site_pos) {
+    let tiles = tiles_of(defs(world), action, site_pos);
+    if would_block && someone_on(world, &tiles) {
         // Wait at full progress; finishes on the first tick the tile is clear.
         return;
     }
 
     let was = was.unwrap_or_else(|| standing(world, tile_map, site_pos));
+    // An object waits too while its floor is broken or gone.
+    if let SiteAction::BuildObject(kind) = action {
+        if put_up(world, grids, kind, site_pos) {
+            activity::finished(world, actor, action, &was);
+            world.entity_mut(site_entity).despawn();
+            let _ = world.entity_mut(actor).remove::<WorkingOn>();
+        }
+        return;
+    }
     activity::finished(world, actor, action, &was);
     let turned = world.get::<Heading>(site_entity).copied();
     match (action, object) {
@@ -368,6 +387,14 @@ fn work(world: &mut World, grids: &mut Grids, actor: Entity) {
     }
     let _ = world.entity_mut(actor).remove::<WorkingOn>();
 }
+
+/// Whether a person stands on any of `tiles`.
+fn someone_on(world: &mut World, tiles: &[Position]) -> bool {
+    (tiles.iter()).any(|&t| crate::game::systems::person_at(world, t))
+}
+
+/// What the player is told when they stand where a big thing would go.
+const NO_ROOM: &str = "Someone is in the way: it takes up more than one tile";
 
 /// What stands on the tile at `at` of `map`: the object there, else the
 /// tile (what a wreck was).
@@ -442,6 +469,8 @@ fn finish_site(
         SiteAction::RepairObject(_) => {
             crate::game::power::fault::mend_at(world, player_pos.with_xy(wx, wy));
         }
+        // Put up in `work`, with the whole grid at hand.
+        SiteAction::BuildObject(_) => {}
         SiteAction::Deconstruct => {
             let result = deconstruct(defs(world), tile_map, wx, wy, below);
             // Refund the cost: inventory first, overflow dropped on the
