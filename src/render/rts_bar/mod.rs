@@ -69,6 +69,7 @@ pub struct BarModel {
 /// The text on an alert's pill.
 pub fn alert_label(kind: AlertKind) -> &'static str {
     match kind {
+        AlertKind::Fire => "FIRE",
         AlertKind::ReactorFault => "REACTOR FAULT",
         AlertKind::LowFuel => "LOW FUEL",
         AlertKind::Vacuum => "VACUUM",
@@ -84,7 +85,8 @@ pub fn alert_label(kind: AlertKind) -> &'static str {
 /// if nobody sees to it.
 pub fn alert_look(kind: AlertKind) -> Look {
     match kind {
-        AlertKind::ReactorFault
+        AlertKind::Fire
+        | AlertKind::ReactorFault
         | AlertKind::Vacuum
         | AlertKind::Hunger
         | AlertKind::Hostiles

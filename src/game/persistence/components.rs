@@ -101,6 +101,7 @@ pub(crate) const CODECS: [Codec; ComponentRecord::KINDS] = [
     codec::<crate::game::skills::Skills>(),
     codec::<crate::game::power::fault::ReactorFault>(),
     codec::<crate::game::skills::Practice>(),
+    codec::<crate::game::fire::TileFire>(),
 ];
 
 /// Every saved component of `entity`, in [`CODECS`] order.
@@ -320,6 +321,12 @@ impl Persist for crate::game::fire::Burning {
     }
 }
 
+impl Persist for crate::game::fire::TileFire {
+    fn record(&self, _: &World) -> ComponentRecord {
+        ComponentRecord::TileFire(*self)
+    }
+}
+
 impl Persist for crate::game::jobs::JobAssignment {
     fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::JobAssignment(*self)
@@ -497,7 +504,7 @@ impl LoadContext<'_> {
 
 impl ComponentRecord {
     /// How many kinds of component a save keeps: the length of `CODECS`.
-    pub const KINDS: usize = 44;
+    pub const KINDS: usize = 45;
 
     /// The variant's place in declaration order, which is its place in
     /// `CODECS` and in an entity's list of records.
@@ -547,6 +554,7 @@ impl ComponentRecord {
             Self::Skills(_) => 41,
             Self::ReactorFault => 42,
             Self::Practice(_) => 43,
+            Self::TileFire(_) => 44,
         }
     }
 
@@ -671,6 +679,9 @@ impl ComponentRecord {
                 entity.insert(crate::game::fire::ItemCondition {
                     burn_left: *burn_left,
                 });
+            }
+            Self::TileFire(fire) => {
+                entity.insert(*fire);
             }
             Self::Burning => {
                 entity.insert(crate::game::fire::Burning);

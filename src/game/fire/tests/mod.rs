@@ -16,6 +16,8 @@ use crate::game::test_support::*;
 use crate::game::world::{Item, PersistId, Position, TileKind, TileMap};
 use crate::game::GameEngine;
 
+mod tiles;
+
 const STEEL: u16 = 4;
 const CABLE: u16 = 5;
 const BOX: u16 = 19;
@@ -307,17 +309,17 @@ fn a_fire_goes_the_same_saved_or_not() {
 }
 
 #[test]
-fn flames_light_what_burns_on_the_same_tile_but_not_beside_it() {
+fn flames_light_what_burns_on_the_same_tile_but_not_far_off() {
     let mut engine = room();
     let first = drop_item(&mut engine, BOX, (5, 5));
     let touching = drop_item(&mut engine, BOX, (5, 5));
-    let beside = drop_item(&mut engine, BOX, (7, 5));
+    let far = drop_item(&mut engine, BOX, (8, 5));
     set_alight(&mut engine.ecs, first);
     ticks(&mut engine, 2);
     assert!(engine.ecs.get::<Burning>(touching).is_some());
     ticks(&mut engine, 100);
     assert!(
-        engine.ecs.get::<Burning>(beside).is_none(),
+        engine.ecs.get::<Burning>(far).is_none(),
         "a box's heat doesn't reach"
     );
 }

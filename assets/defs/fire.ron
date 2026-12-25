@@ -5,6 +5,20 @@
 //               fire catches and keeps burning in. Standard air has
 //               21278 (21% of 101325); fires choke out below about 15%
 //               of an atmosphere.
+//   spread_every, spread_reach, spread_pct: every so many ticks, whatever
+//               burns within reach tiles of a fire and in sight of it
+//               catches with this chance, in percent, divided by the square
+//               of its distance
+//   shot_pct:   the chance a shot that burns sets light to what it hits
+//   breakdown_pct: the chance a powered machine throws burning sparks as it
+//               breaks (a reactor going wrong always does)
+//   sparks:     how those burn on a bare floor, as in items.ron
 (
     min_oxygen_pa: 15000,
+    spread_every: 20,
+    spread_reach: 2,
+    spread_pct: 8,
+    shot_pct: 20,
+    breakdown_pct: 50,
+    sparks: (ignite_temp: 60000, burn_ticks: 400, heat: 700, oxygen: 250),
 )

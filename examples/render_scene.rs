@@ -8,10 +8,12 @@
 //! down on its roofs.
 
 use std::path::Path;
+use std::time::Duration;
 
 use starstrata::game::demo_scene::{STATION_MAX_X, STATION_MAX_Y, STATION_MIN_X, STATION_MIN_Y};
 use starstrata::game::world::Position;
 use starstrata::game::{Defs, GameEngine, GridId};
+use starstrata::render::flames::push_flames;
 use starstrata::render::graphics::camera::Camera;
 use starstrata::render::graphics::frame::RenderAssets;
 use starstrata::render::graphics::gpu::OffscreenGpu;
@@ -41,7 +43,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         engine.release_player();
         engine.look_at_place(Position::new(grid, x as u16, y as u16, z));
     }
-    let snapshot = build_snapshot(&engine);
+    let mut snapshot = build_snapshot(&engine);
+    push_flames(&mut snapshot, &engine, Duration::ZERO);
     let mut assets = RenderAssets::new();
     let assets_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
     for warning in assets.load_from(&assets_dir, Defs::builtin()) {

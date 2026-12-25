@@ -159,6 +159,8 @@ pub enum ComponentRecord {
     /// The `ReactorFault` marker: a reactor leaking heat until it is
     /// repaired. SAVE_VERSION 68+.
     ReactorFault,
+    /// `TileFire`: a fire on a tile. SAVE_VERSION 102+.
+    TileFire(crate::game::fire::TileFire),
     /// `Practice`: what a person has learnt towards their next levels.
     /// SAVE_VERSION 81+.
     Practice(crate::game::skills::Practice),

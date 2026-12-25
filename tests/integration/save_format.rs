@@ -584,6 +584,12 @@ fn sample_defs() -> starstrata::game::Defs {
             becomes: TileKind::Wall,
         }],
         tiles: vec![TileDef {
+            burns: Some(starstrata::game::defs::BurnDef {
+                ignite_temp: 60_000,
+                burn_ticks: 5,
+                heat: 6,
+                oxygen: 7,
+            }),
             wreck: Some(TileKind::BrokenWindow),
             cross_ticks: 8,
             path_cost: 30,
@@ -779,6 +785,17 @@ fn sample_defs() -> starstrata::game::Defs {
         handling: starstrata::game::Defs::builtin().handling.clone(),
         hitbox: starstrata::game::Defs::builtin().hitbox.clone(),
         fire: starstrata::game::defs::FireDef {
+            spread_every: 20,
+            spread_reach: 2,
+            spread_pct: 8,
+            shot_pct: 20,
+            breakdown_pct: 50,
+            sparks: starstrata::game::defs::BurnDef {
+                ignite_temp: 60_000,
+                burn_ticks: 5,
+                heat: 6,
+                oxygen: 7,
+            },
             min_oxygen_pa: 15_000,
         },
         stockpiles: starstrata::game::Defs::builtin().stockpiles.clone(),
@@ -1147,6 +1164,10 @@ fn sample_components() -> Vec<ComponentRecord> {
         ComponentRecord::Allegiance(starstrata::game::grid::GridOwner::Faction(2)),
         ComponentRecord::ItemCondition(40),
         ComponentRecord::Burning,
+        ComponentRecord::TileFire(starstrata::game::fire::TileFire {
+            left: 9,
+            sparks: true,
+        }),
         ComponentRecord::Skills(starstrata::game::skills::Skills([2, 3, 4, 5, 6])),
         ComponentRecord::ReactorFault,
         ComponentRecord::Practice(starstrata::game::skills::Practice {
@@ -1458,6 +1479,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (100, 0x49a12f814ad13785),
     // 101: the crew's surgery numbers in surgery.ron; operations as timed work
     (101, 0xf314b353ee783d96),
+    // 102: fires on tiles (TileFire); how fire spreads and starts in fire.ron, burns in tiles.ron
+    (102, 0x4093fc69552c2014),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

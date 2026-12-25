@@ -3,7 +3,7 @@
 //! is charred.
 //!
 //! Presentation only: what burns is the simulation's
-//! ([`GameEngine::burnt_items`]); the rest follows from the time and the tile, so
+//! ([`GameEngine::burnt_items`], [`GameEngine::fires`]); the rest follows from the time and the tile, so
 //! nothing is kept and nothing is saved.
 
 use std::time::{Duration, Instant};
@@ -66,18 +66,15 @@ impl Flames {
 /// Returns whether any is in view.
 pub fn push_flames(snapshot: &mut RenderSnapshot, engine: &GameEngine, age: Duration) -> bool {
     let burnt = engine.burnt_items();
-    if burnt.is_empty() {
+    let fires = engine.fires();
+    if burnt.is_empty() && fires.is_empty() {
         return false;
     }
     let sprites = SpriteRegistry::new(engine.defs());
-    let mut fires = Vec::new();
     for item in burnt {
         let Some((layer, pose)) = layer_of(snapshot, engine, item.at) else {
             continue;
         };
-        if item.alight && !fires.contains(&item.at) {
-            fires.push(item.at);
-        }
         let Some(picture) = sprites.id(ThingKind::Item(item.kind)) else {
             continue;
         };
@@ -85,10 +82,12 @@ pub fn push_flames(snapshot: &mut RenderSnapshot, engine: &GameEngine, age: Dura
         let char = lit(charred(item.at, picture, item.alight), light);
         snapshot.shots.push(seen_from(pose, char));
     }
+    let mut in_view = false;
     for &tile in &fires {
         let Some((layer, pose)) = layer_of(snapshot, engine, tile) else {
             continue;
         };
+        in_view = true;
         let from = (i64::from(tile.x), i64::from(tile.y));
         tint_up(layer, engine.defs(), from, (brightness(tile, age), HUE));
         let puffs = (0..PUFFS).map(|i| puff(tile, i, age, &sprites));
@@ -96,7 +95,7 @@ pub fn push_flames(snapshot: &mut RenderSnapshot, engine: &GameEngine, age: Dura
         let dabs = dabs.into_iter().map(|dab| seen_from(pose, dab));
         snapshot.shots.extend(dabs);
     }
-    !fires.is_empty()
+    in_view
 }
 
 /// The black over a burnt item, in its own shape: `picture` is the item's.
