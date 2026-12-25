@@ -61,8 +61,9 @@ The table below lists every mapped action and its key bindings in each mode.
 | Pan camera down | — | `Shift + S` / `Shift + Down Arrow` |
 | Pan camera left | — | `Shift + A` / `Shift + Left Arrow` |
 | Pan camera right | — | `Shift + D` / `Shift + Right Arrow` |
-| Zoom in | `=` / `+` | `=` |
-| Zoom out | `-` | `-` |
+| Zoom in | `=` / `+` | `=`, mouse wheel |
+| Zoom out | `-` | `-`, mouse wheel |
+| Full screen, or a window | — | `F11` |
 | Wait / skip turn | `Space` / `.` | — |
 | Pause / go on | — | `Space` |
 | Speed 1x / 2x / 3x (also unpauses) | — | `1` / `2` / `3` with no menu open, or the buttons in the top-right corner |
@@ -74,7 +75,7 @@ The table below lists every mapped action and its key bindings in each mode.
 | Toggle path debug view (F4) | — | `F4` |
 | Cycle atmosphere overlay (F5) | — | `F5` |
 | Activity log | — | `L` |
-| Debug: lighting (F6), board the next grid (F7), hurt (F8) or heal (F9) yourself, bring in raiders (F10), start a fire (F11), send a raider ship (F12) | — | `F6` to `F12`; raiders and fires work in the free camera too |
+| Debug: lighting (F6), board the next grid (F7), hurt (F8) or heal (F9) yourself, bring in raiders (F10), start a fire (Insert), send a raider ship (F12) | — | `F6` to `F10`, `Ins`, `F12`; raiders and fires work in the free camera too |
 | Interact | `E` | `E` |
 | Climb up / down a ladder | `Page Up` / `Page Down` | `Page Up` / `Page Down` |
 | Free camera: look at the grid before / after (those of the sector in view, then your own in other sectors) | `[` / `]` | `[` / `]`, or the grid tabs on the bar |
@@ -296,7 +297,7 @@ The free camera's **Alarm** (`U`) calls everyone off their work. Those with Comb
 
 With people selected, right click an enemy to send the armed ones after them. The right-click menu's **Fight...** page has *Hold this spot* (stay there and shoot at what comes in sight), *Take up arms* (get armed without an alarm, and stay so) and *Put the arms away*. Try it with `F10`, which brings in raiders, or `F12`, which sends four in a craft of their own (robbers or killers, by the tick): it is seen about 24 seconds out, docks at a free airlock or cuts through an outer wall, and they board. Beat them and the craft is yours. Raids also come by themselves from about half an hour in, as long as a hostile outpost stands: robbers who grab the best goods and leave, or killers once the outposts have heard enough of your radar pings. Working sensors show them coming (RAID COMING) up to two minutes ahead (`docs/design/raids.md`). How it works: `docs/design/alarm.md`.
 
-**Fire:** F11 sets a box alight. It spreads to bunks, beds, tables, crops and loose items within two tiles; a room is lost in about two minutes, and a red FIRE alert shows. Reactors going wrong, machines breaking and laser shots start fires too (`docs/design/fire.md`). Crew fetch fire extinguishers and put it out in some 15 seconds; possessing someone, click the fire with an extinguisher in the active hand. What burns has moving flames and smoke over it and lights the room a flickering orange, with walls keeping the light in. What has burnt some and gone out is charred black. The tooltip says "(on fire)" or "(charred)".
+**Fire:** Insert sets a box alight. It spreads to bunks, beds, tables, crops and loose items within two tiles; a room is lost in about two minutes, and a red FIRE alert shows. Reactors going wrong, machines breaking and laser shots start fires too (`docs/design/fire.md`). Crew fetch fire extinguishers and put it out in some 15 seconds; possessing someone, click the fire with an extinguisher in the active hand. What burns has moving flames and smoke over it and lights the room a flickering orange, with walls keeping the light in. What has burnt some and gone out is charred black. The tooltip says "(on fire)" or "(charred)".
 
 **Holding fire:** nobody you don't control shoots with a friend in the line of fire or close beside it; they step aside for a clear shot, and a turret waits for one. With an enemy within 2 tiles they sometimes risk it. Someone on neither side only counts when right in the line. Strays still hurt whoever they hit. The numbers are in `assets/defs/handling.ron` (`ai`).
 

@@ -6,8 +6,8 @@ Planned with the maintainer. Each step below is one PR. Under Rule 0, every PR a
 
 | Topic | Decision |
 |---|---|
-| Window | Opens at about 85% of the monitor it opens on (today: a fixed 800×600). |
-| Start zoom | 12 tiles each way from the player along the window's **longer** axis (25 tiles across). |
+| Window | Opens maximised; F11 fills the whole screen. Made smaller, it is about 85% of the monitor. |
+| Start zoom | 100%: the art dot for dot, 64 pixels a tile (`native::zoom_at`; a setting). Zoom is free, and one that stops near a crisp size (`native::CRISP`) glides onto it (`app/graphics/zoom.rs`). |
 | Art resolution | **32 px per tile** (2× today's 16 px). Items keep their proportion of the tile; characters become 32×48 and the reactor 64×64. |
 | Stand-in art | Planned: upscale the 16 px art at load until the new art arrived. Not needed: the new set came first. |
 | New art | Commissioned with `docs/art/gemini-art-prompt.md` (135 files, explicit names and sizes). Since redrawn as one set: `art.md`. |

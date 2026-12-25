@@ -207,20 +207,21 @@ pub(super) fn covers(
 }
 
 /// Scroll by the wheel's `notches` since the last look (up is back in
-/// time), if the mouse is on the open panel.
+/// time), if the mouse is on the open panel; else they are left.
 pub(super) fn wheel(
     engine: &GameEngine,
     backend: &RenderBackend,
     handler: &mut WinitInputHandler,
     ui: &mut UiState,
 ) {
-    let notches = std::mem::take(&mut handler.wheel);
+    let notches = handler.wheel;
     let on = cursor(handler, backend, ui)
         .is_some_and(|(x, y)| covers((x as f32, y as f32), engine, backend, ui));
     if notches != 0 && on && ui.activity.open {
         let room = room(engine, backend, ui);
         let by = -(notches as isize) * NOTCH as isize;
         ui.activity.scroll(by, room);
+        handler.wheel = 0;
     }
 }
 

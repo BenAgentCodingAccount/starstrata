@@ -7,8 +7,7 @@ use starstrata::render::graphics::camera::Camera;
 
 /// Fewest tiles the zoom shows along the window's longer side.
 const CLOSEST_TILES: f32 = 9.0;
-/// Most tiles it shows while following someone: as many as the start zoom
-/// setting can ask for (`START_TILES_MAX`, 40 each way).
+/// Most tiles it shows while following someone.
 const MOST_FOLLOWING: f32 = 81.0;
 /// Most tiles it shows panning freely: the whole station and its ships.
 const MOST_FREE: f32 = 241.0;
@@ -34,7 +33,7 @@ impl CameraMode {
     }
 
     /// The least and most zoom (pixels per tile) on a `viewport`.
-    fn zoom_limits(self, viewport: (u32, u32)) -> (f32, f32) {
+    pub(super) fn zoom_limits(self, viewport: (u32, u32)) -> (f32, f32) {
         let side = viewport.0.max(viewport.1) as f32;
         let most = match self {
             CameraMode::GodPan => MOST_FREE,
@@ -181,9 +180,10 @@ mod tests {
 
     #[test]
     fn following_allows_every_start_zoom() {
-        let most = 2 * starstrata::render::ui::START_TILES_MAX + 1;
-        assert!(most as f32 <= MOST_FOLLOWING);
-        let least = 2 * starstrata::render::ui::START_TILES_MIN + 1;
-        assert!(least as f32 >= CLOSEST_TILES);
+        use starstrata::render::graphics::native::zoom_at;
+        for percent in starstrata::render::ui::START_ZOOMS {
+            let (least, most) = CameraMode::LockedFollow.zoom_limits((1920, 1080));
+            assert!((least..=most).contains(&zoom_at(percent)), "{percent}%");
+        }
     }
 }

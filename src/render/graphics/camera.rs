@@ -187,18 +187,6 @@ impl Camera {
         zoom_x.min(zoom_y) * fill
     }
 
-    /// The zoom (pixels per tile) that shows `tiles` tiles across the
-    /// viewport's longer axis.
-    pub fn zoom_for_tiles_across(viewport_width: u32, viewport_height: u32, tiles: u32) -> f32 {
-        viewport_width.max(viewport_height) as f32 / tiles.max(1) as f32
-    }
-
-    /// The zoom a game starts at: `tiles_each_way` tiles each way from the
-    /// player along the longer axis, plus the player's own tile.
-    pub fn start_zoom(viewport_width: u32, viewport_height: u32, tiles_each_way: u32) -> f32 {
-        Self::zoom_for_tiles_across(viewport_width, viewport_height, 2 * tiles_each_way + 1)
-    }
-
     /// Compute the zoom factor after a zoom step in direction `dir` (-1 for out, 1 for in)
     /// over time `dt`, using multiplicative steps scaled by dt.
     ///
@@ -261,16 +249,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn start_zoom_fits_25_tiles_along_the_longer_axis() {
-        assert_eq!(Camera::start_zoom(1600, 900, 12), 64.0);
-        assert_eq!(Camera::start_zoom(900, 1600, 12), 64.0);
-        let mut cam = Camera::new(1600, 900);
-        cam.set_zoom(Camera::start_zoom(1600, 900, 12));
-        let (left, _, right, _) = cam.view_rect();
-        assert_eq!(right - left, 25.0);
-    }
-
-    #[test]
     fn a_turned_view_maps_both_ways_and_pans_along_the_screen() {
         let mut cam = Camera::new(400, 200);
         cam.set_zoom(10.0);
@@ -291,10 +269,5 @@ mod tests {
         assert!((r - l - 20.0).abs() < 1e-4 && (b - t - 40.0).abs() < 1e-4);
         cam.set_turn(0);
         assert!(!cam.is_turned());
-    }
-
-    #[test]
-    fn zoom_for_zero_tiles_does_not_divide_by_zero() {
-        assert_eq!(Camera::zoom_for_tiles_across(800, 600, 0), 800.0);
     }
 }

@@ -9,10 +9,9 @@ use super::*;
 mod pages;
 mod saves;
 
-/// Fewest and most tiles each way from the player the start zoom can show.
-pub const START_TILES_MIN: u32 = 4;
-/// See [`START_TILES_MIN`].
-pub const START_TILES_MAX: u32 = 40;
+/// What the start zoom can be, in percent of the art's own size: at 100 it
+/// is drawn dot for dot.
+pub const START_ZOOMS: [u32; 7] = [50, 75, 100, 125, 150, 200, 300];
 
 /// A page of the escape menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,8 +38,8 @@ pub enum EscapeEffect {
     Resume,
     /// Quit the game without saving.
     Quit,
-    /// The start zoom changed to this many tiles each way: keep it.
-    StartTiles(u32),
+    /// The start zoom changed to this many percent: keep it.
+    StartZoom(u32),
     /// Save the game under `name` (a valid save name), then quit if
     /// `then_quit`.
     Save {
@@ -56,8 +55,8 @@ pub enum EscapeEffect {
 pub struct EscapeMenu {
     pub page: EscapePage,
     pub menu: MenuState,
-    /// Tiles each way from the player when a game starts (the setting).
-    pub start_tiles: u32,
+    /// The zoom a game starts at, in percent (the setting).
+    pub start_zoom: u32,
     /// The controls page's lines, built from the key bindings by the caller.
     help: Vec<String>,
     /// The existing saves' names, newest first, read by the caller.
@@ -74,11 +73,11 @@ impl EscapeMenu {
     /// Open on the main page with Resume selected. `saves` lists the
     /// existing saves, newest first; `name` starts the save page's field
     /// (the name last saved or loaded, or empty).
-    pub fn open(start_tiles: u32, help: Vec<String>, saves: Vec<String>, name: String) -> Self {
+    pub fn open(start_zoom: u32, help: Vec<String>, saves: Vec<String>, name: String) -> Self {
         let mut menu = Self {
             page: EscapePage::Main,
             menu: MenuState::new(0),
-            start_tiles,
+            start_zoom,
             help,
             saves,
             name,
@@ -91,13 +90,8 @@ impl EscapeMenu {
 
     /// Open on the load page, its list of saves (the death screen's "Load
     /// save"). Esc goes up to the main page as usual.
-    pub fn open_load(
-        start_tiles: u32,
-        help: Vec<String>,
-        saves: Vec<String>,
-        name: String,
-    ) -> Self {
-        let mut menu = Self::open(start_tiles, help, saves, name);
+    pub fn open_load(start_zoom: u32, help: Vec<String>, saves: Vec<String>, name: String) -> Self {
+        let mut menu = Self::open(start_zoom, help, saves, name);
         menu.go(EscapePage::LoadList, 0);
         menu
     }

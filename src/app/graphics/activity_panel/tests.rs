@@ -168,13 +168,13 @@ fn it_follows_the_newest_until_scrolled_back() {
 }
 
 #[test]
-fn the_wheel_away_from_it_does_nothing() {
+fn the_wheel_away_from_it_is_left_for_the_zoom() {
     let mut w = Window::new(200);
     w.give(StarstrataInput::ToggleActivityLog);
     w.handler.cursor = Some((600.0, 60.0));
     w.handler.wheel = 3;
     wheel(&w.engine, &w.backend, &mut w.handler, &mut w.ui);
-    assert_eq!((w.ui.activity.end(), w.handler.wheel), (200, 0));
+    assert_eq!((w.ui.activity.end(), w.handler.wheel), (200, 3));
 }
 
 #[test]

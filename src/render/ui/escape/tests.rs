@@ -8,7 +8,7 @@ fn menu() -> EscapeMenu {
 
 fn menu_with(saves: &[&str], name: &str) -> EscapeMenu {
     EscapeMenu::open(
-        12,
+        100,
         vec!["Moving".into(), "  W A S D  Walk".into()],
         saves.iter().map(|s| s.to_string()).collect(),
         name.to_string(),
@@ -70,14 +70,14 @@ fn settings_change_the_start_zoom_within_range() {
     let mut m = menu();
     pick(&mut m, ROW_SETTINGS);
     assert_eq!(m.page, EscapePage::Settings);
-    assert_eq!(m.handle(I::Right), EscapeEffect::StartTiles(13));
-    assert_eq!(m.handle(I::Left), EscapeEffect::StartTiles(12));
-    assert_eq!(pick(&mut m, SETTINGS_CLOSER), EscapeEffect::StartTiles(11));
-    assert_eq!(pick(&mut m, SETTINGS_WIDER), EscapeEffect::StartTiles(12));
-    assert_eq!(rows(&m)[0], "Start zoom\t12 tiles each way");
-    m.start_tiles = START_TILES_MAX;
+    assert_eq!(m.handle(I::Right), EscapeEffect::StartZoom(125));
+    assert_eq!(m.handle(I::Left), EscapeEffect::StartZoom(100));
+    assert_eq!(pick(&mut m, SETTINGS_CLOSER), EscapeEffect::StartZoom(125));
+    assert_eq!(pick(&mut m, SETTINGS_WIDER), EscapeEffect::StartZoom(100));
+    assert_eq!(rows(&m)[0], "Start zoom\t100%");
+    m.start_zoom = 300;
     assert_eq!(m.handle(I::Right), EscapeEffect::None, "stops at the most");
-    m.start_tiles = START_TILES_MIN;
+    m.start_zoom = 50;
     assert_eq!(m.handle(I::Left), EscapeEffect::None, "stops at the fewest");
     assert_eq!(pick(&mut m, SETTINGS_BACK), EscapeEffect::None);
     assert_eq!(m.page, EscapePage::Main);

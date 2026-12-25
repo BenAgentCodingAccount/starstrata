@@ -94,8 +94,10 @@ pub(super) struct UiState {
     pub message: Option<(String, Instant)>,
     /// The options file, where settings changed in game are written.
     pub options_path: std::path::PathBuf,
-    /// The start zoom setting: tiles each way from the player.
-    pub start_tiles: u32,
+    /// The start zoom setting, in percent of the art's own size.
+    pub start_zoom: u32,
+    /// Zooming that has not come to rest.
+    pub zooming: Option<super::zoom::Zooming>,
     /// The name last saved or loaded: the save page starts with it.
     pub save_name: String,
     /// Shots, what they throw off and the marks they leave.

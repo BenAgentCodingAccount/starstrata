@@ -9,9 +9,10 @@ use starstrata::render::graphics::camera::Camera;
 use starstrata::render::{RenderBackend, StarstrataInput};
 
 use super::camera_mode::{self, CameraMode};
-use super::glue::{camera, window_to_fb, zoom_with};
+use super::glue::{camera, window_to_fb};
 use super::state::UiState;
 use super::time_control::SimSpeed;
+use super::zoom;
 use crate::app::winit_input::WinitInputHandler;
 
 /// The longest step of held keys acted on at once: the loop may have slept
@@ -40,9 +41,9 @@ pub(super) fn apply_held_keys(
         }
     }
     if !ui.screens.blocks_held_zoom() {
-        moving |= held_zoom(backend, handler, dt);
+        moving |= held_zoom(engine, backend, handler, ui, dt);
     }
-    moving
+    moving | zoom::settle(dt, engine, backend, ui)
 }
 
 /// Pan the free camera: with the held keys, and by `dragged` window pixels,
@@ -104,7 +105,13 @@ fn held_movement(
 }
 
 /// Held `=`/`-` zooms at a steady rate. Returns whether one is held.
-fn held_zoom(backend: &mut RenderBackend, handler: &mut WinitInputHandler, dt: f32) -> bool {
+fn held_zoom(
+    engine: &GameEngine,
+    backend: &mut RenderBackend,
+    handler: &mut WinitInputHandler,
+    ui: &mut UiState,
+    dt: f32,
+) -> bool {
     let mut zooming = false;
     for input in handler.take_held_zoom() {
         let dir = match input {
@@ -112,7 +119,7 @@ fn held_zoom(backend: &mut RenderBackend, handler: &mut WinitInputHandler, dt: f
             StarstrataInput::ZoomOut => -1,
             _ => continue,
         };
-        zoom_with(backend, |z| Camera::zoom_step(z, dir, dt));
+        zoom::by(Camera::zoom_step(1.0, dir, dt), None, engine, backend, ui);
         zooming = true;
     }
     zooming
