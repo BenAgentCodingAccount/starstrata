@@ -53,7 +53,7 @@ lines, little glow. Consoles are the loud one ("Consoles", below).
 | Building materials, refined or not needing it | `Material` | pale blue-grey |
 | Fuel and batteries | `Fuel` | yellow |
 | Any other item | `Item` | pale violet |
-| Engineering, Construction | `Skill` | gold, olive |
+| Engineering, Construction, Farming | `Skill` | gold, olive, green |
 | A place on the system map (an asteroid field is `Ore`, a hostile outpost `Foe`) | `Site` | pale green |
 | Air and what carries it; heat; cold | `Air`, `Hot`, `Cold` | cyan, bright orange, blue-violet |
 | Went well; take care; real danger | `Good`, `Warn`, `Bad` | green, amber, red |

@@ -29,7 +29,7 @@ impl GroundCache {
     pub fn of(&mut self, defs: &Defs, grid: &Grid, z: i16) -> &mut GridGround {
         let known = self.grids.iter().position(|g| g.id == grid.id);
         let i = match known {
-            Some(i) if self.grids[i].is_of(grid, z) => i,
+            Some(i) if self.grids[i].is_of(defs, grid, z) => i,
             Some(i) => {
                 self.grids[i] = GridGround::new(defs, grid, z);
                 i
@@ -72,6 +72,8 @@ struct TilesSeen {
     z: i16,
     generation: u64,
     damage: BTreeMap<(u16, u16), u32>,
+    /// Nor is what grows in its trays.
+    growing: coats::Growing,
 }
 
 impl GridGround {
@@ -103,6 +105,7 @@ impl GridGround {
                     z,
                     generation: l.tile_map.generation(),
                     damage: l.tile_map.damaged().clone(),
+                    growing: coats::growing(defs, l),
                 })
                 .collect(),
             see_depth: see_depth.into(),
@@ -111,10 +114,12 @@ impl GridGround {
     }
 
     /// Whether this is still the ground of `grid` seen from `z`.
-    fn is_of(&self, grid: &Grid, z: i16) -> bool {
+    fn is_of(&self, defs: &Defs, grid: &Grid, z: i16) -> bool {
         let same = |(seen, (z, level)): (&TilesSeen, (i16, &crate::game::level::Level))| {
             let map = &level.tile_map;
-            (seen.z, seen.generation) == (z, map.generation()) && seen.damage == *map.damaged()
+            (seen.z, seen.generation) == (z, map.generation())
+                && seen.damage == *map.damaged()
+                && seen.growing == coats::growing(defs, level)
         };
         self.z == z
             && self.made_from.len() == grid.levels.iter().count()
@@ -175,7 +180,10 @@ pub(super) struct LevelGround {
 
 impl LevelGround {
     fn new(defs: &Defs, grid: &Grid, z: i16, shown: Option<Shown>) -> Self {
-        let map = &grid.level(z).expect("the level exists").tile_map;
+        let level = grid.level(z).expect("the level exists");
+        let map = &level.tile_map;
+        let mut coats = coats::tile_coats(defs, map);
+        coats.extend(coats::crop_coats(defs, &coats::growing(defs, level)));
         let (kinds, states) = map.cells();
         let is_shown = |idx: usize| shown.is_none_or(|s| s.at(idx));
         let width = usize::from(map.width());
@@ -210,7 +218,7 @@ impl LevelGround {
                 .map(|idx| states[idx].filter(|_| is_shown(idx)))
                 .collect(),
             headings: drawn_headings(defs, map).into(),
-            coats: coats::tile_coats(defs, map).into(),
+            coats: coats.into(),
             paint: paint::tile_paint(defs, map).into(),
             laid: LaidView::of(map, std::iter::empty()),
             ladders,

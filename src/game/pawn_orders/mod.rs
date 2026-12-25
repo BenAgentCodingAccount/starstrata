@@ -69,6 +69,8 @@ pub enum PawnOrder {
     Stock { item: u64, at: Position },
     /// Work at the sensor console there.
     ManSensors(Position),
+    /// See to the crops in the tray there.
+    Farm(Position),
 }
 
 impl PawnOrder {
@@ -83,6 +85,7 @@ impl PawnOrder {
             | Self::Drop { at, .. }
             | Self::CancelSite(at)
             | Self::ManSensors(at)
+            | Self::Farm(at)
             | Self::Refuel { at, .. }
             | Self::Refine { at, .. }
             | Self::Stock { at, .. }

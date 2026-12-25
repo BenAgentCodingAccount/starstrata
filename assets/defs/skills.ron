@@ -27,11 +27,11 @@
 //   machines:  the structures whose building is Machines work, not Build.
 (
     profiles: [
-        (who: Player, levels: {Engineering: 2, Construction: 2, Medicine: 2, Combat: 2}),
-        (who: Crew, levels: {Engineering: 1, Construction: 1, Medicine: 1, Combat: 1}),
-        (who: Crew, role: Some(Engineer), levels: {Engineering: 4, Construction: 3, Medicine: 1, Combat: 1}),
-        (who: Crew, role: Some(Quartermaster), levels: {Engineering: 1, Construction: 2, Medicine: 1, Combat: 2}),
-        (who: Crew, role: Some(Assistant), levels: {Engineering: 2, Construction: 2, Medicine: 2, Combat: 2}),
+        (who: Player, levels: {Engineering: 2, Construction: 2, Medicine: 2, Combat: 2, Farming: 2}),
+        (who: Crew, levels: {Engineering: 1, Construction: 1, Medicine: 1, Combat: 1, Farming: 1}),
+        (who: Crew, role: Some(Engineer), levels: {Engineering: 4, Construction: 3, Medicine: 1, Combat: 1, Farming: 1}),
+        (who: Crew, role: Some(Quartermaster), levels: {Engineering: 1, Construction: 2, Medicine: 1, Combat: 2, Farming: 4}),
+        (who: Crew, role: Some(Assistant), levels: {Engineering: 2, Construction: 2, Medicine: 2, Combat: 2, Farming: 2}),
         (who: Hostile, levels: {Combat: 3}),
     ],
     work: [
@@ -50,6 +50,7 @@
         (work: Surgery, skill: Medicine, rate: (base: 70, per_level: 6), possessed: (base: 70, per_level: 6), practice: (tick: 50, done: 150)),
         (work: Treat, skill: Medicine, practice: (done: 150)),
         (work: Shooting, skill: Combat, rate: (base: 70, per_level: 10), practice: (tick: 8, done: 25)),
+        (work: Farm, skill: Farming, rate: (base: 80, per_level: 10), possessed: (base: 200, per_level: 10), practice: (tick: 1, done: 15)),
     ],
     machines: [Airlock, Machine, Helm, CableRiser, Refinery, Fabricator, Telescope, PassiveRadar, ActiveRadar, SensorConsole, GasPump, PipeValve, GasTank, AirVent, AirIntake, GasFilter, AirSupply, SignalButton, SignalSwitch, SignalSensor, LogicBox, WaterMelter, WaterTank, Recharger, Scrubber, OxygenGenerator, Battery, Sleeper, BodyScanner],
     fail_loses_pct: 50,

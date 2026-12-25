@@ -242,6 +242,15 @@
     (id: 116, name: "Ice", sprite: "entities/items/ice", held_sprite: "entities/held/ice", max_stack: 20, mass_g: 500, volume_ml: 250, tags: ["material", "ore"]),
     // Plastic: made from fuel, for dressings, medicine and suits.
     (id: 117, name: "Plastic Sheet", sprite: "entities/items/plastic_sheet", held_sprite: "entities/held/plastic_sheet", max_stack: 20, mass_g: 200, volume_ml: 100, tags: ["material"]),
+    // Crops, picked from hydroponics trays. What has no `food` is to be cooked first.
+    (id: 118, name: "Potato", sprite: "entities/items/potato", held_sprite: "entities/held/potato", max_stack: 20, mass_g: 150, volume_ml: 200, tags: ["food"], burns: Some((ignite_temp: 62000, burn_ticks: 100, heat: 800, oxygen: 250))),
+    (id: 119, name: "Wheat", sprite: "entities/items/wheat", held_sprite: "entities/held/wheat", max_stack: 20, mass_g: 100, volume_ml: 250, tags: ["food"], burns: Some((ignite_temp: 62000, burn_ticks: 100, heat: 800, oxygen: 250))),
+    (id: 120, name: "Tomato", sprite: "entities/items/tomato", held_sprite: "entities/held/tomato", max_stack: 20, mass_g: 120, volume_ml: 150, tags: ["food"], food: Some((feeds: 200, ticks: 30)), burns: Some((ignite_temp: 62000, burn_ticks: 100, heat: 800, oxygen: 250))),
+    (id: 121, name: "Carrot", sprite: "entities/items/carrot", held_sprite: "entities/held/carrot", max_stack: 20, mass_g: 100, volume_ml: 120, tags: ["food"], food: Some((feeds: 200, ticks: 30)), burns: Some((ignite_temp: 62000, burn_ticks: 100, heat: 800, oxygen: 250))),
+    (id: 122, name: "Cabbage", sprite: "entities/items/cabbage", held_sprite: "entities/held/cabbage", max_stack: 10, mass_g: 400, volume_ml: 600, tags: ["food"], food: Some((feeds: 240, ticks: 30)), burns: Some((ignite_temp: 62000, burn_ticks: 100, heat: 800, oxygen: 250))),
+    (id: 123, name: "Soybeans", sprite: "entities/items/soybean", held_sprite: "entities/held/soybean", max_stack: 20, mass_g: 100, volume_ml: 150, tags: ["food"], burns: Some((ignite_temp: 62000, burn_ticks: 100, heat: 800, oxygen: 250))),
+    (id: 124, name: "Chilli", sprite: "entities/items/chilli", held_sprite: "entities/held/chilli", max_stack: 20, mass_g: 20, volume_ml: 40, tags: ["food"], burns: Some((ignite_temp: 62000, burn_ticks: 100, heat: 800, oxygen: 250))),
+    (id: 125, name: "Strawberry", sprite: "entities/items/strawberry", held_sprite: "entities/held/strawberry", max_stack: 20, mass_g: 40, volume_ml: 50, tags: ["food"], food: Some((feeds: 120, ticks: 30)), burns: Some((ignite_temp: 62000, burn_ticks: 100, heat: 800, oxygen: 250))),
     // ID cards with the title of a crew role (outfits.ron).
     (id: 102, name: "Engineer ID", sprite: "entities/items/id_card_engineer", worn_sprite: "entities/worn/id_card_engineer", held_sprite: "entities/held/id_card_engineer", max_stack: 1, mass_g: 10, volume_ml: 5, slots: [Id], tags: ["card"]),
     (id: 103, name: "Cargo ID", sprite: "entities/items/id_card_cargo", worn_sprite: "entities/worn/id_card_cargo", held_sprite: "entities/held/id_card_cargo", max_stack: 1, mass_g: 10, volume_ml: 5, slots: [Id], tags: ["card"]),

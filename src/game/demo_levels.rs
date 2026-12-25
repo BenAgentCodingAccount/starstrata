@@ -71,17 +71,18 @@ pub const STAIRWELL: (u16, u16) = (84, 85);
 /// levels −1 and 0.
 pub const LADDER: (u16, u16) = (74, 100);
 
-/// The reactors (entities) in the reactor hall on level −1: in pairs either
+/// The reactors (entities) in the reactor hall on level −1: in rows either
 /// side of the cable run at y 98 that takes their power to the riser at (86, 100).
-pub const HALL_REACTORS: [(u16, u16); 18] = [
+pub const HALL_REACTORS: [(u16, u16); 20] = [
     (74, 97),
     (76, 97),
-    (79, 97),
-    (81, 97),
-    (84, 97),
-    (86, 97),
+    (78, 97),
+    (80, 97),
+    (83, 97),
+    (85, 97),
+    (87, 97),
     (89, 97),
-    (91, 97),
+    (92, 97),
     (94, 97),
     (96, 97),
     (76, 100),
@@ -92,6 +93,7 @@ pub const HALL_REACTORS: [(u16, u16); 18] = [
     (90, 100),
     (93, 100),
     (95, 100),
+    (97, 100),
 ];
 
 /// The lower deck, the reactor hall (the plan legend is in

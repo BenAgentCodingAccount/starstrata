@@ -61,6 +61,7 @@ fn level_record(level: &Level) -> LevelRecord {
         turrets: level.turrets.clone(),
         refining: level.refining.clone(),
         melters: level.melters.clone(),
+        trays: level.trays.clone(),
         fabricators: level.fabricators.clone(),
         radars: level.radars.clone(),
         fittings: level.fittings.clone(),
@@ -337,6 +338,18 @@ fn level_from_record(record: &LevelRecord, defs: &Defs) -> Result<Level, LoadErr
         }
     }
     level.melters.clone_from(&record.melters);
+    for (&(x, y), tray) in &record.trays {
+        on_map(x, y, "a tray's crop")?;
+        let known = |c: u16| defs.crops.crop(c).is_some();
+        let grows = tray.plant.as_ref().map(|p| p.crop);
+        let health = tray.plant.as_ref().map_or(0, |p| p.health);
+        if !tray.sow.into_iter().chain(grows).all(known)
+            || health > crate::game::farming::FULL_HEALTH
+        {
+            return Err(bad(format!("the tray at ({x}, {y}) can't be at {tray:?}")));
+        }
+    }
+    level.trays.clone_from(&record.trays);
     for (&(x, y), its) in &record.fabricators {
         on_map(x, y, "a fabricator's queue")?;
         // Its tile may have been broken this tick: it is emptied the next.

@@ -1358,6 +1358,8 @@ fn register_def_sprites_missing_item_and_crew_falls_back() {
     // nine damage pictures.
     use crate::render::sprite_registry::{Effect, MapIcon};
     let effects = Effect::ALL.len() + MapIcon::ALL.len() + 11;
+    // What grows in trays: a seedling, a dead plant and two stages of each.
+    let effects = effects + 2 + 2 * Defs::builtin().crops.crops.len();
     // A wall light misses its lit and its dark picture.
     let fixtures = 2 * Defs::builtin()
         .fixtures

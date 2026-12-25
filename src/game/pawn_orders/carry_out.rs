@@ -286,6 +286,10 @@ fn commands_for(
         PawnOrder::ManSensors(at) => {
             crate::game::sensors::is_ready(world, grids, at).then_some(PlayerCommand::ManSensors)?
         }
+        PawnOrder::Farm(at) => {
+            let chore = crate::game::farming::chore_at(world.resource(), grids, at);
+            chore.map(|_| PlayerCommand::Farm)?
+        }
     };
     Some(Some(command))
 }
@@ -489,6 +493,7 @@ fn stands(world: &World, grids: &Grids, order: &PawnOrder) -> Vec<Stand> {
         PawnOrder::Refine { .. }
         | PawnOrder::Fabricate { .. }
         | PawnOrder::Stock { .. }
+        | PawnOrder::Farm(_)
         | PawnOrder::ManSensors(_) => {
             let defs = world.resource::<Defs>();
             let level = grids.get(at.grid).and_then(|g| g.level(at.z));

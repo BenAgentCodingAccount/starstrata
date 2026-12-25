@@ -135,6 +135,10 @@ fn use_tile(world: &mut World, grids: &mut Grids, actor: Entity, offset: Option<
         crate::game::sensors::tend(world, grids, actor);
         return;
     }
+    if tile_kind == TileKind::Hydroponics && offset.is_none() && !faces_site(world) {
+        crate::game::farming::tend(world, grids, actor);
+        return;
+    }
     let Some(level) = grids.get_mut(gid).and_then(|g| g.level_mut(target.z)) else {
         return;
     };

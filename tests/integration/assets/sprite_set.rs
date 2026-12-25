@@ -44,6 +44,18 @@ const TILES: &[&str] = &[
     "damage/machine_heavy",
 ];
 
+/// What grows in trays.
+const CROPS: &[&str] = &[
+    "potato",
+    "wheat",
+    "tomato",
+    "carrot",
+    "cabbage",
+    "soybean",
+    "chilli",
+    "strawberry",
+];
+
 /// Tiles that join their neighbours: one image alone, and in a folder of
 /// its name one for each mask of sides it runs on to.
 const JOINED_TILES: &[&str] = &[
@@ -236,7 +248,7 @@ const ARM_BAND: std::ops::RangeInclusive<u32> = 1..=30;
 
 /// The number of item pictures in `entities/items/`, medicine label masks
 /// (`<item>_label.png`) included.
-const ITEM_COUNT: usize = 124;
+const ITEM_COUNT: usize = 132;
 
 fn sprite_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/sprites")
@@ -273,6 +285,13 @@ fn expected() -> Vec<(String, (u32, u32))> {
     let mut files = Vec::new();
     for t in TILES {
         files.push((format!("tiles/{t}.png"), (TILE, TILE)));
+    }
+    let stages = CROPS
+        .iter()
+        .flat_map(|c| [format!("{c}_young"), format!("{c}_ripe")]);
+    let both = ["sprout", "dead"].map(str::to_string);
+    for t in both.into_iter().chain(stages) {
+        files.push((format!("tiles/crops/{t}.png"), (TILE, TILE)));
     }
     for t in JOINED_TILES {
         files.push((format!("tiles/{t}.png"), (TILE, TILE)));
@@ -408,6 +427,7 @@ fn alpha_is_all_or_nothing_and_tiles_are_opaque() {
                 .any(|p| rel.starts_with(&format!("tiles/{p}_")))
             || rel.starts_with(OPEN_EDGE_DIR)
             || rel.starts_with("tiles/damage/")
+            || rel.starts_with("tiles/crops/")
             || rel.starts_with("tiles/paint/");
         if rel.starts_with("tiles/") && !overlay {
             assert!(!has_clear, "tile {rel} must be fully opaque");

@@ -469,7 +469,7 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 66] = [
+const SCENES: [Scene; 67] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -599,6 +599,12 @@ const SCENES: [Scene; 66] = [
             .get_mut::<starstrata::game::medical::Body>(player);
         body.as_mut().unwrap().hunger = 1600;
         s.engine.tick();
+    }),
+    ("tray", |s| {
+        for _ in 0..100 {
+            s.engine.tick();
+        }
+        s.console((66, 83), |_, _| {});
     }),
     ("ice-melter", |s| {
         for _ in 0..200 {
@@ -864,8 +870,8 @@ const SCENES: [Scene; 66] = [
         let shown = s.ui.selection.ids()[0];
         let who = s.engine.body_by_id(shown).unwrap();
         let learnt = starstrata::game::skills::Practice {
-            xp: [350, 40, 0, 499],
-            grew: [Some(s.engine.tick_count()), None, None, None],
+            xp: [350, 40, 0, 499, 20],
+            grew: [Some(s.engine.tick_count()), None, None, None, None],
         };
         s.engine.ecs.entity_mut(who).insert(learnt);
     }),

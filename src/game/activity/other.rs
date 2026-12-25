@@ -83,6 +83,14 @@ pub fn refined(world: &mut World, who: Entity, kind: u16, count: u16) {
     did(world, who, Topic::Other, text);
 }
 
+/// `who` picked `count` of `kind` from a tray.
+pub fn harvested(world: &mut World, who: Entity, kind: u16, count: u16) {
+    let name = full_name(world, who);
+    let made = world.resource::<Defs>().item_name(kind);
+    let text = format!("{name} picked {count} {made}{PLACE}");
+    did(world, who, Topic::Other, text);
+}
+
 /// `who` finished making `count` of `kind` at a fabricator.
 pub fn fabricated(world: &mut World, who: Entity, kind: u16, count: u16) {
     let name = full_name(world, who);

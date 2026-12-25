@@ -15,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from draw import clothing, effects, food, furniture, ground, held, hull, machines, materials  # noqa: E402
+from draw import clothing, crops, effects, food, furniture, ground, held, hull, machines, materials  # noqa: E402
 from draw import medical, openings, organs, paint, people, tools, ways, weapons, worn  # noqa: E402
 from draw.finish import item, on_deck  # noqa: E402
 from kit import Canvas  # noqa: E402
@@ -31,9 +31,10 @@ RENAMED = {"box_": "box"}
 
 def items():
     """Each item's name and drawing, in every module of items."""
-    for module in (tools, materials, clothing, medical, organs, weapons, food):
+    for module in (tools, materials, clothing, medical, organs, weapons, food, crops):
         for name, f in vars(module).items():
             own = getattr(f, "__module__", "") == module.__name__ and not name.startswith("_")
+            own = own and (module, name) not in ((crops, "sprout"), (crops, "dead"))
             if own and callable(f) and f.__code__.co_varnames[:1] == ("c",) and f.__code__.co_argcount == 1:
                 yield RENAMED.get(name, name), f
 
@@ -115,6 +116,12 @@ def tiles():
     for i, stage in enumerate(("light", "medium", "heavy")):
         yield f"tiles/damage/structure_{stage}", lambda i=i: ways.damage_structure(i)
         yield f"tiles/damage/machine_{stage}", lambda i=i: ways.damage_machine(i)
+
+    for f in (crops.sprout, crops.dead):
+        yield f"tiles/crops/{f.__name__}", lambda f=f: _bare(f)
+    for name, f in crops.KINDS.items():
+        for ripe, stage in enumerate(("young", "ripe")):
+            yield f"tiles/crops/{name}_{stage}", lambda f=f, ripe=ripe: _bare(lambda c: f(c, bool(ripe)))
 
     switched = [(machines, n) for n in ("machine", "sensor_console", "refinery", "fabricator")]
     plain = [(machines, n) for n in ("helm", "gas_pump", "logic_box", "gas_filter", "air_supply", "air_vent", "air_intake", "pipe_valve", "gas_tank", "water_melter", "water_tank", "battery", "recharger", "oxygen_generator")]

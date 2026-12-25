@@ -31,6 +31,7 @@ pub mod engine;
 pub mod equipment;
 pub mod fabricator;
 pub mod facing;
+pub mod farming;
 pub mod fast_hash;
 pub mod fire;
 pub mod fixtures;

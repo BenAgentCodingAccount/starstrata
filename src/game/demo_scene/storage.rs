@@ -17,8 +17,8 @@ use crate::game::world::Position;
 
 /// `(x, y, item kind, count)` of each stack, in the unit on that tile.
 /// A unit named twice holds each stack, in this order.
-pub const STOCK: [(u16, u16, u16, u16); 135] = [
-    // Reactor fuel: 40 canisters, two for each of the station's 19
+pub const STOCK: [(u16, u16, u16, u16); 136] = [
+    // Reactor fuel: 44 canisters, two for each of the station's 21
     // reactors, which all run low together, and two over;
     // each lasts one 20 minutes at full load.
     (103, 95, 95, 4), // Fuel Canister x4
@@ -27,6 +27,7 @@ pub const STOCK: [(u16, u16, u16, u16); 135] = [
     (103, 95, 95, 4), // Fuel Canister x4
     (103, 95, 95, 4), // Fuel Canister x4
     (103, 95, 95, 4), // Fuel Canister x4
+    (104, 95, 95, 4), // Fuel Canister x4
     (104, 95, 95, 4), // Fuel Canister x4
     (104, 95, 95, 4), // Fuel Canister x4
     (104, 95, 95, 4), // Fuel Canister x4

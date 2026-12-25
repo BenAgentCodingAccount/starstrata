@@ -169,7 +169,7 @@ impl TileKind {
     /// `power_draw` while on. A plain `Machine` and a refinery can be
     /// switched off ([`TileKind::is_switched`]); the medical machines, the recharger, life support, the
     /// mining module, the laser turret, the fabricator, the hull sensors and
-    /// their console are always on.
+    /// their console and hydroponics trays are always on.
     pub fn is_machine(self) -> bool {
         matches!(
             self,
@@ -193,6 +193,7 @@ impl TileKind {
                 | TileKind::AirIntake
                 | TileKind::AirVent
                 | TileKind::GasPump
+                | TileKind::Hydroponics
         )
     }
 

@@ -166,6 +166,7 @@ fn refusal(order: PawnOrder) -> &'static str {
         PawnOrder::Refuel { .. } | PawnOrder::Stock { .. } => "It takes no more of that",
         PawnOrder::Refine { .. } => "It is off, or has no ore",
         PawnOrder::Fabricate { .. } => "It takes more skill than they have",
+        PawnOrder::Farm(_) => "It needs nothing now",
         PawnOrder::ManSensors(_) => "There is nothing left to find",
         PawnOrder::Move(_) | PawnOrder::Deconstruct(_) | PawnOrder::CancelSite(_) => {
             "That can't be done now"

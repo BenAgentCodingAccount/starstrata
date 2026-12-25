@@ -163,19 +163,20 @@ fn every_paint_picture_is_there() {
     assert!(files.is_empty(), "pictures missing: {files:?}");
 }
 
-/// The glass and every damage picture is there.
+/// The glass, every damage picture and every crop's is there.
 #[test]
 fn every_tile_coat_picture_is_there() {
     use starstrata::render::sprite_registry::SpriteRegistry;
     let defs = defs();
-    let coats: Vec<&str> = SpriteRegistry::new(&defs)
+    let coats: Vec<String> = SpriteRegistry::new(&defs)
         .entries()
         .iter()
         .filter(|e| !e.ghost)
-        .map(|e| e.key)
+        .map(|e| format!("{}{}", e.key, e.suffix))
         .filter(|key| key.starts_with("tiles/") && !key.starts_with("tiles/paint/"))
         .collect();
-    assert_eq!(coats.len(), 11);
+    // And a seedling, a dead plant and two stages of each crop.
+    assert_eq!(coats.len(), 11 + 2 + 2 * defs.crops.crops.len());
     let missing: Vec<_> = coats.iter().filter(|key| !resolves(key)).collect();
     assert!(missing.is_empty(), "pictures missing: {missing:?}");
 }

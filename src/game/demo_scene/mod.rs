@@ -133,6 +133,7 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
 }
 
 pub mod airlock;
+mod crops;
 mod derelict;
 mod lying;
 mod outpost;
@@ -142,6 +143,7 @@ mod shuttle;
 mod station;
 mod stockpiles;
 mod storage;
+pub(crate) use crops::plant_crops;
 pub use derelict::{
     DERELICT_BREACH, DERELICT_HEIGHT, DERELICT_LOOT, DERELICT_PLAN, DERELICT_PORT, DERELICT_RAIDER,
     DERELICT_REACTOR, DERELICT_STORE, DERELICT_TRANSFORM, DERELICT_WIDTH,

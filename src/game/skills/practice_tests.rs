@@ -17,7 +17,7 @@ fn learner(levels: [u8; SKILL_COUNT]) -> (GameEngine, Entity) {
 }
 
 fn xp(engine: &GameEngine, who: Entity) -> [u32; SKILL_COUNT] {
-    engine.ecs.get::<Practice>(who).map_or([0; 4], |p| p.xp)
+    engine.ecs.get::<Practice>(who).map_or([0; 5], |p| p.xp)
 }
 
 /// The log's lines about levels.
@@ -35,9 +35,9 @@ fn building_teaches_construction_and_machines_engineering() {
         (Structure::Wall, Skill::Construction),
         (Structure::Scrubber, Skill::Engineering),
     ] {
-        let (mut engine, who) = learner([4, 4, 4, 4]);
+        let (mut engine, who) = learner([4; 5]);
         plain_work(&mut engine);
-        engine.ecs.entity_mut(who).insert(Skills([4, 4, 4, 4]));
+        engine.ecs.entity_mut(who).insert(Skills([4; 5]));
         for (item, n) in [(4, 10), (5, 10), (6, 10)] {
             crate::game::test_support::give(&mut engine, who, item, n);
         }
@@ -55,7 +55,7 @@ fn building_teaches_construction_and_machines_engineering() {
 
 #[test]
 fn each_kind_of_work_earns_what_its_entry_says() {
-    let (mut engine, who) = learner([1, 1, 1, 1]);
+    let (mut engine, who) = learner([1, 1, 1, 1, 1]);
     for work in Work::ALL {
         let def = engine.defs().skills.work(work).clone();
         let before = xp(&engine, who)[def.skill.index()];
@@ -73,7 +73,7 @@ fn each_kind_of_work_earns_what_its_entry_says() {
 
 #[test]
 fn a_level_is_gained_at_its_cost_and_told() {
-    let (mut engine, who) = learner([2, 2, 2, 2]);
+    let (mut engine, who) = learner([2, 2, 2, 2, 1]);
     let defs = engine.defs();
     let cost = defs.skills.level_cost(2).unwrap();
     let each = defs.skills.work(Work::Treat).practice.done;
@@ -111,7 +111,7 @@ fn every_shot_teaches_a_little_and_a_hit_on_an_enemy_more() {
     use crate::game::allegiance::Allegiance;
     use crate::game::grid::GridOwner;
     use crate::game::guns::weapon::Weapon;
-    let (mut engine, who) = learner([2, 2, 2, 2]);
+    let (mut engine, who) = learner([2, 2, 2, 2, 1]);
     spawn_crew_at(&mut engine, 4, 4);
     let other = crew_entity_at(&mut engine, 4, 4).unwrap();
     engine.tick();
@@ -142,28 +142,28 @@ fn every_shot_teaches_a_little_and_a_hit_on_an_enemy_more() {
 
 #[test]
 fn a_skill_shows_as_growing_for_a_while_only() {
-    let (mut engine, who) = learner([2, 2, 2, 2]);
+    let (mut engine, who) = learner([2, 2, 2, 2, 1]);
     engine.tick();
     let growing = |e: &GameEngine| -> Vec<bool> {
         let id = e.ecs.get::<PersistId>(who).unwrap().0;
         let sheet = e.skill_sheet(id).unwrap();
         sheet.rows.iter().map(|r| r.growing).collect()
     };
-    assert_eq!(growing(&engine), [false; 4]);
+    assert_eq!(growing(&engine), [false; 5]);
     practise(&mut engine.ecs, who, Work::Build, Amount::Tick);
-    assert_eq!(growing(&engine), [false, true, false, false]);
+    assert_eq!(growing(&engine), [false, true, false, false, false]);
     let window = engine.defs().skills.growing_ticks;
     for _ in 1..window {
         engine.tick();
     }
     assert!(growing(&engine)[1]);
     engine.tick();
-    assert_eq!(growing(&engine), [false; 4]);
+    assert_eq!(growing(&engine), [false; 5]);
 }
 
 #[test]
 fn experience_and_levels_are_saved() {
-    let (mut engine, who) = learner([2, 2, 2, 2]);
+    let (mut engine, who) = learner([2, 2, 2, 2, 1]);
     let before = engine.canonical_hash();
     practise(&mut engine.ecs, who, Work::Refuel, Amount::Done);
     assert_ne!(engine.canonical_hash(), before, "and hashed");

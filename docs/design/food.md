@@ -19,6 +19,7 @@ eat). Numbers: `hunger` in `assets/defs/medical.ron`, `food` in `items.ron`.
   hungry eat again until they are not.
 - **By hand:** "Eat" in the inventory, or hold food and right-click someone to
   feed them. That is how to save someone who has collapsed.
+- **Fresh crops** come from the hydroponics trays ([farming.md](farming.md)).
 - **LOW FOOD** comes up when there is less than 20 minutes of food for each
   person.
 - **Only the player's people go hungry.**

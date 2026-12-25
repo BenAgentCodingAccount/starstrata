@@ -64,6 +64,7 @@ impl Ink {
             Ink::Skill(Skill::Construction) => theme::CONSTRUCTION,
             Ink::Skill(Skill::Medicine) => theme::MEDICINE,
             Ink::Skill(Skill::Combat) => theme::WEAPON,
+            Ink::Skill(Skill::Farming) => theme::FARMING,
             Ink::Site => theme::SITE,
             Ink::Air => theme::AIR,
             Ink::Hot => theme::HOT,

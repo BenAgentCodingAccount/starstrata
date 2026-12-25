@@ -28,7 +28,7 @@ impl<'a> SpriteRegistry<'a> {
         self.first_effect() + (Effect::ALL.len() + MapIcon::ALL.len()) as SpriteId
     }
 
-    pub(super) fn first_ghost(&self) -> SpriteId {
+    pub(super) fn first_crop(&self) -> SpriteId {
         self.first_coat() + KEYS.len() as SpriteId
     }
 

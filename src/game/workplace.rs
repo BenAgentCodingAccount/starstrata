@@ -1,4 +1,4 @@
-//! Machines someone works at from their front (refineries, fabricators, sensor consoles):
+//! Machines someone works at from their front (refineries, fabricators, sensor consoles, trays):
 //! which one someone faces, who works at one, where what it makes is put
 //! down. What the work does is each machine's own.
 
@@ -18,7 +18,7 @@ use crate::game::world::{PersistId, Position, TileKind, WorkingOn};
 pub fn is_worked_at(kind: TileKind) -> bool {
     matches!(
         kind,
-        TileKind::Refinery | TileKind::Fabricator | TileKind::SensorConsole
+        TileKind::Refinery | TileKind::Fabricator | TileKind::SensorConsole | TileKind::Hydroponics
     )
 }
 

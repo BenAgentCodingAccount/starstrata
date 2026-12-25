@@ -179,23 +179,19 @@ def body_scanner(c, h):
 
 
 def hydroponics(c, h):
-    """A tray of greens under a grow light."""
+    """An empty tray of soil between two grow lights. What grows in it is
+    laid over it (`crops.py`)."""
+    c.add(box(2, 3, 30, 30, 2), STEEL, 4, round=1.6)
+    c.flat(box(5, 5, 27, 27, 1), INK)
+    c.flat(box(6, 6, 26, 26, 1), BROWN[2])
+    for y in (9, 15, 21):
+        c.rect(6, y, 20, 1, BROWN[1]).rect(6, y + 2, 20, 1, BROWN[3])
+    for x in (3, 28):
+        c.rect(x, 6, 1, 20, on(PURPLE[5]))
+    # The controls, on the side it is turned to.
     c.view(turn=TURN[h])
-    c.add(box(2, 5, 30, 29, 2), STEEL, 4, round=1.6)
-    c.flat(box(4.4, 9.4, 27.6, 26.6, 1), BROWN[1])
-    c.add(box(2, 3, 30, 7, 1.4), WHITE, 4, round=1)
-    c.flat(box(4, 5.6, 28, 7.2), on(PURPLE[5]))
+    c.rect(13, 28, 6, 1, GUN[1]).dot(on(GREEN[5]), (14, 28)).dot(on(BLUE[5]), (17, 28))
     c.view()
-    spots = {"s": ((8, 14), (16, 13), (24, 14), (8, 22), (16, 21.6), (24, 22)),
-             "n": ((8, 10), (16, 10), (24, 10), (8, 18), (16, 18), (24, 18)),
-             "e": ((13, 8), (13, 16), (13, 24), (22, 8), (22, 16), (22, 24))}[h]
-    for i, (x, y) in enumerate(spots):
-        for a in (-60, 0, 60, 180, 120, 240):
-            c.add(turned(ellipse(x, y - 2.2, 1.4, 2.4), x, y, a), GREEN, 3 if a % 180 else 4, round=1.2)
-        if i % 2 == 0:
-            c.add(circle(x + 1, y + 1, 1.5), RED, 4, round=1.2)
-        else:
-            c.dot(GREEN[6], (int(x), int(y)), (int(x) - 1, int(y) - 1))
 
 
 def vent(c, h):

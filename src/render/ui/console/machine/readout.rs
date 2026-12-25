@@ -1,5 +1,6 @@
 //! What each kind of machine shows on its console.
 
+mod farming;
 mod pipes;
 mod signals;
 mod water;
@@ -133,6 +134,7 @@ impl Readout {
                 *temperature_ck,
             ),
             MachineIs::Wired(wired) => signals::readout(view, wired, near),
+            MachineIs::Tray(tray) => farming::tray(view, tray, near),
             MachineIs::WaterTank { water, next } => water::tank(water, *next, near),
             MachineIs::Melter { water, ice, most } => water::melter(view, water, (*ice, *most)),
             MachineIs::Mover { .. } | MachineIs::Valve { .. } | MachineIs::Tank { .. } => {

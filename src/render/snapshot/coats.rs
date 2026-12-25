@@ -1,9 +1,11 @@
 //! What is laid over a tile's own picture: the colour of a material's
-//! frame, a window's glass and the damage it has taken
-//! (`docs/design/damage-and-materials.md`).
+//! frame, a window's glass, the damage it has taken
+//! (`docs/design/damage-and-materials.md`) and what grows in a tray.
 
 use super::{Color, SpriteId};
 use crate::game::defs::Defs;
+use crate::game::farming::{Growth, Plant};
+use crate::game::level::Level;
 use crate::game::structure_damage::DamageStage;
 use crate::game::world::{TileKind, TileMap};
 use crate::render::sprite_registry::SpriteRegistry;
@@ -72,6 +74,34 @@ pub(super) fn tile_coats(defs: &Defs, map: &TileMap) -> Vec<TileCoat> {
         }
     }
     out
+}
+
+/// What grows in a tray and how far it is, by tile: all that changes how
+/// trays look.
+pub(super) type Growing = Vec<((u16, u16), u16, Growth)>;
+
+/// What grows on `level`.
+pub(super) fn growing(defs: &Defs, level: &Level) -> Growing {
+    let trays = level.trays.iter();
+    let plants = trays.filter_map(|(&at, tray)| Some((at, tray.plant.as_ref()?)));
+    let stage = |(at, plant): ((u16, u16), &Plant)| {
+        let crop = defs.crops.crop(plant.crop)?;
+        let is_one = level.tile_map.tile(at.0, at.1) == Some(TileKind::Hydroponics);
+        is_one.then(|| (at, plant.crop, plant.growth(crop)))
+    };
+    plants.filter_map(stage).collect()
+}
+
+/// The plants `growing`, over their trays.
+pub(super) fn crop_coats(defs: &Defs, growing: &Growing) -> Vec<TileCoat> {
+    let sprites = SpriteRegistry::new(defs);
+    let coat = |&((x, y), crop, growth): &((u16, u16), u16, Growth)| TileCoat {
+        x,
+        y,
+        picture: sprites.crop(crop, growth),
+        color: (255, 255, 255, 255),
+    };
+    growing.iter().map(coat).collect()
 }
 
 #[cfg(test)]
