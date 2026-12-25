@@ -12,6 +12,8 @@
 //!   refuel it (`refuel_below`).
 //! - Vacuum: a tile that holds air on the player's grids, below the
 //!   pressure that hurts an unsealed body (`medical.ron` `vacuum`).
+//! - Low oxygen: such a tile with air, but too little oxygen for a breath
+//!   (`medical.ron` `breathing.min_oxygen_pa`).
 //! - High CO2: such a tile with enough carbon dioxide to hurt a breath
 //!   (`medical.ron` `breathing.hypercapnia`).
 //! - Low food: less food on the player's grids than their people need for
@@ -43,6 +45,7 @@ pub enum AlertKind {
     ReactorFault,
     LowFuel,
     Vacuum,
+    LowOxygen,
     HighCo2,
     LowFood,
     Hunger,
@@ -67,6 +70,7 @@ impl GameEngine {
             (AlertKind::ReactorFault, self.reactor_fault()),
             (AlertKind::LowFuel, self.low_fuel()),
             (AlertKind::Vacuum, self.bad_air(AlertKind::Vacuum)),
+            (AlertKind::LowOxygen, self.bad_air(AlertKind::LowOxygen)),
             (AlertKind::HighCo2, self.bad_air(AlertKind::HighCo2)),
             (AlertKind::LowFood, self.low_food()),
             (AlertKind::Hunger, self.weak_with_hunger()),
@@ -115,6 +119,10 @@ impl GameEngine {
         let medical = &self.defs().medical;
         let bad = |air: crate::game::atmosphere::GasMix| match kind {
             AlertKind::Vacuum => air.pressure_pa() < medical.vacuum.below_pa,
+            AlertKind::LowOxygen => {
+                air.pressure_pa() >= medical.vacuum.below_pa
+                    && air.partial_pa(Gas::O2) < u64::from(medical.breathing.min_oxygen_pa)
+            }
             _ => {
                 medical
                     .breathing

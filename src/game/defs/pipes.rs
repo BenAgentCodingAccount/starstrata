@@ -64,6 +64,10 @@ pub struct MoverDef {
     /// Whether it turns carbon dioxide into oxygen.
     #[serde(default)]
     pub cleans: bool,
+    /// Into a room short of this much oxygen, in pascals, it moves that alone
+    /// too, whatever the pressure. Only an air vent moving every gas.
+    #[serde(default)]
+    pub oxygen_pa: u32,
 }
 
 impl PipesDef {

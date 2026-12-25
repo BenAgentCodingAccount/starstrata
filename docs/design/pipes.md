@@ -23,7 +23,8 @@ Code: `src/game/pipes/`. Numbers: `assets/defs/pipes.ron`.
     blows into it, or throws gas out into space.
 - **Filters** are pumps that move one gas only, set in their window.
 - **Vents and intakes** stand in a room and join the pipe under them, else
-  beside them. A vent fills the room to the pressure it is set to; an intake
+  beside them. A vent fills the room to the pressure it is set to, and gives a
+  room short of oxygen (`oxygen_pa`) some of its pipe's; an intake
   takes stale air (carbon dioxide only, or everything) into its pipe.
 - **An air supply** takes stale air from the pipe behind it, turns its carbon
   dioxide into oxygen and pushes it ahead. When that is not enough to keep what

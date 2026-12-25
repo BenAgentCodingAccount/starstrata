@@ -423,6 +423,7 @@ fn sample_defs() -> starstrata::game::Defs {
                 ahead: Some(2),
                 makes: 3,
                 cleans: true,
+                oxygen_pa: 4,
             }],
         },
         paint: starstrata::game::defs::PaintDefs {
@@ -1569,6 +1570,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (105, 0x06fb927895324994),
     // 106: 106: raids that rob or kill and leave again, what is brewing and what is on its way, items' worth, and grid ids never used twice
     (106, 0x83b4f581b09d5bf6),
+    // 107: 107: air vents that make up for missing oxygen (`MoverDef::oxygen_pa`)
+    (107, 0xa6a37117bbfe9e4d),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

@@ -229,6 +229,32 @@ fn push(
     }
 }
 
+/// A vent's room short of oxygen gets some of its pipe's: what is taken out
+/// of the air as carbon dioxide and what comes by pressure alone are not the
+/// same air.
+fn enrich(
+    nets: &mut [PipeNet],
+    air: &mut Atmosphere,
+    device: &Device,
+    (mover, set): (&MoverDef, Fitting),
+) {
+    let (End::Net(net, _), End::Room(x, y)) = (device.from, device.to) else {
+        return;
+    };
+    let has = air.mix(x, y).partial_pa(Gas::O2);
+    let short = u64::from(mover.oxygen_pa).saturating_sub(has);
+    if short == 0 || set.gas.is_some() {
+        return;
+    }
+    let gas = &mut nets[net].gas;
+    let most = u64::from(mover.per_tick) * crate::game::atmosphere::MIX_INTERVAL;
+    let n = Gases::amount_for(short, TILE, gas.temperature()).min(most);
+    let oxygen = gas.take_amount(n, Some(Gas::O2));
+    if oxygen.total() > 0 {
+        air.pour(x, y, oxygen);
+    }
+}
+
 /// An open valve: half of what would even its two sides out goes over, of
 /// gas and of water.
 fn even_out(def: &PipesDef, nets: &mut [PipeNet], device: &Device) {
@@ -293,6 +319,7 @@ pub(super) fn run(defs: &Defs, levels: &mut Levels, nets: &mut [PipeNet], device
             Some(mover) => {
                 let set = Fitting::at(level, def, device.at);
                 push(def, nets, &mut level.atmos, device, (mover, set));
+                enrich(nets, &mut level.atmos, device, (mover, set));
             }
             None => even_out(def, nets, device),
         }
