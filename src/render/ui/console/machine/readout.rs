@@ -1,6 +1,7 @@
 //! What each kind of machine shows on its console.
 
 mod pipes;
+mod signals;
 
 use super::{MachineAct, Notes};
 use crate::game::medical::Stage;
@@ -130,6 +131,7 @@ impl Readout {
                 (*oxygen_pa, *carbon_dioxide_pa),
                 *temperature_ck,
             ),
+            MachineIs::Wired(wired) => signals::readout(view, wired, near),
             MachineIs::Mover { .. } | MachineIs::Valve { .. } | MachineIs::Tank { .. } => {
                 pipes::readout(view, near).unwrap_or(Self::new("", ""))
             }

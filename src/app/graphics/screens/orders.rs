@@ -80,6 +80,14 @@ impl Screen for OrderMenu {
                 Outcome::Close
             }
             OrderEffect::Choose(OrderRow {
+                choice: OrderChoice::WireRule,
+                ..
+            }) => {
+                let screen = MachineScreen::open_rule(cx.engine, self.at);
+                cx.ui.screens.open(screen);
+                Outcome::Close
+            }
+            OrderEffect::Choose(OrderRow {
                 choice: OrderChoice::UnderFloor,
                 ..
             }) => {
@@ -142,6 +150,7 @@ fn give(
         | OrderChoice::Fabricator
         | OrderChoice::Console
         | OrderChoice::UnderFloor
+        | OrderChoice::WireRule
         | OrderChoice::SystemMap => None,
     }
 }

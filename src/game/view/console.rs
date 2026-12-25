@@ -65,6 +65,8 @@ pub enum MachineIs {
         /// In hundredths of a kelvin.
         temperature_ck: u32,
     },
+    /// Something on signal wires.
+    Wired(super::signals::WiredView),
     /// What moves gas: where from and to, and what it fills to.
     Mover {
         /// Its kind: a pump, a filter, a vent, an intake or an air supply.
@@ -155,6 +157,10 @@ impl GameEngine {
                 let grid = self.grids().get(at.grid)?;
                 let is = fitting(defs, grid, at.z, (x, y))?;
                 (defs.tile(kind).name.clone(), is)
+            }
+            (None, kind) if crate::game::signals::SENDERS.contains(&kind) => {
+                let view = super::signals::wired(self, at)?;
+                (defs.tile(kind).name.clone(), MachineIs::Wired(view))
             }
             (None, TileKind::Sleeper | TileKind::BodyScanner) => {
                 let sleeper = &defs.medical.sleeper.reagents;

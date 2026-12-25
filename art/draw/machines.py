@@ -280,6 +280,56 @@ def gas_tank(c, h):
     feet(c, y=30)
 
 
+def _post(c):
+    """The short post signal controls stand on."""
+    c.add(box(9, 24, 23, 29, 2), GUN, 3, round=1.4)
+    c.add(box(13, 17, 19, 27, 1), STEEL, 3, round=1.4)
+
+
+def signal_button(c):
+    """A big red button on a post, in a striped collar."""
+    _post(c)
+    c.add(box(6, 6, 26, 20, 3), YELLOW, 4, round=1.8)
+    for x in (8, 14, 20):
+        c.flat(poly((x, 19), (x + 3, 19), (x + 6, 16.4), (x + 3, 16.4)), GUN[1])
+    c.add(ellipse(16, 12, 6.4, 4.6), GUN, 1, round=1)
+    c.add(ellipse(16, 11, 5, 3.6), RED, 4, round=2)
+    c.flat(ellipse(14.4, 9.8, 1.6, .8), RED[6])
+
+
+def _lever(c, up):
+    _post(c)
+    c.add(box(6, 6, 26, 21, 2), STEEL, 4, round=1.6)
+    c.rect(10, 10, 6, 8, INK).rect(11, 11, 4, 6, GUN[2])
+    y = 8 if up else 19
+    c.add(line(13, 14, 13, y, 1.6), STEEL, 5, round=1)
+    c.add(circle(13, y, 2.4), RED, 4, round=1.4)
+    lamp = on(GREEN[5]) if up else GREEN[1]
+    c.rect(20, 11, 3, 3, INK).rect(20, 11, 2, 2, lamp)
+    c.rect(20, 16, 3, 1, GUN[2])
+
+
+def signal_switch(c):
+    """A lever down on a plate, its lamp dark."""
+    _lever(c, False)
+
+
+def signal_switch_on(c):
+    """The lever up, its lamp lit."""
+    _lever(c, True)
+
+
+def signal_sensor(c):
+    """A round eye behind a cage, with a little mast."""
+    _post(c)
+    c.add(line(24, 12, 24, 3, 1), STEEL, 4, round=.8)
+    c.rect(23, 2, 2, 2, on(TEAL[5]))
+    c.add(box(6, 6, 24, 21, 3), TEAL, 3, round=2)
+    c.add(circle(15, 13.4, 5.6), GUN, 2, round=1.4)
+    c.add(circle(15, 13.4, 3.8), GLASS, 3, round=2)
+    c.flat(circle(13.8, 12.2, 1), WHITE[6])
+
+
 def recharger(c, h):
     """Two cradles, with a bar that fills."""
     c.add(box(6, 22, 26, 29, 1.4), GUN, 2, round=1.2)

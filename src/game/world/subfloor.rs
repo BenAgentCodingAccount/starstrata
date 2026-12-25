@@ -1,5 +1,5 @@
 //! The subfloor layer: things laid on a tile's subfloor, under its floor
-//! plate (five layers of pipe, three of cable). [`SubfloorKind`] is one
+//! plate (five layers of pipe, three of power cable, three of signal wire). [`SubfloorKind`] is one
 //! kind of thing, [`SubfloorSet`] the kinds lying on one tile. A
 //! [`super::TileMap`] keeps one set per tile ([`super::TileMap::laid`]).
 //!
@@ -33,13 +33,19 @@ pub enum SubfloorKind {
     Cable2,
     /// Power cable, layer 3.
     Cable3,
+    /// Signal wire, layer 1: carries a number (`crate::game::signals`).
+    Wire1,
+    /// Signal wire, layer 2: apart from the others.
+    Wire2,
+    /// Signal wire, layer 3: apart from the others.
+    Wire3,
 }
 
 impl SubfloorKind {
     /// Every kind, in declaration order. A kind's place here is its bit
     /// in a [`SubfloorSet`] and in saves, and the order they are drawn in,
     /// wires over pipes.
-    pub const ALL: [SubfloorKind; 8] = [
+    pub const ALL: [SubfloorKind; 11] = [
         SubfloorKind::Pipe1,
         SubfloorKind::Pipe2,
         SubfloorKind::Pipe3,
@@ -48,6 +54,9 @@ impl SubfloorKind {
         SubfloorKind::Cable,
         SubfloorKind::Cable2,
         SubfloorKind::Cable3,
+        SubfloorKind::Wire1,
+        SubfloorKind::Wire2,
+        SubfloorKind::Wire3,
     ];
 
     /// The power layer it carries (1 to 3), or `None` when it is no cable.
@@ -68,6 +77,16 @@ impl SubfloorKind {
             SubfloorKind::Pipe3 => Some(3),
             SubfloorKind::Pipe4 => Some(4),
             SubfloorKind::Pipe5 => Some(5),
+            _ => None,
+        }
+    }
+
+    /// The signal layer it is (1 to 3), or `None` when it is no signal wire.
+    pub const fn signal_layer(self) -> Option<u8> {
+        match self {
+            SubfloorKind::Wire1 => Some(1),
+            SubfloorKind::Wire2 => Some(2),
+            SubfloorKind::Wire3 => Some(3),
             _ => None,
         }
     }

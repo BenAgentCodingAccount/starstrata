@@ -133,6 +133,8 @@ def tiles():
             yield f"tiles/{f.__name__}_{h}", lambda f=f, h=h: _bare(lambda c: f(c, h))
     yield "tiles/laser_turret_base_s", lambda: _bare(hull.turret_base)
     yield "tiles/machine_broken", lambda: on_deck(machines.machine_broken)
+    for name in ("signal_button", "signal_switch", "signal_switch_on", "signal_sensor"):
+        yield f"tiles/{name}", lambda f=getattr(machines, name): on_deck(f)
     yield "tiles/cable_riser", lambda: on_deck(ways.cable_riser)
     for which in ("up", "down", "both"):
         yield f"tiles/ladder_{which}", lambda w=which: ways.ladder(w)
@@ -143,6 +145,8 @@ def tiles():
             yield f"subfloor/{name}/{name}_{mask_name(mask)}", lambda n=name, m=mask: ways.layer_pipe(n, m)
         for name in ways.CABLES:
             yield f"subfloor/{name}/{name}_{mask_name(mask)}", lambda n=name, m=mask: ways.cable(n, m)
+        for name in ways.WIRES:
+            yield f"subfloor/{name}/{name}_{mask_name(mask)}", lambda n=name, m=mask: ways.signal_wire(n, m)
         yield f"tiles/pipe/pipe_{mask_name(mask)}", lambda m=mask: ways.pipe(m)
         if mask:
             yield f"tiles/open_edge/open_edge_{mask_name(mask)}", lambda m=mask: ways.open_edge(m)

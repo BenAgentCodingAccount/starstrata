@@ -475,6 +475,24 @@ impl TilemapRenderer {
                     a: 255,
                 }), // AirSupply #5ABEC8
                 TileStyle::Solid(Color {
+                    r: 214,
+                    g: 70,
+                    b: 60,
+                    a: 255,
+                }), // SignalButton #D6463C
+                TileStyle::Solid(Color {
+                    r: 230,
+                    g: 180,
+                    b: 60,
+                    a: 255,
+                }), // SignalSwitch #E6B43C
+                TileStyle::Solid(Color {
+                    r: 90,
+                    g: 200,
+                    b: 170,
+                    a: 255,
+                }), // SignalSensor #5AC8AA
+                TileStyle::Solid(Color {
                     r: 60,
                     g: 70,
                     b: 90,

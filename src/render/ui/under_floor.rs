@@ -64,6 +64,9 @@ pub fn under_floor_hit(
 
 /// What a thing carries, in words.
 fn says(thing: &LaidThing) -> Rich {
+    if thing.kind.signal_layer().is_some() {
+        return format!("Carries {}", thing.signal.unwrap_or(0)).into();
+    }
     match (thing.kind.pipe_layer(), thing.gas) {
         (None, _) => carries(thing.network),
         (_, Some(gas)) if gas.pressure_pa > 0 => holds(&gas),
@@ -147,6 +150,7 @@ mod tests {
             color: (1, 2, 3),
             network,
             gas: None,
+            signal: None,
         }
     }
 

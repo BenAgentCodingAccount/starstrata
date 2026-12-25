@@ -143,6 +143,12 @@ pub enum TileKind {
     GasFilter,
     /// Air supply: turns stale air from the pipe behind it into good air ahead.
     AirSupply,
+    /// Signal button: sends a number for a moment when pressed.
+    SignalButton,
+    /// Signal switch: sends a number while it is on.
+    SignalSwitch,
+    /// Signal sensor: sends what it reads.
+    SignalSensor,
     /// Broken window: the empty frame a window leaves, with jagged glass.
     /// Slow to climb through, and lets air and shots pass. What it was is
     /// in [`TileMap::wreck`]; it deconstructs to Floor.
@@ -205,6 +211,7 @@ impl TileKind {
             self,
             TileKind::Machine
                 | TileKind::Refinery
+                | TileKind::SignalSwitch
                 | TileKind::AirSupply
                 | TileKind::GasFilter
                 | TileKind::AirIntake
@@ -215,7 +222,7 @@ impl TileKind {
     }
 
     /// Every tile kind, in declaration order.
-    pub const ALL: [TileKind; 48] = [
+    pub const ALL: [TileKind; 51] = [
         TileKind::Wall,
         TileKind::Floor,
         TileKind::Door,
@@ -262,6 +269,9 @@ impl TileKind {
         TileKind::AirIntake,
         TileKind::GasFilter,
         TileKind::AirSupply,
+        TileKind::SignalButton,
+        TileKind::SignalSwitch,
+        TileKind::SignalSensor,
         TileKind::BrokenWindow,
         TileKind::BrokenMachine,
     ];
@@ -697,6 +707,7 @@ impl TileMap {
 pub fn initial_state(kind: TileKind) -> Option<TileState> {
     match kind {
         TileKind::Door => Some(TileState::Door { open: false }),
+        TileKind::SignalSwitch => Some(TileState::Machine { on: false }),
         TileKind::Airlock => Some(TileState::Airlock { sealed: true }),
         _ => None,
     }
@@ -780,6 +791,9 @@ pub fn discriminant_to_tile(byte: u8) -> Result<TileKind, &'static str> {
         46 => Ok(TileKind::AirIntake),
         47 => Ok(TileKind::GasFilter),
         48 => Ok(TileKind::AirSupply),
+        49 => Ok(TileKind::SignalButton),
+        50 => Ok(TileKind::SignalSwitch),
+        51 => Ok(TileKind::SignalSensor),
         _ => Err("invalid tile discriminant"),
     }
 }
@@ -837,5 +851,8 @@ pub fn tile_to_discriminant(kind: TileKind) -> u8 {
         TileKind::AirIntake => 46,
         TileKind::GasFilter => 47,
         TileKind::AirSupply => 48,
+        TileKind::SignalButton => 49,
+        TileKind::SignalSwitch => 50,
+        TileKind::SignalSensor => 51,
     }
 }

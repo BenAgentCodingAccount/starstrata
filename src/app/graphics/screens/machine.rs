@@ -18,9 +18,11 @@ use super::{Cx, Outcome, Screen};
 use crate::app::graphics::click::apply_click;
 use crate::app::graphics::glue::player_at;
 
-/// The console of the machine at `at`.
+/// The console of the machine at `at`, or of the `rule` it goes by its
+/// signal wire with.
 pub(in crate::app::graphics) struct MachineScreen {
     at: Position,
+    rule: bool,
     cursor: Option<(i32, i32)>,
 }
 
@@ -58,12 +60,36 @@ impl MachineScreen {
     pub fn open(engine: &GameEngine, at: Position) -> Option<Self> {
         let view = engine.machine_view(at)?;
         let read = engine.player().is_none() || !is_bed(&view) || in_reach(engine, at);
-        read.then_some(Self { at, cursor: None })
+        read.then_some(Self {
+            at,
+            rule: false,
+            cursor: None,
+        })
+    }
+
+    /// The window of the rule what is at `at` goes by its wire with.
+    pub fn open_rule(engine: &GameEngine, at: Position) -> Option<Self> {
+        engine.wire_rule(at)?;
+        Some(Self {
+            at,
+            rule: true,
+            cursor: None,
+        })
+    }
+
+    fn view(&self, engine: &GameEngine) -> Option<MachineView> {
+        match self.rule {
+            true => engine.wire_rule(self.at),
+            false => engine.machine_view(self.at),
+        }
     }
 
     fn act(&self, does: MachineAct, cx: &mut Cx) {
         if let MachineAct::Set(set) = does {
             return cx.engine.set_fitting(self.at, set);
+        }
+        if let MachineAct::Wire(set) = does {
+            return cx.engine.set_wired(self.at, set);
         }
         let Some(player) = player_at(cx.engine) else {
             if let MachineAct::Switch(on) = does {
@@ -72,7 +98,7 @@ impl MachineScreen {
             return;
         };
         let choice = match does {
-            MachineAct::Switch(_) | MachineAct::Set(_) => MenuChoice::Use,
+            MachineAct::Switch(_) | MachineAct::Set(_) | MachineAct::Wire(_) => MenuChoice::Use,
             MachineAct::Inject(reagent) => MenuChoice::SleeperInject(reagent),
         };
         if let Some(look) = cx.engine.look_at(self.at.x, self.at.y) {
@@ -84,7 +110,7 @@ impl MachineScreen {
 
 impl Screen for MachineScreen {
     fn elements(&self, engine: &GameEngine, backend: &mut RenderBackend) -> Vec<UiElement> {
-        let view = engine.machine_view(self.at);
+        let view = self.view(engine);
         view.map_or(Vec::new(), |view| {
             let near = at_hand(engine, self.at, &view);
             machine_elements(&view, near, win(backend), self.cursor)
@@ -96,7 +122,7 @@ impl Screen for MachineScreen {
     }
 
     fn hit(&self, at: (f32, f32), engine: &GameEngine, backend: &mut RenderBackend) -> MenuHit {
-        let Some(view) = engine.machine_view(self.at) else {
+        let Some(view) = self.view(engine) else {
             return MenuHit::Outside;
         };
         let near = at_hand(engine, self.at, &view);
@@ -118,7 +144,7 @@ impl Screen for MachineScreen {
         cx: &mut Cx,
     ) -> Outcome {
         use StarstrataInput as I;
-        let Some(view) = cx.engine.machine_view(self.at) else {
+        let Some(view) = self.view(cx.engine) else {
             return Outcome::Close;
         };
         let near = at_hand(cx.engine, self.at, &view);
@@ -147,6 +173,9 @@ impl Screen for MachineScreen {
     }
 
     fn stale(&self, engine: &GameEngine) -> bool {
-        Self::open(engine, self.at).is_none()
+        match self.rule {
+            true => self.view(engine).is_none(),
+            false => Self::open(engine, self.at).is_none(),
+        }
     }
 }

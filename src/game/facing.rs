@@ -176,7 +176,10 @@ mod tests {
                 S::Airlock,
                 S::Ladder,
                 S::CableRiser,
-                S::Window
+                S::Window,
+                S::SignalButton,
+                S::SignalSwitch,
+                S::SignalSensor
             ]
         );
     }

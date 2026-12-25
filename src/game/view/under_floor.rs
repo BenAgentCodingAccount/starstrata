@@ -16,6 +16,8 @@ pub struct LaidThing {
     pub network: Option<LookNetwork>,
     /// What is in a pipe.
     pub gas: Option<GasView>,
+    /// What a signal wire carries.
+    pub signal: Option<i32>,
 }
 
 impl GameEngine {
@@ -34,8 +36,10 @@ impl GameEngine {
             let on = on.and_then(|layer| level.power.tiles.cable_network(at.x, at.y, layer));
             let pipe = kind.pipe_layer();
             let pipe = pipe.and_then(|layer| grid.pipes.net_at(at.z, at.xy(), layer));
+            let wire = kind.signal_layer();
             LaidThing {
                 kind,
+                signal: wire.and_then(|layer| grid.signals.on(at.z, at.xy(), layer)),
                 name: def.name.clone(),
                 color: def.color,
                 network: on.and_then(|index| network(level, index)),

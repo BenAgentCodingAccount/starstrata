@@ -31,6 +31,10 @@ const TILES: &[&str] = &[
     "mining_module_n",
     "mining_module_e",
     "machine_broken",
+    "signal_button",
+    "signal_switch",
+    "signal_switch_on",
+    "signal_sensor",
     "laser_turret_base_s",
     "damage/structure_light",
     "damage/structure_medium",
@@ -211,6 +215,9 @@ const PIECE_DIRS: &[(&str, &str)] = &[
     ("cable", "subfloor/cable"),
     ("cable2", "subfloor/cable2"),
     ("cable3", "subfloor/cable3"),
+    ("wire_pink", "subfloor/wire_pink"),
+    ("wire_teal", "subfloor/wire_teal"),
+    ("wire_lime", "subfloor/wire_lime"),
     ("pipe", "tiles/pipe"),
 ];
 

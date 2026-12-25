@@ -197,7 +197,7 @@ fn tile_kind_discriminants_round_trip() {
         assert_eq!(discriminant_to_tile(expected[i]).unwrap(), *kind);
     }
     assert!(discriminant_to_tile(6).is_err());
-    assert!(discriminant_to_tile(49).is_err());
+    assert!(discriminant_to_tile(52).is_err());
     assert!(discriminant_to_tile(255).is_err());
 }
 

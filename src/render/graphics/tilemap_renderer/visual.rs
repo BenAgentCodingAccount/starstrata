@@ -113,6 +113,14 @@ pub enum TileVisual {
     GasFilter,
     /// Air supply: turns stale air from the pipe behind it into good air ahead.
     AirSupply,
+    /// Signal button: sends a number for a moment when pressed.
+    SignalButton,
+    /// Signal switch: sends a number while it is on.
+    SignalSwitch,
+    /// Signal sensor: sends what it reads.
+    SignalSensor,
+    /// A signal switch that is on.
+    SignalSwitchOn,
     /// A window's empty frame.
     BrokenWindow,
     /// What is left of a machine, any of them.
@@ -127,7 +135,7 @@ pub enum TileVisual {
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 60] = [
+    pub const ALL: [TileVisual; 64] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -185,6 +193,10 @@ impl TileVisual {
         TileVisual::AirIntake,
         TileVisual::GasFilter,
         TileVisual::AirSupply,
+        TileVisual::SignalButton,
+        TileVisual::SignalSwitch,
+        TileVisual::SignalSensor,
+        TileVisual::SignalSwitchOn,
         TileVisual::RoofWindow,
         TileVisual::RoofDoor,
         TileVisual::RoofAirlock,
@@ -202,6 +214,7 @@ impl TileVisual {
             | TileVisual::RefineryOff
             | TileVisual::FabricatorOff
             | TileVisual::SensorConsoleOff => "_off",
+            TileVisual::SignalSwitchOn => "_on",
             TileVisual::LadderUp => "_up",
             TileVisual::LadderDown => "_down",
             TileVisual::LadderBoth => "_both",
@@ -316,6 +329,9 @@ impl TileVisual {
             TileVisual::AirIntake => TileKind::AirIntake,
             TileVisual::GasFilter => TileKind::GasFilter,
             TileVisual::AirSupply => TileKind::AirSupply,
+            TileVisual::SignalButton => TileKind::SignalButton,
+            TileVisual::SignalSwitch | TileVisual::SignalSwitchOn => TileKind::SignalSwitch,
+            TileVisual::SignalSensor => TileKind::SignalSensor,
             TileVisual::BrokenWindow => TileKind::BrokenWindow,
             TileVisual::BrokenMachine => TileKind::BrokenMachine,
             TileVisual::Roof
@@ -385,9 +401,13 @@ impl TileVisual {
             TileVisual::AirIntake => 54,
             TileVisual::GasFilter => 55,
             TileVisual::AirSupply => 56,
-            TileVisual::RoofWindow => 57,
-            TileVisual::RoofDoor => 58,
-            TileVisual::RoofAirlock => 59,
+            TileVisual::SignalButton => 57,
+            TileVisual::SignalSwitch => 58,
+            TileVisual::SignalSensor => 59,
+            TileVisual::SignalSwitchOn => 60,
+            TileVisual::RoofWindow => 61,
+            TileVisual::RoofDoor => 62,
+            TileVisual::RoofAirlock => 63,
         }
     }
 }
@@ -447,6 +467,12 @@ pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
         (TileKind::AirIntake, _) => TileVisual::AirIntake,
         (TileKind::GasFilter, _) => TileVisual::GasFilter,
         (TileKind::AirSupply, _) => TileVisual::AirSupply,
+        (TileKind::SignalButton, _) => TileVisual::SignalButton,
+        (TileKind::SignalSwitch, Some(TileState::Machine { on: true })) => {
+            TileVisual::SignalSwitchOn
+        }
+        (TileKind::SignalSwitch, _) => TileVisual::SignalSwitch,
+        (TileKind::SignalSensor, _) => TileVisual::SignalSensor,
         (TileKind::BrokenWindow, _) => TileVisual::BrokenWindow,
         (TileKind::BrokenMachine, _) => TileVisual::BrokenMachine,
     }

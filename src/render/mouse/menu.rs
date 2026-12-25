@@ -49,12 +49,16 @@ pub enum MenuChoice {
     Climb(bool),
     /// The window of what lies under the floor.
     UnderFloor,
+    /// Set how it goes by the signal wire under it.
+    WireRule,
     /// The detailed look window.
     Look,
 }
 
 /// The row that shows what lies under the floor.
 pub(super) const UNDER_FLOOR: &str = "Look under the floor";
+/// The row for how a thing goes by its signal wire.
+pub(super) const WIRE_RULE: &str = "Signal wire...";
 
 /// The right-click menu: a dropdown at the cursor for one tile.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -256,6 +260,18 @@ impl ContextMenu {
         self
     }
 
+    /// Add the row for how it goes by its signal wire, when one runs
+    /// `under` it.
+    pub fn with_wire_rule(mut self, under: bool) -> Self {
+        if under && !self.look.dark() {
+            let at = self.rows.len().saturating_sub(1);
+            let row = (WIRE_RULE.to_string(), MenuChoice::WireRule);
+            self.rows.insert(at, row);
+            self.menu = MenuState::new(self.rows.len());
+        }
+        self
+    }
+
     /// On a powered sleeper with someone in it, add an "Inject <name>" row
     /// for each reagent it gives (`stock`: each reagent and its name),
     /// before Detailed look.
@@ -450,6 +466,7 @@ pub fn apply_choice(choice: &MenuChoice, look: &TileLook, player: PlayerAt) -> C
             message: None,
         },
         MenuChoice::UnderFloor => ClickEffect::UnderFloor,
+        MenuChoice::WireRule => ClickEffect::WireRule,
         MenuChoice::Look => ClickEffect::Look(LookScreen::detailed(look)),
     }
 }

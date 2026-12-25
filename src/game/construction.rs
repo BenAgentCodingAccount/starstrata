@@ -55,11 +55,14 @@ pub enum Structure {
     AirIntake,
     GasFilter,
     AirSupply,
+    SignalButton,
+    SignalSwitch,
+    SignalSensor,
 }
 
 impl Structure {
     /// Every structure, in declaration order.
-    pub const ALL: [Structure; 41] = [
+    pub const ALL: [Structure; 44] = [
         Structure::Subfloor,
         Structure::Floor,
         Structure::Wall,
@@ -101,6 +104,9 @@ impl Structure {
         Structure::AirIntake,
         Structure::GasFilter,
         Structure::AirSupply,
+        Structure::SignalButton,
+        Structure::SignalSwitch,
+        Structure::SignalSensor,
     ];
 }
 
@@ -610,6 +616,9 @@ mod tests {
                 SiteAction::Build(Structure::AirIntake),
                 SiteAction::Build(Structure::GasFilter),
                 SiteAction::Build(Structure::AirSupply),
+                SiteAction::Build(Structure::SignalButton),
+                SiteAction::Build(Structure::SignalSwitch),
+                SiteAction::Build(Structure::SignalSensor),
                 SiteAction::Deconstruct,
             ]
         );
@@ -655,6 +664,9 @@ mod tests {
                 SiteAction::Lay(SubfloorKind::Cable),
                 SiteAction::Lay(SubfloorKind::Cable2),
                 SiteAction::Lay(SubfloorKind::Cable3),
+                SiteAction::Lay(SubfloorKind::Wire1),
+                SiteAction::Lay(SubfloorKind::Wire2),
+                SiteAction::Lay(SubfloorKind::Wire3),
                 SiteAction::Deconstruct
             ]
         );
@@ -680,6 +692,9 @@ mod tests {
                 SiteAction::TakeUp(SubfloorKind::Cable),
                 SiteAction::Lay(SubfloorKind::Cable2),
                 SiteAction::Lay(SubfloorKind::Cable3),
+                SiteAction::Lay(SubfloorKind::Wire1),
+                SiteAction::Lay(SubfloorKind::Wire2),
+                SiteAction::Lay(SubfloorKind::Wire3),
                 SiteAction::Deconstruct,
             ]
         );
