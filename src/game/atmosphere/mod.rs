@@ -26,7 +26,7 @@ pub use step::{atmosphere_step, atmosphere_step_covered, exchange_across};
 /// A gas. Air is oxygen and nitrogen; people breathe oxygen out as carbon
 /// dioxide (`crate::game::medical`), and life support scrubs it and makes
 /// oxygen again ([`life_support`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Gas {
     O2,
     N2,

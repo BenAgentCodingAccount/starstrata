@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::game::atmosphere::{Gas, GAS_COUNT, ROOM_TEMPERATURE, STANDARD_AMOUNT};
+use crate::game::atmosphere::{Gas, GAS_COUNT, ROOM_TEMPERATURE, STANDARD_AMOUNT, STANDARD_O2};
 
 /// Gas, wherever it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -79,12 +79,40 @@ impl Gases {
         out
     }
 
-    /// Take `n` of it out, of each kind as much as there is of it.
-    pub fn take_amount(&mut self, n: u64) -> Gases {
-        match self.total() {
-            0 => Gases::default(),
-            total => self.take(n, total),
-        }
+    /// Take `n` of it out, of each kind as much as there is of it, or of
+    /// `only` one.
+    pub fn take_amount(&mut self, n: u64, only: Option<Gas>) -> Gases {
+        let total = self.total();
+        let Some(gas) = only else {
+            return match total {
+                0 => Gases::default(),
+                total => self.take(n, total),
+            };
+        };
+        let mut out = Gases::default();
+        let there = &mut self.amounts[gas.index()];
+        let n = n.min(*there);
+        *there -= n;
+        out.amounts[gas.index()] = n;
+        out.heat = share(self.heat, n, total);
+        self.heat -= out.heat;
+        out
+    }
+
+    /// `n` of good air at room temperature.
+    pub fn fresh(n: u64) -> Gases {
+        let mut out = Gases::default();
+        let oxygen = share(n, u64::from(STANDARD_O2), u64::from(STANDARD_AMOUNT));
+        out.amounts[Gas::O2.index()] = oxygen;
+        out.amounts[Gas::N2.index()] = n - oxygen;
+        out.heat = n * u64::from(ROOM_TEMPERATURE);
+        out
+    }
+
+    /// Turn its carbon dioxide into oxygen.
+    pub fn clean(&mut self) {
+        let stale = std::mem::take(&mut self.amounts[Gas::CO2.index()]);
+        self.amounts[Gas::O2.index()] += stale;
     }
 }
 
@@ -111,13 +139,29 @@ mod tests {
     }
 
     #[test]
+    fn one_gas_is_taken_out_alone_and_cleaned() {
+        let mut gas = Gases::fresh(1000);
+        assert_eq!(gas.amounts, [210, 790, 0]);
+        let out = gas.take_amount(500, Some(Gas::O2));
+        assert_eq!((out.amounts, gas.amounts), ([210, 0, 0], [0, 790, 0]));
+        assert_eq!(out.temperature(), u64::from(ROOM_TEMPERATURE));
+        let mut stale = Gases {
+            amounts: [1, 2, 3],
+            heat: 6,
+        };
+        stale.clean();
+        assert_eq!(stale.amounts, [4, 2, 0]);
+    }
+
+    #[test]
     fn what_is_taken_out_and_put_back_is_all_there() {
         let whole = air(3);
         let mut left = whole;
-        let mut out = left.take_amount(1_234_567);
+        let mut out = left.take_amount(1_234_567, None);
         assert_eq!(left.total() + out.total(), whole.total());
+        out.add(left.take_amount(5, Some(Gas::O2)));
         out.add(left.take(7, 7));
         assert_eq!((left, out), (Gases::default(), whole));
-        assert_eq!(left.take_amount(5), Gases::default());
+        assert_eq!(left.take_amount(5, None), Gases::default());
     }
 }

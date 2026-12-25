@@ -102,6 +102,10 @@ pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
                     TileKind::GasPump => 'P',
                     TileKind::PipeValve => 'v',
                     TileKind::GasTank => 'O',
+                    TileKind::AirVent => '1',
+                    TileKind::AirIntake => '2',
+                    TileKind::GasFilter => '3',
+                    TileKind::AirSupply => '4',
                     TileKind::BrokenWindow => '\'',
                     TileKind::BrokenMachine => 'w',
                 };

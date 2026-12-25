@@ -451,6 +451,30 @@ impl TilemapRenderer {
                     a: 255,
                 }), // GasTank #7896AA
                 TileStyle::Solid(Color {
+                    r: 70,
+                    g: 130,
+                    b: 210,
+                    a: 255,
+                }), // AirVent #4682D2
+                TileStyle::Solid(Color {
+                    r: 210,
+                    g: 130,
+                    b: 60,
+                    a: 255,
+                }), // AirIntake #D2823C
+                TileStyle::Solid(Color {
+                    r: 150,
+                    g: 90,
+                    b: 190,
+                    a: 255,
+                }), // GasFilter #965ABE
+                TileStyle::Solid(Color {
+                    r: 90,
+                    g: 190,
+                    b: 200,
+                    a: 255,
+                }), // AirSupply #5ABEC8
+                TileStyle::Solid(Color {
                     r: 60,
                     g: 70,
                     b: 90,

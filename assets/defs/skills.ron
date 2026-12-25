@@ -51,7 +51,7 @@
         (work: Treat, skill: Medicine, practice: (done: 150)),
         (work: Shooting, skill: Combat, rate: (base: 70, per_level: 10), practice: (tick: 8, done: 25)),
     ],
-    machines: [Airlock, Machine, Helm, CableRiser, Refinery, Fabricator, Telescope, PassiveRadar, ActiveRadar, SensorConsole, GasPump, PipeValve, GasTank, Recharger, Scrubber, OxygenGenerator, Battery, Sleeper, BodyScanner],
+    machines: [Airlock, Machine, Helm, CableRiser, Refinery, Fabricator, Telescope, PassiveRadar, ActiveRadar, SensorConsole, GasPump, PipeValve, GasTank, AirVent, AirIntake, GasFilter, AirSupply, Recharger, Scrubber, OxygenGenerator, Battery, Sleeper, BodyScanner],
     fail_loses_pct: 50,
     levels: [150, 300, 500, 800, 1200, 1700, 2300, 3000, 3800, 4700],
     growing_ticks: 100,

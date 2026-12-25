@@ -21,6 +21,19 @@ Code: `src/game/pipes/`. Numbers: `assets/defs/pipes.ron`.
   - A **pump** pushes from behind to ahead until what is ahead has the pressure
     it is set to. A side with no pipe works on the room: it draws air from it or
     blows into it, or throws gas out into space.
+- **Filters** are pumps that move one gas only, set in their window.
+- **Vents and intakes** stand in a room and join the pipe under them, else
+  beside them. A vent fills the room to the pressure it is set to; an intake
+  takes stale air (carbon dioxide only, or everything) into its pipe.
+- **An air supply** takes stale air from the pipe behind it, turns its carbon
+  dioxide into oxygen and pushes it ahead. When that is not enough to keep what
+  is ahead at its pressure (a leak), it makes fresh air, slowly.
+- **The loop** is those together: supply, blue pipe, vents, rooms, intakes,
+  orange pipe, supply. People turn oxygen into as much carbon dioxide, so a
+  sealed station's loop neither gains nor loses. Scrubbers and oxygen generators
+  still work by themselves, with no pipes.
+- What moves gas, how fast and to what pressure is `movers` in `pipes.ron`; all
+  of them need power and can be switched off.
 - **Layer settings** are in each one's window (`Fitting`, kept on the level;
   one set as it was built has no entry).
 - `pipes_system` runs after life support and before the air moves, on the ticks

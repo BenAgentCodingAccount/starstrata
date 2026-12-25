@@ -71,6 +71,20 @@ fn open_console(s: &mut Shown, x: u16) {
     s.ui.screens.push(screen.expect("a console"));
 }
 
+/// Put `kind` where [`plant`]'s pump is, two pipes ahead of it, and open its
+/// console.
+fn swap_pump(s: &mut Shown, kind: TileKind) {
+    use starstrata::game::world::{Heading, SubfloorKind};
+    let map = s.engine.tile_map_mut();
+    map.set_tile(75, 94, kind).unwrap();
+    map.set_heading(75, 94, Heading::E).unwrap();
+    map.lay(76, 94, SubfloorKind::Pipe5).unwrap();
+    for _ in 0..50 {
+        s.engine.tick();
+    }
+    open_console(s, 75);
+}
+
 /// Put one of the crew in the machine at `at`, badly hurt.
 fn lay_down_hurt(engine: &mut GameEngine, at: Position) {
     use starstrata::game::medical::{Body, BodyPart, Lying};
@@ -424,7 +438,7 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 58] = [
+const SCENES: [Scene; 60] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -549,6 +563,14 @@ const SCENES: [Scene; 58] = [
     ("gas-tank", |s| {
         plant(s);
         open_console(s, 84);
+    }),
+    ("gas-filter", |s| {
+        plant(s);
+        swap_pump(s, TileKind::GasFilter);
+    }),
+    ("air-supply", |s| {
+        plant(s);
+        swap_pump(s, TileKind::AirSupply);
     }),
     // A line of cable being laid through a room, under its floor.
     ("build-cable", |s| {

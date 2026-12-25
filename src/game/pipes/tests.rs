@@ -186,3 +186,100 @@ fn a_loaded_plant_runs_on_the_same() {
     run(&mut loaded, 40);
     assert_eq!(engine.canonical_hash(), loaded.canonical_hash());
 }
+
+/// A walled room of air with an air supply at (7, 5) facing east: stale air
+/// comes to its back by orange pipe from an intake at (3, 5), clean air
+/// goes from its front by blue pipe to a vent at (11, 5) with pipe under it.
+fn loop_room() -> GameEngine {
+    let mut map = TileMap::filled(15, 10, TileKind::Floor);
+    for x in 0..15 {
+        for y in 0..10 {
+            if x == 0 || y == 0 || x == 14 || y == 9 {
+                map.set_tile(x, y, TileKind::Wall).unwrap();
+            }
+        }
+    }
+    for x in 4..7 {
+        map.lay(x, 5, SubfloorKind::Pipe4).unwrap();
+    }
+    for x in 8..12 {
+        map.lay(x, 5, BLUE).unwrap();
+    }
+    for x in 2..13 {
+        map.lay(x, 4, SubfloorKind::Cable).unwrap();
+    }
+    let kinds = [
+        (3, TileKind::AirIntake),
+        (7, TileKind::AirSupply),
+        (11, TileKind::AirVent),
+    ];
+    for (x, kind) in kinds {
+        map.set_tile(x, 5, kind).unwrap();
+        map.set_heading(x, 5, Heading::E).unwrap();
+    }
+    let mut engine = GameEngine::new(map);
+    let level = engine.base_level_mut();
+    level.atmos = Atmosphere::new_filled(&level.tile_map);
+    for x in [2, 5] {
+        engine.spawn_with_id((Position::primary(x, 3), Decoration { kind: 1 }));
+    }
+    engine
+}
+
+/// The oxygen, nitrogen and carbon dioxide in the air.
+fn air(engine: &GameEngine) -> [u64; 3] {
+    let amounts = &engine.base_level().atmos.amounts;
+    [0, 1, 2].map(|g: usize| amounts[g].iter().map(|&n| u64::from(n)).sum())
+}
+
+#[test]
+fn the_loop_turns_stale_air_back_into_good_air() {
+    use crate::game::atmosphere::Gas;
+    let mut engine = loop_room();
+    let start = air(&engine);
+    // As if a crowd had breathed for long.
+    for (x, y) in [(5, 7), (8, 2), (12, 7), (2, 7)] {
+        let atmos = &mut engine.base_level_mut().atmos;
+        assert_eq!(atmos.convert_gas(x, y, Gas::O2, Gas::CO2, 200_000), 200_000);
+    }
+    run(&mut engine, 6000);
+    let now = air(&engine);
+    assert!(now[2] < 100_000, "carbon dioxide left: {}", now[2]);
+    assert!(
+        now[0].abs_diff(start[0]) < start[0] / 20,
+        "{now:?} {start:?}"
+    );
+    assert!(
+        now[1].abs_diff(start[1]) < start[1] / 50,
+        "{now:?} {start:?}"
+    );
+    assert!(kpa(&engine, 9, 1) >= 299, "the supply is kept up");
+}
+
+#[test]
+fn a_vent_fills_an_empty_room_and_stops_at_what_it_is_set_to() {
+    let mut engine = loop_room();
+    let level = engine.base_level_mut();
+    level.atmos = Atmosphere::new(15, 10);
+    run(&mut engine, 6000);
+    let level = engine.base_level();
+    for (x, y) in [(1, 1), (7, 7), (13, 8)] {
+        let kpa = level.atmos.mix(x, y).pressure_pa() / 1000;
+        assert!((97..=102).contains(&kpa), "({x}, {y}) has {kpa} kPa");
+    }
+}
+
+#[test]
+fn a_filter_moves_only_its_gas() {
+    use crate::game::atmosphere::Gas;
+    let mut engine = plant();
+    engine
+        .tile_map_mut()
+        .set_tile(4, 5, TileKind::GasFilter)
+        .unwrap();
+    engine.tile_map_mut().set_heading(4, 5, Heading::E).unwrap();
+    engine.set_fitting(Position::primary(4, 5), SetFitting::Gas(Some(Gas::O2)));
+    run(&mut engine, 50);
+    let net = pipes(&engine).net_at(0, (7, 5), 1).unwrap();
+    assert!(net.gas.permille(Gas::O2) == 1000 && net.gas.total() > 0);
+}

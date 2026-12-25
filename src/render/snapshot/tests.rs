@@ -280,6 +280,10 @@ fn snapshot_site_menu_floor_labels_and_costs() {
             "Gas pump",
             "Pipe valve",
             "Gas tank",
+            "Air vent",
+            "Air intake",
+            "Gas filter",
+            "Air supply",
             "Reactor",
             "Deconstruct"
         ]

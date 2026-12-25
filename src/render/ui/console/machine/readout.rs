@@ -130,7 +130,7 @@ impl Readout {
                 (*oxygen_pa, *carbon_dioxide_pa),
                 *temperature_ck,
             ),
-            MachineIs::Pump { .. } | MachineIs::Valve { .. } | MachineIs::Tank { .. } => {
+            MachineIs::Mover { .. } | MachineIs::Valve { .. } | MachineIs::Tank { .. } => {
                 pipes::readout(view, near).unwrap_or(Self::new("", ""))
             }
             MachineIs::Bed { patient, gives } => {

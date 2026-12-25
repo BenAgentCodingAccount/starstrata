@@ -1,7 +1,8 @@
 //! Gas in pipes (`docs/design/pipes.md`). Pipes lie under the floor in five
 //! layers, each apart from the others; those of one layer that touch share
-//! their gas ([`nets`]), with the tanks beside them. Pumps and valves stand
-//! on the floor between two runs ([`fittings`]).
+//! their gas ([`nets`]), with the tanks beside them. Pumps, valves, filters
+//! and air supplies stand on the floor between two runs, vents and intakes
+//! between a run and the room ([`fittings`]).
 //!
 //! A pipe holds a mix of gases with its own heat ([`Gases`]), so any layer
 //! carries anything. The nets of a grid are kept on it ([`Pipes`]) and
@@ -34,7 +35,7 @@ pub struct Pipes {
     /// Each node's net.
     #[serde(skip)]
     net_of: nets::NetOf,
-    /// Every pump and valve.
+    /// Everything that works on them.
     #[serde(skip)]
     devices: Vec<Device>,
     /// The tiles they were found on: each level's `generation`. Emptied to
@@ -50,7 +51,7 @@ impl Pipes {
         self.nets.get(*self.net_of.get(&Node { z, y, x, layer })?)
     }
 
-    /// The pump or valve at `(x, y, z)`.
+    /// What works on pipes at `(x, y, z)`.
     pub fn device_at(&self, z: i16, at: (u16, u16)) -> Option<&Device> {
         self.devices.iter().find(|d| (d.z, d.at) == (z, at))
     }
@@ -77,11 +78,17 @@ pub fn are_valid(nets: &[PipeNet]) -> bool {
 
 /// Whether a tile of `kind` can be set ([`Fitting`]).
 pub fn is_fitting(kind: TileKind) -> bool {
-    matches!(
-        kind,
-        TileKind::GasPump | TileKind::PipeValve | TileKind::GasTank
-    )
+    matches!(kind, TileKind::PipeValve | TileKind::GasTank) || MOVERS.contains(&kind)
 }
+
+/// What moves gas while it has power (`pipes.ron`, `movers`).
+pub const MOVERS: [TileKind; 5] = [
+    TileKind::GasPump,
+    TileKind::GasFilter,
+    TileKind::AirVent,
+    TileKind::AirIntake,
+    TileKind::AirSupply,
+];
 
 /// Find a grid's nets and fittings again if its tiles changed, their gas
 /// kept, and what was in pipes now gone let out.

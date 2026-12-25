@@ -105,6 +105,14 @@ pub enum TileVisual {
     PipeValve,
     /// Gas tank: holds the gas of the pipe beside it.
     GasTank,
+    /// Air vent: lets air out of a pipe into the room.
+    AirVent,
+    /// Air intake: takes stale air from the room into a pipe.
+    AirIntake,
+    /// Gas filter: a pump that moves one gas only.
+    GasFilter,
+    /// Air supply: turns stale air from the pipe behind it into good air ahead.
+    AirSupply,
     /// A window's empty frame.
     BrokenWindow,
     /// What is left of a machine, any of them.
@@ -119,7 +127,7 @@ pub enum TileVisual {
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 56] = [
+    pub const ALL: [TileVisual; 60] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -173,6 +181,10 @@ impl TileVisual {
         TileVisual::GasPump,
         TileVisual::PipeValve,
         TileVisual::GasTank,
+        TileVisual::AirVent,
+        TileVisual::AirIntake,
+        TileVisual::GasFilter,
+        TileVisual::AirSupply,
         TileVisual::RoofWindow,
         TileVisual::RoofDoor,
         TileVisual::RoofAirlock,
@@ -300,6 +312,10 @@ impl TileVisual {
             TileVisual::GasPump => TileKind::GasPump,
             TileVisual::PipeValve => TileKind::PipeValve,
             TileVisual::GasTank => TileKind::GasTank,
+            TileVisual::AirVent => TileKind::AirVent,
+            TileVisual::AirIntake => TileKind::AirIntake,
+            TileVisual::GasFilter => TileKind::GasFilter,
+            TileVisual::AirSupply => TileKind::AirSupply,
             TileVisual::BrokenWindow => TileKind::BrokenWindow,
             TileVisual::BrokenMachine => TileKind::BrokenMachine,
             TileVisual::Roof
@@ -365,9 +381,13 @@ impl TileVisual {
             TileVisual::GasPump => 50,
             TileVisual::PipeValve => 51,
             TileVisual::GasTank => 52,
-            TileVisual::RoofWindow => 53,
-            TileVisual::RoofDoor => 54,
-            TileVisual::RoofAirlock => 55,
+            TileVisual::AirVent => 53,
+            TileVisual::AirIntake => 54,
+            TileVisual::GasFilter => 55,
+            TileVisual::AirSupply => 56,
+            TileVisual::RoofWindow => 57,
+            TileVisual::RoofDoor => 58,
+            TileVisual::RoofAirlock => 59,
         }
     }
 }
@@ -423,6 +443,10 @@ pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
         (TileKind::GasPump, _) => TileVisual::GasPump,
         (TileKind::PipeValve, _) => TileVisual::PipeValve,
         (TileKind::GasTank, _) => TileVisual::GasTank,
+        (TileKind::AirVent, _) => TileVisual::AirVent,
+        (TileKind::AirIntake, _) => TileVisual::AirIntake,
+        (TileKind::GasFilter, _) => TileVisual::GasFilter,
+        (TileKind::AirSupply, _) => TileVisual::AirSupply,
         (TileKind::BrokenWindow, _) => TileVisual::BrokenWindow,
         (TileKind::BrokenMachine, _) => TileVisual::BrokenMachine,
     }

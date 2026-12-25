@@ -3,37 +3,62 @@
 use serde::{Deserialize, Serialize};
 
 use super::Defs;
+use crate::game::atmosphere::Gas;
+use crate::game::world::TileKind;
 
 /// `pipes.ron`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PipesDef {
     /// Of one tile of pipe, in thousandths of a tile of air.
     pub pipe_volume: u32,
     /// Of a gas tank.
     pub tank_volume: u32,
-    /// The most gas a pump moves in a tick.
-    pub pump_per_tick: u32,
-    /// What a new pump fills to.
-    pub pump_kpa: u32,
-    /// The most one can be set to.
+    /// The most anything can be set to.
     pub most_kpa: u32,
     /// How far its buttons set it.
     pub step_kpa: u32,
+    /// What moves gas while it has power.
+    pub movers: Vec<MoverDef>,
+}
+
+/// One kind of thing that moves gas.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MoverDef {
+    pub kind: TileKind,
+    /// The most gas it moves in a tick.
+    pub per_tick: u32,
+    /// What it fills to as it is built.
+    pub kpa: u32,
+    /// The one gas it moves as it is built; `None` for all of them.
+    #[serde(default)]
+    pub gas: Option<Gas>,
+    /// The most air it makes in a tick.
+    #[serde(default)]
+    pub makes: u32,
+    /// Whether it turns carbon dioxide into oxygen.
+    #[serde(default)]
+    pub cleans: bool,
+}
+
+impl PipesDef {
+    /// How `kind` moves gas, if it does.
+    pub fn mover(&self, kind: TileKind) -> Option<&MoverDef> {
+        self.movers.iter().find(|m| m.kind == kind)
+    }
 }
 
 impl Defs {
     /// `pipes.ron`: everything holds and moves something.
     pub(super) fn validate_pipes(&self) -> Result<(), String> {
         let def = &self.pipes;
-        let some = [
-            def.pipe_volume,
-            def.tank_volume,
-            def.pump_per_tick,
-            def.step_kpa,
-        ];
-        if some.contains(&0) || def.pump_kpa > def.most_kpa {
+        let some = [def.pipe_volume, def.tank_volume, def.step_kpa];
+        let fits = |m: &MoverDef| m.per_tick > 0 && m.kpa <= def.most_kpa;
+        let kinds = crate::game::pipes::MOVERS;
+        let all = kinds.into_iter().all(|k| def.mover(k).is_some_and(fits));
+        if some.contains(&0) || !all || def.movers.len() != kinds.len() {
             return Err(
-                "pipes.ron: volumes, pumps and steps above 0, pump_kpa within most_kpa".into(),
+                "pipes.ron: volumes and steps above 0, each mover once, its kpa within most_kpa"
+                    .into(),
             );
         }
         Ok(())

@@ -163,6 +163,10 @@ fn demo_map_contains_all_7_tile_kinds() {
                     | TileKind::GasPump
                     | TileKind::PipeValve
                     | TileKind::GasTank
+                    | TileKind::AirVent
+                    | TileKind::AirIntake
+                    | TileKind::GasFilter
+                    | TileKind::AirSupply
                     | TileKind::OperatingTable
                     | TileKind::MedicalBed
                     | TileKind::IvStand

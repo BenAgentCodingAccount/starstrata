@@ -1,12 +1,14 @@
-//! What works on pipes: pumps and valves, each with a side behind it and
-//! one ahead. A pump's side with no pipe or tank works on the room there.
+//! What works on pipes. Pumps, valves, filters and air supplies stand
+//! between a side behind and one ahead; a side with no pipe or tank is the
+//! room there. Vents and intakes stand between the room they are in and the
+//! pipe under or beside them.
 
 use serde::{Deserialize, Serialize};
 
 use super::nets::{NetOf, Node, PipeNet, TANK};
 use super::Gases;
-use crate::game::atmosphere::{holds_air, Atmosphere};
-use crate::game::defs::{Defs, PipesDef};
+use crate::game::atmosphere::{holds_air, Atmosphere, Gas, ROOM_TEMPERATURE};
+use crate::game::defs::{Defs, MoverDef, PipesDef};
 use crate::game::level::{Level, Levels};
 use crate::game::world::{Heading, SubfloorKind, TileKind, TileState};
 
@@ -18,17 +20,21 @@ pub struct Fitting {
     pub from: Option<u8>,
     /// The one it joins ahead.
     pub to: Option<u8>,
-    /// What a pump fills to, in kilopascals.
+    /// What it fills to, in kilopascals.
     pub kpa: u32,
+    /// The one gas it moves; `None` for all.
+    pub gas: Option<Gas>,
 }
 
 impl Fitting {
-    /// As it is built.
-    pub fn new(def: &PipesDef) -> Self {
+    /// One of `kind` as it is built.
+    pub fn new(def: &PipesDef, kind: TileKind) -> Self {
+        let mover = def.mover(kind);
         Self {
             from: None,
             to: None,
-            kpa: def.pump_kpa,
+            kpa: mover.map_or(0, |m| m.kpa),
+            gas: mover.and_then(|m| m.gas),
         }
     }
 
@@ -40,7 +46,9 @@ impl Fitting {
 
     /// The fitting at `(x, y)` as it is set.
     pub fn at(level: &Level, def: &PipesDef, at: (u16, u16)) -> Self {
-        level.fittings.get(&at).copied().unwrap_or(Self::new(def))
+        let kind = level.tile_map.tile(at.0, at.1).unwrap_or(TileKind::Floor);
+        let set = level.fittings.get(&at).copied();
+        set.unwrap_or(Self::new(def, kind))
     }
 }
 
@@ -67,22 +75,33 @@ pub struct Device {
     pub to: End,
 }
 
-/// What is at `at`, beside a fitting: a tank, the pipe of layer `chosen` or
-/// else the lowest, or whatever air there is.
+/// The net a fitting joins at `(x, y)`: a tank, else the pipe of layer
+/// `chosen`, else the lowest.
+fn net_at(z: i16, net_of: &NetOf, (x, y): (u16, u16), chosen: Option<u8>) -> Option<End> {
+    let net = |layer| {
+        let net = net_of.get(&Node { z, y, x, layer })?;
+        Some(End::Net(*net, layer))
+    };
+    net(TANK).or_else(|| match chosen {
+        Some(layer) => net(layer),
+        None => super::LAYERS.into_iter().find_map(net),
+    })
+}
+
+/// What a vent at `at` joins: the pipe under it, else one beside it.
+fn piped(z: i16, net_of: &NetOf, at: (u16, u16), chosen: Option<u8>) -> End {
+    let mut near = std::iter::once(at).chain(super::nets::beside(at));
+    near.find_map(|at| net_at(z, net_of, at, chosen))
+        .unwrap_or(End::Shut)
+}
+
+/// What is at `at`, beside a fitting: a net, or whatever air there is.
 fn end(level: &Level, z: i16, net_of: &NetOf, at: Option<(u16, u16)>, chosen: Option<u8>) -> End {
     let map = &level.tile_map;
     let Some((x, y)) = at.filter(|&(x, y)| map.in_bounds(x, y)) else {
         return End::Space;
     };
-    let net = |layer| {
-        let net = net_of.get(&Node { z, y, x, layer })?;
-        Some(End::Net(*net, layer))
-    };
-    let pipe = match chosen {
-        Some(layer) => net(layer),
-        None => super::LAYERS.into_iter().find_map(net),
-    };
-    if let Some(end) = net(TANK).or(pipe) {
+    if let Some(end) = net_at(z, net_of, (x, y), chosen) {
         return end;
     }
     match map.tile(x, y) {
@@ -92,26 +111,35 @@ fn end(level: &Level, z: i16, net_of: &NetOf, at: Option<(u16, u16)>, chosen: Op
     }
 }
 
-/// Every pump and valve of a grid, by level, row and column.
+/// Everything that works on the pipes of a grid, by level, row and column.
 pub(super) fn find(def: &PipesDef, levels: &Levels, net_of: &NetOf) -> Vec<Device> {
     let mut found = Vec::new();
     for (z, level) in levels.iter() {
         let map = &level.tile_map;
         let width = usize::from(map.width());
         for (idx, &kind) in map.cells().0.iter().enumerate() {
-            if !matches!(kind, TileKind::GasPump | TileKind::PipeValve) {
+            if !super::is_fitting(kind) || kind == TileKind::GasTank {
                 continue;
             }
             let at = ((idx % width) as u16, (idx / width) as u16);
             let set = Fitting::at(level, def, at);
             let faces = map.heading(at.0, at.1);
             let side = |to: Heading| to.step(at.0, at.1);
+            let room = End::Room(at.0, at.1);
+            let (from, to) = match kind {
+                TileKind::AirVent => (piped(z, net_of, at, set.from), room),
+                TileKind::AirIntake => (room, piped(z, net_of, at, set.to)),
+                _ => (
+                    end(level, z, net_of, side(faces.opposite()), set.from),
+                    end(level, z, net_of, side(faces), set.to),
+                ),
+            };
             found.push(Device {
                 z,
                 at,
                 kind,
-                from: end(level, z, net_of, side(faces.opposite()), set.from),
-                to: end(level, z, net_of, side(faces), set.to),
+                from,
+                to,
             });
         }
     }
@@ -130,36 +158,54 @@ pub(super) fn pressure_pa(def: &PipesDef, nets: &[PipeNet], air: &Atmosphere, en
 /// A tile of a room, in thousandths of a tile.
 const TILE: u64 = 1000;
 
-/// `ticks` ticks of the pump `device`, set to fill to `kpa`.
-fn pump(def: &PipesDef, nets: &mut [PipeNet], air: &mut Atmosphere, device: &Device, kpa: u32) {
+/// A turn of `device`, which moves gas as `mover` says and is set to `set`.
+fn push(
+    def: &PipesDef,
+    nets: &mut [PipeNet],
+    air: &mut Atmosphere,
+    device: &Device,
+    (mover, set): (&MoverDef, Fitting),
+) {
     let ticks = crate::game::atmosphere::MIX_INTERVAL;
+    if device.from == device.to {
+        return;
+    }
     let temperature = match device.from {
         End::Net(net, _) => nets[net].gas.temperature(),
         End::Room(x, y) => u64::from(air.mix(x, y).temperature),
-        End::Space | End::Shut => return,
+        End::Space | End::Shut => u64::from(ROOM_TEMPERATURE),
     };
     let volume = match device.to {
         End::Net(net, _) => nets[net].volume(def),
         End::Room(..) => TILE,
-        End::Space => u64::MAX,
+        End::Space => 0,
         End::Shut => return,
     };
-    let most = u64::from(def.pump_per_tick) * ticks;
+    let most = u64::from(mover.per_tick) * ticks;
     let now = pressure_pa(def, nets, air, device.to);
-    let short = (u64::from(kpa) * 1000).saturating_sub(now);
-    let n = match device.to {
+    let short = (u64::from(set.kpa) * 1000).saturating_sub(now);
+    let room = match device.to {
         End::Space => most,
-        _ => Gases::amount_for(short, volume, temperature).min(most),
+        _ => Gases::amount_for(short, volume, temperature),
     };
-    if n == 0 || device.from == device.to {
+    let n = room.min(most);
+    if n == 0 {
         return;
     }
-    let gas = match device.from {
-        End::Net(net, _) => nets[net].gas.take_amount(n),
-        End::Room(x, y) => air.draw(x, y, n),
-        End::Space | End::Shut => return,
+    let mut gas = match device.from {
+        End::Net(net, _) => nets[net].gas.take_amount(n, set.gas),
+        End::Room(x, y) => air.draw(x, y, n, set.gas),
+        End::Space | End::Shut => Gases::default(),
     };
+    if mover.cleans {
+        gas.clean();
+    }
+    let made = (u64::from(mover.makes) * ticks).min(room.saturating_sub(gas.total()));
+    if device.to != End::Space {
+        gas.add(Gases::fresh(made));
+    }
     match device.to {
+        _ if gas.total() == 0 => {}
         End::Net(net, _) => nets[net].gas.add(gas),
         End::Room(x, y) => air.pour(x, y, gas),
         End::Space | End::Shut => {}
@@ -182,16 +228,18 @@ fn even_out(def: &PipesDef, nets: &mut [PipeNet], device: &Device) {
     let (vf, vt) = (nets[from].volume(def), nets[to].volume(def));
     let temperature = nets[from].gas.temperature();
     let n = Gases::amount_for(over, vf * vt / (vf + vt), temperature);
-    let gas = nets[from].gas.take_amount(n.div_ceil(2));
+    let gas = nets[from].gas.take_amount(n.div_ceil(2), None);
     nets[to].gas.add(gas);
 }
 
-/// Whether the fitting at `at` works: a pump that is on and has power, a
-/// valve that is open.
+/// Whether the fitting at `at` works: a valve that is open, anything else
+/// that is on and has power.
 pub(super) fn works(level: &Level, at: (u16, u16), kind: TileKind) -> bool {
     match kind {
-        TileKind::GasPump => level.power.powered.binary_search(&at).is_ok(),
-        _ => level.tile_map.state(at.0, at.1) != Some(TileState::Machine { on: false }),
+        TileKind::PipeValve => {
+            level.tile_map.state(at.0, at.1) != Some(TileState::Machine { on: false })
+        }
+        _ => level.power.powered.binary_search(&at).is_ok(),
     }
 }
 
@@ -205,12 +253,12 @@ pub(super) fn run(defs: &Defs, levels: &mut Levels, nets: &mut [PipeNet], device
         if !works(level, device.at, device.kind) {
             continue;
         }
-        match device.kind {
-            TileKind::GasPump => {
-                let kpa = Fitting::at(level, def, device.at).kpa;
-                pump(def, nets, &mut level.atmos, device, kpa);
+        match def.mover(device.kind) {
+            Some(mover) => {
+                let set = Fitting::at(level, def, device.at);
+                push(def, nets, &mut level.atmos, device, (mover, set));
             }
-            _ => even_out(def, nets, device),
+            None => even_out(def, nets, device),
         }
     }
 }

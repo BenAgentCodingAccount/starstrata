@@ -51,11 +51,15 @@ pub enum Structure {
     GasPump,
     PipeValve,
     GasTank,
+    AirVent,
+    AirIntake,
+    GasFilter,
+    AirSupply,
 }
 
 impl Structure {
     /// Every structure, in declaration order.
-    pub const ALL: [Structure; 37] = [
+    pub const ALL: [Structure; 41] = [
         Structure::Subfloor,
         Structure::Floor,
         Structure::Wall,
@@ -93,6 +97,10 @@ impl Structure {
         Structure::GasPump,
         Structure::PipeValve,
         Structure::GasTank,
+        Structure::AirVent,
+        Structure::AirIntake,
+        Structure::GasFilter,
+        Structure::AirSupply,
     ];
 }
 
@@ -598,6 +606,10 @@ mod tests {
                 SiteAction::Build(Structure::GasPump),
                 SiteAction::Build(Structure::PipeValve),
                 SiteAction::Build(Structure::GasTank),
+                SiteAction::Build(Structure::AirVent),
+                SiteAction::Build(Structure::AirIntake),
+                SiteAction::Build(Structure::GasFilter),
+                SiteAction::Build(Structure::AirSupply),
                 SiteAction::Deconstruct,
             ]
         );

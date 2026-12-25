@@ -377,7 +377,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for the cable layers.
 /// Updated for the colours in subfloor.ron.
 /// Updated for pipes.
-const DEMO_SCENE_HASH_1000: u64 = 12461740226226020850;
+/// Updated for vents, filters and the air supply.
+const DEMO_SCENE_HASH_1000: u64 = 16071965252100267941;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -598,7 +599,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for the cable layers.
 /// Updated for the colours in subfloor.ron.
 /// Updated for pipes.
-const DEMO_CREW_HASH_3000: u64 = 13245288973907391285;
+/// Updated for vents, filters and the air supply.
+const DEMO_CREW_HASH_3000: u64 = 6854510259504241234;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

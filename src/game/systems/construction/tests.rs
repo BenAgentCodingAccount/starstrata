@@ -100,6 +100,10 @@ fn site_options_floor_variety() {
             SiteAction::Build(crate::game::construction::Structure::GasPump),
             SiteAction::Build(crate::game::construction::Structure::PipeValve),
             SiteAction::Build(crate::game::construction::Structure::GasTank),
+            SiteAction::Build(crate::game::construction::Structure::AirVent),
+            SiteAction::Build(crate::game::construction::Structure::AirIntake),
+            SiteAction::Build(crate::game::construction::Structure::GasFilter),
+            SiteAction::Build(crate::game::construction::Structure::AirSupply),
             crate::game::construction::SiteAction::Deconstruct,
         ]
     );

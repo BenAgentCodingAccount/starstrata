@@ -65,10 +65,14 @@ pub enum MachineIs {
         /// In hundredths of a kelvin.
         temperature_ck: u32,
     },
-    /// A gas pump: what is behind it and ahead, and what it fills to.
-    Pump {
+    /// What moves gas: where from and to, and what it fills to.
+    Mover {
+        /// Its kind: a pump, a filter, a vent, an intake or an air supply.
+        kind: TileKind,
         from: EndView,
         to: EndView,
+        /// The one gas it moves; `None` for all.
+        gas: Option<Gas>,
         kpa: u32,
         most_kpa: u32,
         step_kpa: u32,
@@ -147,7 +151,7 @@ impl GameEngine {
                 };
                 (defs.tile(kind).name.clone(), is)
             }
-            (None, TileKind::GasPump | TileKind::PipeValve | TileKind::GasTank) => {
+            (None, kind) if crate::game::pipes::is_fitting(kind) => {
                 let grid = self.grids().get(at.grid)?;
                 let is = fitting(defs, grid, at.z, (x, y))?;
                 (defs.tile(kind).name.clone(), is)
