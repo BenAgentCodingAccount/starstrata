@@ -131,6 +131,12 @@ pub(super) fn handle_game_input(
                 engine.enqueue(command);
             }
         }
+        I::Free(starstrata::render::input::FreeKey::Alarm) => {
+            super::shortcuts::toggle_alarm(engine)
+        }
+        I::Free(starstrata::render::input::FreeKey::Trade) => {
+            super::shortcuts::open_trade(engine, ui)
+        }
         I::Free(_) => ui.say("That is for the free camera: Tab"),
         I::TogglePossession => possession::toggle(engine, ui),
         I::TogglePause => ui.time.toggle_pause(),

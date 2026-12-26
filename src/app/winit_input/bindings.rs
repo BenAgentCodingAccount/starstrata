@@ -183,8 +183,8 @@ fn describe(input: StarstrataInput) -> Option<(Group, &'static str)> {
         I::Free(FreeKey::Everyone) => (Group::Command, "Select all of the crew"),
         I::Free(FreeKey::ToSelected) => (Group::Command, "Look at who is selected"),
         I::Free(FreeKey::NextAlert) => (Group::Command, "Look at the next alert"),
-        I::Free(FreeKey::Trade) => (Group::Command, "Trade with a trader docked"),
-        I::Free(FreeKey::Alarm) => (Group::Command, "Raise the alarm, or call it off"),
+        I::Free(FreeKey::Trade) => (Group::Menus, "Trade with a trader docked"),
+        I::Free(FreeKey::Alarm) => (Group::Actions, "Raise the alarm, or call it off"),
         I::LookAtGrid { forward: false } => {
             (Group::Camera, "Look at the grid before (free camera)")
         }
