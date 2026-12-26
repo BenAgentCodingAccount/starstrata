@@ -18,7 +18,7 @@ use crate::game::equipment::carried::find_by_id;
 use crate::game::equipment::outside;
 use crate::game::equipment::stock::use_one;
 use crate::game::read;
-use crate::game::skills::{practise, Amount, Work};
+use crate::game::skills::{self, practise, Amount, Work};
 use crate::game::world::{Item, PersistId, Position};
 
 /// A treatment under way, on the one giving it.
@@ -48,7 +48,8 @@ fn wound_care_def(world: &World, item: Entity) -> Option<&WoundCareDef> {
 }
 
 /// The ticks treating `patient` with `item` takes for `who`: the item's
-/// time, longer on yourself (but for eating).
+/// time by how well they treat ([`skills::rate`]: the possessed, twice as
+/// fast), longer on yourself (but for eating).
 fn ticks(world: &World, who: Entity, patient: Entity, item: Entity) -> Option<u16> {
     if let Some(food) = food_def(world, item) {
         return Some(food.ticks);
@@ -56,11 +57,13 @@ fn ticks(world: &World, who: Entity, patient: Entity, item: Entity) -> Option<u1
     let base = medicine_def(world, item)
         .map(|m| m.ticks)
         .or_else(|| wound_care_def(world, item).map(|w| w.ticks))?;
-    if who != patient {
-        return Some(base);
-    }
-    let permille = world.resource::<Defs>().medical.self_treat_permille;
-    Some((u32::from(base) * permille / 1000).min(u32::from(u16::MAX)) as u16)
+    let permille = match who == patient {
+        true => world.resource::<Defs>().medical.self_treat_permille,
+        false => 1000,
+    };
+    let rate = skills::rate(world, who, Work::Treat).max(1);
+    let ticks = u64::from(base) * u64::from(permille) / 10 / u64::from(rate);
+    Some(ticks.clamp(1, u16::MAX.into()) as u16)
 }
 
 /// Whether `item` would do anything for `patient` now.
