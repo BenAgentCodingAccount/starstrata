@@ -198,7 +198,7 @@ A site is made when a ship first arrives (`src/game/sector/places/`), from its o
 
 At a **distress beacon** one or two people wait in a lifeboat, hungry and hurt. Come within sight of them and they join your crew, with a trade and skills of their own (`src/game/survivors/`); send them aboard your ship, bring them home and feed them. It is never a trap.
 
-A **hostile outpost** is held by three to six raiders, and what they took from others is in its stores: guns, ammunition, armour, refined materials, fuel. Go armed, and with several people. With nobody left standing there it is cleared, and sends no more raids: clear them all and it is quiet (`docs/design/raids.md`).
+A **hostile outpost** is held by three to six raiders, and what they took from others is in its stores: guns, ammunition, armour, refined materials, fuel. They wear fatigues, combat boots, a spiked harness and a red bandana, which protect from nothing. Go armed, and with several people. With nobody left standing there it is cleared, and sends no more raids: clear them all and it is quiet (`docs/design/raids.md`).
 
 ### The system map
 

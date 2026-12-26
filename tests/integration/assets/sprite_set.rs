@@ -195,6 +195,7 @@ const CHARACTERS: &[&str] = &[
     "cyborg_utility",
     "cyborg_drone",
     "raider",
+    "raider_bare",
 ];
 
 /// What shots do to things, and flames (`entities/effects/`), one tile.
@@ -259,7 +260,7 @@ const ARM_BAND: std::ops::RangeInclusive<u32> = 2..=TILE - 3;
 
 /// The number of item pictures in `entities/items/`, medicine label masks
 /// (`<item>_label.png`) included.
-const ITEM_COUNT: usize = 141;
+const ITEM_COUNT: usize = 145;
 
 fn sprite_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/sprites")

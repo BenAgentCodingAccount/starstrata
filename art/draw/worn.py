@@ -4,7 +4,7 @@ from math import pi, sin
 
 from kit import *
 
-from .people import ROWS, _arm, _hands, _shoes, boots, suit
+from .people import ROWS, _arm, _hands, _shoes, boots, raider_bare, suit
 
 
 def _new():
@@ -453,7 +453,64 @@ def leg_cuffs(h):
     return c.outline()
 
 
+def raider_fatigues(h):
+    c = suit(_new(), h, GUN, legs=OLIVE, cuffs=RED[3], belt=BROWN)
+    for x in ((13,) if h == "e" else (10.6, 17)):
+        c.add(box(x, 35.6, x + 4.4, 39.4, .8), GUN, 3, round=1).rect(x + 1, 37, 2.5, .5, GUN[1])
+    return c.outline()
+
+
+def combat_boots(h):
+    c = _new()
+    boots(c, h, GUN, STEEL)
+    return c.outline()
+
+
+def red_bandana(h):
+    """Tied over the nose and mouth."""
+    c = _new()
+    if h == "s":
+        c.add(poly((10.6, 12.6), (21.4, 12.6), (20, 17), (16, 19.4), (12, 17)), RED, 3, round=1)
+        c.flat(curve((12, 14), (16, 15.4), (20, 14), .28), RED[1]).flat(curve((13, 16), (16, 17), (19, 16), .28), RED[1])
+        c.pin(RED[6], (13, 14.5), (16, 16), (19, 14.5))
+    elif h == "e":
+        c.add(poly((11, 13), (8, 15.4), (9, 17.4), (11.8, 14.6)), RED, 3, round=.8)
+        c.add(box(11, 12.4, 21.6, 16.8, 1.4), RED, 3, round=1)
+        c.flat(curve((12, 14), (16, 15.6), (21, 14), .28), RED[1])
+    else:
+        c.add(box(10.6, 12, 21.4, 14.6, .8), RED, 3, round=.8)
+        c.add(poly((14.6, 13.4), (17.4, 13.4), (18.4, 17.6), (16.4, 16.4), (13.8, 18)), RED, 4, round=.8)
+    return c.outline()
+
+
+def spiked_harness(h):
+    """A strap of shells across the chest, a spiked plate on each shoulder."""
+    c = _new()
+    if h == "s":
+        c.flat(line(12, 18.6, 20, 28, 1), BROWN[4]).flat(line(12.6, 18.2, 20.6, 27.6, .28), BROWN[6])
+        for x, y in ((13.4, 20.4), (15.4, 22.8), (17.4, 25.2)):
+            c.add(line(x - .7, y + .8, x + .9, y - .8, .7), YELLOW, 4, round=.6)
+    elif h == "n":
+        c.flat(line(20, 18.6, 12, 28, 1), BROWN[4]).flat(line(19.4, 18.2, 11.4, 27.6, .28), BROWN[6])
+    else:
+        c.flat(line(18.6, 19, 19.4, 28, .8), BROWN[4])
+    for x in ((15.8,) if h == "e" else (8.4, 23.6)):
+        c.add(ellipse(x, 19.4, 3, 2.4), STEEL, 3, round=1.6)
+        c.add(poly((x - .8, 18.2), (x, 15.6), (x + .8, 18.2)), STEEL, 5, round=.6)
+        c.pin(STEEL[1], (x - 2, 19.5), (x + 1.5, 19.5))
+    return c.outline()
+
+
+def raider_dressed(h):
+    """A raider with it all on. Only for games saved before raiders wore
+    things: their own definitions name this picture."""
+    c = raider_bare(h)
+    for f in (raider_fatigues, combat_boots, spiked_harness, red_bandana):
+        c.over(f(h))
+    return c
+
+
 ALL = [grey_jumpsuit, engineering_jumpsuit, cargo_jumpsuit, medical_jumpsuit, work_boots, insulated_gloves, armour_vest,
        security_helmet, hard_hat, eva_helmet, eva_suit, backpack, oxygen_tank, toolbelt, flashlight,
        id_card, id_card_engineer, id_card_cargo, id_card_assistant, id_card_medic, headset, meson_goggles, gas_mask,
-       tie, handcuffs, leg_cuffs]
+       tie, handcuffs, leg_cuffs, raider_fatigues, combat_boots, red_bandana, spiked_harness]

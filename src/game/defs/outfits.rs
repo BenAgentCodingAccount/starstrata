@@ -1,4 +1,4 @@
-//! Outfit definitions (`outfits.ron`): what the player and crew start
+//! Outfit definitions (`outfits.ron`): what the player, crew and raiders start
 //! wearing and carrying, keyed like `characters.ron` (who, role).
 
 use serde::{Deserialize, Serialize};
@@ -19,10 +19,10 @@ pub struct OutfitItem {
     pub contents: Vec<(u16, u16)>,
 }
 
-/// One outfit: the player's, plain crew's, or one crew role's.
+/// One outfit: the player's, plain crew's, one crew role's, or a raider's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OutfitDef {
-    /// Player or crew.
+    /// Player, crew or a raider.
     pub who: Who,
     /// The crew role it is for; `None` for the player and for crew
     /// without a role (or of a role with no entry of its own).

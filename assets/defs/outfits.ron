@@ -1,8 +1,8 @@
-// What the player and crew start wearing and carrying. Read once when a
+// What the player, crew and raiders start wearing and carrying. Read once when a
 // new game starts and stored in its save: editing this file changes new
 // games only.
 //
-//   who:  Player or Crew
+//   who:  Player, Crew or Hostile (raiders; their guns come with them)
 //   role: for crew, the role it is for: Some(Engineer), ...; None
 //         (default) is crew with no role, and any role with no entry
 //   worn: one entry per slot:
@@ -61,5 +61,11 @@
         (slot: Gloves, item: 9),
         (slot: Ears, item: 11),
         (slot: Shoes, item: 14),
+    ]),
+    (who: Hostile, worn: [
+        (slot: Jumpsuit, item: 136),
+        (slot: OuterSuit, item: 139),
+        (slot: Mask, item: 138),
+        (slot: Shoes, item: 137),
     ]),
 ]

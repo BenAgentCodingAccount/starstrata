@@ -51,6 +51,40 @@ def medical_jumpsuit(c):
     c.rect(10.5, 11, 3, .5, WHITE[2]).rect(12, 9.5, .5, 2, BLUE[3])
 
 
+def raider_fatigues(c):
+    _jumpsuit(c, GUN, BROWN)
+    for on_side in (lambda s: s, lambda s: mirrored(s, 16)):
+        c.add(on_side(poly((9.8, 18), (16, 18), (16, 20.6), (15, 28), (9.4, 28))), OLIVE, 3, round=1.6)
+    for x in (10, 18.2):
+        c.add(box(x, 20.6, x + 3.8, 24, .8), GUN, 3, round=1).rect(x + 1, 22, 2, .5, GUN[1])
+    c.flat(line(4.6, 16.4, 8.2, 17.8, .8), RED[3], only=True).flat(line(23.8, 17.8, 27.4, 16.4, .8), RED[3], only=True)
+
+
+def red_bandana(c):
+    c.add(poly((5, 9), (27, 9), (16, 25)), RED, 3, round=1.6)
+    c.add(poly((5.4, 8.6), (2.6, 13), (4.6, 14.4), (8, 10.4)), RED, 4, round=.8)
+    c.add(poly((26.6, 8.6), (29.4, 13), (27.4, 14.4), (24, 10.4)), RED, 4, round=.8)
+    c.add(line(5.4, 9, 26.6, 9, 1.3), RED, 4, round=1)
+    for x, y in ((10, 12.5), (16, 12.5), (22, 12.5), (13, 16), (19, 16), (16, 19.5)):
+        c.flat(circle(x, y, .8), WHITE[5]).flat(circle(x, y, .4), RED[2])
+    stitches(c, RED[1], (7.4, 11.6), (15.6, 23.4))
+    stitches(c, RED[1], (24.6, 11.6), (16.4, 23.4))
+
+
+def spiked_harness(c):
+    c.add(line(9, 10, 23, 26, 1.7), BROWN, 4, round=1.2)
+    c.add(line(23, 10, 9, 26, 1.3), BROWN, 3, round=1.2)
+    for i in range(5):
+        x, y = 11 + i * 2.6, 12.4 + i * 2.9
+        c.add(line(x - 1.1, y + 1.2, x + 1.3, y - 1.2, .9), YELLOW, 4, round=.7).pin(YELLOW[6], (x + .5, y - 1))
+    c.add(box(14.2, 16.4, 17.8, 19.8, .5), STEEL, 4, round=.8)
+    for x in (8, 24):
+        c.add(ellipse(x, 9.6, 5, 3.8), STEEL, 3, round=2.4)
+        for d in (-2.4, 0, 2.4):
+            c.add(poly((x + d - .9, 7.6), (x + d, 3.4 + abs(d) * .3), (x + d + .9, 7.6)), STEEL, 5, round=.7)
+        screws(c, STEEL, (x - 3.4, 9.6), (x + 2.4, 9.6))
+
+
 def armour_vest(c):
     c.add(cut(poly((8.6, 5.6), (23.4, 5.6), (25, 13), (25.6, 26), (22, 28), (10, 28), (6.4, 26), (7, 13)),
               ellipse(16, 4.6, 4, 4.4), circle(5.4, 11, 2.6), circle(26.6, 11, 2.6)), BLUE, 2, round=2.2)
@@ -166,6 +200,10 @@ def _boots(c, ramp, sole, base=3):
 
 def work_boots(c):
     _boots(c, BROWN, GUN)
+
+
+def combat_boots(c):
+    _boots(c, GUN, STEEL)
 
 
 def magboots(c):
