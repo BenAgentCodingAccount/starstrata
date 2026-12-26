@@ -1,7 +1,9 @@
 //! The right-click menu: its rows for a looked-at tile ([`ContextMenu`])
 //! and what choosing one does ([`apply_choice`]).
 
+use super::order_menu::stack;
 use super::*;
+use crate::game::view::Fallen;
 use crate::render::input::StarstrataInput;
 use crate::render::ui::{with_key, Anchor, MenuAction, MenuLook, MenuState, UiElement};
 
@@ -51,6 +53,10 @@ pub enum MenuChoice {
     UnderFloor,
     /// Set how it goes by the signal wire under it.
     WireRule,
+    /// Show what the fallen person with this id has.
+    LookThrough(u64),
+    /// Take `item`, or everything, off the fallen person `from`.
+    Loot { from: u64, item: Option<u64> },
     /// The detailed look window.
     Look,
 }
@@ -59,6 +65,9 @@ pub enum MenuChoice {
 pub(super) const UNDER_FLOOR: &str = "Look under the floor";
 /// The row for how a thing goes by its signal wire.
 pub(super) const WIRE_RULE: &str = "Signal wire...";
+
+/// The row that takes all someone fallen has.
+pub(super) const TAKE_ALL: &str = "Everything";
 
 /// The right-click menu: a dropdown at the cursor for one tile.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,6 +80,10 @@ pub struct ContextMenu {
     pub rows: Vec<(String, MenuChoice)>,
     /// Keyboard selection.
     pub menu: MenuState,
+    /// The fallen there whose things can be taken.
+    fallen: Vec<Fallen>,
+    /// Its heading: the tile, or whose things are shown.
+    title: String,
 }
 
 /// What the player holds in the active hand, for the menu's rows on
@@ -196,6 +209,8 @@ impl ContextMenu {
             at,
             menu: MenuState::new(rows.len()),
             rows,
+            fallen: Vec::new(),
+            title: look.tile_label(),
         }
     }
 
@@ -252,6 +267,51 @@ impl ContextMenu {
         self.rows.splice(at..at, rows);
         self.menu = MenuState::new(self.rows.len());
         self
+    }
+
+    /// Add a row for each of the `fallen` on the tile, to take what they
+    /// have, before Detailed look. Nothing in the dark.
+    pub fn with_fallen(mut self, fallen: Vec<Fallen>) -> Self {
+        if self.look.dark() {
+            return self;
+        }
+        let row = |f: &Fallen| {
+            let label = format!("Take from {}...", f.name);
+            (label, MenuChoice::LookThrough(f.id))
+        };
+        let at = self.rows.len().saturating_sub(1);
+        self.rows.splice(at..at, fallen.iter().map(row));
+        self.menu = MenuState::new(self.rows.len());
+        self.fallen = fallen;
+        self
+    }
+
+    /// Show what the fallen person `id` has, in place of the other rows.
+    fn look_through(&mut self, id: u64) {
+        let Some(fallen) = self.fallen.iter().find(|f| f.id == id) else {
+            return;
+        };
+        self.title = format!("Take from {}", fallen.name);
+        let row = |item, label| (label, MenuChoice::Loot { from: id, item });
+        let each = fallen.items.iter();
+        let each = each.map(|i| row(Some(i.id), stack(&i.name, i.count)));
+        self.rows = std::iter::once(row(None, TAKE_ALL.to_string()))
+            .chain(each)
+            .collect();
+        self.menu = MenuState::new(self.rows.len());
+    }
+
+    /// `choice` was carried out: whether to stay open, to take something
+    /// else off the same person. What was taken leaves the list.
+    pub fn stays_after(&mut self, choice: &MenuChoice) -> bool {
+        if !matches!(choice, MenuChoice::Loot { item: Some(_), .. }) {
+            return false;
+        }
+        let selected = self.menu.selected;
+        self.rows.retain(|(_, c)| c != choice);
+        self.menu = MenuState::new(self.rows.len());
+        self.menu.selected = selected.min(self.rows.len().saturating_sub(1));
+        self.rows.len() > 1
     }
 
     /// Add the row for the window of what lies under the floor, before
@@ -340,7 +400,11 @@ impl ContextMenu {
         }
     }
 
-    fn choose(&self, i: usize) -> MenuEffect {
+    fn choose(&mut self, i: usize) -> MenuEffect {
+        if let Some(&(_, MenuChoice::LookThrough(id))) = self.rows.get(i) {
+            self.look_through(id);
+            return MenuEffect::None;
+        }
         self.rows
             .get(i)
             .map_or(MenuEffect::None, |(_, c)| MenuEffect::Choose(c.clone()))
@@ -354,7 +418,7 @@ impl ContextMenu {
             anchor: Anchor::TopLeft,
             x: self.at.0,
             y: self.at.1.max(0) as u32,
-            title: self.look.tile_label(),
+            title: self.title.clone(),
             rows: rows.map(|(i, (l, _))| with_key(l, i)).collect(),
             dimmed: vec![false; self.rows.len()],
             selected: Some(self.menu.selected),
@@ -463,6 +527,15 @@ pub fn apply_choice(choice: &MenuChoice, look: &TileLook, player: PlayerAt) -> C
             };
             beside(player, x, y, enqueue(command))
         }
+        MenuChoice::Loot { from, item } => {
+            let command = PlayerCommand::Loot {
+                from: *from,
+                item: *item,
+            };
+            beside(player, x, y, enqueue(command))
+        }
+        // The menu shows it itself.
+        MenuChoice::LookThrough(_) => ClickEffect::None,
         MenuChoice::StopPull => ClickEffect::Enqueue {
             commands: vec![PlayerCommand::Pull { target: None }],
             message: None,

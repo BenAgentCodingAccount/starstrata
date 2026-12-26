@@ -52,7 +52,7 @@ pub fn every_nth_tick(n: u64) -> impl FnMut(Res<TickCount>) -> bool + Clone {
 /// objects → downed_input → face → place_site → cancel_site → movement →
 /// interact → refuel → board → dock → flight → tile_damage → work → signals → power → mining → life_support → pipes →
 /// fault → atmosphere → fire
-/// → light → item → projectile → turret → gun → recharge → fill_tanks → combat → spacing → crew_plan → crew_move → medical →
+/// → light → item → loot → projectile → turret → gun → recharge → fill_tanks → combat → spacing → crew_plan → crew_move → medical →
 /// fall.
 pub(crate) fn default_schedule() -> Schedule {
     let mut schedule = Schedule::new(Tick);
@@ -134,6 +134,8 @@ pub(crate) fn default_schedule() -> Schedule {
             // most 20.)
             (
                 item_system,
+                // Things off the fallen, by the same rules.
+                crate::game::looting::loot_system,
                 crate::game::guns::projectile_system,
                 crate::game::turrets::turret_system,
                 crate::game::guns::gun_system,

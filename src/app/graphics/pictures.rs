@@ -487,6 +487,34 @@ impl Shown {
         (x as i32, y as i32)
     }
 
+    /// A raider down beside the player: where.
+    fn fallen_raider(&mut self) -> Position {
+        use starstrata::game::ai::raiders::{spawn_raider, RAIDER_FACTION};
+        let at = self.engine.player_position().unwrap();
+        let at = at.with_xy(at.x + 1, at.y);
+        let who = spawn_raider(&mut self.engine.ecs, at, RAIDER_FACTION);
+        let mut body = self
+            .engine
+            .ecs
+            .get_mut::<starstrata::game::medical::Body>(who);
+        body.as_mut().unwrap().dead = true;
+        self.engine.tick();
+        at
+    }
+
+    /// Pick the open menu's row with `text` by the keys.
+    fn pick_row(&mut self, text: &str) {
+        let drawn = self.compose().ui;
+        let row = drawn.iter().rev().find_map(|e| match e {
+            UiElement::Menu { rows, .. } => rows.iter().position(|r| r.contains(text)),
+            _ => None,
+        });
+        let row = row.unwrap_or_else(|| panic!("{text} is a row"));
+        let mut keys = vec![I::Down; row];
+        keys.push(I::Confirm);
+        self.send(&keys);
+    }
+
     /// Where the words `text` were last drawn.
     fn find(&mut self, text: &str) -> (i32, i32) {
         let drawn = self.compose().ui;
@@ -554,7 +582,7 @@ fn build_tab(s: &mut Shown, name: &str) {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 85] = [
+const SCENES: [Scene; 87] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -1156,6 +1184,28 @@ const SCENES: [Scene; 85] = [
         let at = s.engine.player_position().unwrap();
         let on = s.on(at);
         s.click(on, true);
+    }),
+    // Taking off a fallen raider's clothes, and what they still have.
+    ("loot", |s| {
+        let at = s.fallen_raider();
+        s.compose();
+        let on = s.on(at);
+        s.click(on, true);
+        let menu = s.engine.fallen_at(at).remove(0);
+        s.pick_row(&format!("Take from {}...", menu.name));
+        s.pick_row("Raider Fatigues");
+        for _ in 0..12 {
+            s.engine.tick();
+        }
+    }),
+    ("loot-order", |s| {
+        let at = s.fallen_raider();
+        s.free();
+        s.compose();
+        let on = s.on(at);
+        s.click(on, true);
+        let menu = s.engine.fallen_at(at).remove(0);
+        s.pick_row(&format!("Take from {}...", menu.name));
     }),
     ("context-menu-corner", |s| {
         let at = s.engine.player_position().unwrap();

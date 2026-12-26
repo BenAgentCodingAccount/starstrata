@@ -240,6 +240,10 @@ fn sample_commands() -> Vec<PlayerCommand> {
         PlayerCommand::Stock { item: 7 },
         PlayerCommand::ManSensors,
         PlayerCommand::Farm,
+        PlayerCommand::Loot {
+            from: 2,
+            item: Some(7),
+        },
         PlayerCommand::Spray { dx: 2, dy: -1 },
     ]
 }
@@ -740,6 +744,7 @@ fn sample_defs() -> starstrata::game::Defs {
             allows: vec!["tool".to_string()],
             requires: Some(EquipSlot::Jumpsuit),
             drawn: true,
+            strip_ticks: 20,
         }],
         layers: LayersDef {
             base: vec![Layer::Body, Layer::Hair, Layer::Slot(EquipSlot::Back)],
@@ -1279,6 +1284,15 @@ fn sample_components() -> Vec<ComponentRecord> {
             off: vec![4],
             coming_in: false,
         }),
+        ComponentRecord::Looting(starstrata::game::looting::Looting {
+            from: 2,
+            wanted: vec![3],
+            all: true,
+            left: 5,
+            total: 20,
+            at: starstrata::game::world::Position::primary(1, 1),
+            from_at: starstrata::game::world::Position::primary(2, 1),
+        }),
         ComponentRecord::Skills(starstrata::game::skills::Skills([2, 3, 4, 5, 6])),
         ComponentRecord::ReactorFault,
         ComponentRecord::Practice(starstrata::game::skills::Practice {
@@ -1309,6 +1323,11 @@ fn sample_orders() -> Vec<starstrata::game::pawn_orders::PawnOrder> {
         PawnOrder::ManSensors(at),
         PawnOrder::Farm(at),
         PawnOrder::Attack { who: 3, at },
+        PawnOrder::Loot {
+            who: 3,
+            item: None,
+            at,
+        },
         PawnOrder::Hold(at),
     ]
 }
@@ -1620,6 +1639,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (114, 0x47bcb6c4ba24529c),
     // 115: 115: `palette` gives way to `DecorationDef::buildable` (`build_menu.ron` is not saved)
     (115, 0x65fa5e8c8302802e),
+    // 116: taking things off the fallen (`Looting`, the `Loot` command and
+    // order, `strip_ticks` on slots).
+    (116, 0x32ad21892ae78dc9),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

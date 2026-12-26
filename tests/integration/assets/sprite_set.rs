@@ -195,7 +195,6 @@ const CHARACTERS: &[&str] = &[
     "cyborg_utility",
     "cyborg_drone",
     "raider",
-    "raider_bare",
 ];
 
 /// What shots do to things, and flames (`entities/effects/`), one tile.

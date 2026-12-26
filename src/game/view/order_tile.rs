@@ -2,6 +2,7 @@
 
 use bevy_ecs::entity::Entity;
 
+use super::Fallen;
 use crate::game::construction::{ConstructionSite, SiteAction};
 use crate::game::engine::GameEngine;
 use crate::game::equipment::outside;
@@ -50,6 +51,8 @@ pub struct OrderTile {
     pub items: Vec<TileItem>,
     /// Its containers with something in them: the storage unit, boxes.
     pub stored: Vec<StoredItems>,
+    /// The fallen there whose things can be taken.
+    pub fallen: Vec<Fallen>,
     /// Whether the machine there is on, on the player's grid; `None` for
     /// what has no switch.
     pub switch: Option<bool>,
@@ -135,10 +138,14 @@ impl GameEngine {
         // Someone possessed doesn't see things in the dark; the free
         // camera sees everything.
         let dark = self.player().is_some() && level.light.light(at.x, at.y).level == 0;
-        let (items, stored) = if dark {
-            (Vec::new(), Vec::new())
+        let (items, stored, fallen) = if dark {
+            (Vec::new(), Vec::new(), Vec::new())
         } else {
-            (self.loose_items(at), self.stored_items(at))
+            (
+                self.loose_items(at),
+                self.stored_items(at),
+                self.fallen_at(at),
+            )
         };
         let site = read::with::<ConstructionSite>(&self.ecs)
             .find(|(e, _)| e.get::<Position>() == Some(&at))
@@ -154,6 +161,7 @@ impl GameEngine {
             && bare
             && items.is_empty()
             && stored.is_empty()
+            && fallen.is_empty()
             && site.is_none()
             && !options.iter().any(mends);
         Some(OrderTile {
@@ -167,6 +175,7 @@ impl GameEngine {
             unit: storage::unit_at(&self.ecs, at).map(|unit| self.container_name(unit)),
             items,
             stored,
+            fallen,
             switch: self.switch_at(at),
             site,
             options,
@@ -196,7 +205,7 @@ impl GameEngine {
             .collect()
     }
 
-    fn tile_item(&self, item: Entity) -> Option<TileItem> {
+    pub(super) fn tile_item(&self, item: Entity) -> Option<TileItem> {
         let stack = self.ecs.get::<Item>(item)?;
         Some(TileItem {
             id: self.ecs.get::<PersistId>(item)?.0,

@@ -3,6 +3,7 @@
 use bevy_ecs::entity::Entity;
 
 use super::GameEngine;
+use crate::game::looting::Looting;
 use crate::game::medical::Treating;
 use crate::game::pawn_orders::{can_do, closest_first, spread, GraceWait, OrderQueue, PawnOrder};
 use crate::game::world::{
@@ -115,7 +116,7 @@ impl GameEngine {
         let Some(mut person) = self.ecs.get_entity_mut(who) else {
             return;
         };
-        person.remove::<(WorkingOn, Treating)>();
+        person.remove::<(WorkingOn, Treating, Looting)>();
         let Some(queue) = person.take::<OrderQueue>() else {
             return;
         };

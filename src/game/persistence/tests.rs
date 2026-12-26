@@ -1035,6 +1035,15 @@ fn every_saved_component_round_trips_in_codec_order() {
             off: vec![4],
             coming_in: true,
         }),
+        ComponentRecord::Looting(crate::game::looting::Looting {
+            from: 1,
+            wanted: vec![3],
+            all: true,
+            left: 2,
+            total: 9,
+            at: Position::primary(1, 1),
+            from_at: Position::primary(1, 1),
+        }),
     ];
     let _ = item;
     // `Contents` and `Equipment` name other entities and can't sit on one

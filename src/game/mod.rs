@@ -46,6 +46,7 @@ pub mod laid_nets;
 pub mod level;
 pub mod lighting;
 pub mod look;
+pub mod looting;
 pub mod medical;
 pub mod mining;
 pub mod names;

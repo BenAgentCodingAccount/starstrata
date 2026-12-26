@@ -17,6 +17,7 @@ use crate::game::front::Access;
 use crate::game::grid::Grids;
 use crate::game::heading::Heading;
 use crate::game::jobs::outside::way_in::gets_in;
+use crate::game::looting::{self, Looting};
 use crate::game::medical::hazard::safe_unsuited;
 use crate::game::medical::{Lying, Treating};
 use crate::game::objects::build::{site_over, tiles_of};
@@ -94,8 +95,9 @@ pub(crate) fn run(
         _ => {}
     }
     if acted {
-        // Only work on a site, a refinery or a fabricator takes more than the tick it was commanded in.
-        if world.get::<WorkingOn>(who) != Some(&WorkingOn(order.at())) {
+        // Only work on a site, a refinery or a fabricator, and looting, take more than the tick they were commanded in.
+        let works = world.get::<WorkingOn>(who) == Some(&WorkingOn(order.at()));
+        if !works && world.get::<Looting>(who).is_none() {
             done(world, who, holder);
         }
         return;
@@ -150,8 +152,8 @@ fn mark_acted(world: &mut World, who: Entity, holder: Holder) {
     }
 }
 
-/// Whether `who` is at something no order of theirs began: the site or the
-/// treatment they were on when the player let go of them. They stay and
+/// Whether `who` is at something no order of theirs began: the site, the
+/// treatment or the looting they were on when the player let go of them. They stay and
 /// finish that one thing, and without orders wait a moment after it.
 fn finishes_step(world: &mut World, who: Entity) -> bool {
     if let Some(&WorkingOn(site)) = world.get::<WorkingOn>(who) {
@@ -166,7 +168,9 @@ fn finishes_step(world: &mut World, who: Entity) -> bool {
         }
     }
     let mut person = world.entity_mut(who);
-    let at_it = person.contains::<WorkingOn>() || person.contains::<Treating>();
+    let at_it = person.contains::<WorkingOn>()
+        || person.contains::<Treating>()
+        || person.contains::<Looting>();
     if at_it && !person.contains::<OrderQueue>() {
         person.insert(GraceWait(GRACE_TICKS));
     }
@@ -316,6 +320,16 @@ fn commands_for(
         PawnOrder::Farm(at) => {
             let chore = crate::game::farming::chore_at(world.resource(), grids, at);
             chore.map(|_| PlayerCommand::Farm)?
+        }
+        PawnOrder::Loot {
+            who: from,
+            item,
+            at,
+        } => {
+            let fallen = crate::game::persist_index::by_id(world, from)
+                .filter(|&f| world.get::<Position>(f) == Some(&at))
+                .filter(|&f| looting::may_loot(world, who, f))?;
+            looting::has(world, fallen, item).then_some(PlayerCommand::Loot { from, item })?
         }
     };
     Some(Some(command))

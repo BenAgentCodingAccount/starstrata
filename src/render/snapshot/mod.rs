@@ -155,6 +155,7 @@ impl PlayerActionView {
                 (format!("Taking up {}", defs.subfloor(kind).name), true)
             }
             PlayerActionKind::Treat(kind) => (format!("Using {}", defs.item_name(kind)), false),
+            PlayerActionKind::Loot(kind) => (format!("Taking off {}", defs.item_name(kind)), true),
             PlayerActionKind::Refine(kind) => (format!("Refining {}", defs.item_name(kind)), false),
             PlayerActionKind::Fabricate(id) => {
                 let name = defs.fabricator.recipe(id).map_or("", |r| r.name.as_str());

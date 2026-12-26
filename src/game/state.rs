@@ -165,6 +165,8 @@ pub enum ComponentRecord {
     UnderArms(crate::game::defence::UnderArms),
     /// `Outing`: who is suited up for work outside. SAVE_VERSION 112+.
     Outing(crate::game::jobs::outside::Outing),
+    /// `Looting`: who is taking things off the fallen. SAVE_VERSION 116+.
+    Looting(crate::game::looting::Looting),
     /// `Practice`: what a person has learnt towards their next levels.
     /// SAVE_VERSION 81+.
     Practice(crate::game::skills::Practice),

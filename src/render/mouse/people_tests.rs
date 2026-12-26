@@ -293,3 +293,56 @@ fn surgery_rows_name_each_operation_and_step() {
         }
     );
 }
+
+#[test]
+fn the_fallen_are_looked_through_and_stripped_piece_by_piece() {
+    use crate::game::view::{Fallen, TileItem};
+    let mut engine = GameEngine::new_demo_scene();
+    let look = crew_look(&mut engine);
+    let item = |id, name: &str| TileItem {
+        id,
+        name: name.to_string(),
+        count: 1,
+    };
+    let fallen = Fallen {
+        id: 9,
+        name: "Vesna Rask (Raider)".to_string(),
+        items: vec![item(3, "Pistol"), item(4, "Combat Boots")],
+    };
+    let mut menu = ContextMenu::open(&look, (5, 5), &[]).with_fallen(vec![fallen]);
+    let row = menu
+        .rows
+        .iter()
+        .position(|(l, _)| l.starts_with("Take from Vesna"));
+    assert_eq!(menu.click(row), MenuEffect::None, "shows what they have");
+    let labels =
+        |menu: &ContextMenu| -> Vec<String> { menu.rows.iter().map(|(l, _)| l.clone()).collect() };
+    assert_eq!(labels(&menu), ["Everything", "Pistol", "Combat Boots"]);
+    assert!(matches!(
+        menu.element(),
+        crate::render::ui::UiElement::Menu { title, .. } if title == "Take from Vesna Rask (Raider)"
+    ));
+    let gun = MenuChoice::Loot {
+        from: 9,
+        item: Some(3),
+    };
+    assert_eq!(menu.click(Some(1)), MenuEffect::Choose(gun.clone()));
+    let near = at(look.x, look.y + 1, Heading::S);
+    assert_eq!(
+        apply_choice(&gun, &look, near),
+        ClickEffect::Enqueue {
+            commands: vec![PlayerCommand::Loot {
+                from: 9,
+                item: Some(3)
+            }],
+            message: None
+        }
+    );
+    assert!(menu.stays_after(&gun), "there are the boots yet");
+    assert_eq!(labels(&menu), ["Everything", "Combat Boots"]);
+    let all = MenuChoice::Loot {
+        from: 9,
+        item: None,
+    };
+    assert!(!menu.stays_after(&all));
+}

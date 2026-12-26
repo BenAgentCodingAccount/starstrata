@@ -2,7 +2,7 @@
 //!
 //! A timed action is anything the player does over several ticks while
 //! standing still: working on a construction site (build or
-//! deconstruct), refining, or treating (`crate::game::medical::Treating`). [`GameEngine::player_action`](crate::game::GameEngine::player_action)
+//! deconstruct), refining, taking clothes off the fallen, or treating (`crate::game::medical::Treating`). [`GameEngine::player_action`](crate::game::GameEngine::player_action)
 //! reports the one in progress, if any. A new timed action adds a
 //! [`PlayerActionKind`] variant and a branch there, and it gets the HUD
 //! progress bar with no renderer change.
@@ -45,6 +45,8 @@ pub enum PlayerActionKind {
     /// Treating with an item of this kind (`items.ron` id): medicine or
     /// wound care.
     Treat(u16),
+    /// Taking the item of this kind off someone fallen.
+    Loot(u16),
     /// Refining the ore of this kind.
     Refine(u16),
     /// Making what this recipe makes (`fabricator.ron` id).

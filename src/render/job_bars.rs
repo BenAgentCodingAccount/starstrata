@@ -5,6 +5,7 @@
 //! they read at any zoom; none where the possessed person can't see.
 
 use crate::game::construction::SITE_WORK;
+use crate::game::looting::Looting;
 use crate::game::medical::Treating;
 use crate::game::{GameEngine, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::render::graphics::camera::Camera;
@@ -71,12 +72,16 @@ fn jobs(snapshot: &RenderSnapshot, engine: &GameEngine) -> Vec<Job> {
         out.extend(sites.map(|s| site(s, layer.pose.to_parent(middle(s.x), middle(s.y)))));
     }
     out.extend(engine.people_in_view().into_iter().filter_map(|p| {
-        let treating = engine.ecs.get::<Treating>(p.who)?;
+        let treating = engine.ecs.get::<Treating>(p.who);
+        let treating = treating.map(|t| (t.left, t.total, TREAT_FILL));
+        let looting = || engine.ecs.get::<Looting>(p.who);
+        let looting = || looting().map(|l| (l.left, l.total, DECONSTRUCT_FILL));
+        let (left, total, fill) = treating.or_else(looting)?;
         Some(Job {
             at: p.middle,
-            done: treating.total.saturating_sub(treating.left),
-            total: treating.total,
-            fill: TREAT_FILL,
+            done: total.saturating_sub(left),
+            total,
+            fill,
             person: true,
         })
     }));

@@ -277,7 +277,7 @@ def player(h):
     return body(h, ROCK)
 
 
-def raider_bare(h):
+def raider(h):
     return body(h, BROWN, style="messy")
 
 
@@ -395,5 +395,5 @@ def cyborg_drone(h):
     return c
 
 
-ALL = [player, crew, crew_assistant, crew_engineer, crew_quartermaster, crew_medic, raider_bare, cyborg,
+ALL = [player, crew, crew_assistant, crew_engineer, crew_quartermaster, crew_medic, raider, cyborg,
        cyborg_utility, cyborg_drone]

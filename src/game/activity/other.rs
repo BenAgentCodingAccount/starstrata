@@ -99,6 +99,14 @@ pub fn fabricated(world: &mut World, who: Entity, kind: u16, count: u16) {
     did(world, who, Topic::Other, text);
 }
 
+/// `who` took `stack` off `from`.
+pub fn looted(world: &mut World, who: Entity, from: Entity, stack: Entity) {
+    let (name, whose) = (full_name(world, who), full_name(world, from));
+    let what = stack_name(world, stack);
+    let text = format!("{name} took {what} off {whose}{PLACE}");
+    did(world, who, Topic::Other, text);
+}
+
 /// `who`, or "themself" when it is `by`.
 fn patient_name(world: &World, by: Entity, who: Entity) -> String {
     match by == who {

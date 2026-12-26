@@ -92,8 +92,7 @@ half size, so what must be seen there has to be a unit wide or more.
 - **People** are drawn bare, in underclothes, told apart by hair and face. What
   they wear is one see-through picture for each thing, laid over them by the
   game as they put it on (`draw/worn.py`, `layers.ron`): never draw a job's
-  clothes on a person. `entities/raider`, a raider dressed, is only for games
-  saved before raiders wore things.
+  clothes on a person.
 
 ## Where it is
 

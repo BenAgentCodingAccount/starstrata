@@ -3,7 +3,7 @@
 use starstrata::game::GameEngine;
 use starstrata::render::graphics::ui_draw::MenuHit;
 use starstrata::render::mouse::{
-    apply_choice, outline_element, ContextMenu, LookScreen, MenuEffect,
+    apply_choice, outline_element, ClickEffect, ContextMenu, LookScreen, MenuEffect,
 };
 use starstrata::render::ui::UiElement;
 use starstrata::render::{RenderBackend, StarstrataInput};
@@ -50,9 +50,20 @@ impl Screen for ContextMenu {
             MenuEffect::Close => Outcome::Close,
             MenuEffect::Choose(choice) => {
                 // Closes first: the choice may open another screen.
-                if let Some(player) = player_at(cx.engine) {
-                    let effect = apply_choice(&choice, &self.look, player);
-                    apply_click(effect, cx.engine, (self.look.x, self.look.y), cx.ui);
+                let Some(player) = player_at(cx.engine) else {
+                    return Outcome::Close;
+                };
+                let effect = apply_choice(&choice, &self.look, player);
+                let refused = matches!(
+                    effect,
+                    ClickEffect::Enqueue {
+                        message: Some(_),
+                        ..
+                    }
+                );
+                apply_click(effect, cx.engine, (self.look.x, self.look.y), cx.ui);
+                if !refused && self.stays_after(&choice) {
+                    return Outcome::Stay;
                 }
                 Outcome::Close
             }

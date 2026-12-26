@@ -6,6 +6,7 @@
 
 use bevy_ecs::entity::Entity;
 
+use super::menu::TAKE_ALL;
 use super::{outline_element, LookScreen};
 use crate::game::construction::SiteAction;
 use crate::game::fabricator;
@@ -260,6 +261,21 @@ impl Rows<'_> {
             let title = format!("Take from {}", stored.name.to_lowercase());
             add_page(&mut pages, title, rows.collect());
         }
+        for fallen in &tile.fallen {
+            let take = |item, label: String| {
+                let order = PawnOrder::Loot {
+                    who: fallen.id,
+                    item,
+                    at: tile.at,
+                };
+                self.row(label, "", order)
+            };
+            let each = fallen.items.iter();
+            let each = each.map(|i| take(Some(i.id), stack(&i.name, i.count)));
+            let rows = std::iter::once(take(None, TAKE_ALL.to_string())).chain(each);
+            let title = format!("Take from {}", fallen.name);
+            add_page(&mut pages, title, rows.collect());
+        }
         let into = tile.unit.as_ref().map(|u| u.to_lowercase());
         if tile.floor || into.is_some() {
             let title = into.map_or("Put down".to_string(), |unit| format!("Put in {unit}"));
@@ -494,7 +510,7 @@ fn add_page(pages: &mut Vec<Page>, title: String, rows: Vec<OrderRow>) {
     pages.push(Page { title, rows });
 }
 
-fn stack(name: &str, count: u16) -> String {
+pub(super) fn stack(name: &str, count: u16) -> String {
     if count > 1 {
         format!("{name} x{count}")
     } else {

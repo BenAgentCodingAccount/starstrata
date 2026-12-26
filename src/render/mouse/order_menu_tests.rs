@@ -204,3 +204,31 @@ fn a_refinery_offers_its_switch_and_the_ore_left_in_it() {
     let row = menu.rows().iter().find(|r| r.label == refine).unwrap();
     assert!(!row.able, "it is off");
 }
+
+#[test]
+fn the_fallen_have_a_page_of_what_they_have() {
+    let (mut engine, who) = room();
+    let at = Position::primary(5, 4);
+    let raider = crate::game::ai::raiders::spawn_raider(
+        &mut engine.ecs,
+        at,
+        crate::game::ai::raiders::RAIDER_FACTION,
+    );
+    let takes = |menu: &OrderMenu| labels(menu).iter().any(|l| l.starts_with("Take from"));
+    assert!(!takes(&open(&engine, who, 5, 4)), "still on their feet");
+    let mut body = engine.ecs.get_mut::<crate::game::medical::Body>(raider);
+    body.as_mut().unwrap().dead = true;
+    let mut menu = open(&engine, who, 5, 4);
+    let title = format!("Take from {}...", engine.fallen_at(at)[0].name);
+    assert_eq!(choose(&mut menu, &title), OrderEffect::None);
+    assert_eq!(labels(&menu)[0], "Everything");
+    assert!(labels(&menu).contains(&"Red Bandana"));
+    let id = engine.fallen_at(at)[0].id;
+    let all = PawnOrder::Loot {
+        who: id,
+        item: None,
+        at,
+    };
+    assert_eq!(menu.rows()[0].choice, OrderChoice::Order(all));
+    assert!(menu.rows()[0].able);
+}

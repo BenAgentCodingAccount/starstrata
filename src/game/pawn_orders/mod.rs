@@ -77,6 +77,13 @@ pub enum PawnOrder {
     /// Go after the enemy `who`, first seen at `at`, and shoot them until
     /// they are down.
     Attack { who: u64, at: Position },
+    /// Take the item `item`, or everything, off the fallen person `who`
+    /// lying at `at` ([`crate::game::looting`]).
+    Loot {
+        who: u64,
+        item: Option<u64>,
+        at: Position,
+    },
     /// Go to a tile and stay there, shooting at what comes in sight, until
     /// ordered otherwise.
     Hold(Position),
@@ -97,6 +104,7 @@ impl PawnOrder {
             | Self::Farm(at)
             | Self::Hold(at)
             | Self::Attack { at, .. }
+            | Self::Loot { at, .. }
             | Self::Refuel { at, .. }
             | Self::Refine { at, .. }
             | Self::Stock { at, .. }
