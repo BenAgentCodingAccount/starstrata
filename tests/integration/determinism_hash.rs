@@ -405,7 +405,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for engines on hulls push ships.
 /// Updated for ships of the player's own; crew building outwards.
 /// Updated for `palette` gone from the definitions (nothing in the game moved).
-const DEMO_SCENE_HASH_1000: u64 = 12357721987837829992;
+/// Updated because raiders wear an outfit of their own, new items in
+/// `items.ron`.
+const DEMO_SCENE_HASH_1000: u64 = 14053663852107120922;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -654,7 +656,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for engines on hulls push ships.
 /// Updated for ships of the player's own; crew building outwards.
 /// Updated for `palette` gone from the definitions (nothing in the game moved).
-const DEMO_CREW_HASH_3000: u64 = 10607665436396520633;
+/// Updated because raiders wear an outfit of their own, new items in
+/// `items.ron`.
+const DEMO_CREW_HASH_3000: u64 = 7188140505910864099;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

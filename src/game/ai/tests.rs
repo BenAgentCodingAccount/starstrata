@@ -7,13 +7,14 @@ use super::foes::sees;
 use super::raiders::{spawn_raider, RAIDER_FACTION};
 use super::shoot::aim;
 use crate::game::atmosphere::Atmosphere;
+use crate::game::defs::Who;
 use crate::game::equipment::{EquipSlot, Equipment};
 use crate::game::grid::{GridOwner, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::game::guns::ammo::gun_load;
 use crate::game::guns::stance::gun_in_hand;
 use crate::game::medical::{BloodType, Body};
 use crate::game::test_support::*;
-use crate::game::world::{PlayerCommand, Position, TileKind, TileMap};
+use crate::game::world::{Item, PlayerCommand, Position, TileKind, TileMap};
 use crate::game::GameEngine;
 
 const PISTOL: u16 = 85;
@@ -102,6 +103,24 @@ fn sides_fight_when_either_is_a_faction_and_they_differ() {
     assert!(!Faction(1).is_hostile_to(Faction(1)));
     assert!(!Player.is_hostile_to(Neutral));
     assert!(!Player.is_hostile_to(Player));
+}
+
+#[test]
+fn a_raider_wears_the_raiders_outfit_which_protects_from_nothing() {
+    let mut engine = hall();
+    let who = raider(&mut engine, 5, 5, true);
+    let outfit = engine.defs().outfit(Who::Hostile, None).unwrap().clone();
+    assert!(!outfit.worn.is_empty());
+    let equipment = engine.ecs.get::<Equipment>(who).unwrap();
+    for worn in &outfit.worn {
+        let item = equipment.get(worn.slot).expect("it is worn");
+        assert_eq!(
+            engine.ecs.get::<Item>(item).unwrap().item_type_id,
+            worn.item
+        );
+        assert_eq!(engine.defs().item(worn.item).unwrap().armor, None);
+    }
+    assert!(gun_in_hand(&engine.ecs, who).is_some(), "and is armed");
 }
 
 #[test]

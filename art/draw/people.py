@@ -277,49 +277,8 @@ def player(h):
     return body(h, ROCK)
 
 
-def raider(h):
-    """Raiders wear nothing the game knows of, so their clothes are drawn on."""
-    c = Canvas(32, ROWS)
-    if h != "e":
-        _hands(c, h, SKIN)
-    _legs(c, h, OLIVE)
-    _creases(c, h, OLIVE)
-    for x in ((13,) if h == "e" else (10.6, 17)):
-        c.add(box(x, 35.6, x + 4.4, 39.4, .8), GUN, 3, round=1).rect(x + 1, 37, 2.5, .5, GUN[1])
-    boots(c, h, GUN, STEEL)
-    _trunk(c, h, GUN)
-    _collar(c, h, GUN)
-    _belt(c, h, BROWN)
-    _head(c, h, SKIN, BROWN, "messy")
-    if h == "e":
-        _hands(c, h, SKIN)
-        c.add(box(11.4, 12.4, 21.6, 16.8, 1.4), RED, 3, round=1)
-        c.flat(curve((12, 14), (16, 15.6), (21, 14), .28), RED[1])
-        c.rect(10.5, 7, 11, 1.5, RED[3]).rect(10.5, 7, 11, .5, RED[5])
-        c.add(poly((10.6, 7), (7.4, 9), (8.4, 11), (11, 8.6)), RED, 3, round=.8)
-    elif h == "s":
-        c.add(poly((10.6, 12.6), (21.4, 12.6), (20, 17), (16, 19.4), (12, 17)), RED, 3, round=1)
-        c.flat(curve((12, 14), (16, 15.4), (20, 14), .28), RED[1]).flat(curve((13, 16), (16, 17), (19, 16), .28), RED[1])
-        for x, y in ((13, 14.6), (16, 16.2), (19, 14.6)):
-            c.pin(RED[6], (x, y))
-        c.flat(line(12, 18.6, 20, 28, 1), BROWN[4]).flat(line(12.6, 18.2, 20.6, 27.6, .28), BROWN[6])
-        for x, y in ((13.4, 20.4), (15.4, 22.8), (17.4, 25.2)):
-            c.add(line(x - .7, y + .8, x + .9, y - .8, .7), YELLOW, 4, round=.6)
-    else:
-        c.add(box(10.6, 12, 21.4, 14.6, .8), RED, 3, round=.8)
-        c.add(poly((14.6, 13.4), (17.4, 13.4), (18.4, 17.6), (16.4, 16.4), (13.8, 18)), RED, 4, round=.8)
-        c.flat(line(20, 18.6, 12, 28, 1), BROWN[4]).flat(line(19.4, 18.2, 11.4, 27.6, .28), BROWN[6])
-    _arm(c, h, GUN)
-    _sleeves(c, h, GUN, RED[3])
-    if h != "e":
-        for x in (8.4, 23.6):
-            c.add(ellipse(x, 19.4, 3, 2.4), STEEL, 3, round=1.6)
-            c.add(poly((x - .8, 18.2), (x, 15.6), (x + .8, 18.2)), STEEL, 5, round=.6)
-            c.pin(STEEL[1], (x - 2, 19.5), (x + 1.5, 19.5))
-    else:
-        c.add(ellipse(15.8, 19.4, 2.8, 2.4), STEEL, 3, round=1.6)
-        c.add(poly((15, 18.2), (15.8, 15.6), (16.6, 18.2)), STEEL, 5, round=.6)
-    return c.outline()
+def raider_bare(h):
+    return body(h, BROWN, style="messy")
 
 
 # -- machines that walk ------------------------------------------------------
@@ -436,5 +395,5 @@ def cyborg_drone(h):
     return c
 
 
-ALL = [player, crew, crew_assistant, crew_engineer, crew_quartermaster, crew_medic, raider, cyborg,
+ALL = [player, crew, crew_assistant, crew_engineer, crew_quartermaster, crew_medic, raider_bare, cyborg,
        cyborg_utility, cyborg_drone]

@@ -6,7 +6,7 @@ use bevy_ecs::world::World;
 
 use crate::game::allegiance::Allegiance;
 use crate::game::defs::{Defs, Who};
-use crate::game::equipment::{EquipSlot, Equipment};
+use crate::game::equipment::{outfit::dress, EquipSlot, Equipment};
 use crate::game::grid::{GridOwner, Grids};
 use crate::game::medical::{BloodType, Body};
 use crate::game::pathfinding::crew_can_stand;
@@ -22,7 +22,8 @@ const PISTOL_MAGAZINE: u16 = 88;
 pub const RAIDER_FACTION: GridOwner = GridOwner::Faction(1);
 
 /// A raider of `side` at `at`: a whole body, a loaded pistol in the
-/// active hand and a full magazine in the other, walking at crew speed.
+/// active hand and a full magazine in the other, in the raiders' outfit
+/// (`outfits.ron`), walking at crew speed.
 /// The combat AI does the rest ([`super::combat`]).
 pub fn spawn_raider(world: &mut World, at: Position, side: GridOwner) -> Entity {
     let defs = world.resource::<Defs>();
@@ -34,7 +35,7 @@ pub fn spawn_raider(world: &mut World, at: Position, side: GridOwner) -> Entity 
     let mut equipment = Equipment::default();
     equipment.set(EquipSlot::LeftHand, Some(pistol));
     equipment.set(EquipSlot::RightHand, Some(magazine));
-    spawn_with_id(
+    let who = spawn_with_id(
         world,
         (
             at,
@@ -48,7 +49,9 @@ pub fn spawn_raider(world: &mut World, at: Position, side: GridOwner) -> Entity 
             OpenedDoor(Vec::new()),
             Heading::S,
         ),
-    )
+    );
+    dress(world, who, Who::Hostile, None);
+    who
 }
 
 /// Up to `count` places for raiders round `near`, on its level: tiles
