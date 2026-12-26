@@ -8,8 +8,8 @@
 //! - Reactor fault: a reactor on the player's grids that went wrong and
 //!   leaks heat until repaired ([`crate::game::power::fault`]).
 //! - Low fuel: a reactor on the player's grids with little left
-//!   (`warn_below`, `decorations.ron`), some time before crew are sent to
-//!   refuel it (`refuel_below`).
+//!   (`warn_below`, `decorations.ron`), though crew are sent to refuel it
+//!   some time before (`refuel_below`).
 //! - Vacuum: a tile that holds air on the player's grids, below the
 //!   pressure that hurts an unsealed body (`medical.ron` `vacuum`).
 //! - Low oxygen: such a tile with air, but too little oxygen for a breath

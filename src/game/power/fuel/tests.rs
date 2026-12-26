@@ -160,14 +160,7 @@ fn idle_crew_bring_fuel_and_the_power_comes_back() {
     engine.ecs.entity_mut(reactor).insert(ReactorFuel(0));
     engine.tick();
     assert!(!powered(&engine));
-    // Two canisters in storage at (9, 9), a crew member at (1, 9).
-    let map = &mut engine.base_level_mut().tile_map;
-    map.set_tile(9, 9, TileKind::Storage).unwrap();
-    crate::game::storage::spawn_units(&mut engine.ecs);
-    let unit = crate::game::storage::unit_at(&engine.ecs, Position::primary(9, 9)).unwrap();
-    let fuel = engine.defs().new_item(CANISTER, 4);
-    let fuel = engine.spawn_with_id(fuel);
-    engine.ecs.entity_mut(unit).insert(Contents(vec![fuel]));
+    let fuel = fuel_in_store(&mut engine);
     let who = person(&mut engine, 1, 9);
     for _ in 0..SUPPLY_LOOK_TICKS {
         engine.tick();
@@ -209,11 +202,8 @@ fn e_with_fuel_in_hand_loads_the_reactor_ahead() {
     assert!(powered(&engine));
 }
 
-#[test]
-fn the_player_is_warned_before_crew_go_and_they_go_only_near_empty() {
-    use crate::game::view::AlertKind;
-    let (mut engine, reactor) = powered_room();
-    engine.release_player();
+/// Four canisters in storage at (9, 9).
+fn fuel_in_store(engine: &mut GameEngine) -> Entity {
     let map = &mut engine.base_level_mut().tile_map;
     map.set_tile(9, 9, TileKind::Storage).unwrap();
     crate::game::storage::spawn_units(&mut engine.ecs);
@@ -221,12 +211,17 @@ fn the_player_is_warned_before_crew_go_and_they_go_only_near_empty() {
     let fuel = engine.defs().new_item(CANISTER, 4);
     let fuel = engine.spawn_with_id(fuel);
     engine.ecs.entity_mut(unit).insert(Contents(vec![fuel]));
+    fuel
+}
+
+#[test]
+fn crew_go_in_good_time_and_the_player_is_warned_if_nobody_has() {
+    use crate::game::view::AlertKind;
+    let (mut engine, reactor) = powered_room();
+    engine.release_player();
+    fuel_in_store(&mut engine);
     let who = person(&mut engine, 1, 9);
     let def = def(&engine);
-    assert!(
-        def.refuel_below * 10 <= def.capacity,
-        "a real risk of a gap"
-    );
     let warned = |e: &GameEngine| e.alerts().iter().any(|a| a.kind == AlertKind::LowFuel);
     let going = |e: &GameEngine| e.ecs.get::<JobAssignment>(who).is_some();
     let mut at = |fuel: u32| {
@@ -236,7 +231,32 @@ fn the_player_is_warned_before_crew_go_and_they_go_only_near_empty() {
         }
         (warned(&engine), going(&engine))
     };
-    assert_eq!(at(def.warn_below + 1), (false, false));
-    assert_eq!(at(def.warn_below - 1), (true, false), "time to act on it");
-    assert_eq!(at(def.refuel_below - 1), (true, true));
+    assert_eq!(at(def.refuel_below + 1), (false, false));
+    assert_eq!(at(def.refuel_below - 1), (false, true), "in good time");
+    assert_eq!(at(def.warn_below - 1), (true, true), "still not done");
+}
+
+/// The demo's reactors all start full, so they run low together.
+#[test]
+fn a_few_reactors_are_refuelled_at_a_time_until_they_are_nearly_out() {
+    let trips = |fuel: fn(&FuelDef) -> u32| {
+        let mut engine = GameEngine::new_demo_scene();
+        engine.release_player();
+        let fuelled: Vec<Entity> = read::with::<Decoration>(&engine.ecs)
+            .map(|(e, _)| e.id())
+            .filter(|&e| fuel_of(&engine.ecs, e).is_some())
+            .collect();
+        for e in fuelled {
+            let (_, def) = fuel_of(&engine.ecs, e).unwrap();
+            engine.ecs.entity_mut(e).insert(ReactorFuel(fuel(&def)));
+        }
+        for _ in 0..SUPPLY_LOOK_TICKS {
+            engine.tick();
+        }
+        read::with::<JobAssignment>(&engine.ecs)
+            .filter(|(_, a)| matches!(a.job, JobKind::RefuelReactor { .. }))
+            .count()
+    };
+    assert_eq!(trips(|def| def.refuel_below - 100), 2);
+    assert!(trips(|def| def.warn_below - 100) > 2);
 }
