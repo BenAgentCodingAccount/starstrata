@@ -1287,3 +1287,21 @@ fn every_window_is_whole_and_none_of_its_words_are_cut() {
     });
     assert!(faults.is_empty(), "{}", faults.join("\n"));
 }
+
+/// What the free camera's keys do for the whole station, the possessed do too.
+#[test]
+fn the_possessed_trade_and_raise_the_alarm() {
+    use starstrata::render::input::FreeKey;
+    let mut s = Shown::new((1280, 720), false);
+    assert!(s.engine.player().is_some());
+    s.send(&[I::Free(FreeKey::Alarm)]);
+    assert!(s.engine.alarm());
+    s.send(&[I::Free(FreeKey::Alarm)]);
+    assert!(!s.engine.alarm());
+    s.engine.debug_trader();
+    while !s.engine.trader_docked() {
+        s.engine.tick();
+    }
+    s.send(&[I::Free(FreeKey::Trade)]);
+    assert!(s.ui.screens.any_open());
+}
