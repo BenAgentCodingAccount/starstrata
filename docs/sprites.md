@@ -109,11 +109,11 @@ throwaway test sprites in a temporary folder.
 | `sprites/tiles/open_edge/open_edge_<nesw>.png` | 32×32 | 1×1 | (0.5, 0.5) | No | No (overlay) | Open-space ledges, one per mask of floor edges (15 files), drawn on an open tile over the level it shows; transparent elsewhere. Optional: without them the hole shows the level below with no edge |
 | `sprites/tiles/cable_riser.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Cable riser (`TileVisual::CableRiser`) — falls back to `#C9A227` (with a warning) when missing |
 | `sprites/tiles/ramp_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Ramps. Not drawn yet: ramps come later |
-| `sprites/entities/player_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | The player (`characters.ron`, `Player`) |
-| `sprites/entities/crew_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Crew without a role (`characters.ron`, `Crew`) |
-| `sprites/entities/crew_engineer_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Engineer crew (`characters.ron`, role `Engineer`) |
-| `sprites/entities/crew_quartermaster_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Quartermaster crew (`characters.ron`, role `Quartermaster`) |
-| `sprites/entities/crew_assistant_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Assistant crew (`characters.ron`, role `Assistant`) |
+| `sprites/entities/player_s.png` (`_n`, `_e`) | 64×96 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | The player (`characters.ron`, `Player`) |
+| `sprites/entities/crew_s.png` (`_n`, `_e`) | 64×96 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Crew without a role (`characters.ron`, `Crew`) |
+| `sprites/entities/crew_engineer_s.png` (`_n`, `_e`) | 64×96 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Engineer crew (`characters.ron`, role `Engineer`) |
+| `sprites/entities/crew_quartermaster_s.png` (`_n`, `_e`) | 64×96 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Quartermaster crew (`characters.ron`, role `Quartermaster`) |
+| `sprites/entities/crew_assistant_s.png` (`_n`, `_e`) | 64×96 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Assistant crew (`characters.ron`, role `Assistant`) |
 | `sprites/entities/item.png` | 64×64 | 1×1 | (0.5, 1.0) | No | No (transparent) | Generic item fallback (`GENERIC_ITEM_KEY`), for an item with no picture of its own |
 | `sprites/entities/items/wrench.png` | 64×64 | 1×1 | (0.5, 1.0) | No | No (transparent) | Wrench items (`items.ron`, id 1) |
 | `sprites/entities/items/ration.png` | 64×64 | 1×1 | (0.5, 1.0) | No | No (transparent) | Ration items (`items.ron`, id 2) |
