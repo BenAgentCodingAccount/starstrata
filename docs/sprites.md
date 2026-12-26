@@ -89,26 +89,26 @@ throwaway test sprites in a temporary folder.
 
 | Path | Pixel size | Size in tiles | Anchor | Mirrored when walking left? | Opaque? | Used for |
 |------|------------|---------------|--------|-----------------------------|---------|----------|
-| `sprites/tiles/wall.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Wall tiles (`TileVisual::Wall`) |
-| `sprites/tiles/floor.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Floor tiles (`TileVisual::Floor`) |
-| `sprites/tiles/door_closed.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Closed door tiles (`TileVisual::DoorClosed`) |
-| `sprites/tiles/door_open.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Open door tiles (`TileVisual::DoorOpen`) |
-| `sprites/tiles/airlock_sealed.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Sealed airlock tiles (`TileVisual::AirlockSealed`) |
-| `sprites/tiles/airlock_open.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Unsealed airlock tiles (`TileVisual::AirlockOpen`) |
-| `sprites/tiles/machine_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Machine tiles (`TileVisual::Machine`) |
-| `sprites/tiles/machine_off_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Unpowered machine tiles (`TileVisual::MachineOff`) — optional |
-| `sprites/tiles/storage_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Storage tiles (`TileVisual::Storage`) |
-| `sprites/tiles/ground.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Ground tiles (`TileVisual::Ground`) |
-| `sprites/tiles/space.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Space tiles (`TileVisual::Space`) |
-| `sprites/tiles/subfloor.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Subfloor tiles (`TileVisual::Subfloor`) |
-| `sprites/tiles/helm_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Helm tiles (`TileVisual::Helm`) — falls back to `#50C8FF` (with a warning) when missing |
-| `sprites/tiles/lamp_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Lamp tiles (`TileVisual::Lamp`) — falls back to `#F1C40F` (with a warning) when missing |
+| `sprites/tiles/wall.png` | 64×64 | 1×1 | (0.5, 0.5) | No | Yes | Wall tiles (`TileVisual::Wall`) |
+| `sprites/tiles/floor.png` | 64×64 | 1×1 | (0.5, 0.5) | No | Yes | Floor tiles (`TileVisual::Floor`) |
+| `sprites/tiles/door_closed.png` | 64×64 | 1×1 | (0.5, 0.5) | No | Yes | Closed door tiles (`TileVisual::DoorClosed`) |
+| `sprites/tiles/door_open.png` | 64×64 | 1×1 | (0.5, 0.5) | No | Yes | Open door tiles (`TileVisual::DoorOpen`) |
+| `sprites/tiles/airlock_sealed.png` | 64×64 | 1×1 | (0.5, 0.5) | No | Yes | Sealed airlock tiles (`TileVisual::AirlockSealed`) |
+| `sprites/tiles/airlock_open.png` | 64×64 | 1×1 | (0.5, 0.5) | No | Yes | Unsealed airlock tiles (`TileVisual::AirlockOpen`) |
+| `sprites/tiles/machine_s.png` (`_n`, `_e`) | 64×64 | 1×1 | (0.5, 0.5) | No | Yes | Machine tiles (`TileVisual::Machine`) |
+| `sprites/tiles/machine_off_s.png` (`_n`, `_e`) | 64×64 | 1×1 | (0.5, 0.5) | No | Yes | Unpowered machine tiles (`TileVisual::MachineOff`) — optional |
+| `sprites/tiles/storage_s.png` (`_n`, `_e`) | 64×64 | 1×1 | (0.5, 0.5) | No | Yes | Storage tiles (`TileVisual::Storage`) |
+| `sprites/tiles/ground.png` | 64×64 | 1×1 | (0.5, 0.5) | No | Yes | Ground tiles (`TileVisual::Ground`) |
+| `sprites/tiles/space.png` | 64×64 | 1×1 | (0.5, 0.5) | No | Yes | Space tiles (`TileVisual::Space`) |
+| `sprites/tiles/subfloor.png` | 64×64 | 1×1 | (0.5, 0.5) | No | Yes | Subfloor tiles (`TileVisual::Subfloor`) |
+| `sprites/tiles/helm_s.png` (`_n`, `_e`) | 64×64 | 1×1 | (0.5, 0.5) | No | Yes | Helm tiles (`TileVisual::Helm`) — falls back to `#50C8FF` (with a warning) when missing |
+| `sprites/tiles/lamp_s.png` (`_n`, `_e`) | 64×64 | 1×1 | (0.5, 0.5) | No | Yes | Lamp tiles (`TileVisual::Lamp`) — falls back to `#F1C40F` (with a warning) when missing |
 | `sprites/subfloor/cable/cable_<nesw>.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | A cable laid on the subfloor, one per connection mask (16 files: `cable_none.png` … `cable_nesw.png`), transparent around the cable |
-| `sprites/tiles/stairs_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Stairs (`TileVisual::Stairs`), drawn per uphill heading — falls back to `#8A8F98` (with a warning) when missing |
-| `sprites/tiles/ladder_up.png`, `ladder_down.png`, `ladder_both.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Ladder bottom end, top end and middle (`TileVisual::LadderUp`/`LadderDown`/`LadderBoth`, picked by the snapshot's `ladders`) — falls back to `#6E7480` (with a warning) when missing |
-| `sprites/tiles/open_edge/open_edge_<nesw>.png` | 32×32 | 1×1 | (0.5, 0.5) | No | No (overlay) | Open-space ledges, one per mask of floor edges (15 files), drawn on an open tile over the level it shows; transparent elsewhere. Optional: without them the hole shows the level below with no edge |
-| `sprites/tiles/cable_riser.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Cable riser (`TileVisual::CableRiser`) — falls back to `#C9A227` (with a warning) when missing |
-| `sprites/tiles/ramp_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Ramps. Not drawn yet: ramps come later |
+| `sprites/tiles/stairs_s.png` (`_n`, `_e`) | 64×64 | 1×1 | (0.5, 0.5) | No | Yes | Stairs (`TileVisual::Stairs`), drawn per uphill heading — falls back to `#8A8F98` (with a warning) when missing |
+| `sprites/tiles/ladder_up.png`, `ladder_down.png`, `ladder_both.png` | 64×64 | 1×1 | (0.5, 0.5) | No | Yes | Ladder bottom end, top end and middle (`TileVisual::LadderUp`/`LadderDown`/`LadderBoth`, picked by the snapshot's `ladders`) — falls back to `#6E7480` (with a warning) when missing |
+| `sprites/tiles/open_edge/open_edge_<nesw>.png` | 64×64 | 1×1 | (0.5, 0.5) | No | No (overlay) | Open-space ledges, one per mask of floor edges (15 files), drawn on an open tile over the level it shows; transparent elsewhere. Optional: without them the hole shows the level below with no edge |
+| `sprites/tiles/cable_riser.png` | 64×64 | 1×1 | (0.5, 0.5) | No | Yes | Cable riser (`TileVisual::CableRiser`) — falls back to `#C9A227` (with a warning) when missing |
+| `sprites/tiles/ramp_s.png` (`_n`, `_e`) | 64×64 | 1×1 | (0.5, 0.5) | No | Yes | Ramps. Not drawn yet: ramps come later |
 | `sprites/entities/player_s.png` (`_n`, `_e`) | 64×96 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | The player (`characters.ron`, `Player`) |
 | `sprites/entities/crew_s.png` (`_n`, `_e`) | 64×96 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Crew without a role (`characters.ron`, `Crew`) |
 | `sprites/entities/crew_engineer_s.png` (`_n`, `_e`) | 64×96 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Engineer crew (`characters.ron`, role `Engineer`) |

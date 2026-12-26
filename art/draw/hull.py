@@ -11,6 +11,7 @@ def _mount(c, w=7):
     c.add(box(12.6, 3, 19.4, 9, .8), GUN, 4, round=1.4)
     for x in (16 - w + 1.5, 16 + w - 1.5):
         c.flat(circle(x, 1.8, .7), STEEL[1])
+    c.flat(box(16 - w + 3, .8, 16 + w - 3, 1.3), STEEL[6]).flat(box(13.4, 5, 18.6, 5.5), GUN[1]).flat(box(13.4, 7, 18.6, 7.5), GUN[1])
 
 
 def telescope(c, h):
@@ -23,6 +24,12 @@ def telescope(c, h):
     c.flat(box(10.6, 28.6, 21.4, 30), BLUE[6])
     c.flat(box(11.4, 20, 20.6, 21.2), ORANGE[3])
     c.add(line(21.6, 12, 22.2, 17, 1.3), GUN, 4, round=1)
+    c.view()
+    c.view(turn=TURN[h])
+    c.flat(line(13, 18.6, 12, 27, .4), WHITE[6]).flat(box(11.4, 22.4, 20.6, 22.8), WHITE[2]).flat(box(10.8, 25, 21.2, 25.4), WHITE[2])
+    c.flat(circle(16, 9, 1.4), GUN[1]).flat(circle(15.6, 8.6, .5), GUN[6])
+    for x in (11, 21):
+        c.flat(circle(x, 27.4, .5), BLUE[5])
     c.view()
 
 
@@ -38,6 +45,14 @@ def passive_radar(c, h):
     for y, w in ((17, 11.4), (21, 9.4)):
         c.add(line(16 - w, y, 16 + w, y, .7), STEEL, 3, round=.6)
     c.view()
+    c.view(turn=TURN[h])
+    for x in range(6, 27, 3):
+        c.flat(box(x, 9.6, x + 1.5, 10.2), STEEL[1])
+    c.flat(box(6, 11.4, 26, 11.8), STEEL[5])
+    for i, x in enumerate((5.5, 9, 12.5, 16, 19.5, 23, 26.5)):
+        y = (22, 25, 27, 29, 27, 25, 22)[i]
+        c.flat(box(x - 1, 14.4, x + 1, 14.9), GUN[2]).flat(circle(x - .3, y - .3, .4), on(GREEN[6]))
+    c.view()
 
 
 def active_radar(c, h):
@@ -52,6 +67,12 @@ def active_radar(c, h):
     c.add(line(16, 21, 16, 26, 1), STEEL, 4, round=.8)
     c.add(circle(16, 28, 2.4), RED, 3, round=1.6)
     c.flat(circle(15.6, 28, 1), on(RED[5]))
+    c.view()
+    c.view(turn=TURN[h])
+    for a in (-52, -26, 0, 26, 52):
+        c.flat(turned(line(16, 11.6, 16, 18.6, .25), 16, 26, a), WHITE[2], only=True)
+    c.flat(curve((4, 18.4), (16, 13), (28, 18.4), .25), WHITE[2], only=True)
+    c.flat(box(3, 20.4, 29, 20.8), WHITE[6]).flat(circle(15.6, 27.6, .4), on(WHITE[6]))
     c.view()
 
 
@@ -69,6 +90,14 @@ def mining_module(c, h):
         y, w = 21.6 + i * 3, 4.4 - i * 1.35
         c.flat(line(16 - w, y, 16 + w - .4, y + 1.9, .6), STEEL[1])
     c.view()
+    c.view(turn=TURN[h])
+    c.flat(box(14, 8.6, 18, 9), on(TEAL[6])).flat(box(14.4, 9.6, 16.4, 9.9), on(WHITE[5]))
+    for x, y in ((7.4, 7.6), (24.6, 7.6), (7.4, 11), (24.6, 11)):
+        c.flat(circle(x, y, .55), YELLOW[1])
+    for x in range(11, 22, 2):
+        c.flat(box(x, 17.4, x + .6, 18.8), GUN[1])
+    c.flat(line(12.6, 21.4, 15.4, 28.6, .3), STEEL[6])
+    c.view()
 
 
 def turret_base(c):
@@ -81,6 +110,11 @@ def turret_base(c):
         c.dot(STEEL[5], (x, y))
     for a in range(0, 360, 45):
         c.flat(turned(box(15.4, 5.4, 16.6, 6.8), 16, 16, a), YELLOW[3])
+    screws(c, HULL, (2.5, 2.5), (28.5, 2.5), (2.5, 28.5), (28.5, 28.5))
+    for a in range(0, 360, 15):
+        c.flat(turned(line(16, 7.8, 16, 8.4, .25), 16, 16, a), GUN[5])
+    for i in (10, 20):
+        c.rect(i, 1.5, 2, .5, HULL[1]).rect(i, 30, 2, .5, HULL[1])
 
 
 def turret_head(c, turn=0):
@@ -94,6 +128,15 @@ def turret_head(c, turn=0):
     c.add(circle(13, 16, 3), GUN, 2, round=1)
     c.flat(circle(13, 16, 1.7), RED[5])
     c.flat(circle(12.6, 15.4, .8), WHITE[6])
+    c.view()
+    c.view(turn=turn)
+    for y in (12, 20):
+        for x in (18.5, 20.5, 22.5):
+            c.flat(line(x, y - 1.5, x, y + 1.5, .3), STEEL[1])
+        c.flat(circle(29, y, .8), INK)
+    c.flat(curve((8, 11), (12, 8.8), (16, 9.6), .35), RED[6]).flat(line(16.8, 13, 18, 16, .3), RED[1]).flat(line(18, 16, 16.8, 19, .3), RED[1])
+    for y in (14, 16, 18):
+        c.flat(box(4.4, y - .3, 7, y + .2), GUN[1])
     c.view()
 
 
@@ -121,6 +164,15 @@ def engine(c, h):
     c.add(ellipse(16, 28.2, 9.6, 2.6), GUN, 3, round=1)
     c.flat(ellipse(16, 28.4, 7.4, 1.6), on(BLUE[5]))
     c.view()
+    c.view(turn=TURN[h])
+    for x in (13, 15, 17, 19):
+        c.flat(box(x - .3, 6.4, x + .2, 10.4), ORANGE[1])
+    for x in (8.6, 23.4):
+        c.flat(circle(x, 8.6, .8), GUN[1]).flat(circle(x - .3, 8.2, .35), GUN[6])
+    for d in (-4, -2, 0, 2, 4):
+        c.flat(line(16 + d * .8, 16.6, 16 + d * 1.7, 26, .22), GUN[3], only=True)
+    c.flat(ellipse(16, 28.4, 4.4, .9), on(BLUE[6]))
+    c.view()
 
 
 def ship_frame(c):
@@ -134,3 +186,13 @@ def ship_frame(c):
     c.add(box(12, 12, 20, 20, 1), GUN, 3, round=1.2)
     c.flat(box(14.6, 13.4, 17.4, 18.6), YELLOW[4])
     c.flat(box(13.4, 14.6, 18.6, 17.4), YELLOW[4])
+    for x, y in ((2, 2), (22, 2), (2, 22), (22, 22)):
+        screws(c, STEEL, (x + 1, y + 1), (x + 6, y + 1), (x + 1, y + 6), (x + 6, y + 6))
+        c.pin(GUN[5], (x + 3.5, y + 3.5))
+    for i in (13, 15.5, 18):
+        for y in (5, 25):
+            c.flat(line(i, y, i + 1, y + 2, .3), STEEL[1])
+            c.flat(line(y, i, y + 2, i + 1, .3), STEEL[1])
+    c.rect(11, 10.5, 10, .5, ORANGE[6])
+    screws(c, ORANGE, (10.2, 10.2), (20.8, 10.2), (10.2, 20.8), (20.8, 20.8))
+    c.rect(15, 14, .5, 4, YELLOW[6])

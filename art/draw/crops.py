@@ -12,6 +12,7 @@ def _leaves(c, x, y, long, wide, angles, ramp=GREEN, base=3):
     for i, a in enumerate(angles):
         leaf = turned(ellipse(x, y - long * .8, wide, long), x, y, a)
         c.add(leaf, ramp, base + i % 2, round=1.2)
+        c.flat(turned(line(x, y - long * .3, x, y - long * 1.4, .22), x, y, a), ramp[base - 2 + i % 2], only=True)
 
 
 def sprout(c):
@@ -55,6 +56,7 @@ def _tomato(c, ripe):
         for i, (x, y) in enumerate(BIG):
             for dx, dy in ((-2.6, 1.6), (2.4, 2.4), (.4, -2.4)):
                 c.add(circle(x + dx, y + dy, 1.75), RED, 4, round=1.4)
+                c.pin(GREEN[5], (int(x + dx), y + dy - 1.5), (int(x + dx) + .5, y + dy - 1)).pin(WHITE[6], (x + dx - 1, y + dy - .5))
 
 
 def _carrot(c, ripe):
@@ -96,7 +98,7 @@ def _strawberry(c, ripe):
             for dx, dy in ((-3.4, 2.4), (3.2, 2.8), (0, 3.8)):
                 c.add(poly((x + dx - 1.7, y + dy - 1.4), (x + dx + 1.7, y + dy - 1.4), (x + dx, y + dy + 1.9)),
                       RED, 4, round=1.2)
-                c.dot(GREEN[5], (int(x + dx), int(y + dy - 1.6)))
+                c.pin(YELLOW[5], (x + dx - .5, y + dy - .5), (x + dx + .5, y + dy)).rect(int(x + dx) - .5, y + dy - 1.5, 1.5, .5, GREEN[5])
         else:
             c.add(circle(x, y, .9), WHITE, 5, round=.8)
 

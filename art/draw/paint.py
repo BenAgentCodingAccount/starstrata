@@ -14,14 +14,23 @@ DARK = dict(zip(DECK, (GUN[0], GUN[1], GUN[2], GUN[2], GUN[3], GUN[4], GUN[5])))
 
 
 def _paint(shape, turn=0, dark=None):
-    """The plate's pixels in `shape`, painted; those in `dark` too."""
+    """The plate's pixels in `shape`, painted; those in `dark` too. Both are
+    asked about the middle of a dot, in units."""
     c, plate = Canvas(), floor()
-    for (x, y), shade in plate.px.items():
-        u, v = x, y
+    end, k = plate.w - 1, plate.fine
+
+    def inside(x, y):
         for _ in range(turn):
-            u, v = v, 31 - u
-        if shape(u, v):
-            c.px[(x, y)] = (DARK if dark and dark(u, v) else LIT)[shade]
+            x, y = y, end - x
+        return shape((x + .5) / k, (y + .5) / k), dark and dark((x + .5) / k, (y + .5) / k)
+    painted = {p: inside(*p)[1] for p in plate.px if inside(*p)[0]}
+    for (x, y), black in painted.items():
+        shade = plate.px[x, y]
+        # A thin edge, where the paint ends on the plate.
+        near = ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1))
+        if any(p in plate.px and p not in painted for p in near):
+            shade = DECK[max(0, DECK.index(shade) - 1)]
+        c.px[x, y] = (DARK if black else LIT)[shade]
     return c
 
 
@@ -66,7 +75,7 @@ def three_quarters(turn):
 
 
 def arrow(turn):
-    return _paint(lambda x, y: (6 <= y < 18 and abs(x - 15.5) <= y - 6) or (18 <= y < 27 and 12 <= x < 20), turn)
+    return _paint(lambda x, y: (6 <= y < 18 and abs(x - 16) <= y - 6) or (18 <= y < 27 and 12 <= x < 20), turn)
 
 
 def checker():

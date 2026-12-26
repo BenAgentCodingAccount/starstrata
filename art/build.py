@@ -29,7 +29,7 @@ ITEMS = ASSETS / "defs" / "items.ron"
 # path starts with. The others are drawn at 32, and the game doubles them
 # (docs/design/art.md, "Going over to 64").
 FINE = ("entities/items/", "entities/held/", "entities/item", "entities/worn/", "entities/player", "entities/crew",
-        "entities/raider", "entities/cyborg", "map/")
+        "entities/raider", "entities/cyborg", "map/", "tiles/")
 
 # Items whose file is not named after their function.
 RENAMED = {"box_": "box"}
