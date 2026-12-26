@@ -26,8 +26,8 @@ def sheet(files, scale, ground, columns=14):
         x, y = i % columns * cell + 4, i // columns * tall + 2
         if floor:
             under = Image.new("RGBA", picture.size)
-            for fx in range(0, picture.width, 32):
-                for fy in range(0, picture.height, 32):
+            for fx in range(0, picture.width, floor.width):
+                for fy in range(0, picture.height, floor.height):
                     under.paste(floor, (fx, fy))
             picture = Image.alpha_composite(under, picture)
         out.alpha_composite(picture.resize((picture.width * scale, picture.height * scale), Image.NEAREST), (x, y))

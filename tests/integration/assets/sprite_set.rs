@@ -11,8 +11,7 @@ use std::path::{Path, PathBuf};
 
 use image::RgbaImage;
 use starstrata::game::Defs;
-use starstrata::render::graphics::native::{to_native, ONE_TILE, TILE_PX};
-use starstrata::render::graphics::sprite_loader::Sprite;
+use starstrata::render::graphics::native::TILE_PX;
 
 /// One tile, in pixels.
 const TILE: u32 = TILE_PX;
@@ -273,23 +272,10 @@ fn open(rel: &str) -> RgbaImage {
         .to_rgba8()
 }
 
-/// The one-tile picture `rel` as the game has it: coarse art doubled.
-fn open_native(rel: &str) -> RgbaImage {
-    let img = open(rel);
-    let (w, h) = img.dimensions();
-    let big = to_native(Sprite::from_rgba(w, h, img.into_raw()), ONE_TILE);
-    RgbaImage::from_raw(big.width(), big.height(), big.as_bytes().to_vec()).unwrap()
-}
-
-/// Whether `rel` is at the size `native`, or half of it: art from before
-/// tiles were 64 pixels, not redrawn yet.
+/// Whether `rel` is at the size all art is drawn at. The game would enlarge
+/// a coarser picture, but none of ours should need it.
 fn assert_size(rel: &str, native: (u32, u32)) {
-    let size = open(rel).dimensions();
-    let old = (native.0 / 2, native.1 / 2);
-    assert!(
-        size == native || size == old,
-        "{rel} is {size:?}, not {native:?} (or {old:?}, art still to be redrawn)"
-    );
+    assert_eq!(open(rel).dimensions(), native, "{rel} size");
 }
 
 /// What the item kinds name as worn and held pictures (each hand's, and for
@@ -487,7 +473,7 @@ fn reaches(mask: &str, side: char) -> bool {
 #[test]
 fn cable_and_pipe_pieces_join_at_the_edges() {
     for (kind, dir) in PIECE_DIRS {
-        let piece = |m: &str| open_native(&format!("{dir}/{kind}_{m}.png"));
+        let piece = |m: &str| open(&format!("{dir}/{kind}_{m}.png"));
         let bare = piece("none");
         let mut arms = Vec::new();
         for side in ['n', 'e', 's', 'w'] {
@@ -527,7 +513,7 @@ fn walls_rock_and_roofs_differ_by_the_sides_they_join() {
     for t in ["wall", "rock", "ore_vein", "roof"] {
         let pieces: BTreeSet<_> = MASKS
             .iter()
-            .map(|m| open_native(&format!("tiles/{t}/{t}_{m}.png")).into_raw())
+            .map(|m| open(&format!("tiles/{t}/{t}_{m}.png")).into_raw())
             .collect();
         assert_eq!(pieces.len(), MASKS.len(), "{t}");
     }
