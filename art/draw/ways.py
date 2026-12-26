@@ -157,29 +157,43 @@ def _run(mask, half, ramp, ring, floored):
 
 def _lane(mask, at, shades, node):
     """What lies in one lane of the subfloor, run to each side of `mask`:
-    from pixel `at` across, `shades` from its lit edge on, with a `node`
-    (its middle and its edge) where it ends, forks or lies alone.
+    from `at` units across, `shades` from its lit edge on, half a unit each,
+    with a `node` (its middle, its edge and its shine) where it ends, forks or
+    lies alone.
 
     Lanes of a tile: pipes 3 wide from 2, 8, 14, 20 and 26, wires in the
     gaps, so that all of them can run side by side, none on the tile's
     edge."""
     c = Canvas()
-    wide = len(shades)
+    wide = len(shades) / 2
     end = at + wide
     for i, s in enumerate(shades):
         if mask & 5:
             y0, y1 = (0 if mask & 1 else at), (32 if mask & 4 else end)
-            c.rect(at + i, y0, 1, y1 - y0, s)
+            c.rect(at + i / 2, y0, .5, y1 - y0, s)
     for i, s in enumerate(shades):
         if mask & 10:
             x0, x1 = (0 if mask & 8 else at), (32 if mask & 2 else end)
-            c.rect(x0, at + i, x1 - x0, 1, s)
+            c.rect(x0, at + i / 2, x1 - x0, .5, s)
     if mask in (3, 6, 9, 12):
-        c.rect(at, at, wide, wide, shades[0])
+        # A bend: each shade goes on from one run into the other.
+        n = len(shades)
+        for i in range(n):
+            for j in range(n):
+                if mask == 6:
+                    k = min(i, j)
+                elif mask == 9:
+                    k = max(i, j)
+                elif mask == 3:
+                    k = i if i < n - 1 - j else j
+                else:
+                    k = j if j < n - 1 - i else i
+                c.rect(at + i / 2, at + j / 2, .5, .5, shades[k])
     elif mask not in (5, 10):
         lo, hi = max(at - 1, 1), min(end + 1, 31)
         c.rect(lo, lo, hi - lo, hi - lo, node[1])
-        c.rect(at, at, wide, wide, node[0])
+        c.rect(lo + .5, lo + .5, hi - lo - 1, hi - lo - 1, node[0])
+        c.rect(lo + .5, lo + .5, hi - lo - 1, .5, node[2]).rect(lo + .5, lo + .5, .5, hi - lo - 1, node[2])
     return c
 
 
@@ -187,9 +201,24 @@ def _lane(mask, at, shades, node):
 CABLES = {"cable": (18, YELLOW), "cable2": (6, RED), "cable3": (29, WHITE)}
 
 
+def _along(mask, at, wide, near, thick):
+    """Where a band goes round each arm of a lane, `near` its end: a box, the
+    same way in from every side so that runs meet. None on an arm too short
+    for it."""
+    far, end = 32 - near - thick, at + wide
+    whole = mask in (5, 10)
+    for bit, spot, fits in ((1, (at, near, wide, thick), near + thick < at), (4, (at, far, wide, thick), far > end),
+                            (8, (near, at, thick, wide), near + thick < at), (2, (far, at, thick, wide), far > end)):
+        if mask & bit and (whole or fits):
+            yield spot
+
+
 def cable(name, mask):
     at, ramp = CABLES[name]
-    return _lane(mask, at, (ramp[4], ramp[1]), (ramp[5], ramp[1]))
+    c = _lane(mask, at, (ramp[5], ramp[4], ramp[3], ramp[1]), (ramp[4], ramp[1], ramp[6]))
+    for spot in _along(mask, at, 2, 5, .5):
+        c.rect(*spot, ramp[1])
+    return c
 
 
 # The pipe layers, the same way, 3 wide.
@@ -203,12 +232,17 @@ WIRES = {"wire_pink": (1, FLESH, 4), "wire_teal": (12, TEAL, 4), "wire_lime": (2
 
 def signal_wire(name, mask):
     at, ramp, shade = WIRES[name]
-    return _lane(mask, at, (ramp[shade],), (WHITE[6], ramp[3]))
+    return _lane(mask, at, (ramp[shade + 1], ramp[shade - 1]), (WHITE[6], ramp[3], WHITE[6]))
 
 
 def layer_pipe(name, mask):
     at, ramp = PIPES[name]
-    return _lane(mask, at, (ramp[5], ramp[4], ramp[2]), (ramp[4], ramp[1]))
+    c = _lane(mask, at, (ramp[4], ramp[6], ramp[5], ramp[4], ramp[3], ramp[1]), (ramp[4], ramp[1], ramp[6]))
+    for x, y, w, h in _along(mask, at, 3, 3, 1):
+        flat = w > h
+        c.rect(x, y, w if flat else .5, .5 if flat else h, ramp[5])
+        c.rect(x if flat else x + .5, y + .5 if flat else y, w if flat else .5, .5 if flat else h, ramp[1])
+    return c
 
 
 def pipe(mask):

@@ -103,7 +103,7 @@ throwaway test sprites in a temporary folder.
 | `sprites/tiles/subfloor.png` | 64×64 | 1×1 | (0.5, 0.5) | No | Yes | Subfloor tiles (`TileVisual::Subfloor`) |
 | `sprites/tiles/helm_s.png` (`_n`, `_e`) | 64×64 | 1×1 | (0.5, 0.5) | No | Yes | Helm tiles (`TileVisual::Helm`) — falls back to `#50C8FF` (with a warning) when missing |
 | `sprites/tiles/lamp_s.png` (`_n`, `_e`) | 64×64 | 1×1 | (0.5, 0.5) | No | Yes | Lamp tiles (`TileVisual::Lamp`) — falls back to `#F1C40F` (with a warning) when missing |
-| `sprites/subfloor/cable/cable_<nesw>.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | A cable laid on the subfloor, one per connection mask (16 files: `cable_none.png` … `cable_nesw.png`), transparent around the cable |
+| `sprites/subfloor/cable/cable_<nesw>.png` | 64×64 | 1×1 | (0.5, 0.5) | No | Yes | A cable laid on the subfloor, one per connection mask (16 files: `cable_none.png` … `cable_nesw.png`), transparent around the cable |
 | `sprites/tiles/stairs_s.png` (`_n`, `_e`) | 64×64 | 1×1 | (0.5, 0.5) | No | Yes | Stairs (`TileVisual::Stairs`), drawn per uphill heading — falls back to `#8A8F98` (with a warning) when missing |
 | `sprites/tiles/ladder_up.png`, `ladder_down.png`, `ladder_both.png` | 64×64 | 1×1 | (0.5, 0.5) | No | Yes | Ladder bottom end, top end and middle (`TileVisual::LadderUp`/`LadderDown`/`LadderBoth`, picked by the snapshot's `ladders`) — falls back to `#6E7480` (with a warning) when missing |
 | `sprites/tiles/open_edge/open_edge_<nesw>.png` | 64×64 | 1×1 | (0.5, 0.5) | No | No (overlay) | Open-space ledges, one per mask of floor edges (15 files), drawn on an open tile over the level it shows; transparent elsewhere. Optional: without them the hole shows the level below with no edge |
@@ -118,8 +118,8 @@ throwaway test sprites in a temporary folder.
 | `sprites/entities/items/wrench.png` | 64×64 | 1×1 | (0.5, 1.0) | No | No (transparent) | Wrench items (`items.ron`, id 1) |
 | `sprites/entities/items/ration.png` | 64×64 | 1×1 | (0.5, 1.0) | No | No (transparent) | Ration items (`items.ron`, id 2) |
 | `sprites/entities/items/battery.png` | 64×64 | 1×1 | (0.5, 1.0) | No | No (transparent) | Battery items (`items.ron`, id 3) |
-| `sprites/entities/reactor.png` | 64×64 | 2×2 | (0.25, 1.0) | No | No (transparent) | Reactor decorations (`decorations.ron`, kind 1) |
-| `sprites/entities/fixtures/wall_light_s.png` (`_n`, `_e`), `wall_light_off_*` | 32×32 | 1×1 | (0.5, 1.0) | **Yes** (west mirrors `_e`) | No (transparent) | Wall lights (`fixtures.ron`), lit and dark, drawn on the tile in front of their wall per heading they shine toward: `_s` hugs the top edge (wall to the north), `_n` the bottom, `_e` the left |
+| `sprites/entities/reactor.png` | 128×128 | 2×2 | (0.25, 1.0) | No | No (transparent) | Reactor decorations (`decorations.ron`, kind 1) |
+| `sprites/entities/fixtures/wall_light_s.png` (`_n`, `_e`), `wall_light_off_*` | 64×64 | 1×1 | (0.5, 1.0) | **Yes** (west mirrors `_e`) | No (transparent) | Wall lights (`fixtures.ron`), lit and dark, drawn on the tile in front of their wall per heading they shine toward: `_s` hugs the top edge (wall to the north), `_n` the bottom, `_e` the left |
 
 - **Size in tiles** is the `SpriteDef::size_tiles`: how many tiles the sprite
   covers on screen.
@@ -169,12 +169,12 @@ throwaway test sprites in a temporary folder.
   | 14 | `cable_esw.png` | T (no N) |
   | 15 | `cable_nesw.png` | cross |
 
-  Alignment rule (all 32×32, transparent around the cable, which is drawn
-  over the subfloor):
-  - horizontal arms stay within rows 11–20 and touch x = 0 and/or x = 31;
-  - vertical arms stay within columns 11–20 and touch y = 0 and/or y = 31.
+  Alignment rule (all 64×64, transparent around the cable, which is drawn
+  over the subfloor): each layer keeps to its own lane, the same rows for its
+  horizontal arms as columns for its vertical ones, and an arm reaches the
+  tile's edge on its side (`_lane` in `art/draw/ways.py`).
 
-  `tiles/pipe/pipe_<nesw>.png` follow the same masks and rule; pipes are
+  `tiles/pipe/pipe_<nesw>.png` follow the same masks; pipes on the floor are
   not in the game yet.
 
   This keeps cable runs that turn or branch seamlessly joined. The `cable/`
@@ -204,20 +204,20 @@ throwaway test sprites in a temporary folder.
 
 ## Sizes
 
-| Kind | Pixel size | The old size | Size in tiles |
-|------|------------|--------------|---------------|
-| Tiles | 64×64 | 32×32 | 1×1 |
-| Items | 64×64 | 32×32 | 1×1 |
-| Characters (player, crew, cyborgs) | 64×96 | 32×48 | 1×1.5 |
-| Reactor | 128×128 | 64×64 | 2×2 |
+| Kind | Pixel size | Size in tiles |
+|------|------------|---------------|
+| Tiles | 64×64 | 1×1 |
+| Items | 64×64 | 1×1 |
+| Characters (player, crew, cyborgs) | 64×96 | 1×1.5 |
+| Reactor | 128×128 | 2×2 |
 
-Either size works for any picture, with no code or setting: the old one is
-doubled once as it loads. A picture's `_glow` has the picture's own size. Most
-files still have the old size; the lists above say which that is.
+A picture's `_glow` has the picture's own size. A coarser picture still works:
+it is enlarged once as it loads (`src/render/graphics/native.rs`), but
+`tests/integration/assets/sprite_set.rs` keeps ours at full size.
 
 ## Replacing art
 
-1. Keep the file names, and use one of the two sizes above; the new one is wanted.
+1. Keep the file names, and use the sizes above.
 2. Draw it in `art/draw/` by the rules of `docs/design/art.md` and run `python art/build.py`.
 3. Entities (player, crew, items, reactor) should have a **transparent**
    background; tiles must be **opaque**.

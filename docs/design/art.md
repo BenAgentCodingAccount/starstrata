@@ -44,12 +44,11 @@ open); cargo is olive, engineering orange, medical white and teal, command blue.
 
 ## Sizes
 
-A tile is shown 64 pixels wide. **New and redrawn pictures have 64 dots to a
-tile**; the older ones have 32, and the game doubles each dot once as it loads
-them. Both kinds can stand side by side, so pictures go over one at a time.
-
-The drawing code measures in **units, 32 to a tile**, at either size. The table
-is in units; a picture drawn at 64 has twice as many dots each way.
+A tile is shown 64 pixels wide, and every picture has **64 dots to a tile**.
+The drawing code measures in **units, 32 to a tile**, so a dot is half a unit:
+shapes (`add`, `flat`) and their shading are worked out for every dot, `rect`
+and `pin` go down to one dot, and `dot` and `rows` mark whole units. Drawings
+that touch `Canvas.px` itself count in dots. The table is in units.
 
 | Class | Units | Room |
 |---|---|---|
@@ -60,28 +59,13 @@ is in units; a picture drawn at 64 has twice as many dots each way.
 | Reactor | 64×64 | Stands on the bottom row |
 | Things in a hand | 32×48 | The item's own drawing at half size, in the hand |
 
-## Going over to 64
-
-`FINE` in `art/build.py` lists what is drawn at 64: a path, or the start of
-several. The same drawing then comes out at twice the detail: shapes, their
-shading and one-dot lines are worked out for every dot. To take a picture over:
-
-1. Add it to `FINE`, with its `held` pictures if it is an item, and build.
-2. Look at it beside its neighbours. Shapes (`add`, `flat`) are finer at once.
-   What is placed by the unit (`dot`, `rows`, `rect`, `bar`) stays as coarse as
-   it was: redraw it as shapes, or give it the detail it now has room for.
-3. A drawing that reads or writes `Canvas.px` itself counts in dots, and has to
-   be made to work at both sizes first (`draw/ways.py`, `openings.py`,
-   `paint.py`, `worn.py`).
-
-What must match goes over together: the floor with everything drawn on it
+What must match is changed together: the floor and everything drawn on it
 (`on_deck`; blueprints look for the floor's exact pixels), the pieces of a
-joined tile, cable or pipe, and people with what they wear. Items, what is held and the
-map's icons, people and what they wear, and every tile and machine are done.
+joined tile, cable or pipe, and people with what they wear.
 
 ## Detail
 
-A picture at 64 shows what a thing is made of, not only its shape: screws,
+A picture shows what a thing is made of, not only its shape: screws,
 seams, slots, labels, stitching, gauges, a real trace on a screen. Things are
 clean and in use, not worn or scratched, and floors stay calm, so that people
 and items stand out. `art/kit/detail.py` has the small parts most things share

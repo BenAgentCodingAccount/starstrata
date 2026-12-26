@@ -18,31 +18,20 @@ def on(colour):
 
 
 def halves(n):
-    """0, 0.5, 1, … up to `n`: where the dots of a `fine` canvas are."""
+    """0, 0.5, 1, … up to `n`: where the dots of a canvas are."""
     return [i / 2 for i in range(int(n * 2))]
 
 
-class fine:
-    """`with fine(2):` canvases made inside have 2 dots to a unit each way, so
-    shapes come out twice as finely drawn by the same code."""
-    now = 1
-
-    def __init__(self, dots):
-        self.dots = dots
-
-    def __enter__(self):
-        self.was, fine.now = fine.now, self.dots
-
-    def __exit__(self, *_):
-        fine.now = self.was
+# Dots to a unit each way: 64 to a tile, the size tiles are shown at.
+DOTS = 2
 
 
 class Canvas:
     """`w` by `h` units, 32 to a tile. Shapes, and the points and sizes given
-    to the methods, are in units. `px` holds dots: `fine` to a unit each way."""
+    to the methods, are in units. `px` holds dots: `fine` ([`DOTS`]) to a unit each way."""
 
     def __init__(self, w=32, h=32):
-        self.fine = fine.now
+        self.fine = DOTS
         self.w, self.h = w * self.fine, h * self.fine
         self.px = {}
         self._to = (1.0, 0.0, 0.0, 0.0)
@@ -148,7 +137,7 @@ class Canvas:
                 self.px[p] = colour
 
     def rect(self, x, y, w, h, colour):
-        """A flat block. A dot is half a unit where the canvas is `fine`."""
+        """A flat block. A dot is half a unit."""
         if not self._plain:
             return self.flat(box(x, y, x + w, y + h), colour, only=True)
         k = self.fine
@@ -238,8 +227,7 @@ class Canvas:
         return c
 
     def _blank(self):
-        with fine(self.fine):
-            return Canvas(self.w // self.fine, self.h // self.fine)
+        return Canvas(self.w // self.fine, self.h // self.fine)
 
     def flipped(self):
         c = self._blank()
