@@ -16,6 +16,7 @@ mod glue;
 mod held;
 mod helm_panel;
 mod inventory_panel;
+mod layers;
 mod menu_input;
 mod menu_mouse;
 mod panels;
@@ -105,12 +106,10 @@ pub(crate) fn run_graphics_loop(
 }
 
 /// Send this frame's queued inputs to the open screen, or to the game when
-/// none is open. With no screen open, F1 and clicks on the debug menu are
-/// the menu's, clicks on the speed buttons are theirs, clicks on the skills panel or its tab are the panel's, clicks
-/// on the free camera's bar are the bar's, clicks on the
-/// inventory tab or panel are the panel's, and so are keys while its popup
-/// is open; clicks on the resource readout or its menu (under the
-/// inventory) are the readout's. Returns `true` to quit.
+/// none is open. With no screen open, a click goes to the panel on top
+/// under it ([`layers`]); then come the debug menu's key, the helm's keys,
+/// and the inventory: its popup's keys, and a click beside it, which closes
+/// it. Returns `true` to quit.
 fn route_inputs(
     engine: &mut GameEngine,
     backend: &mut RenderBackend,
@@ -125,14 +124,10 @@ fn route_inputs(
         were_open = panels::open(ui);
         if !ui.screens.any_open()
             && (activity_panel::key(input, ui)
+                || layers::click(input, engine, backend, handler, ui)
                 || debug_menu::click(input, engine, backend, handler, ui)
-                || top_hud::click(input, backend, handler, &mut ui.time)
-                || skills_panel::click(input, engine, backend, handler, ui)
-                || rts_bar::click(input, engine, backend, handler, ui)
                 || helm_panel::press(input, engine, backend, handler, ui)
-                || to_inventory(input, engine, backend, handler, ui)
-                || resource_panel::click(input, engine, backend, handler, ui)
-                || activity_panel::click(input, engine, backend, handler, ui))
+                || to_inventory(input, engine, backend, handler, ui))
         {
             continue;
         }

@@ -12,6 +12,7 @@ use starstrata::render::ui::{Anchor, Lexicon, UiElement};
 use starstrata::render::RenderBackend;
 
 use super::glue::{camera, tile_at_cursor, window_to_fb};
+use super::layers;
 use super::state::UiState;
 use crate::app::winit_input::WinitInputHandler;
 
@@ -229,14 +230,7 @@ fn update_hover(
         .filter(|_| !ui.screens.any_open())
         .filter(|&(x, y)| {
             let fb = window_to_fb(handler, backend, x as i32, y as i32);
-            !ui.inventory.covers(fb, engine, backend)
-                && !super::debug_menu::covers(fb, backend, ui)
-                && !super::top_hud::covers(fb, backend)
-                && !super::helm_panel::covers(fb, engine, backend)
-                && !super::rts_bar::covers(fb, engine, backend, ui)
-                && !super::activity_panel::covers(fb, engine, backend, ui)
-                && !super::skills_panel::covers(fb, engine, backend, ui)
-                && !super::resource_panel::covers(fb, engine, backend, ui)
+            !ui.inventory.popup_open() && layers::at(fb, engine, backend, ui).is_none()
         })
         .and_then(|cursor| tile_at_cursor(handler, backend, cursor))
         .filter(|&tile| ui.sees(tile));
@@ -272,14 +266,7 @@ fn push_crosshair(
         return;
     };
     let aim = window_to_fb(handler, backend, x as i32, y as i32);
-    if ui.inventory.covers(aim, engine, backend)
-        || super::debug_menu::covers(aim, backend, ui)
-        || super::top_hud::covers(aim, backend)
-        || super::rts_bar::covers(aim, engine, backend, ui)
-        || super::activity_panel::covers(aim, engine, backend, ui)
-        || super::skills_panel::covers(aim, engine, backend, ui)
-        || super::resource_panel::covers(aim, engine, backend, ui)
-    {
+    if ui.inventory.popup_open() || layers::at(aim, engine, backend, ui).is_some() {
         return;
     }
     let Some(cam) = camera(backend) else {
