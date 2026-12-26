@@ -19,7 +19,8 @@
 //                suffocate_per_tick (without one), recover_per_tick (with
 //                one), breath_amount (gas taken from a tank each tick on
 //                internals), exhale_every and exhale_amount (every this
-//                many ticks a body turns this much of its tile's oxygen
+//                many ticks one of the player's people turns this much of
+//                their tile's oxygen
 //                into carbon dioxide), hypercapnia: [(carbon dioxide
 //                pressure in pascals, suffocation per tick)], rising: from
 //                the first, breaths don't help recovery. One person alone

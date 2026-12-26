@@ -225,3 +225,31 @@ fn an_outpost_has_raiders_and_loot_until_it_is_cleared() {
     assert!(engine.sector_map().get(to).unwrap().cleared);
     assert_eq!(engine.grids().get(id).unwrap().owner, GridOwner::Neutral);
 }
+
+/// However long the player takes, whoever waits at a place can breathe.
+#[test]
+fn whoever_waits_at_a_place_keeps_their_air() {
+    let mut engine = GameEngine::new_with_test_room();
+    // A hundred times the breath, so air that goes bad does in a short test.
+    let mut defs = engine.ecs.resource_mut::<Defs>();
+    defs.medical.breathing.exhale_amount *= 100;
+    let to = [SiteKind::DistressBeacon, SiteKind::HostileOutpost].map(|k| of_kind(&engine, k));
+    crate::game::schedule::with_grids(&mut engine.ecs, |world, grids| {
+        to.into_iter().for_each(|to| make(world, grids, to));
+    });
+    let waiting: Vec<_> = crate::game::people::people(&engine.ecs)
+        .filter(|e| {
+            let at = e.get::<Position>().unwrap();
+            to.contains(&engine.grids().sector_of(at.grid))
+        })
+        .map(|e| e.id())
+        .collect();
+    assert!(waiting.len() >= 4);
+    for _ in 0..600 {
+        engine.tick();
+    }
+    for who in waiting {
+        let body = engine.ecs.get::<crate::game::medical::Body>(who).unwrap();
+        assert_eq!(body.oxy, 0, "{}", engine.full_name(who));
+    }
+}

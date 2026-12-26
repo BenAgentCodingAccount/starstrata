@@ -1,20 +1,24 @@
 //! Breathing's mark on the air (`docs/design/medical.md`, decision 8):
-//! every living body turns the oxygen it breathes into carbon dioxide on
-//! the tile it is on. On internals the tank gives the oxygen
+//! every living body of the player's turns the oxygen it breathes into
+//! carbon dioxide on the tile it is on. On internals the tank gives the oxygen
 //! ([`super::gear::take_breath`]) and only the carbon dioxide goes to the
 //! tile. How often and how much: `breathing` in `medical.ron`.
+//!
+//! Only the player's people foul the air: nobody keeps the others' air
+//! good, and they must last however long they wait to be found.
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::Body;
+use crate::game::allegiance::allegiance_of;
 use crate::game::atmosphere::Gas;
 use crate::game::defs::Defs;
 use crate::game::grid::Grids;
 use crate::game::schedule::TickCount;
 use crate::game::world::Position;
 
-/// Every living body of `everyone` (in `PersistId` order) breathes out,
+/// Every living body of the player's among `everyone` (in `PersistId` order) breathes out,
 /// on the ticks it is time to.
 pub fn exhale_all(world: &World, grids: &mut Grids, everyone: &[Entity]) {
     let b = &world.resource::<Defs>().medical.breathing;
@@ -23,6 +27,9 @@ pub fn exhale_all(world: &World, grids: &mut Grids, everyone: &[Entity]) {
         return;
     }
     for &who in everyone {
+        if !allegiance_of(world, who).is_player() {
+            continue;
+        }
         let Some(body) = world.get::<Body>(who).filter(|b| !b.dead) else {
             continue;
         };
