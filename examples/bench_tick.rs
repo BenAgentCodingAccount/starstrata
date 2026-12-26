@@ -1,31 +1,31 @@
 //! Benchmark whole ticks, system by system, to find where tick time goes.
-//! Usage: `cargo run --example bench_tick --release`
+//! Usage: `cargo run --example bench_tick --release [-- <ticks>]`
 //!
 //! Three scenes: the demo as it starts; a crowded demo with extra crew and
 //! items spread over the station's floor; and the demo with the shuttle
-//! undocked and flown in circles beside the station, so collision runs. Each system runs in its own
-//! one-system schedule, in `default_schedule()`'s order, so its `Local`
-//! state persists and its time can be measured alone. Before timing, the
-//! benchmark checks that this order gives the same hash as `GameEngine::tick`,
-//! so it fails loudly if the real schedule changes and this list does not.
+//! undocked and flown in circles beside the station, so collision runs.
+//! Each of `core_systems()`, which the real schedule is made of, runs in a
+//! schedule of its own, so its `Local` state persists and its time can be
+//! measured alone. Before timing, the benchmark checks that this gives the
+//! same hash as `GameEngine::tick`.
+//!
+//! `-- <ticks>` times that many ticks a scene (CI runs a few, so that the
+//! benchmark never stops working unseen).
 
 use std::time::Instant;
 
 use bevy_ecs::prelude::*;
 use bevy_ecs::schedule::{ExecutorKind, ScheduleLabel};
-use starstrata::game::atmosphere::ATMOS_TICK_INTERVAL;
 use starstrata::game::defs::Who;
 use starstrata::game::engine::PossessedActor;
 use starstrata::game::equipment::outfit::dress;
-use starstrata::game::lighting::light_system;
-use starstrata::game::objects::objects_system;
 use starstrata::game::routine::{CrewRole as RoutineCrewRole, Phase};
-use starstrata::game::systems::*;
+use starstrata::game::schedule::core_systems;
 use starstrata::game::world::{
     CrewRole, Heading, MoveSpeed, OpenedDoor, Path, Piloting, Position, Routine, StepCooldown,
     TileKind,
 };
-use starstrata::game::{skills, spawn_with_id, Crew, GameEngine, TickCount};
+use starstrata::game::{skills, spawn_with_id, Crew, GameEngine};
 
 const WARMUP_TICKS: u64 = 50;
 const TICKS: u64 = 1000;
@@ -35,101 +35,37 @@ const EXTRA_ITEMS: usize = 2000;
 #[derive(ScheduleLabel, Debug, Clone, PartialEq, Eq, Hash)]
 struct One;
 
-/// One system alone in a schedule.
-fn alone<M>(system: impl IntoSystemConfigs<M>) -> Schedule {
-    let mut schedule = Schedule::new(One);
-    schedule.set_executor_kind(ExecutorKind::SingleThreaded);
-    schedule.add_systems(system);
-    schedule
+/// Every tick system in order, each alone in a schedule.
+fn systems() -> Vec<Schedule> {
+    let alone = |system| {
+        let mut schedule = Schedule::new(One);
+        schedule.set_executor_kind(ExecutorKind::SingleThreaded);
+        schedule.add_systems(system);
+        schedule
+    };
+    core_systems().into_iter().map(alone).collect()
 }
 
-/// Every default system in `default_schedule()`'s order, each alone.
-fn systems() -> Vec<(&'static str, Schedule)> {
-    vec![
-        ("objects", alone(objects_system)),
-        (
-            "downed_input",
-            alone(starstrata::game::medical::downed_input_system),
-        ),
-        ("face", alone(face_system)),
-        ("place_site", alone(place_site_system)),
-        ("cancel_site", alone(cancel_site_system)),
-        ("movement", alone(movement_system)),
-        ("interact", alone(interact_system)),
-        (
-            "refuel",
-            alone(starstrata::game::power::fuel::refuel_system),
-        ),
-        ("tend", alone(starstrata::game::refining::tend_system)),
-        ("tend_fab", alone(starstrata::game::fabricator::tend_system)),
-        ("tend_sensor", alone(starstrata::game::sensors::tend_system)),
-        ("board", alone(board_system)),
-        ("dock", alone(dock_system)),
-        ("flight", alone(flight_system)),
-        ("transit", alone(starstrata::game::sector::transit_system)),
-        ("tile_damage", alone(tile_damage_system)),
-        ("work", alone(work_system)),
-        ("signals", alone(starstrata::game::signals::signals_system)),
-        ("power", alone(power_system)),
-        ("mining", alone(starstrata::game::mining::mining_system)),
-        (
-            "refining",
-            alone(starstrata::game::refining::refining_system),
-        ),
-        (
-            "fabricator",
-            alone(starstrata::game::fabricator::fabricator_system),
-        ),
-        ("sensor", alone(starstrata::game::sensors::sensor_system)),
-        (
-            "life_support",
-            alone(starstrata::game::atmosphere::life_support::life_support_system),
-        ),
-        ("pipes", alone(starstrata::game::pipes::pipes_system)),
-        ("fault", alone(starstrata::game::power::fault::fault_system)),
-        ("atmosphere", alone(atmosphere_system)),
-        ("fire", alone(starstrata::game::fire::fire_system)),
-        ("light", alone(light_system)),
-        ("item", alone(item_system)),
-        (
-            "projectile",
-            alone(starstrata::game::guns::projectile_system),
-        ),
-        ("turret", alone(starstrata::game::turrets::turret_system)),
-        ("gun", alone(starstrata::game::guns::gun_system)),
-        ("recharge", alone(starstrata::game::guns::recharge_system)),
-        ("combat", alone(starstrata::game::ai::combat_system)),
-        ("spacing", alone(starstrata::game::spacing::spacing_system)),
-        ("crew_plan", alone(crew_plan_system)),
-        ("crew_move", alone(crew_move_system)),
-        ("medical", alone(starstrata::game::medical::medical_system)),
-        (
-            "collapse",
-            alone(starstrata::game::collapse::collapse_system),
-        ),
-        ("fall", alone(fall_system)),
-        (
-            "activity",
-            alone(starstrata::game::activity::activity_system),
-        ),
-    ]
+/// The name of the system in `schedule`, which has run: its module and
+/// function, less what they all have in common.
+fn name(schedule: &Schedule) -> String {
+    let (_, system) = schedule
+        .systems()
+        .expect("it has run")
+        .next()
+        .expect("a system");
+    let name = system.name();
+    let short = name.trim_start_matches("starstrata::game::");
+    short.trim_end_matches("_system").to_string()
 }
 
 /// One tick as `GameEngine::tick` runs it, timing each system into `times`.
-fn timed_tick(
-    engine: &mut GameEngine,
-    systems: &mut [(&'static str, Schedule)],
-    times: &mut [f64],
-) {
+fn timed_tick(engine: &mut GameEngine, systems: &mut [Schedule], times: &mut [f64]) {
     engine.tick_with(|_, world| {
-        let tick = world.resource::<TickCount>().0;
-        for (i, (name, schedule)) in systems.iter_mut().enumerate() {
-            if *name == "atmosphere" && !(tick + 1).is_multiple_of(ATMOS_TICK_INTERVAL.max(1)) {
-                continue;
-            }
+        for (schedule, time) in systems.iter_mut().zip(times) {
             let start = Instant::now();
             schedule.run(world);
-            times[i] += start.elapsed().as_secs_f64();
+            *time += start.elapsed().as_secs_f64();
         }
     });
 }
@@ -261,10 +197,10 @@ fn flying_demo() -> GameEngine {
     engine
 }
 
-/// Check the manual order against `GameEngine::tick`, then time `TICKS`
+/// Check the systems one by one against `GameEngine::tick`, then time `ticks`
 /// ticks after a warm-up and print each system's share. The hash the scene
 /// ends at is printed too: a speedup that changes nothing keeps it.
-fn bench(label: &str, make: fn() -> GameEngine) {
+fn bench(ticks: u64, label: &str, make: fn() -> GameEngine) {
     let mut reference = make();
     let mut manual = make();
     let mut systems = systems();
@@ -276,39 +212,44 @@ fn bench(label: &str, make: fn() -> GameEngine) {
     assert_eq!(
         reference.canonical_hash(),
         manual.canonical_hash(),
-        "bench_tick's system list no longer matches default_schedule()"
+        "the systems one by one differ from GameEngine::tick"
     );
 
     times.iter_mut().for_each(|t| *t = 0.0);
     let start = Instant::now();
-    for _ in 0..TICKS {
+    for _ in 0..ticks {
         timed_tick(&mut manual, &mut systems, &mut times);
     }
     let total = start.elapsed().as_secs_f64();
 
     println!(
-        "{label}: {:.3} ms/tick (avg over {TICKS} ticks), ends at {:016x}",
-        total / TICKS as f64 * 1000.0,
+        "{label}: {:.3} ms/tick (avg over {ticks} ticks), ends at {:016x}",
+        total / ticks as f64 * 1000.0,
         manual.canonical_hash()
     );
-    let mut rows: Vec<(&str, f64)> = systems.iter().map(|(n, _)| *n).zip(times).collect();
+    let mut rows: Vec<(String, f64)> = systems.iter().map(name).zip(times).collect();
     rows.sort_by(|a, b| b.1.total_cmp(&a.1));
     for (name, t) in rows {
         println!(
-            "  {name:<12} {:>8.4} ms/tick  {:>5.1}%",
-            t / TICKS as f64 * 1000.0,
+            "  {name:<40} {:>8.4} ms/tick  {:>5.1}%",
+            t / ticks as f64 * 1000.0,
             t / total * 100.0
         );
     }
 }
 
 fn main() {
-    bench("demo", GameEngine::new_demo_scene);
+    let ticks = std::env::args().nth(1).map_or(TICKS, |n| {
+        n.parse().ok().filter(|&n| n > 0).expect("how many ticks")
+    });
+    bench(ticks, "demo", GameEngine::new_demo_scene);
     bench(
+        ticks,
         &format!("crowded demo (+{EXTRA_CREW} crew, +{EXTRA_ITEMS} items)"),
         crowded_demo,
     );
     bench(
+        ticks,
         &format!("working crowd (+{EXTRA_CREW} able crew, +{EXTRA_ITEMS} items)"),
         working_demo,
     );
@@ -325,5 +266,5 @@ fn main() {
         check.tick();
     }
     assert_ne!(before, poses(&mut check), "the shuttle did not move");
-    bench("flying shuttle (thrust and turn)", flying_demo);
+    bench(ticks, "flying shuttle (thrust and turn)", flying_demo);
 }
