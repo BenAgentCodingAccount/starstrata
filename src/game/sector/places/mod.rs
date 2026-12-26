@@ -85,6 +85,10 @@ fn derelict(world: &mut World, grids: &mut Grids, site: &SectorSite, rng: &mut S
     let id = put(world, grids, hulk, site, rng);
     let def = world.resource::<Defs>().sectors.derelict.clone();
     fill(world, id, (def.stacks, &def.loot), rng);
+    let units = units_on(world, id);
+    for (&(item, count), &at) in hulk.cargo.iter().zip(units.iter().cycle()) {
+        put_in(world, at, item, count);
+    }
     if rng.range(1, 100) <= u32::from(def.raider_percent) {
         for at in hulk.posts_on(id) {
             spawn_raider(world, at, RAIDER_FACTION);
