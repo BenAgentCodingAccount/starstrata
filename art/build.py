@@ -28,8 +28,7 @@ ITEMS = ASSETS / "defs" / "items.ron"
 # The pictures drawn at the size tiles are shown at, 64 dots to a tile: what a
 # path starts with. The others are drawn at 32, and the game doubles them
 # (docs/design/art.md, "Going over to 64").
-FINE = tuple(f"entities/{kind}/{name}" for kind in ("items", "held")
-             for name in ("wrench", "fire_axe", "extinguisher", "cut_flux_crystal"))
+FINE = ("entities/items/", "entities/held/", "map/")
 
 # Items whose file is not named after their function.
 RENAMED = {"box_": "box"}

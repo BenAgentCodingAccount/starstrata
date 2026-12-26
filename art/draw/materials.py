@@ -8,14 +8,21 @@ def steel_sheet(c):
               STEEL, 3 if dy else 4, round=1)
     c.flat(poly((13, 9.5), (17, 9.5), (13, 17.5), (9, 17.5)), STEEL[5])
     c.flat(poly((19, 9.5), (20.5, 9.5), (16.5, 17.5), (15, 17.5)), STEEL[5])
+    screws(c, STEEL, (8.5, 9), (24.5, 9), (6.5, 17), (22, 17))
+    for dy in (3, 6):
+        c.flat(line(6, 18 + dy, 23, 18 + dy, .25), STEEL[5], only=True)
+    text(c, 20, 15, STEEL[2], 2, 1.5)
 
 
 def metal_sheets(c):
     for dy in (6, 3, 0):
         c.add(poly((8, 8 + dy), (27, 8 + dy), (24, 19 + dy), (5, 19 + dy)),
               HULL, 4 if dy else 5, round=1)
-    for x, y in ((9, 10), (24, 10), (7, 17), (21, 17)):
-        c.dot(HULL[2], (x, y))
+    screws(c, HULL, (9, 9.5), (24, 9.5), (6.5, 17), (21.5, 17))
+    c.flat(poly((11.6, 10.4), (22.4, 10.4), (19.6, 16.4), (8.8, 16.4)), HULL[4]).flat(line(11.6, 10.4, 22.4, 10.4, .3), HULL[2])
+    c.flat(line(11.4, 10.6, 9, 16.2, .3), HULL[2]).flat(line(9, 16.6, 19.6, 16.6, .3), HULL[6])
+    for dy in (3, 6):
+        c.flat(line(6, 18 + dy, 23, 18 + dy, .25), HULL[6], only=True)
 
 
 def glass_sheet(c):
@@ -24,6 +31,9 @@ def glass_sheet(c):
               GLASS, 3 if dy else 4, round=1)
     c.flat(poly((12, 9.5), (17, 9.5), (13, 18.5), (8, 18.5)), GLASS[5])
     c.flat(poly((19, 9.5), (20.5, 9.5), (16.5, 18.5), (15, 18.5)), GLASS[5])
+    c.flat(line(8.4, 8.8, 26, 8.8, .3), GLASS[6], only=True).flat(line(5.6, 19.4, 23.6, 19.4, .3), GLASS[2], only=True)
+    c.flat(line(6, 24, 23, 24, .25), GLASS[6], only=True)
+    c.rows(21, 15, ["a.a", ".a.", "a.a"], {"a": GLASS[2]}, .5)
 
 
 def glass_shard(c):
@@ -31,6 +41,9 @@ def glass_shard(c):
     c.add(poly((17, 26), (20, 17), (25, 13), (24, 21)), GLASS, 3, round=1)
     c.add(poly((5, 21), (8, 16), (9, 22), (6, 25)), GLASS, 3, round=1)
     c.flat(poly((13, 14), (17, 8), (15, 17), (12, 22)), GLASS[6])
+    c.flat(line(18, 6, 15.6, 17, .3), GLASS[3], only=True).flat(line(10, 24.4, 12.6, 14, .3), GLASS[6], only=True)
+    c.flat(line(20.4, 17.6, 19, 24.6, .3), GLASS[6], only=True).flat(line(7.8, 17, 6.6, 23, .3), GLASS[6], only=True)
+    c.flat(poly((13, 27), (14, 26), (15, 27.4)), GLASS[5]).flat(poly((22, 26), (23.4, 25), (23.6, 26.6)), GLASS[4])
 
 
 def cable_coil(c):
@@ -41,6 +54,11 @@ def cable_coil(c):
                YELLOW[2], only=True)
     c.add(curve((22, 21), (27, 24), (25, 26.5), 1.1), YELLOW, 4, round=1)
     c.dot(BROWN[4], (25, 27), (24, 27))
+    for i in range(-9, 10, 2):
+        c.flat(line(16 + i, 17 + (100 - i * i) ** .5 * .5, 16.8 + i, 19 + (100 - i * i) ** .5 * .5, .25), YELLOW[2], only=True)
+    c.flat(arc(16, 13.6, 7.6, .5, 200, 290), YELLOW[6], only=True)
+    c.add(box(14.6, 18, 17.4, 25.4, .4), WHITE, 5, round=.5)
+    c.flat(circle(25, 27, .8), BROWN[4]).pin(BROWN[6], (24.5, 26.5))
 
 
 def wire_coil(c):
@@ -51,6 +69,12 @@ def wire_coil(c):
     for y0 in (5.6, 23.4):
         c.add(box(5, y0, 27, y0 + 3.4, 1.4), GUN, 4, round=1.4)
     c.add(curve((23, 20), (27.6, 20), (27.4, 16), .9), RED, 4, round=.8)
+    for y in range(10, 24, 2):
+        c.rect(8, y + 1, 5, .5, RED[5])
+    screws(c, GUN, (7, 6.5), (24, 6.5), (7, 24.5), (24, 24.5))
+    c.add(box(12.6, 5.8, 19.4, 8.6, .4), WHITE, 5, round=.4)
+    text(c, 13.5, 6.5, WHITE[2], 5, 3)
+    c.flat(line(27.2, 15.6, 27.4, 14.6, .5), YELLOW[4])
 
 
 def gear(x, y, r, teeth=8):
@@ -68,6 +92,14 @@ def machine_parts(c):
     c.add(cut(gear(21.4, 21, 6.6, 7), circle(21.4, 21, 1.8)), ORANGE, 3, round=1.8)
     c.add(line(6.6, 26, 12.6, 24, 1.8), GUN, 4, round=1.6)
     c.add(circle(6.6, 26, 2.2), GUN, 4, round=1.4)
+    for a in range(6):
+        c.flat(turned(circle(12.4, 8.2, .55), 12.4, 13.4, a * 60), STEEL[1])
+    c.flat(ring(12.4, 13.4, 2.9, .5), STEEL[6])
+    for a in range(5):
+        c.flat(turned(circle(21.4, 17.8, .5), 21.4, 21, a * 72), ORANGE[1])
+    c.flat(ring(21.4, 21, 2.3, .5), ORANGE[5])
+    threads(c, 8.6, 25.4, 12.4, 24, 1.7, 5, GUN[1])
+    c.flat(turned(box(5.4, 24.8, 7.8, 27.2), 6.6, 26, 20), GUN[5])
 
 
 def circuit_board(c):
@@ -93,6 +125,16 @@ def circuit_board(c):
     c.add(box(7, 19.6, 11, 22.6), BLUE, 3, round=1)
     for x in range(7, 26, 2):
         c.rect(x, 23, 1, 3, YELLOW[4])
+    for x, y in ((6.5, 9), (12, 9.5), (22, 18), (9, 18.5), (22.5, 20.5), (14, 21)):
+        c.flat(circle(x + .5, y + .5, .7), YELLOW[4]).pin(INK, (x + .25, y + .25))
+    for y in (13, 14.5, 16, 17.5):
+        c.rect(10.5, y, 1, .5, STEEL[5]).rect(18.5, y, 1, .5, STEEL[5])
+    text(c, 13, 14, GUN[5], 4, 3, 3.5, step=1.5)
+    c.pin(WHITE[5], (12, 13)).rect(8, 20, 2, .5, BLUE[5]).rect(21, 11, 3, .5, GUN[4])
+    for x, r in ((16, RED), (18, ORANGE)):
+        c.add(box(x, 20, x + 1.2, 22.4), r, 4, round=.5)
+    for x in range(7, 26, 2):
+        c.rect(x, 23, .5, 3, YELLOW[6])
 
 
 def scrap_metal(c):
@@ -100,8 +142,12 @@ def scrap_metal(c):
     c.add(poly((14, 17), (25, 14), (27, 24), (17, 27)), STEEL, 3, round=1.4)
     c.add(line(9, 10, 20, 21, 1.7), GUN, 4, round=1.6)
     c.add(cut(gear(20, 11, 6.2, 7), circle(20, 11, 2), box(20, 4, 28, 9)), BROWN, 4, round=1.6)
-    c.dot(BROWN[4], (19, 23), (20, 22), (24, 18), (23, 17), (25, 20))
+    specks(c, poly((14, 17), (25, 14), (27, 24), (17, 27)), 16, BROWN[4], BROWN[3], ORANGE[2])
     c.dot(STEEL[5], (17, 19), (18, 18))
+    specks(c, poly((6, 20), (13, 16), (17, 24), (8, 27)), 12, BROWN[4], BROWN[2])
+    screws(c, STEEL, (17, 24), (24, 22))
+    c.flat(path([(19, 16.6), (20, 18), (19.4, 19.4), (21, 21)], .28), STEEL[1])
+    threads(c, 10.4, 11.2, 13, 13.8, 1.5, 4, GUN[1])
 
 
 def box_(c):
@@ -110,7 +156,14 @@ def box_(c):
     c.flat(poly((14.6, 9.4), (17.4, 9.4), (18, 15), (14, 15)), BROWN[5])
     c.flat(box(14, 15, 18, 19.4), BROWN[4])
     c.rect(6, 15, 8, 1, SAND[1]).rect(18, 15, 8, 1, SAND[1])
-    c.rows(20, 21, ["..a..", ".aaa.", "..a..", "..a.."], {"a": SAND[1]})
+    c.flat(path([(22.5, 25.6), (22.5, 20.6)], .4), SAND[1]).flat(path([(20.8, 22.4), (22.5, 20.4), (24.2, 22.4)], .4), SAND[1])
+    c.rect(20.5, 26, 4, .5, SAND[1])
+    c.add(box(6.5, 19.5, 13, 24.5, .3), WHITE, 5, round=.3)
+    text(c, 7.5, 20.5, WHITE[1], 4, 3)
+    for i, w in enumerate((.5, 1, .5, .5, 1, .5)):
+        c.rect(7.5 + i, 22.5, w / 2 + .25, 1.5, INK)
+    c.rect(14.5, 10, .5, 9, BROWN[6]).rect(5.5, 26, 21, .5, SAND[2])
+    specks(c, box(6, 16, 26, 26), 10, SAND[2], SAND[4])
 
 
 def battery(c):
@@ -119,6 +172,11 @@ def battery(c):
     c.add(box(9, 13, 23, 22), YELLOW, 3, round=3, sep=False)
     c.flat(poly((17, 13.6), (12.6, 18.4), (15.4, 18.4), (14.4, 21.6), (19.2, 16.8), (16.4, 16.8),
                 (18, 13.6)), GUN[1])
+    c.rect(12.5, 6, 1.5, .5, STEEL[6]).rect(14.5, 5.5, 3, .5, STEEL[2])
+    c.rect(9.5, 13, 13, .5, YELLOW[6]).rect(9.5, 21.5, 13, .5, YELLOW[1])
+    c.rect(19.5, 10, 2, .5, WHITE[5]).rect(20.25, 9.25, .5, 2, WHITE[5]).rect(19.5, 24.5, 2, .5, WHITE[5])
+    text(c, 11, 24, GUN[5], 6, 4)
+    ribs(c, 11, 9.5, 6, 2, GUN, 3)
 
 
 def fuel_canister(c):
@@ -128,9 +186,14 @@ def fuel_canister(c):
     c.add(box(13, 12, 19, 23.4, 2.6), GREEN, 4, round=2.6, sep=False)
     c.flat(line(15, 14, 15, 21, .5), GREEN[6])
     c.rect(8, 9, 16, 1, YELLOW[3])
-    for x in range(8, 24, 4):
-        c.rect(x, 9, 2, 1, GUN[0])
-        c.rect(x, 26, 2, 1, YELLOW[3])
+    for x in range(8, 24, 2):
+        for y, colour in ((8.5, GUN[0]), (25.5, YELLOW[3])):
+            c.flat(poly((x, y + 1.5), (x + 1, y), (x + 2, y), (x + 1, y + 1.5)), colour)
+    c.rect(10.5, 11, 11, .5, GREEN[0]).rect(10.5, 14, 1.5, .5, GREEN[4]).rect(10.5, 17, 1.5, .5, GREEN[4]).rect(10.5, 20, 1.5, .5, GREEN[4])
+    for x, y in ((17, 14), (15.4, 18), (17.4, 20.6)):
+        c.flat(circle(x, y, .55), GREEN[6])
+    threads(c, 12, 6.4, 20, 6.4, 1, 7, GUN[1])
+    screws(c, GUN, (9, 12), (22, 12), (9, 23), (22, 23))
 
 
 def ore(c, veins):
@@ -139,11 +202,14 @@ def ore(c, veins):
     c.add(poly((6, 14), (12, 7), (18, 8), (21, 15), (19, 23), (10, 24), (5, 20)), ROCK, 4, round=4)
     c.add(poly((5, 22), (9, 19), (14, 21), (15, 27), (6, 27.4)), ROCK, 3, round=2.6)
     veins(c)
+    for a in (((7, 14.4), (11, 13), (13, 9)), ((11, 13), (13.4, 17), (11, 22)), ((13.4, 17), (18.6, 16)), ((19, 13.8), (21, 18), (26, 20)), ((21, 18), (20, 25)), ((6, 23), (10, 22), (13.6, 25))):
+        c.flat(path(a, .28), ROCK[1], only=True)
+    specks(c, box(4, 6, 28, 28), 26, ROCK[5], ROCK[2], ROCK[2], seed=4)
 
 
 def iron_ore(c):
     def veins(c):
-        for x, y, r in ((11.6, 13, 2.6), (16, 18.4, 2), (22.6, 19, 2.2), (9.4, 23.6, 1.7)):
+        for x, y, r in ((11.6, 13, 2.6), (16, 18.4, 2), (22.6, 19, 2.2), (9.4, 23.6, 1.7), (17, 10, 1.1), (24, 23.6, 1.2)):
             c.add(circle(x, y, r), ORANGE, 2, round=2)
         c.dot(ORANGE[4], (10, 12), (22, 18), (15, 17))
     ore(c, veins)
@@ -158,6 +224,10 @@ def ice(c):
     c.flat(line(20, 14, 24, 17, .5), BLUE[6])
     c.dot(BLUE[6], (8, 22), (13, 13), (12, 14), (22, 23))
     c.dot(ROCK[2], (16, 20), (11, 21), (24, 21), (8, 25), (15, 11), (19, 25))
+    c.flat(path([(12, 6.6), (13, 13), (9, 23.4)], .3), BLUE[3], only=True).flat(path([(13, 13), (19.6, 16)], .3), BLUE[3], only=True)
+    c.flat(path([(20, 10.6), (21, 18), (18, 26)], .3), BLUE[2], only=True).flat(path([(21, 18), (26.6, 17)], .3), BLUE[6], only=True)
+    c.flat(path([(10, 19.6), (10.6, 26.6)], .3), BLUE[6], only=True)
+    specks(c, box(4, 6, 28, 28), 16, WHITE[6], BLUE[6], seed=2)
 
 
 def titanium_ore(c):
@@ -187,6 +257,11 @@ def flux_crystal(c):
         c.flat(both(poly(*pts), box(m, 0, 40, 40)), BLUE[b])
     c.rect(13, 9, 1, 14, BLUE[6])
     c.add(poly((6, 25), (10, 23), (16, 25), (22, 23), (27, 26), (24, 28), (8, 28)), ROCK, 3, round=1.4)
+    c.flat(line(9.6, 13.6, 9.6, 25, .3), BLUE[5], only=True).flat(line(21, 12.4, 19.4, 25, .3), BLUE[5], only=True)
+    c.flat(line(12.4, 8.6, 16, 11, .3), BLUE[5], only=True).flat(line(16, 11, 19.8, 8.4, .3), BLUE[2], only=True).flat(line(16, 11, 16, 24, .3), BLUE[5], only=True)
+    c.flat(circle(14.4, 12, .5), WHITE[6]).flat(circle(22.8, 15, .4), WHITE[6]).flat(circle(17.8, 18, .4), BLUE[6])
+    c.flat(line(10.8, 24.4, 9, 26.6, .3), ROCK[1], only=True).flat(line(21, 24.4, 23, 27, .3), ROCK[1], only=True)
+    specks(c, box(6, 24, 28, 28), 10, ROCK[5], BLUE[4])
 
 
 def cut_flux_crystal(c):
@@ -197,22 +272,32 @@ def cut_flux_crystal(c):
     c.flat(poly((5.6, 14), (13, 14), (16, 26.4)), BLUE[4])
     c.flat(poly((13, 14), (19, 14), (16, 26.4)), BLUE[5])
     c.flat(poly((19, 14), (26.4, 14), (16, 26.4)), BLUE[3])
+    for a, b in (((10, 8), (13, 14)), ((22, 8), (19, 14)), ((13, 14), (16, 26)), ((19, 14), (16, 26)), ((16, 8), (13, 14)), ((16, 8), (19, 14))):
+        c.flat(line(*a, *b, .25), WHITE[6], only=True)
+    c.flat(line(5.6, 14, 26.4, 14, .25), BLUE[6], only=True)
 
 
 def ingots(c, ramp, base):
     for x, y in ((4.6, 17), (15.6, 17), (10, 8)):
         c.add(poly((x + 2.4, y), (x + 9.4, y), (x + 11.4, y + 4), (x + .4, y + 4)), ramp, base + 1, round=.8)
         c.add(poly((x + .4, y + 3.6), (x + 11.4, y + 3.6), (x + 11, y + 9), (x + .8, y + 9)), ramp, base, round=.9)
+    for x, y in ((4.6, 17), (15.6, 17), (10, 8)):
+        c.flat(line(x + 3, y + .8, x + 9, y + .8, .3), ramp[6], only=True)
+        c.flat(line(x + 1.6, y + 8.2, x + 10.4, y + 8.2, .25), ramp[1], only=True)
+        c.rect(x + 3.5, y + 5.5, 5, .5, ramp[1])
+        text(c, x + 3.5, y + 6.5, ramp[2], 5)
 
 
 def refined_titanium(c):
     ingots(c, STEEL, 4)
+    c.rect(12.5, 9.5, 5, 1, STEEL[2]).rect(12.5, 10.5, 5, .5, STEEL[6])
 
 
 def refined_alloy(c):
     ingots(c, YELLOW, 3)
-    for x, y in ((9, 24), (20, 24), (14, 15)):
+    for x, y in ((8, 24), (19, 24), (13.4, 15)):
         c.rect(x, y, 4, 1, PURPLE[3])
+    c.rect(12.5, 9.5, 5, 1, YELLOW[2]).rect(12.5, 10.5, 5, .5, YELLOW[6])
 
 
 def plastic_sheet(c):
@@ -220,3 +305,8 @@ def plastic_sheet(c):
         c.add(poly((8, 8 + dy), (27, 8 + dy), (24, 19 + dy), (5, 19 + dy)),
               WHITE, 3 if dy else 4, round=1)
     c.flat(poly((13, 9.5), (17, 9.5), (13, 17.5), (9, 17.5)), WHITE[6])
+    c.flat(line(19, 9.6, 15.4, 17.4, .35), WHITE[6], only=True)
+    c.flat(poly((24, 8), (27, 8), (25.8, 11)), WHITE[2], only=True)
+    for dy in (3, 6):
+        c.flat(line(6, 18 + dy, 23, 18 + dy, .25), WHITE[6], only=True)
+    text(c, 18, 15.5, WHITE[2], 4)

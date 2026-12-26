@@ -108,7 +108,10 @@ KINDS = {"potato": _potato, "wheat": _wheat, "tomato": _tomato, "carrot": _carro
 def potato(c):
     c.add(ellipse(20, 14, 7, 5.4), SAND, 3, round=3)
     c.add(ellipse(12.6, 19.4, 8, 6), SAND, 4, round=3.4)
-    c.dot(SAND[2], (9, 18), (14, 21), (16, 17), (21, 12), (24, 15))
+    for x, y in ((9, 18), (14, 21.4), (16, 17), (21.6, 12), (24.4, 15), (11, 22), (18.6, 20)):
+        c.flat(curve((x - .8, y), (x, y + .7), (x + .8, y), .3), SAND[1], only=True)
+    specks(c, box(4, 8, 28, 26), 24, SAND[2], SAND[5])
+    c.flat(line(8, 16, 11, 14.8, .4), SAND[6], only=True)
 
 
 def wheat(c):
@@ -117,6 +120,12 @@ def wheat(c):
         for i in range(4):
             c.add(turned(ellipse(16, 13 - i * 2.4, 1.9, 1.7), 16, 24, a), YELLOW, 4 + i % 2, round=1)
     c.add(box(12.6, 21.4, 19.4, 23.6, .8), RED, 3, round=1)
+    for a in (-24, -8, 8, 24):
+        for i in range(4):
+            c.flat(turned(line(16, 14 - i * 2.4, 16, 12.4 - i * 2.4, .25), 16, 24, a), YELLOW[1], only=True)
+        for d in (-1, 1):
+            c.flat(turned(line(16 + d, 4.6, 16 + d * 1.8, 2, .25), 16, 24, a), YELLOW[5])
+    c.rect(12.5, 22, 7, .5, RED[5]).rect(16, 21.5, .5, 2, RED[1])
 
 
 def tomato(c):
@@ -124,6 +133,10 @@ def tomato(c):
     for a in range(0, 360, 72):
         c.add(turned(ellipse(16, 8.8, 1.1, 3), 16, 11.4, a), GREEN, 4, round=1)
     c.add(line(16, 11, 17, 7, .9), GREEN, 3, round=1)
+    c.flat(curve((10, 17), (10.4, 13.6), (13, 12.4), .7), RED[6], only=True).flat(circle(10.6, 19, .5), RED[6])
+    c.flat(curve((16, 25), (21, 24), (23.6, 19), .4), RED[2], only=True)
+    for a in range(0, 360, 72):
+        c.flat(turned(line(16, 10.6, 16, 7, .25), 16, 11.4, a), GREEN[6], only=True)
 
 
 def carrot(c):
@@ -132,7 +145,11 @@ def carrot(c):
         for t in (-25, 0, 25):
             c.add(turned(line(16, 12, 16, 5, 1, .6), 16, 12, t), GREEN, 4, round=1)
         c.add(poly((12.8, 12), (19.2, 12), (16.6, 27), (15.4, 27)), ORANGE, 4, round=2)
-        c.flat(line(14, 16, 16, 16, .4), ORANGE[2]).flat(line(16, 20, 17.6, 20, .4), ORANGE[2])
+        for y, a, b in ((14, 14, 16), (16.4, 16.4, 18), (18.4, 14.4, 15.8), (20.6, 16, 17.4), (23, 15.4, 16.4)):
+            c.flat(line(a, y, b, y, .28), ORANGE[2])
+        c.flat(line(14.2, 13, 15.6, 24, .3), ORANGE[5], only=True)
+        for t in (-25, 0, 25):
+            c.flat(turned(path([(14.6, 7.4), (16, 8.4), (17.4, 7)], .3), 16, 12, t), GREEN[5])
     c.view()
 
 
@@ -143,6 +160,13 @@ def cabbage(c):
     c.flat(line(16, 8.6, 16, 23, .6), GREEN[6])
     for x, y in ((10.4, 12.6), (21.6, 12.6), (11, 18.4), (21, 18.4)):
         c.flat(line(16, y + 2.4, x, y, .45), GREEN[4])
+    for x, y in ((10.4, 12.6), (21.6, 12.6), (11, 18.4), (21, 18.4)):
+        m = 1 if x < 16 else -1
+        c.flat(line(x + 2.4 * m, y + 1, x + 1.4 * m, y - 1.4, .28), GREEN[4], only=True)
+        c.flat(line(x + 3.4 * m, y + 1.6, x + 2 * m, y + 3, .28), GREEN[4], only=True)
+    for a in (-120, -70, 70, 120, 180):
+        c.flat(turned(line(16, 10, 16, 5.6, .3), 16, 17, a), GREEN[5], only=True)
+    c.flat(arc(16, 16, 6.6, .5, 200, 260), GREEN[6], only=True)
 
 
 def soybean(c):
@@ -150,6 +174,10 @@ def soybean(c):
         c.add(turned(ellipse(x, y, 3, 7.4), x, y, a), GREEN, 4, round=2)
         for d in (-4, 0, 4):
             c.add(turned(circle(x, y + d, 1.9), x, y, a), YELLOW, 5, round=1.4)
+    for (x, y), a in (((12, 13), 62), ((20, 16), 48), ((14, 22), 72)):
+        for d in (-4, 0, 4):
+            c.flat(turned(circle(x - .5, y + d - .5, .45), x, y, a), WHITE[6])
+        c.flat(turned(arc(x, y, 2.4, .4, 180, 250), x, y, a), GREEN[6], only=True)
 
 
 def chilli(c):
@@ -158,6 +186,10 @@ def chilli(c):
     for x, y in ((9, 9), (19, 7)):
         c.add(ellipse(x, y - 1, 2.7, 1.7), GREEN, 4, round=1)
         c.add(line(x, y - 1.6, x - 1.4, y - 4.6, .8), GREEN, 3, round=1)
+    c.flat(curve((8, 11), (10.4, 18), (18, 23.4), .35), RED[6], only=True).flat(curve((18, 9), (18, 14.6), (23, 18), .35), RED[5], only=True)
+    c.flat(curve((11, 12), (13, 18), (21, 24), .3), RED[2], only=True)
+    for x, y in ((9, 9), (19, 7)):
+        c.flat(line(x - 1.4, y - 1.4, x + .6, y - 1.8, .3), GREEN[6], only=True)
 
 
 def strawberry(c):
@@ -166,5 +198,6 @@ def strawberry(c):
               RED, 4, round=2.6)
         for a in (-70, -35, 0, 35, 70):
             c.add(turned(ellipse(x, y - 5.6 * s, 1.1, 2.4), x, y - 3.4 * s, a), GREEN, 4, round=1)
-        for dx, dy in ((-3, 0), (0, 1), (3, 0), (-1, 4), (1, 4)):
-            c.dot(YELLOW[5], (int(x + dx * s), int(y + dy * s)))
+        for dx, dy in ((-3.4, 0), (-1.2, .4), (1.4, 0), (3.6, .6), (-2.4, 2.4), (0, 2.6), (2.4, 2.6), (-1, 4.8), (1, 5)):
+            c.flat(ellipse(x + dx * s, y + dy * s, .4, .55), YELLOW[5])
+        c.flat(line(x - 3.8 * s, y - 1.6 * s, x - 2.6 * s, y - 2.6 * s, .4), RED[6], only=True)

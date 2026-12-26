@@ -114,10 +114,10 @@ throwaway test sprites in a temporary folder.
 | `sprites/entities/crew_engineer_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Engineer crew (`characters.ron`, role `Engineer`) |
 | `sprites/entities/crew_quartermaster_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Quartermaster crew (`characters.ron`, role `Quartermaster`) |
 | `sprites/entities/crew_assistant_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Assistant crew (`characters.ron`, role `Assistant`) |
-| `sprites/entities/item.png` | 32×32 | 1×1 | (0.5, 1.0) | No | No (transparent) | Generic item fallback (`GENERIC_ITEM_KEY`), for an item with no picture of its own |
-| `sprites/entities/items/wrench.png` | 32×32 | 1×1 | (0.5, 1.0) | No | No (transparent) | Wrench items (`items.ron`, id 1) |
-| `sprites/entities/items/ration.png` | 32×32 | 1×1 | (0.5, 1.0) | No | No (transparent) | Ration items (`items.ron`, id 2) |
-| `sprites/entities/items/battery.png` | 32×32 | 1×1 | (0.5, 1.0) | No | No (transparent) | Battery items (`items.ron`, id 3) |
+| `sprites/entities/item.png` | 64×64 | 1×1 | (0.5, 1.0) | No | No (transparent) | Generic item fallback (`GENERIC_ITEM_KEY`), for an item with no picture of its own |
+| `sprites/entities/items/wrench.png` | 64×64 | 1×1 | (0.5, 1.0) | No | No (transparent) | Wrench items (`items.ron`, id 1) |
+| `sprites/entities/items/ration.png` | 64×64 | 1×1 | (0.5, 1.0) | No | No (transparent) | Ration items (`items.ron`, id 2) |
+| `sprites/entities/items/battery.png` | 64×64 | 1×1 | (0.5, 1.0) | No | No (transparent) | Battery items (`items.ron`, id 3) |
 | `sprites/entities/reactor.png` | 64×64 | 2×2 | (0.25, 1.0) | No | No (transparent) | Reactor decorations (`decorations.ron`, kind 1) |
 | `sprites/entities/fixtures/wall_light_s.png` (`_n`, `_e`), `wall_light_off_*` | 32×32 | 1×1 | (0.5, 1.0) | **Yes** (west mirrors `_e`) | No (transparent) | Wall lights (`fixtures.ron`), lit and dark, drawn on the tile in front of their wall per heading they shine toward: `_s` hugs the top edge (wall to the north), `_n` the bottom, `_e` the left |
 

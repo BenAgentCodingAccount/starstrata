@@ -18,10 +18,11 @@ def on_deck(draw):
     draw(c)
     c.outline()
     deck = floor()
+    k = c.fine
+    reach = [(i, j) for i in range(1, 2 * k + 1) for j in range(1, 2 * k + 1) if i + j <= 3 * k]
     shade = set()
     for x, y in c.px:
-        for d in ((1, 1), (2, 1), (1, 2)):
-            shade.add((x + d[0], y + d[1]))
+        shade.update((x + i, y + j) for i, j in reach)
     for p in shade:
         if p in deck.px and p not in c.px:
             deck.px[p] = DECK[2]

@@ -76,8 +76,18 @@ shading and one-dot lines are worked out for every dot. To take a picture over:
 
 What must match goes over together: the floor with everything drawn on it
 (`on_deck`; blueprints look for the floor's exact pixels), the pieces of a
-joined tile, cable or pipe, and people with what they wear. The wrench, fire
-axe, fire extinguisher and cut flux crystal are done, as the pattern.
+joined tile, cable or pipe, and people with what they wear. Items, what is held and the
+map's icons are done.
+
+## Detail
+
+A picture at 64 shows what a thing is made of, not only its shape: screws,
+seams, slots, labels, stitching, gauges, a real trace on a screen. Things are
+clean and in use, not worn or scratched, and floors stay calm, so that people
+and items stand out. `art/kit/detail.py` has the small parts most things share
+(`screws`, `ribs`, `text`, `threads`, `stitches`, `specks`, `lamp`). `rect` and
+`pin` go down to half a unit, which is one dot. In a hand an item is drawn at
+half size, so what must be seen there has to be a unit wide or more.
 
 ## Rules by class
 
@@ -101,7 +111,7 @@ axe, fire extinguisher and cut flux crystal are done, as the pattern.
 
 | Path | What |
 |---|---|
-| `art/kit/` | Palette, shapes, and `Canvas`, which shades, outlines and finds the glow |
+| `art/kit/` | Palette, shapes, small parts, and `Canvas`, which shades, outlines and finds the glow |
 | `art/draw/` | The drawings, a file per class |
 | `art/build.py` | Writes all of `assets/sprites/`: `python art/build.py [--only TEXT]` |
 | `art/sheet.py` | Contact sheets to compare pictures side by side |

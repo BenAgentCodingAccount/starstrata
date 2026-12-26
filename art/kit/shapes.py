@@ -108,3 +108,8 @@ def turned(s, x, y, degrees):
     """`s` turned clockwise about (x, y)."""
     c, n = cos(degrees * pi / 180), sin(degrees * pi / 180)
     return lambda px, py: s(x + (px - x) * c + (py - y) * n, y - (px - x) * n + (py - y) * c)
+
+
+def mirrored(s, x=16):
+    """`s` seen in a mirror standing at `x`."""
+    return lambda px, py: s(2 * x - px, py)
