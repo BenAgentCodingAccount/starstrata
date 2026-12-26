@@ -409,7 +409,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// `items.ron`.
 /// Updated for `strip_ticks` in the slots' definitions (nothing in the game moved).
 /// Updated for reactors refuelled earlier (nothing in the game moved).
-const DEMO_SCENE_HASH_1000: u64 = 2206032920917481755;
+/// Updated because only the player's people foul the air.
+const DEMO_SCENE_HASH_1000: u64 = 2738081513842314415;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -662,7 +663,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// `items.ron`.
 /// Updated for `strip_ticks` in the slots' definitions (nothing in the game moved).
 /// Updated for reactors refuelled earlier (nothing in the game moved).
-const DEMO_CREW_HASH_3000: u64 = 3568673945944095698;
+/// Updated because only the player's people foul the air.
+const DEMO_CREW_HASH_3000: u64 = 15303916597611712488;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

@@ -43,7 +43,7 @@ pub struct BreathingDef {
     pub recover_per_tick: u32,
     /// Gas taken from a tank each tick on internals.
     pub breath_amount: u32,
-    /// Every this many ticks a living body breathes out: `exhale_amount`
+    /// Every this many ticks a living body of the player's breathes out: `exhale_amount`
     /// of the oxygen on its tile becomes carbon dioxide (on internals, the
     /// tank gives the oxygen and only the carbon dioxide goes to the tile).
     pub exhale_every: u32,
