@@ -28,7 +28,8 @@ ITEMS = ASSETS / "defs" / "items.ron"
 # The pictures drawn at the size tiles are shown at, 64 dots to a tile: what a
 # path starts with. The others are drawn at 32, and the game doubles them
 # (docs/design/art.md, "Going over to 64").
-FINE = ("entities/items/", "entities/held/", "map/")
+FINE = ("entities/items/", "entities/held/", "entities/item", "entities/worn/", "entities/player", "entities/crew",
+        "entities/raider", "entities/cyborg", "map/")
 
 # Items whose file is not named after their function.
 RENAMED = {"box_": "box"}

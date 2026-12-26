@@ -77,7 +77,7 @@ shading and one-dot lines are worked out for every dot. To take a picture over:
 What must match goes over together: the floor with everything drawn on it
 (`on_deck`; blueprints look for the floor's exact pixels), the pieces of a
 joined tile, cable or pipe, and people with what they wear. Items, what is held and the
-map's icons are done.
+map's icons, people and what they wear are done.
 
 ## Detail
 
@@ -105,7 +105,11 @@ half size, so what must be seen there has to be a unit wide or more.
   mask too, and stays bright in the dark. An `_off` picture has none.
 - **From above.** A roof is hull plate with a raised rim where it ends. Windows, doors
   and airlocks show in that rim; nothing further in does.
-- **People** are told apart by silhouette and clothes: cap, vest, sash, mask.
+- **People** are drawn bare, in underclothes, told apart by hair and face. What
+  they wear is one see-through picture for each thing, laid over them by the
+  game as they put it on (`draw/worn.py`, `layers.ron`): never draw a job's
+  clothes on a person. Raiders are the exception, as they have no outfit in
+  `outfits.ron` yet.
 
 ## Where it is
 
