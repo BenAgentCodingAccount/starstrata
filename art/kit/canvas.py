@@ -143,16 +143,28 @@ class Canvas:
                 self.px[p] = colour
 
     def rect(self, x, y, w, h, colour):
+        """A flat block. A dot is half a unit where the canvas is `fine`."""
         if not self._plain:
             return self.flat(box(x, y, x + w, y + h), colour, only=True)
-        return self.dot(colour, *[(i, j) for j in range(y, y + h) for i in range(x, x + w)])
+        k = self.fine
+        for j in range(max(0, round(y * k)), min(self.h, round((y + h) * k))):
+            for i in range(max(0, round(x * k)), min(self.w, round((x + w) * k))):
+                self.px[i, j] = colour
+        return self
 
-    def rows(self, x, y, rows, key):
-        """Pixels drawn as text: each letter a colour of `key`, `.` none."""
+    def pin(self, colour, *points):
+        """Marks of half a unit: the finest there is."""
+        for x, y in points:
+            self.rect(x, y, .5, .5, colour)
+        return self
+
+    def rows(self, x, y, rows, key, size=1):
+        """Squares of `size` units drawn as text: each letter a colour of `key`,
+        `.` none."""
         for j, row in enumerate(rows):
             for i, ch in enumerate(row):
                 if ch not in ". ":
-                    self.dot(key[ch], (x + i, y + j))
+                    self.rect(x + i * size, y + j * size, size, size, key[ch])
         return self
 
     def bar(self, x0, y0, x1, y1, ramp, base=3, light=1, dark=1):

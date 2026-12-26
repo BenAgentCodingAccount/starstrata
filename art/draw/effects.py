@@ -105,8 +105,14 @@ def home(c):
     c.add(box(14.6, 5, 17.4, 27), STEEL, 4, round=1)
     c.add(box(5, 14.6, 27, 17.4), STEEL, 4, round=1)
     c.add(circle(16, 16, 4.6), BLUE, 4, round=3)
-    for x, y in ((16, 5), (16, 26), (5, 16), (26, 16)):
-        c.dot(YELLOW[4], (x, y), (x - 1, y))
+    for a in range(4):
+        c.add(turned(box(14.6, 4.4, 17.4, 7, .4), 16, 16, a * 90), YELLOW, 4, round=.6)
+    for a in range(12):
+        c.flat(turned(box(15.6, 5.4, 16.4, 6.2), 16, 16, a * 30 + 15), TEAL[5])
+    c.flat(ring(16, 16, 9.2, .4), STEEL[1], only=True)
+    c.flat(ring(16, 16, 3, .4), BLUE[6]).flat(circle(14.6, 14.4, .7), WHITE[6])
+    for a in range(4):
+        c.flat(turned(line(16, 8.6, 16, 11, .3), 16, 16, a * 90), STEEL[1])
 
 
 def asteroid_field(c):
@@ -117,6 +123,11 @@ def asteroid_field(c):
     for x, y, r in ((11, 10, 2), (15.4, 14, 1.5), (23.6, 23.4, 1.3)):
         c.flat(circle(x, y, r), ROCK[2])
         c.flat(circle(x + .5, y + .5, r - .7), ROCK[3])
+    specks(c, box(4, 3, 29, 29), 36, ROCK[5], ROCK[2], ROCK[2], seed=2)
+    c.flat(path([(13, 5), (15, 8), (19, 9)], .28), ROCK[2], only=True).flat(path([(8, 16), (11, 17), (12, 19.6)], .28), ROCK[2], only=True)
+    for x, y in ((25, 13.6), (15, 23), (15.6, 26), (22, 5)):
+        c.add(circle(x, y, .8), ROCK, 4, round=.8)
+    c.flat(circle(24.6, 9, .7), ROCK[2])
 
 
 def derelict(c):
@@ -125,6 +136,13 @@ def derelict(c):
     c.rect(7, 13, 2, 2, INK).rect(11, 12, 2, 2, INK).rect(24, 18, 2, 2, INK)
     c.dot(STEEL[4], (18, 7), (22, 9), (13, 24), (9, 26), (19, 28))
     c.dot(ORANGE[4], (16, 16), (19, 18))
+    c.flat(path([(6, 16.6), (12, 15.4), (15, 17)], .3), STEEL[1], only=True).flat(path([(9, 9.6), (10, 19)], .3), STEEL[1], only=True)
+    c.flat(path([(22, 16), (23, 25)], .3), GUN[1], only=True)
+    ribs(c, 11, 16.5, 3, 2, STEEL, 3)
+    ribs(c, 24.5, 21, 2, 2, GUN, 4)
+    c.rect(7, 13, 2, .5, STEEL[5]).rect(24, 18, 2, .5, GUN[6])
+    specks(c, box(4, 8, 18, 20), 10, STEEL[5], BROWN[3])
+    c.pin(ORANGE[5], (16.5, 16.5), (18, 17), (17, 14)).pin(YELLOW[5], (19, 18), (15.5, 15.5))
 
 
 def distress_beacon(c):
@@ -135,6 +153,10 @@ def distress_beacon(c):
     for r in (8, 12):
         c.add(arc(16, 11, r, 1.6, -38, 38), RED, 4, round=0)
         c.add(arc(16, 11, r, 1.6, 142, 218), RED, 4, round=0)
+    c.flat(path([(13.4, 16), (20.6, 22), (10.6, 24.4)], .3), STEEL[5], only=True)
+    c.flat(ring(16, 11, 2.4, .4), ORANGE[5]).flat(circle(14.8, 9.8, .8), WHITE[6])
+    screws(c, STEEL, (10.5, 26.5), (20.5, 26.5))
+    c.pin(RED[4], (15.5, 20), (16, 20))
 
 
 def hostile_outpost(c):
@@ -142,8 +164,12 @@ def hostile_outpost(c):
     c.add(poly((16, 7), (23.4, 11), (23.4, 20.4), (16, 25), (8.6, 20.4), (8.6, 11)), GUN, 2, round=1.4)
     c.add(box(11.4, 10.4, 20.6, 17.6, 3), WHITE, 4, round=2)
     c.add(box(13.4, 16, 18.6, 20.6, .8), WHITE, 4, round=1)
-    c.rect(13, 13, 2, 3, RED[2]).rect(17, 13, 2, 3, RED[2])
-    c.rect(15, 18, 1, 3, INK).rect(17, 18, 1, 3, INK)
+    c.flat(poly((12.4, 12.6), (15.4, 13.6), (15, 16), (12.8, 15.6)), RED[3]).flat(poly((19.6, 12.6), (16.6, 13.6), (17, 16), (19.2, 15.6)), RED[3])
+    ribs(c, 14, 18, 0, 5, WHITE, 2, 1, 2.5)
+    c.flat(poly((16, 15.6), (16.6, 17), (15.4, 17)), INK).pin(RED[5], (13.5, 13.5), (18, 13.5))
+    c.flat(path([(18, 10.6), (18.6, 12), (18, 12.8)], .25), WHITE[1])
+    for x, y in ((16, 4.8), (25.4, 10), (25.4, 21), (16, 27), (6.6, 21), (6.6, 10)):
+        c.flat(circle(x, y, .5), RED[5])
 
 
 def ship(c):
@@ -152,6 +178,11 @@ def ship(c):
     c.add(ellipse(16, 12, 2.2, 3.6), BLUE, 4, round=2)
     c.flat(line(9, 21.4, 12, 17, .6), RED[3])
     c.flat(line(23, 21.4, 20, 17, .6), RED[3])
+    c.flat(line(16, 16, 16, 21.6, .3), STEEL[1]).flat(line(12.6, 13, 7.4, 22.4, .3), STEEL[6], only=True)
+    c.flat(line(14, 17, 13, 21.6, .3), STEEL[2], only=True).flat(line(18, 17, 19, 21.6, .3), STEEL[2], only=True)
+    c.flat(line(15.4, 10.4, 15, 12.4, .4), BLUE[6]).flat(circle(16, 24.8, 1), YELLOW[5])
+    c.pin(RED[4], (5.5, 23)).pin(GREEN[5], (26, 23)).rect(15.5, 5, .5, 2.5, STEEL[6])
+    screws(c, STEEL, (11.6, 18.6), (19.4, 18.6))
 
 
 MAP = [home, asteroid_field, derelict, distress_beacon, hostile_outpost, ship]
