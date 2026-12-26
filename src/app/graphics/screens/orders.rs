@@ -185,6 +185,7 @@ fn refusal(order: PawnOrder) -> &'static str {
         PawnOrder::Fabricate { .. } => "It takes more skill than they have",
         PawnOrder::Attack { .. } => NO_GUN,
         PawnOrder::Hold(_) => NO_WAY,
+        PawnOrder::Loot { .. } => "There is nothing left to take",
         PawnOrder::Farm(_) => "It needs nothing now",
         PawnOrder::ManSensors(_) => "There is nothing left to find",
         PawnOrder::Move(_) | PawnOrder::Deconstruct(_) | PawnOrder::CancelSite(_) => {

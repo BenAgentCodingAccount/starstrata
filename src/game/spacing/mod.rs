@@ -100,7 +100,9 @@ fn standing(world: &World) -> Vec<Standing> {
                 at: *e.get::<Position>()?,
                 next: e.get::<Path>().and_then(|p| p.0.first().copied()),
                 possessed: possessed == Some(e.id()),
-                treating: e.contains::<Treating>() || patients.contains(&id),
+                treating: e.contains::<Treating>()
+                    || e.contains::<crate::game::looting::Looting>()
+                    || patients.contains(&id),
                 busy: e.contains::<WorkingOn>()
                     || e.contains::<Piloting>()
                     || e.contains::<OrderQueue>()

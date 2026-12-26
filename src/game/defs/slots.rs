@@ -46,6 +46,10 @@ pub struct SlotDef {
     /// so has a place in `layers.ron`. Default true.
     #[serde(default = "yes")]
     pub drawn: bool,
+    /// Ticks it takes to take what is in it off someone fallen
+    /// ([`crate::game::looting`]). Default 0: at once.
+    #[serde(default)]
+    pub strip_ticks: u16,
 }
 
 impl Defs {

@@ -584,7 +584,7 @@ impl GameEngine {
     /// not busy.
     ///
     /// A treatment under way (`Treating`) reports first, with its item
-    /// kind. Otherwise it is work on a construction site: the
+    /// kind, then `Looting`. Otherwise it is work on a construction site: the
     /// player has `WorkingOn` for a tile they face that holds a site. The
     /// progress is the site's, out of [`SITE_WORK`]. A site waiting at
     /// full progress for its tile to clear still reports, at 100%.
@@ -601,6 +601,15 @@ impl GameEngine {
                 kind: PlayerActionKind::Treat(kind),
                 progress: t.total - t.left,
                 total: t.total,
+            });
+        }
+        if let Some(l) = self.ecs.get::<crate::game::looting::Looting>(player) {
+            let item = crate::game::looting::taking(&self.ecs, player)?;
+            let item = self.ecs.get::<crate::game::world::Item>(item)?;
+            return Some(PlayerAction {
+                kind: PlayerActionKind::Loot(item.item_type_id),
+                progress: l.total - l.left,
+                total: l.total,
             });
         }
         let work = *self.ecs.get::<WorkingOn>(player)?;

@@ -68,7 +68,6 @@ def pictures():
             yield f"entities/{f.__name__}_{h}", lambda f=f, h=h: f(h)
         for f in worn.ALL:
             yield f"entities/worn/{f.__name__}_{h}", lambda f=f, h=h: f(h)
-        yield f"entities/raider_{h}", lambda h=h: worn.raider_dressed(h)
         yield f"entities/fixtures/wall_light_{h}", lambda h=h: effects.wall_light(h, True)
         yield f"entities/fixtures/wall_light_off_{h}", lambda h=h: effects.wall_light(h, False)
     yield "entities/reactor", effects.reactor

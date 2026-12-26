@@ -178,6 +178,10 @@ pub enum PlayerCommand {
     ManSensors,
     /// See to the crops in the tray faced (`crate::game::farming`).
     Farm,
+    /// Take `item` off the fallen person `from` within reach, or everything
+    /// they have (`None`): both `PersistId`s. Consumed by `loot_system`
+    /// (`crate::game::looting`).
+    Loot { from: u64, item: Option<u64> },
     /// Spray the tile `dx`, `dy` off with a fire extinguisher they carry
     /// (`crate::game::fire::extinguish`).
     Spray { dx: i8, dy: i8 },

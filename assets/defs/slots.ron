@@ -18,22 +18,24 @@
 //                  anything: Some(Jumpsuit), ... (default: None)
 //   drawn:         what is in it shows on the body, so layers.ron places
 //                  it (default true)
+//   strip_ticks:   ticks (tenths of a second) it takes to take what is in
+//                  it off someone fallen (default 0: at once)
 [
     (slot: LeftHand, name: "Left hand", max_volume_ml: 30000, fit: Any),
     (slot: RightHand, name: "Right hand", max_volume_ml: 30000, fit: Any),
     (slot: Back, name: "Back", max_volume_ml: 30000),
     (slot: Belt, name: "Belt", max_volume_ml: 2000, requires: Some(Jumpsuit)),
     (slot: Id, name: "ID", max_volume_ml: 50, requires: Some(Jumpsuit)),
-    (slot: Jumpsuit, name: "Jumpsuit", max_volume_ml: 3000),
-    (slot: OuterSuit, name: "Suit", max_volume_ml: 10000),
+    (slot: Jumpsuit, name: "Jumpsuit", max_volume_ml: 3000, strip_ticks: 20),
+    (slot: OuterSuit, name: "Suit", max_volume_ml: 10000, strip_ticks: 20),
     (slot: SuitStorage, name: "Suit storage", max_volume_ml: 5000, fit: SuitStorage, requires: Some(OuterSuit)),
-    (slot: Gloves, name: "Gloves", max_volume_ml: 500),
-    (slot: Glasses, name: "Glasses", max_volume_ml: 300),
-    (slot: Ears, name: "Ears", max_volume_ml: 300),
-    (slot: Mask, name: "Mask", max_volume_ml: 1500),
-    (slot: Head, name: "Head", max_volume_ml: 4000),
-    (slot: Shoes, name: "Shoes", max_volume_ml: 3000),
-    (slot: Neck, name: "Neck", max_volume_ml: 1000),
+    (slot: Gloves, name: "Gloves", max_volume_ml: 500, strip_ticks: 20),
+    (slot: Glasses, name: "Glasses", max_volume_ml: 300, strip_ticks: 20),
+    (slot: Ears, name: "Ears", max_volume_ml: 300, strip_ticks: 20),
+    (slot: Mask, name: "Mask", max_volume_ml: 1500, strip_ticks: 20),
+    (slot: Head, name: "Head", max_volume_ml: 4000, strip_ticks: 20),
+    (slot: Shoes, name: "Shoes", max_volume_ml: 3000, strip_ticks: 20),
+    (slot: Neck, name: "Neck", max_volume_ml: 1000, strip_ticks: 20),
     (slot: LeftPocket, name: "Left pocket", max_volume_ml: 1000, fit: Any, requires: Some(Jumpsuit), drawn: false),
     (slot: RightPocket, name: "Right pocket", max_volume_ml: 1000, fit: Any, requires: Some(Jumpsuit), drawn: false),
     (slot: Handcuffs, name: "Handcuffs", max_volume_ml: 500, allows: ["restraint"]),

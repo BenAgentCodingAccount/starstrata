@@ -407,7 +407,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for `palette` gone from the definitions (nothing in the game moved).
 /// Updated because raiders wear an outfit of their own, new items in
 /// `items.ron`.
-const DEMO_SCENE_HASH_1000: u64 = 14053663852107120922;
+/// Updated for `strip_ticks` in the slots' definitions (nothing in the game moved).
+const DEMO_SCENE_HASH_1000: u64 = 12883754649022506095;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -658,7 +659,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for `palette` gone from the definitions (nothing in the game moved).
 /// Updated because raiders wear an outfit of their own, new items in
 /// `items.ron`.
-const DEMO_CREW_HASH_3000: u64 = 7188140505910864099;
+/// Updated for `strip_ticks` in the slots' definitions (nothing in the game moved).
+const DEMO_CREW_HASH_3000: u64 = 8452617440519554366;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

@@ -4,7 +4,7 @@ from math import pi, sin
 
 from kit import *
 
-from .people import ROWS, _arm, _hands, _shoes, boots, raider_bare, suit
+from .people import ROWS, _arm, _hands, _shoes, boots, suit
 
 
 def _new():
@@ -499,15 +499,6 @@ def spiked_harness(h):
         c.add(poly((x - .8, 18.2), (x, 15.6), (x + .8, 18.2)), STEEL, 5, round=.6)
         c.pin(STEEL[1], (x - 2, 19.5), (x + 1.5, 19.5))
     return c.outline()
-
-
-def raider_dressed(h):
-    """A raider with it all on. Only for games saved before raiders wore
-    things: their own definitions name this picture."""
-    c = raider_bare(h)
-    for f in (raider_fatigues, combat_boots, spiked_harness, red_bandana):
-        c.over(f(h))
-    return c
 
 
 ALL = [grey_jumpsuit, engineering_jumpsuit, cargo_jumpsuit, medical_jumpsuit, work_boots, insulated_gloves, armour_vest,

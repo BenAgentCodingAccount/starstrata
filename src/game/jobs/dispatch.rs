@@ -177,6 +177,7 @@ pub(crate) fn is_free(world: &World, who: Entity) -> bool {
         && !person.contains::<JobAssignment>()
         && !person.contains::<WorkingOn>()
         && !person.contains::<Treating>()
+        && !person.contains::<crate::game::looting::Looting>()
         && !person.contains::<Piloting>()
         && !person.contains::<crate::game::ai::Engaged>()
 }
