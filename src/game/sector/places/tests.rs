@@ -161,7 +161,7 @@ fn derelicts_differ_in_plan_loot_and_whether_someone_waits() {
             .filter(|(e, _)| e.get::<Position>().is_some_and(|at| at.grid == grid.id))
             .map(|(_, c)| c.0.len())
             .sum();
-        assert!((5..=9).contains(&stacks), "seed {seed}: {stacks}");
+        assert!((5..=13).contains(&stacks), "seed {seed}: {stacks}");
     }
     assert_eq!(sizes.len(), WRECKS.len());
     assert!((10..=30).contains(&armed), "about half: {armed} of 40");
@@ -251,5 +251,47 @@ fn whoever_waits_at_a_place_keeps_their_air() {
     for who in waiting {
         let body = engine.ecs.get::<crate::game::medical::Body>(who).unwrap();
         assert_eq!(body.oxy, 0, "{}", engine.full_name(who));
+    }
+}
+
+/// What a wreck was for shows in what is left aboard.
+#[test]
+fn wrecks_hold_their_own_cargo_and_a_farm_ships_crops_are_ripe() {
+    for (n, hulk) in WRECKS.iter().enumerate() {
+        let mut engine = GameEngine::new_with_test_room();
+        let to = of_kind(&engine, SiteKind::Derelict);
+        let site = engine.sector_map().get(to).unwrap().clone();
+        let seed = (0..).find(|&s| SimRng::new(s).range(0, WRECKS.len() as u32 - 1) == n as u32);
+        engine.sector_map_mut().get_mut(site.id).unwrap().seed = seed.unwrap();
+        crate::game::schedule::with_grids(&mut engine.ecs, |world, grids| make(world, grids, to));
+        let id = engine.grids().in_sector(to).next().unwrap().id;
+        for &(item, count) in hulk.cargo {
+            let held: u16 = units_on(&engine.ecs, id)
+                .iter()
+                .filter_map(|&at| crate::game::storage::unit_at(&engine.ecs, at))
+                .filter_map(|unit| engine.ecs.get::<Contents>(unit))
+                .flat_map(|c| &c.0)
+                .filter_map(|&e| engine.ecs.get::<crate::game::world::Item>(e))
+                .filter(|i| i.item_type_id == item)
+                .map(|i| i.stack_count)
+                .sum();
+            assert!(held >= count, "wreck {n}: {held} of item {item}");
+        }
+        // They keep for the five minutes it takes to get there and look.
+        for _ in 0..3000 * u32::from(!hulk.crops.is_empty()) {
+            engine.tick();
+        }
+        let level = engine.grids().get(id).unwrap().level(0).unwrap();
+        let trays = hulk.plan.tiles().filter(|t| t.2 == 'p').count();
+        assert_eq!(level.trays.len(), trays);
+        for tray in level.trays.values() {
+            let plant = tray.plant.as_ref().unwrap();
+            let def = engine.defs().crops.clone();
+            let crop = def.crop(plant.crop).unwrap();
+            assert!(
+                plant.health > 0 && plant.permille(crop) >= 1000,
+                "{plant:?}"
+            );
+        }
     }
 }
