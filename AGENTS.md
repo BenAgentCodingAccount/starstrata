@@ -26,7 +26,7 @@ Code comments cite these as "AGENTS.md Rule #N".
 1. **The simulation knows nothing of rendering.** `src/game/` never imports graphics, windowing, UI or TUI crates and never names `crate::render`, tests included (`tests/integration/layering.rs` checks). It builds and runs headless; nothing in it needs the `graphics` feature, and the default build must compile without any graphics crate. Viewports read it through `src/game/view/` between or during ticks, read-only, and pick sprites themselves (`src/render/snapshot/entities.rs`). Don't assume one global state shared by viewports. Graphics code lives in `src/render/` behind `#[cfg(feature = "graphics")]`.
 2. **Discrete ticks only.** Every state change happens in a tick (`tick_count`); never pass a frame `dt` into the simulation. The same start state and inputs must give identical results.
 3. **Commands are queued.** Player input becomes `PlayerCommand`s (`Move`, `Interact`, `PlaceSite`, ...), and AI actions are queued intents too; both are resolved inside ticks. Every actor has their own queue and gets one command per tick: a turn (`Face`) and the command after it count as one. A system carries a command out for the actor it names (`take_commands` in `orders.rs`), never for `PossessedActor`, which only says where the player's input goes. One exception: the possessed person works on sites two to three times as fast (`work_system`, by `skills.ron`).
-4. **Fixed system order.** `default_schedule()` in `src/game/schedule.rs` registers every system in an order that is part of determinism: add new systems there, never reorder existing ones.
+4. **Fixed system order.** `core_systems()` in `src/game/schedule.rs` lists every system in an order that is part of determinism: add new systems there, never reorder existing ones.
 5. **No iteration-order leaks.** `HashMap`/`HashSet` are for lookups only (iterating one in `src/game/` is a clippy error, `iter_over_hash_type`). `Query::iter` order changes across save and load: sort by `PersistId` (or position) before order can change a result, as the crew systems do.
 6. **ECS.** Entities are pure IDs with minimal, composable data components. Each tick system is a `bevy_ecs` system (`pub fn name_system(world: &mut World)`, reaching the `Grids` resource through `with_grids`; state kept between ticks goes in a `Local`) and does one well-defined transformation.
 
@@ -34,7 +34,7 @@ Code comments cite these as "AGENTS.md Rule #N".
 
 - **Stats and rules of kinds of things** go in `assets/defs/*.ron`, never in code: names, costs, stack sizes, power numbers, default uses, light, what blocks light or crew, what builds on what, crew routines. They come from the `Defs` resource (`engine.defs()`, or `world.resource::<Defs>()` in a system). Code keeps only the kinds themselves and rules about a tile's state (a door blocks while closed). One instance that differs from its kind gets a `StatOverrides`. See `docs/design/defs-and-mouse.md`.
 - **Components** go in `src/game/world/components.rs` or in the module that owns the feature (for example `src/game/construction.rs`).
-- **Tick systems** go in `src/game/systems/`, one module per area, chained into `default_schedule()`. Import them from `crate::game::systems`, and the schedule's resources and helpers from `crate::game::schedule`.
+- **Tick systems** go in `src/game/systems/`, one module per area, listed in `core_systems()`. Import them from `crate::game::systems`, and the schedule's resources and helpers from `crate::game::schedule`.
 - **Document** in doc comments how components interact, and every assumption about grid dimensions, component dependencies and tick order.
 
 ## Tests
@@ -85,7 +85,7 @@ starstrata/
 │   │   ├── raid/        # Raiders' ships (see docs/design/raids.md): a raid from start to end, `raid_system` (after flight) (`mod.rs`), when the next comes and from where (`menace.rs`), the way in (`entry.rs`), their craft (`craft.rs`) and its moves (`flight.rs`), robbing and going back (`crew.rs`); numbers in `threats.ron`
 │   │   ├── trade/       # Traders: one coming, docked and leaving, `trade_system` (after the raids) (`mod.rs`), what each side has and a deal, `deal` (`deal.rs`); numbers in `trade.ron`
 │   │   ├── visitors.rs  # Others' ships flying in, docking and flying off, for raids and traders
-│   │   ├── schedule.rs  # `default_schedule()` (chained bevy `Schedule`, fixed order); `TickCount`, `with_grids`
+│   │   ├── schedule.rs  # `core_systems()` (every system, in the fixed order), chained into `default_schedule()`; `TickCount`, `with_grids`
 │   │   ├── orders.rs    # Commands per actor: `ActorCommand`, everyone's queues, `TickCommands`, `take_commands`
 │   │   ├── pawn_orders/ # Whole jobs for people nobody possesses: `PawnOrder`, `OrderQueue`, `GraceWait`; walking and acting on them, for jobs too (`carry_out.rs`, run by `crew_plan_system`); who of several should go (`select.rs`); going after an enemy (`attack.rs`)
 │   │   ├── systems/     # Tick systems, one module per area; big ones are `name/mod.rs` + `name/tests.rs`

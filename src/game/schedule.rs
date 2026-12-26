@@ -8,7 +8,7 @@
 //! part of determinism: changing it changes results (AGENTS.md Rule #4).
 
 use bevy_ecs::prelude::*;
-use bevy_ecs::schedule::{ExecutorKind, ScheduleLabel};
+use bevy_ecs::schedule::{ExecutorKind, ScheduleLabel, SystemConfigs};
 
 use crate::game::atmosphere::ATMOS_TICK_INTERVAL;
 use crate::game::grid::Grids;
@@ -48,127 +48,112 @@ pub fn every_nth_tick(n: u64) -> impl FnMut(Res<TickCount>) -> bool + Clone {
     move |tick: Res<TickCount>| (tick.0 + 1).is_multiple_of(n.max(1))
 }
 
-/// The fixed-order schedule every engine runs:
-/// objects → downed_input → face → place_site → cancel_site → movement →
-/// interact → refuel → board → dock → flight → tile_damage → work → signals → power → mining → life_support → pipes →
-/// fault → atmosphere → fire
-/// → light → item → loot → projectile → turret → gun → recharge → fill_tanks → combat → spacing → crew_plan → crew_move → medical →
-/// fall.
+/// Every tick system, in the one order they run in. The schedule is made of
+/// this list, and so is what the tick benchmark times
+/// (`examples/bench_tick.rs`), so a system added here is in both.
+pub fn core_systems() -> Vec<SystemConfigs> {
+    fn one<M>(system: impl IntoSystemConfigs<M>) -> SystemConfigs {
+        system.into_configs()
+    }
+    vec![
+        // The tiles objects cover, as of the start of the tick.
+        one(crate::game::objects::objects_system),
+        // A downed person's commands go nowhere (before any takes them).
+        one(crate::game::medical::downed_input_system),
+        one(face_system),
+        one(place_site_system),
+        one(cancel_site_system),
+        one(movement_system),
+        // Using what is ahead, then loading fuel, ore or materials into it.
+        one(interact_system),
+        one(crate::game::power::fuel::refuel_system),
+        one(crate::game::refining::tend_system),
+        one(crate::game::fabricator::tend_system),
+        one(crate::game::stocking::stock_system),
+        one(crate::game::sensors::tend_system),
+        one(crate::game::farming::tend_system),
+        // Debug boarding (F7) runs right after movement, before work.
+        one(board_system),
+        // Dock and Undock, then every docked grid's transform from its root.
+        one(dock_system),
+        // Helm controls and flight: moves flown grids, then rebuilds
+        // docked transforms again. Then raiders' ships that got there
+        // dock, and ships whose drive is engaged change sector.
+        one(flight_system),
+        one(crate::game::raid::raid_system),
+        one(crate::game::trade::trade_system),
+        one(crate::game::sector::transit_system),
+        // New sites turn up on the system map.
+        one(crate::game::sector::turn_up_system),
+        // Whoever waited at a beacon and is found joins.
+        one(crate::game::survivors::join_system),
+        // What this tick's collisions did to the tiles they hit.
+        one(tile_damage_system),
+        // Then a ship frame built this tick becomes a ship.
+        one(work_system),
+        one(crate::game::shipyard::shipyard_system),
+        // What signal wires switch, then power, then mining modules,
+        // refineries, fabricators, sensors, life support, pumps and crops on
+        // the tiles that got it, then what goes wrong with a reactor under
+        // load.
+        one(crate::game::signals::signals_system),
+        one(power_system),
+        one(crate::game::mining::mining_system),
+        one(crate::game::refining::refining_system),
+        one(crate::game::fabricator::fabricator_system),
+        one(crate::game::sensors::sensor_system),
+        one(crate::game::atmosphere::life_support::life_support_system),
+        one(crate::game::pipes::pipes_system),
+        one(crate::game::farming::farming_system),
+        one(crate::game::power::fault::fault_system),
+        // Atmosphere runs after power, on a configurable interval; then
+        // loose items catch fire and burn in the air it left
+        // (`crate::game::fire`).
+        one(atmosphere_system.run_if(every_nth_tick(ATMOS_TICK_INTERVAL))),
+        one(crate::game::fire::extinguish::spray_system),
+        one(crate::game::fire::fire_system),
+        // Lighting runs after power and atmosphere. It caches the
+        // derived light map and recomputes only when its inputs change.
+        one(light_system),
+        // Items, then the shots in flight, then turrets (on this tick's
+        // power) and guns, which fly a new shot's first tick themselves.
+        one(item_system),
+        // Things off the fallen, by the same rules.
+        one(crate::game::looting::loot_system),
+        one(crate::game::guns::projectile_system),
+        one(crate::game::turrets::turret_system),
+        one(crate::game::guns::gun_system),
+        one(crate::game::guns::recharge_system),
+        one(crate::game::medical::fill_tanks_system),
+        // The combat AI decides before crew plan, so those it engages
+        // get no job or routine this tick; what it fires goes off next
+        // tick (`crate::game::ai`).
+        one(crate::game::ai::combat_system),
+        one(crate::game::spacing::spacing_system),
+        one(crew_plan_system),
+        one(crew_move_system),
+        // Every body's tick: breathing, exposure, organs, healing.
+        one(crate::game::medical::medical_system),
+        // Floors left hanging come down once every tile has changed.
+        // Falling runs last of what moves anything, so whatever ends the tick
+        // over a hole drops.
+        // Then the activity log writes down what the tick brought.
+        one(crate::game::collapse::collapse_system),
+        one(fall_system),
+        one(crate::game::activity::activity_system),
+    ]
+}
+
+/// The schedule every engine runs: [`core_systems`], each after the one
+/// before it.
 pub(crate) fn default_schedule() -> Schedule {
     let mut schedule = Schedule::new(Tick);
     // One thread: the chain fixes the order, and no system runs beside another.
     schedule.set_executor_kind(ExecutorKind::SingleThreaded);
-    schedule.add_systems(
-        (
-            // The tiles objects cover, as of the start of the tick.
-            crate::game::objects::objects_system,
-            // A downed person's commands go nowhere (before any takes them).
-            crate::game::medical::downed_input_system,
-            face_system,
-            place_site_system,
-            cancel_site_system,
-            movement_system,
-            // Using what is ahead, then loading fuel, ore or materials into it.
-            (
-                interact_system,
-                crate::game::power::fuel::refuel_system,
-                crate::game::refining::tend_system,
-                crate::game::fabricator::tend_system,
-                crate::game::stocking::stock_system,
-                crate::game::sensors::tend_system,
-                crate::game::farming::tend_system,
-            )
-                .chain(),
-            // Debug boarding (F7) runs right after movement, before work.
-            board_system,
-            // Dock and Undock, then every docked grid's transform from its root.
-            dock_system,
-            // Helm controls and flight: moves flown grids, then rebuilds
-            // docked transforms again. Then raiders' ships that got there
-            // dock, and ships whose drive is engaged change sector.
-            // (Nested: at most 20 a tuple.)
-            (
-                flight_system,
-                crate::game::raid::raid_system,
-                crate::game::trade::trade_system,
-                crate::game::sector::transit_system,
-                // New sites turn up on the system map.
-                crate::game::sector::turn_up_system,
-                // Whoever waited at a beacon and is found joins.
-                crate::game::survivors::join_system,
-            )
-                .chain(),
-            // What this tick's collisions did to the tiles they hit.
-            tile_damage_system,
-            // Then a ship frame built this tick becomes a ship.
-            (work_system, crate::game::shipyard::shipyard_system).chain(),
-            // What signal wires switch, then power, then mining modules, refineries, fabricators, sensors, life support, pumps and crops on the tiles that got it, then what
-            // goes wrong with a reactor under load.
-            (
-                crate::game::signals::signals_system,
-                power_system,
-                crate::game::mining::mining_system,
-                crate::game::refining::refining_system,
-                crate::game::fabricator::fabricator_system,
-                crate::game::sensors::sensor_system,
-                crate::game::atmosphere::life_support::life_support_system,
-                crate::game::pipes::pipes_system,
-                crate::game::farming::farming_system,
-                crate::game::power::fault::fault_system,
-            )
-                .chain(),
-            // Atmosphere runs after power, on a configurable interval; then
-            // loose items catch fire and burn in the air it left
-            // (`crate::game::fire`). (Nested: at most 20 a tuple.)
-            (
-                atmosphere_system.run_if(every_nth_tick(ATMOS_TICK_INTERVAL)),
-                crate::game::fire::extinguish::spray_system,
-                crate::game::fire::fire_system,
-            )
-                .chain(),
-            // Lighting runs after power and atmosphere. It caches the
-            // derived light map and recomputes only when its inputs change.
-            light_system,
-            // Items, then the shots in flight, then turrets (on this tick's
-            // power) and guns, which fly a new shot's first tick themselves. (Nested: a system tuple holds at
-            // most 20.)
-            (
-                item_system,
-                // Things off the fallen, by the same rules.
-                crate::game::looting::loot_system,
-                crate::game::guns::projectile_system,
-                crate::game::turrets::turret_system,
-                crate::game::guns::gun_system,
-                crate::game::guns::recharge_system,
-                crate::game::medical::fill_tanks_system,
-            )
-                .chain(),
-            // The combat AI decides before crew plan, so those it engages
-            // get no job or routine this tick; what it fires goes off next
-            // tick (`crate::game::ai`). (Nested: at most 20 a tuple.)
-            (
-                crate::game::ai::combat_system,
-                crate::game::spacing::spacing_system,
-                crew_plan_system,
-            )
-                .chain(),
-            crew_move_system,
-            // Every body's tick: breathing, exposure, organs, healing.
-            crate::game::medical::medical_system,
-            // Floors left hanging come down once every tile has changed.
-            // Falling runs last of what moves anything, so whatever ends the tick over a hole drops.
-            // (Nested: at most 20 a tuple.)
-            // Then the activity log writes down what the tick brought.
-            (
-                crate::game::collapse::collapse_system,
-                fall_system,
-                crate::game::activity::activity_system,
-            )
-                .chain(),
-        )
-            .chain()
-            .in_set(CoreSystems),
-    );
+    let chained = core_systems()
+        .into_iter()
+        .reduce(|before, next| (before, next).chain());
+    schedule.add_systems(chained.expect("there are systems").in_set(CoreSystems));
     schedule
 }
 
@@ -241,5 +226,26 @@ mod tests {
             [("added", 0), ("added", 1)]
         );
         assert_eq!(engine.tick_count(), 2);
+    }
+
+    /// As the tick benchmark runs them, to time each.
+    #[test]
+    fn the_systems_run_one_by_one_as_the_schedule_does() {
+        let mut whole = GameEngine::new_demo_scene();
+        let mut apart = GameEngine::new_demo_scene();
+        let mut each: Vec<Schedule> = core_systems()
+            .into_iter()
+            .map(|system| {
+                let mut schedule = Schedule::new(Tick);
+                schedule.set_executor_kind(ExecutorKind::SingleThreaded);
+                schedule.add_systems(system);
+                schedule
+            })
+            .collect();
+        for _ in 0..30 {
+            whole.tick();
+            apart.tick_with(|_, world| each.iter_mut().for_each(|s| s.run(world)));
+        }
+        assert_eq!(whole.canonical_hash(), apart.canonical_hash());
     }
 }

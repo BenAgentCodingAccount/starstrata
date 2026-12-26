@@ -45,6 +45,9 @@ jobs:
       - name: test
         if: ${{ !cancelled() }}
         run: cargo test ${{ matrix.features }}
+      - name: tick benchmark runs
+        if: ${{ matrix.name == 'default' && !cancelled() }}
+        run: cargo run --example bench_tick -- 5
       - name: render demo screenshot
         if: ${{ matrix.name == 'graphics' && !cancelled() }}
         run: cargo run --example render_demo_png --features graphics -- target/demo.png
