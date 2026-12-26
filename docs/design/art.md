@@ -77,7 +77,7 @@ shading and one-dot lines are worked out for every dot. To take a picture over:
 What must match goes over together: the floor with everything drawn on it
 (`on_deck`; blueprints look for the floor's exact pixels), the pieces of a
 joined tile, cable or pipe, and people with what they wear. Items, what is held and the
-map's icons, people and what they wear are done.
+map's icons, people and what they wear, and every tile and machine are done.
 
 ## Detail
 

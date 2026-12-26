@@ -17,6 +17,11 @@ def on(colour):
     return (*colour[:3], 1)
 
 
+def halves(n):
+    """0, 0.5, 1, … up to `n`: where the dots of a `fine` canvas are."""
+    return [i / 2 for i in range(int(n * 2))]
+
+
 class fine:
     """`with fine(2):` canvases made inside have 2 dots to a unit each way, so
     shapes come out twice as finely drawn by the same code."""

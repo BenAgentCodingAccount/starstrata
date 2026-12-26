@@ -11,14 +11,18 @@ N, E, S, W = 1, 2, 4, 8
 
 
 def floor():
-    """One deck plate, its edges let into the next."""
+    """One deck plate, its edges let into the next. Calm: it is seen by the
+    hundred."""
     c = Canvas()
     c.rect(0, 0, 32, 32, DECK[4])
-    c.rect(0, 0, 32, 1, DECK[5]).rect(0, 0, 1, 32, DECK[5])
-    c.rect(0, 31, 32, 1, DECK[2]).rect(31, 0, 1, 32, DECK[2])
-    c.rect(1, 30, 30, 1, DECK[3]).rect(30, 1, 1, 30, DECK[3])
+    c.rect(0, 0, 32, .5, DECK[5]).rect(0, 0, .5, 32, DECK[5])
+    c.rect(0, 31.5, 32, .5, DECK[1]).rect(31.5, 0, .5, 32, DECK[1])
+    c.rect(.5, 31, 31, .5, DECK[3]).rect(31, .5, .5, 31, DECK[3])
     for x, y in ((3, 3), (28, 3), (3, 28), (28, 28)):
-        c.dot(DECK[2], (x, y)).dot(DECK[5], (x + 1 if x < 9 else x - 1, y))
+        c.rect(x, y, 1, 1, DECK[3]).pin(DECK[5], (x, y)).pin(DECK[2], (x + .5, y + .5))
+    # Where the plate was brushed.
+    for x, y, w in ((8, 9.5, 2.5), (20, 14, 2), (13, 22.5, 3)):
+        c.rect(x, y, w, .5, DECK[5])
     return c
 
 
@@ -27,16 +31,22 @@ def subfloor():
     c = Canvas()
     c.rect(0, 0, 32, 32, GUN[0])
     for y in range(1, 32, 4):
-        c.rect(0, y, 32, 1, GUN[2]).rect(0, y + 1, 32, 1, GUN[1])
+        c.rect(0, y, 32, 1.5, GUN[1]).rect(0, y, 32, .5, GUN[2])
+        for x in range(2, 32, 4):
+            c.pin(INK, (x, y + .5))
+    for x in range(2, 32, 4):
+        c.rect(x + 1, 0, .5, 32, GUN[1])
     for x in (0, 15, 31):
         w = 2 if x == 15 else 1
         c.rect(x, 0, w, 32, GUN[3])
-    c.rect(15, 0, 1, 32, GUN[4]).rect(0, 0, 1, 32, GUN[4])
+    c.rect(15, 0, .5, 32, GUN[5]).rect(0, 0, .5, 32, GUN[4]).rect(16.5, 0, .5, 32, GUN[1])
     for y in (0, 15):
-        c.rect(0, y, 32, 1, GUN[4]).rect(0, y + 1, 32, 1, GUN[3])
+        c.rect(0, y, 32, 2, GUN[3]).rect(0, y, 32, .5, GUN[5]).rect(0, y + 1.5, 32, .5, GUN[1])
     c.rect(0, 31, 32, 1, GUN[2])
-    for x, y in ((15, 0), (0, 0), (0, 15), (15, 15)):
-        c.dot(STEEL[4], (x, y))
+    for x in (4, 11, 20, 27):
+        for y in (15.5, .5):
+            c.pin(GUN[1], (x, y)).pin(GUN[5], (x + .5, y))
+    screws(c, STEEL, (15.5, .5), (15.5, 15.5), (0, .5), (0, 15.5))
     return c
 
 
@@ -61,15 +71,17 @@ def ground():
     c = Canvas()
     near = _noise(5, 9)
     r = Random(3)
-    for y in range(32):
-        for x in range(32):
-            d = near(x + .5, y + .5)
-            c.dot(SAND[1] if d[0][0] ** .5 + r.random() < 6.4 else BROWN[1], (x, y))
-    for _ in range(26):
-        x, y = r.randrange(32), r.randrange(32)
-        c.dot(SAND[2], (x, y)).dot(BROWN[1], ((x + 1) % 32, (y + 1) % 32))
-    for x, y in ((6, 8), (21, 5), (25, 20), (11, 24)):
-        c.add(ellipse(x, y, 2.6, 1.8), ROCK, 4, round=1.6)
+    for y in halves(32):
+        for x in halves(32):
+            d = near(x + .25, y + .25)
+            c.pin(SAND[1] if d[0][0] ** .5 + r.random() < 6.4 else BROWN[1], (x, y))
+    for i in range(70):
+        x, y = r.randrange(64) / 2, r.randrange(64) / 2
+        c.pin(SAND[2 + (i % 5 == 0)], (x, y)).pin(BROWN[i % 2], ((x + .5) % 32, (y + .5) % 32))
+    for x, y, k in ((6, 8, 2.6), (21, 5, 2), (25, 20, 2.6), (11, 24, 2.2), (16, 14, 1.1), (28, 11, .9), (4, 17, 1)):
+        c.add(ellipse(x, y, k, k * .7), ROCK, 4, round=1.4)
+        if k > 2:
+            c.pin(ROCK[2], (x + .5, y), (x + 1, y + .5)).pin(ROCK[6], (x - 1, y - 1))
     return c
 
 
@@ -77,24 +89,32 @@ def space():
     """Stars, dim and few."""
     c = Canvas()
     c.rect(0, 0, 32, 32, (7, 9, 17))
-    for x, y in ((3, 6), (13, 27), (20, 12), (28, 21), (9, 17), (24, 2)):
-        c.dot(GUN[2], (x, y))
-    c.dot(GUN[4], (17, 4), (29, 29)).dot(BLUE[4], (6, 25))
-    c.dot(WHITE[4], (24, 16))
+    c.pin(GUN[3], (3, 6), (13.5, 27), (20, 12.5), (28, 21), (9.5, 17), (24, 2), (30, 8.5), (6.5, 12), (18, 20.5))
+    c.pin(GUN[5], (17, 4), (29.5, 29), (11, 9.5)).dot(BLUE[3], (6, 25)).pin(BLUE[5], (6, 25))
+    c.pin(WHITE[5], (24, 16)).pin(GUN[3], (23.5, 16), (24.5, 16), (24, 15.5), (24, 16.5))
     return c
 
 
 def _stone(c, seed, base=3):
     """Rock seen from above: lumps with a lit side, seamless."""
-    near = _noise(seed, 11)
-    for y in range(32):
-        for x in range(32):
-            (d0, px, py), (d1, _, _) = near(x + .5, y + .5)[:2]
+    near = _noise(seed, 13)
+    r = Random(seed)
+    for y in halves(32):
+        for x in halves(32):
+            (d0, px, py), (d1, _, _) = near(x + .25, y + .25)[:2]
             gap = d1 ** .5 - d0 ** .5
-            dx = (x + .5 - px + 16) % 32 - 16
-            dy = (y + .5 - py + 16) % 32 - 16
-            tone = base + (1 if dx + dy < -4 else 0) - (1 if dx + dy > 4 else 0)
-            c.dot(ROCK[max(0, tone - 1 - (gap < .5))] if gap < 1.1 else ROCK[tone], (x, y))
+            dx = (x + .25 - px + 16) % 32 - 16
+            dy = (y + .25 - py + 16) % 32 - 16
+            lean = dx + dy + r.uniform(-.8, .8)
+            tone = base + (1 if lean < -4 else 0) - (1 if lean > 4 else 0)
+            if gap < .8:
+                c.pin(ROCK[max(0, base - 1 - (gap < .4))], (x, y))
+            else:
+                # The upper left of each lump catches the light.
+                c.pin(ROCK[tone + (gap < 1.4 and dx + dy < -2)], (x, y))
+    for _ in range(26):
+        x, y = r.randrange(60) / 2, r.randrange(60) / 2
+        c.pin(ROCK[base + 1], (x, y)).pin(ROCK[base - 1], (x + .5, y + .5))
 
 
 def _rock(mask, face):
@@ -103,31 +123,32 @@ def _rock(mask, face):
     face(c)
     # Open sides: a broken edge, lit where it looks up and left.
     r = Random(mask * 7 + 1)
-    jag = [r.choice((0, 0, 1, 1, 2)) for _ in range(128)]
-    for i in range(32):
+    jag = [r.choice((0, 0, .5, 1, 1, 1.5, 2)) for _ in range(256)]
+    for n, i in enumerate(halves(32)):
         if not mask & S:
-            h = 6 + jag[i // 2]
-            c.rect(i, 32 - h, 1, 1, ROCK[4])
-            c.rect(i, 33 - h, 1, h - 1, ROCK[1])
-            c.rect(i, 31, 1, 1, ROCK[0])
+            h = 6 + jag[n // 3]
+            c.rect(i, 32 - h, .5, h, ROCK[1]).rect(i, 32 - h, .5, 1, ROCK[4]).rect(i, 32 - h, .5, .5, ROCK[5])
+            # Lines down the face.
+            k = jag[200 + n // 5]
+            c.rect(i, 34.5 - h + k, .5, 1 + k, ROCK[2 if n // 5 % 2 else 0])
+            c.rect(i, 31, .5, 1, ROCK[0])
         if not mask & N:
-            h = jag[32 + i // 2]
-            c.rect(i, 0, 1, 1 + h, ROCK[4] if h < 2 else ROCK[3])
-            c.rect(i, 1 + h, 1, 1, ROCK[5] if i % 5 else ROCK[4])
-            c.rect(i, 0, 1, 1, ROCK[0])
-    for i in range(32 if mask & S else 27):
+            h = jag[64 + n // 3]
+            c.rect(i, 0, .5, .5, ROCK[0]).rect(i, .5, .5, .5 + h, ROCK[4]).rect(i, 1 + h, .5, .5, ROCK[5 if n % 7 else 3])
+    for n, i in enumerate(halves(32 if mask & S else 27)):
         if not mask & W:
-            h = jag[64 + i // 2]
-            c.rect(0, i, 1, 1, ROCK[0]).rect(1, i, 1 + h, 1, ROCK[4])
+            h = jag[128 + n // 3]
+            c.rect(0, i, .5, .5, ROCK[0]).rect(.5, i, 1 + h, .5, ROCK[4]).rect(1.5 + h, i, .5, .5, ROCK[1])
         if not mask & E:
-            h = jag[96 + i // 2]
-            c.rect(30 - h, i, 1 + h, 1, ROCK[1]).rect(31, i, 1, 1, ROCK[0])
+            h = jag[172 + n // 3]
+            c.rect(30.5 - h, i, 1 + h, .5, ROCK[1]).rect(31.5, i, .5, .5, ROCK[0]).rect(30 - h, i, .5, .5, ROCK[3])
     return c
 
 
 def rock(mask):
     def face(c):
-        c.dot(STEEL[4], (9, 11), (10, 11), (23, 6)).dot(ORANGE[3], (20, 19), (21, 18))
+        for x, y, ramp in ((9, 11, STEEL), (23, 6, STEEL), (20, 19, ORANGE)):
+            c.pin(ramp[3], (x, y), (x + .5, y), (x + 1, y - .5), (x + .5, y + .5)).pin(ramp[5], (x + .5, y - .5))
     return _rock(mask, face)
 
 
@@ -136,8 +157,10 @@ def ore_vein(mask):
         for a, b in (((4, 9), (12, 4)), ((13, 16), (20, 11)), ((20, 11), (27, 12)), ((6, 22), (13, 20)),
                      ((19, 23), (25, 19))):
             c.add(line(*a, *b, 1.7), PURPLE, 3, round=1.6)
-        for x, y in ((8, 6), (17, 13), (24, 11), (9, 21), (22, 21)):
-            c.dot(on(PURPLE[5]), (x, y), (x + 1, y)).dot(on(PURPLE[6]), (x, y - 1))
+        # Crystals standing out of it.
+        for x, y in ((8, 6.5), (17, 13.5), (24, 11.5), (9.5, 21.5), (22, 21.5)):
+            c.add(poly((x - 1.4, y + 1), (x - .8, y - 1.6), (x + .2, y - 2.6), (x + 1.2, y - 1), (x + 1.4, y + 1)), PURPLE, 4, round=.8)
+            c.flat(line(x - .3, y - 1.8, x - .5, y + .4, .3), on(PURPLE[6])).flat(line(x + .5, y - 1, x + .6, y + .4, .3), on(PURPLE[5]))
     return _rock(mask, face)
 
 
@@ -150,31 +173,45 @@ def wall_top(mask, ramp=HULL, base=3):
     c.rect(0, 0, 32, 32, ramp[base])
     far = 32 if mask & S else 32 - FACE
     if not mask & W:
-        c.rect(0, 0, 1, far, ramp[0]).rect(1, 0, 2, far, ramp[base + 2]).rect(3, 0, 1, far, ramp[base - 1])
+        c.rect(0, 0, .5, far, ramp[0]).rect(.5, 0, 2.5, far, ramp[base + 2]).rect(.5, 0, .5, far, ramp[base + 3])
+        c.rect(3, 0, .5, far, ramp[base - 2])
     if not mask & E:
-        c.rect(31, 0, 1, far, ramp[0]).rect(29, 0, 2, far, ramp[base + 1]).rect(28, 0, 1, far, ramp[base - 1])
-    l, r = 1 if not mask & W else 0, 31 if not mask & E else 32
+        c.rect(31.5, 0, .5, far, ramp[0]).rect(29, 0, 2.5, far, ramp[base + 1]).rect(31, 0, .5, far, ramp[base - 1])
+        c.rect(28.5, 0, .5, far, ramp[base - 2])
+    l, r = .5 if not mask & W else 0, 31.5 if not mask & E else 32
     if not mask & N:
-        c.rect(l, 0, r - l, 1, ramp[0]).rect(l, 1, r - l, 2, ramp[base + 2])
-        c.rect(l and 3, 3, (29 if r == 31 else 32) - (l and 3), 1, ramp[base - 1])
+        c.rect(l, 0, r - l, .5, ramp[0]).rect(l, .5, r - l, 2.5, ramp[base + 2]).rect(l, .5, r - l, .5, ramp[base + 3])
+        c.rect(l and 3, 3, (29 if r == 31.5 else 32) - (l and 3), .5, ramp[base - 2])
     if not mask & S:
-        c.rect(l, far - 2, r - l, 2, ramp[base + 1])
-        c.rect(l and 3, far - 3, (29 if r == 31 else 32) - (l and 3), 1, ramp[base - 1])
+        c.rect(l, far - 2, r - l, 2, ramp[base + 1]).rect(l, far - 2, r - l, .5, ramp[base + 2])
+        c.rect(l and 3, far - 2.5, (29 if r == 31.5 else 32) - (l and 3), .5, ramp[base - 1])
     return c
+
+
+def _plate(c, x0, y0, x1, y1, ramp=HULL, base=3):
+    """A plate let into a wall's top, a screw in each corner."""
+    w, h = x1 - x0, y1 - y0
+    c.rect(x0, y0, w, .5, ramp[base - 1]).rect(x0, y0, .5, h, ramp[base - 1])
+    c.rect(x0, y1 - .5, w, .5, ramp[base + 1]).rect(x1 - .5, y0, .5, h, ramp[base + 1])
+    screws(c, ramp, *((x, y) for x in (x0 + 1.5, x1 - 2.5) for y in (y0 + 1.5, y1 - 2.5)))
 
 
 def wall(mask):
     c = wall_top(mask)
-    mid = 16 if mask & S else 10
-    # A seam with a bolt either side, running with the wall.
+    top, end = 1.5 if mask & N else 5, 30.5 if mask & S else 16
+    # Plates with a seam between them, running with the wall.
     if mask & (E | W) or not mask & (N | S):
-        c.rect(15, 4 if not mask & N else 0, 1, (32 if mask & S else 17) - (4 if not mask & N else 0), HULL[2])
-        c.dot(HULL[5], (12, mid), (19, mid)).dot(HULL[1], (13, mid + 1), (20, mid + 1))
-    if mask & (N | S) and not mask & (E | W):
-        c.rect(4, 15, 24, 1, HULL[2])
-        c.dot(HULL[5], (15, 11)).dot(HULL[1], (16, 12))
+        c.rect(15.5, 0 if mask & N else 3.5, .5, (32 if mask & S else 17.5) - (0 if mask & N else 3.5), HULL[1])
+        c.rect(16, 0 if mask & N else 3.5, .5, (32 if mask & S else 17.5) - (0 if mask & N else 3.5), HULL[4])
+        _plate(c, 1.5 if mask & W else 5, top, 14, end)
+        _plate(c, 18, top, 30.5 if mask & E else 27, end)
+    else:
         if mask & S:
-            c.dot(HULL[5], (15, 20)).dot(HULL[1], (16, 21))
+            c.rect(3.5, 15.5, 25, .5, HULL[1]).rect(3.5, 16, 25, .5, HULL[4])
+            _plate(c, 5, top, 27, 14)
+            _plate(c, 5, 18, 27, 30.5)
+        else:
+            _plate(c, 5, top, 27, end)
     if not mask & S:
         front(c, mask)
     return c
@@ -184,16 +221,22 @@ def front(c, mask, ramp=HULL):
     """The front of a wall, below its cap."""
     y = 32 - FACE
     c.rect(0, y, 32, FACE, ramp[2])
-    c.rect(0, y, 32, 1, ramp[0]).rect(0, y + 1, 32, 1, ramp[1])
+    c.rect(0, y, 32, .5, ramp[0]).rect(0, y + .5, 32, 1, ramp[1])
     for x in (1, 17):
-        c.rect(x, y + 3, 14, 6, ramp[3])
-        c.rect(x, y + 3, 14, 1, ramp[4]).rect(x, y + 3, 1, 6, ramp[4])
-        c.rect(x, y + 8, 14, 1, ramp[1]).rect(x + 13, y + 3, 1, 6, ramp[1])
-    c.rect(0, 30, 32, 1, ramp[1]).rect(0, 31, 32, 1, ramp[0])
+        c.rect(x, y + 2.5, 14, 7, ramp[3])
+        c.rect(x, y + 2.5, 14, .5, ramp[5]).rect(x, y + 2.5, .5, 7, ramp[4])
+        c.rect(x, y + 9, 14, .5, ramp[1]).rect(x + 13.5, y + 2.5, .5, 7, ramp[1])
+        for a in (1, 12.5):
+            for b in (y + 3.5, y + 8):
+                c.pin(ramp[5], (x + a, b)).pin(ramp[1], (x + a + .5, b + .5))
+    ribs(c, 4.5, y + 4, 7, 4, ramp, 2)
+    c.rect(20, y + 5, 5, 2.5, ramp[2]).rect(20, y + 5, 5, .5, ramp[1]).rect(20.5, y + 6, 3, .5, YELLOW[3])
+    c.rect(26.5, y + 5, 1.5, 2.5, ramp[4]).rect(26.5, y + 7, 1.5, .5, ramp[1])
+    c.rect(0, 30, 32, 1.5, ramp[1]).rect(0, 30, 32, .5, ramp[3]).rect(0, 31.5, 32, .5, ramp[0])
     if not mask & W:
-        c.rect(0, y, 1, FACE, ramp[0])
+        c.rect(0, y, .5, FACE, ramp[0])
     if not mask & E:
-        c.rect(31, y, 1, FACE, ramp[0])
+        c.rect(31.5, y, .5, FACE, ramp[0])
 
 
 def roof(mask):
@@ -201,22 +244,34 @@ def roof(mask):
     where it ends."""
     c = Canvas()
     c.rect(0, 0, 32, 32, HULL[4])
-    c.rect(0, 0, 32, 1, HULL[5]).rect(0, 0, 1, 32, HULL[5])
-    c.rect(0, 31, 32, 1, HULL[2]).rect(31, 0, 1, 32, HULL[2])
-    c.rect(15, 1, 1, 30, HULL[3]).rect(16, 1, 1, 30, HULL[5])
-    for x, y in ((3, 3), (12, 3), (19, 3), (28, 3), (3, 28), (12, 28), (19, 28), (28, 28)):
-        c.dot(HULL[2], (x, y))
+    for x in (0, 16):
+        c.rect(x, 0, .5, 32, HULL[5]).rect(x + 15.5, 0, .5, 32, HULL[2])
+    c.rect(0, 0, 32, .5, HULL[5]).rect(0, 31.5, 32, .5, HULL[2])
+    screws(c, HULL, *((x, y) for x in (2, 13, 18, 29) for y in (2, 29)))
+    screws(c, HULL, (2, 15.5), (13, 15.5), (18, 15.5), (29, 15.5))
+    c.rect(20.5, 11, 6, 9, HULL[3]).rect(20.5, 11, 6, .5, HULL[2]).rect(20.5, 19.5, 6, .5, HULL[5])
+    ribs(c, 21.5, 13, 4, 3, HULL, 3, 2)
+    text(c, 4.5, 24.5, HULL[3], 6, 4)
     rim(c, mask)
     return c
 
 
 def rim(c, mask, ramp=HULL):
     if not mask & N:
-        c.rect(0, 0, 32, 1, ramp[0]).rect(0, 1, 32, 3, ramp[6]).rect(0, 4, 32, 1, ramp[2])
+        c.rect(0, 0, 32, .5, ramp[0]).rect(0, .5, 32, 3.5, ramp[5]).rect(0, .5, 32, 1, ramp[6]).rect(0, 4, 32, .5, ramp[1])
     if not mask & S:
-        c.rect(0, 27, 32, 1, ramp[5]).rect(0, 28, 32, 3, ramp[3]).rect(0, 31, 32, 1, ramp[0])
-    t, b = 0 if mask & N else 1, 32 if mask & S else 31
+        c.rect(0, 27, 32, .5, ramp[6]).rect(0, 27.5, 32, 4, ramp[3]).rect(0, 30.5, 32, 1, ramp[2]).rect(0, 31.5, 32, .5, ramp[0])
+    t, b = 0 if mask & N else .5, 32 if mask & S else 31.5
     if not mask & W:
-        c.rect(0, 0, 1, 32, ramp[0]).rect(1, t, 3, b - t, ramp[6]).rect(4, t and 4, 1, b - (t and 4) - (0 if mask & S else 3), ramp[2])
+        y = t and 4
+        c.rect(0, 0, .5, 32, ramp[0]).rect(.5, t, 3.5, b - t, ramp[5]).rect(.5, t, 1, b - t, ramp[6])
+        c.rect(4, y, .5, (32 if mask & S else 28) - y, ramp[1])
     if not mask & E:
-        c.rect(31, 0, 1, 32, ramp[0]).rect(28, t, 3, b - t, ramp[4]).rect(27, t and 4, 1, b - (t and 4) - (0 if mask & S else 3), ramp[2])
+        y = t and 4
+        c.rect(31.5, 0, .5, 32, ramp[0]).rect(28, t, 3.5, b - t, ramp[4]).rect(30.5, t, 1, b - t, ramp[3])
+        c.rect(27.5, y, .5, (32 if mask & S else 28) - y, ramp[1])
+    # Bolts along it.
+    for i in (8, 24):
+        for side, p in ((N, (i, 2)), (S, (i, 28.5)), (W, (2, i)), (E, (29, i))):
+            if not mask & side:
+                screws(c, ramp, p)

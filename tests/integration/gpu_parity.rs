@@ -7,11 +7,10 @@
 //! repeats different texel rows. A missing layer, a wrong colour or an
 //! offset shifts whole blocks and fails.
 //!
-//! Zooms below the art's 32 px per tile shrink it, and then each renderer
+//! Zooms below the art's own ([`TILE_PX`]) shrink it, and then each renderer
 //! drops different rows: thin 1 px lines vanish in one and not the other,
-//! which no block size absorbs. The lighting-off scenario therefore draws at
-//! exactly 32; the lit one still shrinks the art, but its dim light keeps the
-//! dropped lines within tolerance.
+//! which no block size absorbs. Scenes with sprites are therefore drawn at
+//! exactly that zoom ([`ART`]).
 //!
 //! The GPU's smooth, coloured light (`gpu::light_field`) is its own and
 //! the CPU fallback does not draw it, so these scenes draw the GPU's light
@@ -34,11 +33,14 @@ use starstrata::render::graphics::camera::Camera;
 use starstrata::render::graphics::frame::{draw_frame_cpu, RenderAssets};
 use starstrata::render::graphics::framebuffer::FrameBuffer;
 use starstrata::render::graphics::gpu::OffscreenGpu;
+use starstrata::render::graphics::native::TILE_PX;
 use starstrata::render::snapshot::{build_snapshot, RenderSnapshot, SiteView};
 use starstrata::render::ui::{Anchor, UiElement};
 
-const W: u32 = 640;
-const H: u32 = 480;
+const W: u32 = 1280;
+const H: u32 = 960;
+/// The zoom at which a pixel of the art is a pixel of the picture.
+const ART: f32 = TILE_PX as f32;
 const BLOCK: u32 = 8;
 
 /// A GPU of its own for one test at a time: opening several at once can
@@ -194,7 +196,7 @@ fn check(name: &str, result: (f64, f64)) {
 }
 
 #[test]
-/// At 32 px a tile, one texel to a pixel: the backends scale sprites
+/// At one texel to a pixel: the backends scale sprites
 /// differently (the CPU averages texels, the GPU takes the nearest), and
 /// at other zooms the station's thin cable lines would differ for that
 /// alone. This test is about light.
@@ -204,7 +206,7 @@ fn gpu_matches_cpu_lit_station() {
     let snapshot = scene();
     check(
         "lit station",
-        compare(&mut gpu, &mut assets, &snapshot, &camera(32.0, 90.5, 90.5)),
+        compare(&mut gpu, &mut assets, &snapshot, &camera(ART, 90.5, 90.5)),
     );
 }
 
@@ -217,7 +219,7 @@ fn gpu_matches_cpu_zoomed_in_with_overlay() {
     snapshot.atmos_overlay = AtmosOverlayMode::Pressure;
     check(
         "pressure overlay",
-        compare(&mut gpu, &mut assets, &snapshot, &camera(32.0, 91.0, 85.0)),
+        compare(&mut gpu, &mut assets, &snapshot, &camera(ART, 91.0, 85.0)),
     );
 }
 
@@ -227,10 +229,10 @@ fn gpu_matches_cpu_lighting_off() {
     let mut assets = assets(true);
     let mut snapshot = scene();
     snapshot.lighting_enabled = false;
-    // 1:1 with the 32 px art (see the module note on shrinking).
+    // 1:1 with the art (see the module note on shrinking).
     check(
         "lighting off",
-        compare(&mut gpu, &mut assets, &snapshot, &camera(32.0, 96.0, 80.0)),
+        compare(&mut gpu, &mut assets, &snapshot, &camera(ART, 96.0, 80.0)),
     );
 }
 
@@ -267,7 +269,7 @@ fn gpu_matches_cpu_on_painted_floors() {
     let mut snapshot = build_snapshot(&engine);
     snapshot.lighting_enabled = false;
     // The medbay: beds, machines and bare floor.
-    let view = camera(32.0, 100.0, 84.0);
+    let view = camera(ART, 100.0, 84.0);
     check(
         "painted floors",
         compare(&mut gpu, &mut assets, &snapshot, &view),
@@ -353,7 +355,7 @@ fn gpu_matches_cpu_looking_down_the_hole() {
             &mut gpu,
             &mut assets,
             &snapshot,
-            &camera(32.0, f32::from(hx) + 0.5, f32::from(hy) + 0.5),
+            &camera(ART, f32::from(hx) + 0.5, f32::from(hy) + 0.5),
         ),
     );
 }
@@ -418,7 +420,7 @@ fn gpu_matches_cpu_aboard_a_ship_docked_upside_down() {
     let mut snapshot = build_snapshot(&engine);
     snapshot.lighting_enabled = false;
     assert_eq!(snapshot.grids.view_turn(), 0x8000);
-    let mut camera = camera(32.0, 3.5, 2.5);
+    let mut camera = camera(ART, 3.5, 2.5);
     camera.set_turn(snapshot.grids.view_turn());
     check(
         "aboard a ship docked upside down",
@@ -445,7 +447,7 @@ fn burning() -> RenderSnapshot {
 fn gpu_matches_cpu_beside_a_fire() {
     let Some(mut gpu) = gpu() else { return };
     let mut assets = assets(true);
-    let (snapshot, camera) = (burning(), camera(32.0, 90.5, 90.5));
+    let (snapshot, camera) = (burning(), camera(ART, 90.5, 90.5));
     check("fire", compare(&mut gpu, &mut assets, &snapshot, &camera));
 }
 
@@ -457,12 +459,12 @@ fn firelight_is_orange_on_the_floor() {
     let mut assets = assets(true);
     (assets.per_tile_light, assets.no_effects) = (false, false);
     let mut snapshot = burning();
-    let camera = camera(32.0, 90.5, 90.5);
+    let camera = camera(ART, 90.5, 90.5);
     let lit = gpu.render(&mut assets, &snapshot, &camera).unwrap();
     let warmth = |px: &[u8]| -> f64 {
         // Bare floor two to four tiles left of the fire, in the corridor.
         let near = |i: usize| {
-            (200..270).contains(&(i % W as usize)) && (180..300).contains(&(i / W as usize))
+            (400..540).contains(&(i % W as usize)) && (360..600).contains(&(i / W as usize))
         };
         let sum = |c: usize| -> f64 {
             let px = px.chunks(4).enumerate().filter(|(i, _)| near(*i));
@@ -493,7 +495,7 @@ fn a_frame_after_others_is_as_a_new_renderer_draws_it() {
     assets.per_tile_light = false;
     assets.no_effects = false;
     let mut engine = GameEngine::new_demo_scene();
-    let (near, moved) = (camera(32.0, 90.0, 90.0), camera(24.0, 91.5, 90.0));
+    let (near, moved) = (camera(ART, 90.0, 90.0), camera(24.0, 91.5, 90.0));
     let plain = build_snapshot(&engine);
     let mut dark = plain.clone();
     dark.lighting_enabled = false;

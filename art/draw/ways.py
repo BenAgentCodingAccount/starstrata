@@ -1,4 +1,5 @@
 """Ways up and down, pipes and cables, and marks laid over a tile."""
+from math import cos, pi, sin
 from random import Random
 
 from kit import *
@@ -9,18 +10,24 @@ from .openings import _caution, panes
 
 def _well(c, x0, y0, x1, y1):
     """A hole in the deck with a painted edge."""
-    c.rect(x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2, INK)
+    c.rect(x0 - .5, y0 - .5, x1 - x0 + 1, y1 - y0 + 1, INK)
     _caution(c, x0, y0, x1 - x0, y1 - y0)
     c.rect(x0 + 2, y0 + 2, x1 - x0 - 4, y1 - y0 - 4, INK)
-    c.rect(x0 + 2, y0 + 2, x1 - x0 - 4, 3, GUN[2])
+    c.rect(x0 + 2.5, y0 + 2.5, x1 - x0 - 5, 3, GUN[2]).rect(x0 + 2.5, y0 + 2.5, x1 - x0 - 5, .5, GUN[4])
+    c.rect(x0 + 2.5, y0 + 4, x1 - x0 - 5, .5, GUN[1])
 
 
 def _rungs(c, y0, y1, dark=0):
     for x in (11, 20):
-        c.rect(x - 1, y0, 1, y1 - y0, INK).rect(x + 2, y0, 1, y1 - y0, INK)
-        c.rect(x, y0, 1, y1 - y0, STEEL[5 - dark]).rect(x + 1, y0, 1, y1 - y0, STEEL[3 - dark])
+        c.rect(x - .5, y0, .5, y1 - y0, INK).rect(x + 2, y0, .5, y1 - y0, INK)
+        c.rect(x, y0, 2, y1 - y0, STEEL[4 - dark]).rect(x, y0, .5, y1 - y0, STEEL[6 - dark])
+        c.rect(x + 1.5, y0, .5, y1 - y0, STEEL[2 - min(dark, 1)])
     for y in range(y0 + 2, y1 - 1, 4):
-        c.rect(13, y, 7, 1, STEEL[5 - dark]).rect(13, y + 1, 7, 1, STEEL[2 - min(dark, 1)])
+        c.rect(13, y, 7, 1.5, STEEL[4 - dark]).rect(13, y, 7, .5, STEEL[6 - dark]).rect(13, y + 1.5, 7, .5, STEEL[1])
+        for x in halves(6):
+            if x % 1 == 0:
+                c.pin(STEEL[2 - min(dark, 1)], (13.5 + x, y + 1))
+        c.pin(STEEL[1], (11.5, y + .5), (21, y + .5))
 
 
 def ladder(which):
@@ -45,24 +52,38 @@ def stairs(c, h, plain=False):
     n = 8
     for i in range(n):
         light = i if h != "s" else n - 1 - i
-        ramp, tone = STEEL, 2 + (light + 1) // 3
+        tone = 3 + light // 4 if plain else 2 + (light + 1) // 3
+        face, lip, under = STEEL[tone], STEEL[min(6, tone + 1)], STEEL[tone - 2]
+        # `put` lays a strip across the way up, from `a` along it.
         if h == "e":
-            x = i * 4
-            c.rect(x, 2, 4, 28, ramp[tone]).rect(x, 2, 1, 28, ramp[min(6, tone + 1)]).rect(x + 3, 2, 1, 28, ramp[tone - 2])
-            if plain:
-                c.rect(x, 2, 4, 28, ramp[3 + i // 4]).rect(x + 1, 2, 1, 28, ramp[2 + i // 4])
+            def put(a, w, colour, i=i, s=2, t=28):
+                c.rect(i * 4 + a, s, w, t, colour)
         else:
             y = i * 4 if h == "s" else 28 - i * 4
-            c.rect(2, y, 28, 4, ramp[tone]).rect(2, y, 28, 1, ramp[min(6, tone + 1)]).rect(2, y + 3, 28, 1, ramp[tone - 2])
-            if plain:
-                c.rect(2, y, 28, 4, ramp[3 + light // 4]).rect(2, y + 1, 28, 1, ramp[2 + light // 4])
+
+            def put(a, w, colour, y=y, s=2, t=28):
+                c.rect(s, y + a, t, w, colour)
+        put(0, 4, face)
+        if plain:
+            put(1, .5, STEEL[tone - 1])
+            put(1.5, .5, lip)
+            put(3, .5, STEEL[tone - 1])
+        else:
+            put(0, .5, lip)
+            put(3, 1, under)
+            # Grip in the tread, a bright strip on its edge.
+            for s in range(5, 26, 3):
+                put(1.5, .5, STEEL[tone - 1], s=s, t=1.5)
+            put(2.5, .5, YELLOW[3] if i in (0, n - 1) else lip)
     if h == "e":
         for y in (0, 29):
-            c.rect(0, y, 32, 3, STEEL[3]).rect(0, y, 32, 1, STEEL[5]).rect(0, y + 2, 32, 1, INK)
+            c.rect(0, y, 32, 3, STEEL[3]).rect(0, y, 32, .5, STEEL[6]).rect(0, y + 1.5, 32, .5, STEEL[2]).rect(0, y + 2.5, 32, .5, INK)
+            screws(c, STEEL, (3, y + .5), (15.5, y + .5), (27, y + .5))
         _caution(c, 29, 3, 2, 26)
     else:
         for x in (0, 29):
-            c.rect(x, 0, 3, 32, STEEL[3]).rect(x, 0, 1, 32, STEEL[5]).rect(x + 2, 0, 1, 32, INK)
+            c.rect(x, 0, 3, 32, STEEL[3]).rect(x, 0, .5, 32, STEEL[6]).rect(x + 1.5, 0, .5, 32, STEEL[2]).rect(x + 2.5, 0, .5, 32, INK)
+            screws(c, STEEL, (x + .5, 3), (x + .5, 15.5), (x + .5, 27))
         _caution(c, 3, 1 if h == "n" else 0, 26, 2)
 
 
@@ -72,14 +93,19 @@ def ramp(c, h):
 
 def cable_riser(c):
     c.add(line(16, 2, 16, 16, 2.6), YELLOW, 3, round=2.4)
-    for y in (3, 7, 11):
-        c.rect(13, y, 6, 1, YELLOW[1])
+    for y in halves(5):
+        c.rect(13.5, 2.5 + y * 2, 5, .5, YELLOW[1])
     c.add(box(6, 12, 26, 19, 1.6), STEEL, 5, round=1.2)
     c.add(ellipse(16, 14.6, 4.4, 1.8), GUN, 3, round=.8)
     c.add(line(16, 10, 16, 14, 2.6), YELLOW, 3, round=2.4, sep=False)
+    c.rect(13.5, 11, 5, .5, YELLOW[1]).rect(13.5, 12.5, 5, .5, YELLOW[1])
     c.add(box(6, 17, 26, 29, 1), STEEL, 3, round=1.4)
+    screws(c, STEEL, (7.5, 18.5), (23.5, 18.5), (8, 13.5), (23, 13.5))
+    ribs(c, 20.5, 20.5, 3.5, 3, STEEL)
+    text(c, 8, 21, STEEL[5], 3, 2.5, 3)
     _caution(c, 8, 26, 16, 2)
-    c.flat(poly((17, 18), (12.6, 22), (15.4, 22), (14.4, 25.4), (19, 21), (16.4, 21), (18, 18)), YELLOW[4])
+    c.flat(poly((17, 18), (12.6, 22), (15.4, 22), (14.4, 25.4), (19, 21), (16.4, 21), (18, 18)), INK)
+    c.flat(poly((16.8, 18.8), (13.4, 21.6), (16, 21.6), (15.2, 24.2), (18.2, 21.4), (15.8, 21.4), (17.4, 18.8)), YELLOW[5])
 
 
 def _run(mask, half, ramp, ring, floored):
@@ -87,38 +113,45 @@ def _run(mask, half, ramp, ring, floored):
     c = floor() if floored else Canvas()
     o = Canvas()
     a, b = 16 - half, 16 + half
-    shade = [5, 4] + [3] * (2 * half - 4) + [2, 1]
-    shade[-1] = 1
+    shade = [4, 5, 6, 5, 4, 4] + [3] * (4 * half - 11) + [2, 2, 2, 1, 1]
+
+    def ring_at(x, y, w, h):
+        """A collar: lit on its near side, a line on its far one."""
+        o.rect(x, y, w, h, ramp[ring + 1])
+        if w < h:
+            o.rect(x, y, .5, h, ramp[5]).rect(x + w - .5, y, .5, h, ramp[0]).rect(x, y, w, .5, ramp[4])
+        else:
+            o.rect(x, y, w, .5, ramp[5]).rect(x, y + h - .5, w, .5, ramp[0]).rect(x, y, .5, h, ramp[4])
     if mask & 5:
         y0, y1 = (0 if mask & 1 else a), (32 if mask & 4 else b)
         for i, s in enumerate(shade):
-            o.rect(a + i, y0, 1, y1 - y0, ramp[s])
+            o.rect(a + i / 2, y0, .5, y1 - y0, ramp[s])
     if mask & 10 or not mask:
         x0, x1 = (0 if mask & 8 else a), (32 if mask & 2 else b)
         for i, s in enumerate(shade):
-            o.rect(x0, a + i, x1 - x0, 1, ramp[s])
+            o.rect(x0, a + i / 2, x1 - x0, .5, ramp[s])
     # Rings, the same way in from every side so that runs meet.
-    for bit, spots in ((1, (2, 7)), (4, (24, 29))):
+    for bit, spots in ((1, (2, 7)), (4, (23.5, 28.5))):
         if mask & bit:
             for y in spots:
-                o.rect(a, y, 2 * half, 1, ramp[ring])
-    for bit, spots in ((8, (2, 7)), (2, (24, 29))):
+                ring_at(a, y, 2 * half, 1.5)
+    for bit, spots in ((8, (2, 7)), (2, (23.5, 28.5))):
         if mask & bit:
             for x in spots:
-                o.rect(x, a, 1, 2 * half, ramp[ring])
-    o.rect(a, a, 2 * half, 2 * half, ramp[3])
+                ring_at(x, a, 1.5, 2 * half)
     if mask in (5, 10):
-        for i, s in enumerate(shade):
-            o.rect(a + i, a, 1, 2 * half, ramp[s]) if mask == 5 else o.rect(a, a + i, 2 * half, 1, ramp[s])
+        text(o, 14 if mask == 5 else 13, 16, ramp[1], 4 if mask == 5 else 6)
     else:
-        o.bar(a, a, b, b, ramp, 4, 1, 3)
-        o.bar(a + 2, a + 2, b - 2, b - 2, ramp, 3, 2, 2)
+        o.rect(a, a, 2 * half, 2 * half, ramp[4]).rect(a, a, 2 * half, .5, ramp[6]).rect(a, a, .5, 2 * half, ramp[5])
+        o.rect(a, b - .5, 2 * half, .5, ramp[1]).rect(b - .5, a, .5, 2 * half, ramp[1])
+        o.add(circle(16, 16, half - 1.6), ramp, 3, round=1)
+        screws(o, ramp, (a + .5, a + .5), (b - 1.5, a + .5), (a + .5, b - 1.5), (b - 1.5, b - 1.5))
     # Its line, but not where it runs off the tile.
-    for (x, y) in list(o.px):
+    for x, y in list(o.px):
         for dx, dy in ((0, -1), (-1, 0), (1, 0), (0, 1)):
             p = (x + dx, y + dy)
-            if p not in o.px and 0 <= p[0] < 32 and 0 <= p[1] < 32:
-                c.dot(ramp[0] if dx + dy < 0 else INK, p)
+            if p not in o.px and 0 <= p[0] < c.w and 0 <= p[1] < c.h:
+                c.px[p] = ramp[0] if dx + dy < 0 else INK
     return c.over(o)
 
 
@@ -185,50 +218,70 @@ def pipe(mask):
 def site():
     """Tape round a building site."""
     c = Canvas()
-    for i in range(32):
-        k = YELLOW[4] if i // 4 % 2 else GUN[1]
-        c.dot(k, (i, 0), (i, 1), (31 - i, 31), (31 - i, 30), (0, 31 - i), (1, 31 - i), (31, i), (30, i))
+    for i in halves(32):
+        for d in halves(2):
+            c.pin(YELLOW[4] if (i + d) // 4 % 2 else GUN[1], (i, d), (31.5 - i, 31.5 - d), (d, 31.5 - i), (31.5 - d, i))
     for x, y in ((0, 0), (26, 0), (0, 26), (26, 26)):
-        c.bar(x, y, x + 6, y + 6, ORANGE, 3)
-        c.rect(x + 2, y + 2, 2, 2, ORANGE[5])
-        c.rect(x, y + 5, 6, 1, INK) if y else None
+        c.rect(x, y, 6, 6, INK)
+        c.add(box(x + .3, y + .3, x + 5.7, y + 5.7, .6), ORANGE, 3, round=1, sep=False)
+        c.add(circle(x + 3, y + 3, 1.7), ORANGE, 4, round=.8)
+        c.pin(ORANGE[6], (x + 2, y + 2)).rect(x + 2.5, y + 2.5, 1, 1, ORANGE[1])
     return c
 
 
 def open_edge(mask):
     """The cut edge of the deck round a hole, by the sides that have deck."""
     c = Canvas()
-    def strip(put):
-        for i in range(32):
-            put(i, 0, DECK[5]); put(i, 1, DECK[3])
-            put(i, 2, YELLOW[3] if i // 4 % 2 else GUN[1])
-            put(i, 3, INK)
+
+    def strip(put, top):
+        for i in halves(32):
+            for d, k in ((0, top), (.5, DECK[4]), (1, DECK[3]), (1.5, DECK[1]), (3, INK), (3.5, INK)):
+                put(i, d, k)
+            for d in (2, 2.5):
+                put(i, d, YELLOW[3] if (i + d) // 4 % 2 else GUN[1])
     if mask & 1:
-        strip(lambda i, d, k: c.dot(k, (i, d)))
+        strip(lambda i, d, k: c.pin(k, (i, d)), DECK[5])
         # The far side's thickness shows under it.
-        c.rect(0, 4, 32, 3, GUN[2]).rect(0, 4, 32, 1, GUN[3]).rect(0, 7, 32, 1, INK)
+        c.rect(0, 4, 32, 3, GUN[2]).rect(0, 4, 32, .5, GUN[4]).rect(0, 7, 32, 1, INK)
+        for x in range(2, 32, 4):
+            c.rect(x, 5, 2, 1, GUN[1]).rect(x, 6, 2, .5, GUN[3])
     if mask & 8:
-        strip(lambda i, d, k: c.dot(k, (d, i)))
+        strip(lambda i, d, k: c.pin(k, (d, i)), DECK[5])
     if mask & 2:
-        strip(lambda i, d, k: c.dot(DECK[4] if d == 0 else k, (31 - d, i)))
+        strip(lambda i, d, k: c.pin(k, (31.5 - d, i)), DECK[4])
     if mask & 4:
-        strip(lambda i, d, k: c.dot(DECK[4] if d == 0 else k, (i, 31 - d)))
+        strip(lambda i, d, k: c.pin(k, (i, 31.5 - d)), DECK[4])
     return c
 
 
 # -- damage ------------------------------------------------------------------
 
 def _crack(c, r, x, y, steps, dark, light=None):
-    dx, dy = r.choice(((1, 0), (0, 1), (-1, 0), (0, -1)))
-    for _ in range(steps):
+    """A thin line that wanders off, thickest where it starts."""
+    way = r.uniform(0, 2 * pi)
+    for i in range(steps * 2):
         if not (2 <= x < 30 and 2 <= y < 30):
             break
-        c.dot(dark, (x, y))
+        c.pin(dark, (x, y))
+        if i < steps:
+            c.pin(dark, (x + .5, y))
         if light:
-            c.px.setdefault((x + 1, y + 1), light)
-        if r.random() < .45:
-            dx, dy = (dy, dx) if r.random() < .5 else (-dy, -dx)
-        x, y = x + dx + (r.random() < .3) * r.choice((-1, 1)), y + dy
+            c.px.setdefault((int(x * c.fine) + 1, int(y * c.fine) + 1), light)
+        if r.random() < .3:
+            way += r.uniform(-1.1, 1.1)
+        x, y = x + cos(way) * .5, y + sin(way) * .5
+        if i == steps:
+            fork = way + r.choice((-1, 1)) * .9
+            for j in range(steps // 2):
+                c.pin(dark, (x + cos(fork) * j / 2, y + sin(fork) * j / 2))
+
+
+def _hole(c, x, y, s, torn, ramp):
+    """Torn metal: a ragged black hole, its lip bent out and lit."""
+    r = Random(int(x * 31 + y))
+    def ragged(k):
+        return poly(*((x + cos(a * pi / 5) * k * r.uniform(.75, 1.15), y + sin(a * pi / 5) * k * r.uniform(.6, .9)) for a in range(10)))
+    c.add(ragged(s + 1.2), ramp, torn, round=1).flat(ragged(s), INK)
 
 
 def damage_glass(stage, up=False):
@@ -238,14 +291,21 @@ def damage_glass(stage, up=False):
     if up:
         hubs = [(y, x) for x, y in hubs]
     for hx, hy in hubs:
-        for a in range(0, 360, 60 if stage else 90):
-            from math import cos, sin, radians
+        ends = []
+        for a in range(0, 360, 45 if stage else 72):
             ln = (4, 6, 7)[stage] * r.uniform(.6, 1.2)
-            t = radians(a + r.uniform(-20, 20))
-            c.flat(line(hx, hy, hx + ln * cos(t), hy + ln * sin(t), .55), WHITE[6])
-        c.dot(WHITE[2], (hx + 1, hy + 1)).dot(INK, (hx, hy)) if stage else c.dot(WHITE[2], (hx + 1, hy + 1))
+            t = a * pi / 180 + r.uniform(-.3, .3)
+            mid = (hx + ln * .5 * cos(t + .2), hy + ln * .5 * sin(t + .2))
+            c.flat(line(hx, hy, *mid, .4), WHITE[6]).flat(line(*mid, hx + ln * cos(t), hy + ln * sin(t), .28), WHITE[5])
+            ends.append(mid)
+        # Rings between the rays, as in a spider's web.
+        if stage:
+            for p, q in zip(ends, ends[1:] + ends[:1]):
+                c.flat(line(*p, *q, .25), WHITE[4])
+            c.flat(circle(hx, hy, .7), INK)
+        c.pin(WHITE[2], (hx + 1, hy + .5), (hx + .5, hy + 1))
     glass = [box(*b) for b in panes(up)]
-    for p in [p for p in c.px if min(g(p[0] + .5, p[1] + .5) for g in glass) > 0]:
+    for p in [p for p in c.px if min(g(*c._mid(*p)) for g in glass) > 0]:
         del c.px[p]
     return c
 
@@ -256,33 +316,32 @@ def damage_structure(stage):
     for x, y, n in ((8, 9, 9), (21, 18, 9), (13, 22, 12), (24, 7, 12), (6, 18, 14), (17, 12, 16))[:(2, 4, 6)[stage]]:
         _crack(c, r, x, y, n, INK, HULL[5])
     if stage:
-        for x, y, s in ((20, 10, 3), (10, 19, 3.4), (22, 22, 5))[:stage + 1]:
-            c.flat(ellipse(x, y, s + 1, s), HULL[1])
-            c.flat(ellipse(x, y, s, s - 1), INK)
-            c.flat(line(x - s, y + s, x + s, y + s - .5, .6), HULL[6])
+        for x, y, s in ((22, 9, 2.6), (8, 21, 3), (22, 22, 4.6))[:stage + 1]:
+            _hole(c, x, y, s, 4, HULL)
     if stage == 2:
-        c.flat(poly((7, 7), (14, 5), (18, 10), (15, 16), (8, 14)), INK)
-        c.flat(line(9, 6.6, 14, 14, .8), STEEL[4])
-        c.flat(line(14, 6, 16.6, 13, .6), STEEL[2])
-        c.dot(ORANGE[4], (11, 13), (15, 8), (22, 21)).dot(YELLOW[5], (12, 12))
+        _hole(c, 11, 10, 5, 4, HULL)
+        c.add(line(8, 8, 14, 13.6, .8), STEEL, 4, round=.6)
+        c.add(curve((13, 6.4), (11, 10), (13, 14), .5), RED, 3, round=.4)
+        c.flat(line(20, 20, 24, 24, .5), STEEL[3])
+        c.pin(ORANGE[4], (9, 12), (15, 8), (22, 21.5), (20.5, 23)).pin(YELLOW[6], (9.5, 11.5), (22.5, 22))
     return c
 
 
 def damage_machine(stage):
     c = Canvas()
     r = Random(21)
-    for x, y, n in ((9, 15, 7), (22, 23, 7), (20, 13, 10), (8, 24, 9))[:stage + 2]:
+    for x, y, n in ((9, 15, 6), (22, 23, 6), (20, 13, 8), (8, 24, 8))[:stage + 2]:
         _crack(c, r, x, y, n, INK, STEEL[5])
-    c.flat(ellipse(24, 8, 2.4, 1.8), GUN[1])
+    c.flat(ellipse(24, 7.6, 2.4, 1.5), GUN[1]).flat(ellipse(24, 7.8, 1.3, .8), INK)
     if stage:
-        c.flat(poly((11, 15), (17, 13), (20, 18), (15, 22), (10, 20)), INK)
-        for p, k in ((((12, 15), (14, 18), (12, 23)), RED), (((16, 14), (17, 19), (19, 23)), YELLOW)):
-            c.flat(curve(*p, .6), k[3])
-        c.dot(YELLOW[6], (15, 17)).dot(ORANGE[4], (14, 16), (16, 18))
+        _hole(c, 15, 18, 4, 3, GUN)
+        for p, k in ((((12.4, 15.4), (14, 18), (12, 23)), RED), (((16, 14.6), (17.6, 19), (19, 23)), YELLOW)):
+            c.add(curve(*p, .5), k, 3, round=.5)
+        c.pin(YELLOW[6], (15, 17), (15.5, 17.5), (14.5, 16.5)).pin(ORANGE[4], (14, 16), (16, 18.5))
     if stage == 2:
-        c.flat(poly((19, 20), (26, 18), (27, 26), (21, 27)), INK)
-        c.flat(ellipse(9, 10, 4.6, 2.6), GUN[0])
-        c.flat(curve((21, 21), (24, 23), (23, 27), .6), BLUE[4])
-        c.flat(curve((24, 20), (26, 23), (25, 26), .6), GREEN[4])
-        c.dot(ORANGE[4], (22, 24), (13, 20)).dot(YELLOW[5], (23, 22))
+        _hole(c, 23, 22.4, 3.6, 3, GUN)
+        c.flat(ellipse(9, 9.6, 4.6, 2.4), GUN[0]).flat(ellipse(9, 9.8, 2.8, 1.3), INK)
+        c.add(curve((21.4, 20.6), (24, 23), (22.6, 27), .5), BLUE, 4, round=.5)
+        c.add(curve((24.2, 20), (26, 23), (25, 26), .5), GREEN, 4, round=.5)
+        c.pin(ORANGE[4], (22, 24), (13, 20)).pin(YELLOW[6], (23, 22), (22.5, 23))
     return c
