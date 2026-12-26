@@ -4,7 +4,7 @@
 //! with the machine gone, or a patient's walked away from.
 
 use starstrata::game::view::{MachineIs, MachineView};
-use starstrata::game::world::Position;
+use starstrata::game::world::{PlayerCommand, Position};
 use starstrata::game::GameEngine;
 use starstrata::render::graphics::ui_draw::MenuHit;
 use starstrata::render::mouse::{apply_choice, MenuChoice};
@@ -108,6 +108,7 @@ impl MachineScreen {
             | MachineAct::Wire(_)
             | MachineAct::Sow(_)
             | MachineAct::SowBeside => MenuChoice::Use,
+            MachineAct::Farm => MenuChoice::Site(PlayerCommand::Farm),
             MachineAct::Inject(reagent) => MenuChoice::SleeperInject(reagent),
         };
         if let Some(look) = cx.engine.look_at(self.at.x, self.at.y) {

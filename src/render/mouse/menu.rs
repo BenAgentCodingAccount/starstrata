@@ -314,6 +314,19 @@ impl ContextMenu {
         self.rows.len() > 1
     }
 
+    /// Add the `jobs` there to do by hand
+    /// ([`GameEngine::jobs_by_hand`](crate::game::GameEngine::jobs_by_hand)),
+    /// before all else. Nothing in the dark.
+    pub fn with_jobs(mut self, jobs: Vec<(String, PlayerCommand)>) -> Self {
+        if !self.look.dark() {
+            let rows = jobs.into_iter();
+            let rows = rows.map(|(label, command)| (label, MenuChoice::Site(command)));
+            self.rows.splice(0..0, rows);
+            self.menu = MenuState::new(self.rows.len());
+        }
+        self
+    }
+
     /// Add the row for the window of what lies under the floor, before
     /// Detailed look, when there is something to `see`.
     pub fn with_under_floor(mut self, see: bool) -> Self {

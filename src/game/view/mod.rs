@@ -14,6 +14,7 @@ use crate::game::world::{Heading, Item, Path, PersistId, Position};
 mod alerts;
 mod ammo;
 mod blueprints;
+mod by_hand;
 mod console;
 mod copy;
 mod equipment;
