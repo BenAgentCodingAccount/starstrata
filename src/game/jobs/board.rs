@@ -13,6 +13,7 @@ use super::outside::way_in::{gets_in, shuts_out};
 use super::{by_id, JobAssignment, JobKind, Load};
 use crate::game::blueprint::{blocks, try_promote_blueprint, unclaimed_missing, Blueprint};
 use crate::game::construction::ConstructionSite;
+use crate::game::defs::FuelDef;
 use crate::game::equipment::{Contents, StorageUnit};
 use crate::game::fabricator;
 use crate::game::fast_hash::FastMap;
@@ -175,35 +176,50 @@ fn outside_target(world: &World, grids: &Grids, bp: Entity, at: Position) -> Opt
     place.or(fit.first()).copied()
 }
 
+/// How many reactors are refuelled at a time while none is nearly out: those
+/// that started together run low together, and would take every hand at once.
+const CALM_REFUELS: usize = 2;
+
 /// Fuel for the reactors on the player's grids running low that nobody is
-/// bringing fuel to: as many whole items as each has room for.
+/// bringing fuel to: as many whole items as each has room for. The nearly
+/// out (below `warn_below`) all get some; of the others, those with the
+/// least left first, [`CALM_REFUELS`] at a time.
 fn refuel_jobs(world: &World, grids: &Grids, taken: &[JobKind]) -> Vec<JobKind> {
-    let mut reactors: Vec<(u64, Entity, Position)> = read::with::<Decoration>(world)
-        .filter_map(|(e, _)| Some((e.get::<PersistId>()?.0, e.id(), *e.get::<Position>()?)))
-        .filter(|&(_, _, at)| is_players(grids, at))
-        .collect();
-    reactors.sort_unstable_by_key(|&(id, ..)| id);
-    reactors
-        .into_iter()
-        .filter_map(|(id, reactor, at)| {
-            let (left, def) = fuel_of(world, reactor)?;
-            let room = u16::try_from(def.capacity.saturating_sub(left) / def.per_item).ok()?;
-            let fuelling = taken
-                .iter()
-                .any(|job| matches!(*job, JobKind::RefuelReactor { reactor: r, .. } if r == id));
-            if left >= def.refuel_below || room == 0 || fuelling {
-                return None;
-            }
-            let (source, source_item) = source(world, grids, def.item, at)?;
-            Some(JobKind::RefuelReactor {
-                reactor: id,
-                at,
-                source,
-                source_item,
-                count: room,
-            })
+    let is_refuel = |job: &&JobKind| matches!(job, JobKind::RefuelReactor { .. });
+    let mut under_way = taken.iter().filter(is_refuel).count();
+    let mut low: Vec<(u32, u64, FuelDef, Position)> = read::with::<Decoration>(world)
+        .filter_map(|(e, _)| {
+            let (id, at) = (e.get::<PersistId>()?.0, *e.get::<Position>()?);
+            let (left, def) = fuel_of(world, e.id())?;
+            (left < def.refuel_below && is_players(grids, at)).then_some((left, id, def, at))
         })
-        .collect()
+        .collect();
+    low.sort_unstable_by_key(|&(left, id, ..)| (left, id));
+    let mut jobs = Vec::new();
+    for (left, id, def, at) in low {
+        if left >= def.warn_below && under_way >= CALM_REFUELS {
+            continue;
+        }
+        let room = u16::try_from(def.capacity.saturating_sub(left) / def.per_item).unwrap_or(0);
+        let fuelling = taken
+            .iter()
+            .any(|job| matches!(*job, JobKind::RefuelReactor { reactor: r, .. } if r == id));
+        if room == 0 || fuelling {
+            continue;
+        }
+        let Some((source, source_item)) = source(world, grids, def.item, at) else {
+            continue;
+        };
+        under_way += 1;
+        jobs.push(JobKind::RefuelReactor {
+            reactor: id,
+            at,
+            source,
+            source_item,
+            count: room,
+        });
+    }
+    jobs
 }
 
 /// What the machines kept stocked are short of, where nobody brings them

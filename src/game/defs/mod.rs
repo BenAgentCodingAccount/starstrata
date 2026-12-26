@@ -415,10 +415,10 @@ pub struct FuelDef {
     pub burn_per_tick: u32,
     /// The least it burns, in percent of that, however little is drawn.
     pub idle_pct: u8,
-    /// Below this, crew are sent to refuel it.
+    /// Below this, crew are sent to refuel it, a few at a time.
     pub refuel_below: u32,
-    /// Below this, the player is warned it runs low: at least
-    /// `refuel_below`, so there is time to refuel it before crew go.
+    /// Below this, all who can go to refuel it and the player is warned it
+    /// runs low: at most `refuel_below`, so crew have had time to.
     pub warn_below: u32,
 }
 
