@@ -28,6 +28,8 @@ pub enum MachineAct {
     Sow(Option<u16>),
     /// Have the trays joined to it grow the same.
     SowBeside,
+    /// See to the tray by hand.
+    Farm,
 }
 
 /// What of the console is at a pixel.

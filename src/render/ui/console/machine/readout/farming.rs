@@ -65,6 +65,15 @@ pub(super) fn tray(view: &MachineView, tray: &TrayView, near: bool) -> Readout {
     out.rows.push(row.bar(full.into(), 1000));
     out.rows.push(Row::new("WANTS", wants(tray.chore)));
     out.rows.push(power(view));
+    if let Some(chore) = tray.chore.filter(|_| tray.by_hand) {
+        out.keys.push(Button {
+            name: chore.label().to_uppercase(),
+            note: "By hand, or E at the tray".to_string(),
+            does: MachineAct::Farm,
+            live: near,
+            main: true,
+        });
+    }
     let chosen = tray.sow.as_ref().map(|(id, _)| *id);
     let nothing = (None, "Nothing".to_string());
     let crops = tray

@@ -182,7 +182,12 @@ impl GameEngine {
                 (defs.tile(kind).name.clone(), MachineIs::Wired(view))
             }
             (None, TileKind::Hydroponics) => {
-                let is = MachineIs::Tray(super::farming::tray(defs, level, (x, y)));
+                let is = MachineIs::Tray(super::farming::tray(
+                    defs,
+                    level,
+                    (x, y),
+                    self.player().is_some(),
+                ));
                 (defs.tile(kind).name.clone(), is)
             }
             (None, TileKind::Sleeper | TileKind::BodyScanner) => {

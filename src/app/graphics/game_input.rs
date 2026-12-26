@@ -275,6 +275,11 @@ fn right_click(
         } else {
             engine.fallen_at(at)
         })
+        .with_jobs(if piloting {
+            Vec::new()
+        } else {
+            engine.jobs_by_hand(at)
+        })
         .with_under_floor(engine.can_look_under(at, ui.sees_under_floors()))
         .with_wire_rule(engine.wire_rule(at).is_some())
         .with_sleeper(&sleeper_stock(engine))

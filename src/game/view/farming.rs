@@ -30,12 +30,14 @@ pub struct TrayView {
     pub crops: Vec<(u16, String)>,
     pub plant: Option<PlantView>,
     pub chore: Option<Chore>,
+    /// Someone is possessed, who could see to it by hand.
+    pub by_hand: bool,
     pub water: u32,
     pub holds: u32,
 }
 
 /// The tray at `at` of `level`.
-pub(super) fn tray(defs: &Defs, level: &Level, at: (u16, u16)) -> TrayView {
+pub(super) fn tray(defs: &Defs, level: &Level, at: (u16, u16), by_hand: bool) -> TrayView {
     let def = &defs.crops;
     let its = farming::tray(level, at).cloned().unwrap_or_default();
     let name = |id: u16| def.crop(id).map_or(String::new(), |c| c.name.clone());
@@ -43,6 +45,7 @@ pub(super) fn tray(defs: &Defs, level: &Level, at: (u16, u16)) -> TrayView {
         sow: its.sow.map(|id| (id, name(id))),
         crops: def.crops.iter().map(|c| (c.id, c.name.clone())).collect(),
         chore: farming::chore(def, &its),
+        by_hand,
         water: its.water,
         holds: def.tray.holds_ml,
         plant: its.plant.as_ref().and_then(|p| plant(defs, p)),
