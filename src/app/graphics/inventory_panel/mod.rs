@@ -94,8 +94,21 @@ impl InventoryPanel {
         self.layout(engine, backend).map(|l| l.panel)
     }
 
-    /// Whether framebuffer pixel `(fx, fy)` is on the tab, the open panel
-    /// or its popup (the world under it is not hovered).
+    /// Whether framebuffer pixel `fb` is on its popup, over everything.
+    pub fn on_popup(
+        &self,
+        fb: (f32, f32),
+        engine: &GameEngine,
+        backend: &mut RenderBackend,
+    ) -> bool {
+        self.popup_open()
+            && !matches!(
+                Screen::hit(&self.screen, fb, engine, backend),
+                MenuHit::Outside
+            )
+    }
+
+    /// Whether framebuffer pixel `(fx, fy)` is on the tab or the open panel.
     pub fn covers(
         &self,
         (fx, fy): (f32, f32),
@@ -107,7 +120,6 @@ impl InventoryPanel {
         }
         let (x, y) = (fx as i32, fy as i32);
         on_tab((x, y), engine, backend)
-            || self.popup_open()
             || self
                 .layout(engine, backend)
                 .is_some_and(|l| l.panel.contains(x, y))
@@ -169,11 +181,7 @@ pub(super) fn click(
         return false;
     };
     let on_panel = layout.panel.contains(x, y);
-    let on_popup = panel.popup_open()
-        && !matches!(
-            Screen::hit(&panel.screen, fb, engine, backend),
-            MenuHit::Outside
-        );
+    let on_popup = panel.on_popup(fb, engine, backend);
     if !on_panel && !on_popup {
         if starstrata::render::health_hud::part_at(win(backend), (x, y)).is_some() {
             return false;
