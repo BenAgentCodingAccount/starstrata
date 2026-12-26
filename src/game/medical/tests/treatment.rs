@@ -97,7 +97,7 @@ fn treating_yourself_takes_longer_and_then_works() {
     let t = *engine.ecs.get::<Treating>(player).expect("under way");
     let def = Defs::builtin();
     let expect = u32::from(care(BRUISE_PACK).ticks) * def.medical.self_treat_permille / 1000;
-    assert_eq!(u32::from(t.total), expect);
+    assert_eq!(u32::from(t.total), expect / 2, "possessed: twice as fast");
     let action = engine.player_action().expect("on the HUD");
     assert_eq!(
         action.kind,
@@ -265,8 +265,8 @@ fn a_crew_member_beside_you_can_be_treated_faster_than_yourself() {
     assert_eq!(t.patient, crew_id);
     assert_eq!(
         t.total,
-        care(BRUISE_PACK).ticks,
-        "no slower on someone else"
+        care(BRUISE_PACK).ticks / 2,
+        "possessed: twice as fast, and no slower on someone else"
     );
     ticks(&mut engine, u32::from(t.total) + 1);
     assert!(body_of(&engine, crew).part(BodyPart::RightArm).brute < 1500);
