@@ -6,7 +6,8 @@
 //! - The header, R in the free camera, or the bar's Resources button opens
 //!   and closes the menu; the header's button collapses the readout.
 //! - A category switches between one line and a line a kind.
-//! - A kind of item points the view at the nearest stack of it.
+//! - A kind of item points the view at the nearest stack of it and opens
+//!   the window about it.
 //! - The mouse on a line shows its breakdown.
 //! - Every choice is written to the options file at once, never to a save.
 
@@ -20,6 +21,7 @@ use starstrata::render::ui::{
 use starstrata::render::{RenderBackend, StarstrataInput};
 
 use super::glue::{camera, look_at, window_to_fb};
+use super::screens::ItemScreen;
 use super::selection::units;
 use super::state::UiState;
 use super::tick_cache::TickCache;
@@ -209,7 +211,7 @@ fn pick(row: ResourceMenuRow, panel: &mut ResourcePanel) {
 }
 
 /// Point the free camera at the stack of `item` nearest its middle, of
-/// those the readout counts.
+/// those the readout counts, and say what it is.
 fn jump_to(item: u16, engine: &mut GameEngine, backend: &mut RenderBackend, ui: &mut UiState) {
     if engine.player().is_some() {
         ui.say("Free the camera to look there");
@@ -218,8 +220,10 @@ fn jump_to(item: u16, engine: &mut GameEngine, backend: &mut RenderBackend, ui: 
     let (x, y) = camera(backend).map_or((0.0, 0.0), |cam| cam.position());
     let owned = ui.resources.prefs.count_owned;
     match engine.nearest_resource(item, owned, (units(x), units(y))) {
-        Some(at) => {
+        Some((at, id)) => {
             look_at(at, engine, backend);
+            let who = ui.selection.ids().first().copied();
+            ui.screens.open(ItemScreen::open(engine, id, who));
         }
         None => ui.say("None left"),
     }

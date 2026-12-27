@@ -300,6 +300,8 @@ fn the_fallen_are_looked_through_and_stripped_piece_by_piece() {
     let mut engine = GameEngine::new_demo_scene();
     let look = crew_look(&mut engine);
     let item = |id, name: &str| TileItem {
+        kind: 1,
+        within: None,
         id,
         name: name.to_string(),
         count: 1,

@@ -184,7 +184,7 @@ fn the_nearest_stack_is_by_level_then_distance() {
     loose(&mut engine, FUEL, 1, at(2, 2));
     loose(&mut engine, FUEL, 1, at(4, 4));
     loose(&mut engine, FUEL, 1, at(8, 8));
-    let near = |owned, p| engine.nearest_resource(FUEL, owned, p);
+    let near = |owned, p| engine.nearest_resource(FUEL, owned, p).map(|(at, _)| at);
     assert_eq!(near(false, from(1, 1)), Some(at(2, 2)));
     assert_eq!(near(false, from(9, 9)), Some(at(4, 4)), "in a stockpile");
     assert_eq!(near(true, from(9, 9)), Some(at(8, 8)));

@@ -43,6 +43,7 @@ mod signals;
 mod skills;
 mod surgery;
 mod system_map;
+mod tile_things;
 mod turrets;
 mod under_floor;
 pub use alerts::{Alert, AlertKind};
@@ -71,6 +72,7 @@ pub use scan::{InjuryView, PartScan, ScanView};
 pub use signals::{WireView, WiredView};
 pub use skills::{SkillRow, SkillSheet};
 pub use system_map::{MapKnown, MapPing, MapSensor, MapShip, MapSite, SystemMapView};
+pub use tile_things::TileThings;
 pub use turrets::TurretAim;
 pub use under_floor::LaidThing;
 

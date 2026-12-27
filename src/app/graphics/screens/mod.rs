@@ -20,6 +20,7 @@ mod machine;
 mod mouse;
 mod orders;
 mod ship;
+mod tile;
 mod trade;
 mod under_floor;
 
@@ -38,6 +39,7 @@ pub(super) use item::ItemScreen;
 pub(super) use machine::MachineScreen;
 pub(super) use orders::NO_WAY;
 pub(super) use ship::ShipScreen;
+pub(super) use tile::TileScreen;
 pub(super) use trade::TradeScreen;
 pub(super) use under_floor::UnderFloorScreen;
 
