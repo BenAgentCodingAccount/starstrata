@@ -91,7 +91,8 @@ impl Screen for OrderMenu {
                 choice: OrderChoice::Things,
                 ..
             }) => {
-                cx.ui.screens.open(TileScreen::open(cx.engine, self.at));
+                let screen = TileScreen::open(cx.engine, self.at, cx.ui.picks.ids());
+                cx.ui.screens.open(screen);
                 Outcome::Close
             }
             OrderEffect::Choose(OrderRow {
@@ -187,7 +188,7 @@ fn refusal(order: PawnOrder) -> &'static str {
     match order {
         PawnOrder::Build { .. } | PawnOrder::Repair(_) => "Nobody selected has the materials",
         PawnOrder::PickUp { .. } => "Nobody selected has room for it",
-        PawnOrder::Drop { .. } => "No room for it there",
+        PawnOrder::Drop { .. } | PawnOrder::Bring { .. } => "No room for it there",
         PawnOrder::Refuel { .. } | PawnOrder::Stock { .. } => "It takes no more of that",
         PawnOrder::Refine { .. } => "It is off, or has no ore",
         PawnOrder::Fabricate { .. } => "It takes more skill than they have",
@@ -196,6 +197,7 @@ fn refusal(order: PawnOrder) -> &'static str {
         PawnOrder::Loot { .. } => "There is nothing left to take",
         PawnOrder::Farm(_) => "It needs nothing now",
         PawnOrder::ManSensors(_) => "There is nothing left to find",
+        PawnOrder::Use { .. } => "It would do nothing for them now",
         PawnOrder::Move(_) | PawnOrder::Deconstruct(_) | PawnOrder::CancelSite(_) => {
             "That can't be done now"
         }

@@ -26,6 +26,7 @@ mod inventory;
 mod item_window;
 mod lexicon;
 mod menu;
+mod pick_bar;
 mod pickup;
 mod prompt;
 mod rect;
@@ -56,6 +57,7 @@ pub use inventory::*;
 pub use item_window::{item_elements, item_hit, Beside, ItemButton, ItemHit, ItemSheet};
 pub use lexicon::Lexicon;
 pub use menu::*;
+pub use pick_bar::{pick_bar_elements, pick_bar_hit};
 pub use pickup::*;
 pub use prompt::*;
 pub use rect::Rect;
@@ -65,7 +67,7 @@ pub use skills::*;
 pub use system_map::{
     first_choice, next_choice, system_map_elements, system_map_hit, MapHit, MapIcons,
 };
-pub use tile_window::{tile_elements, tile_hit, tile_pages, TileHit};
+pub use tile_window::{tile_elements, tile_hit, tile_pages, TileHit, TileSheet};
 pub use trade::{trade_elements, trade_hit, trade_pages, trade_tabs, TradeHit};
 pub use under_floor::{under_floor_elements, under_floor_hit, UnderHit};
 use widgets::Rich;

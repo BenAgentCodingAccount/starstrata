@@ -208,6 +208,16 @@ glow, numbers rather than bars.
 
 It opens over the window it was clicked in, and closing it goes back there.
 
+Its buttons are the orders for the item (`src/app/graphics/picks.rs`): pick it
+up, eat it, put it on or use it, carry it somewhere (the next click says where;
+right-click or Esc stops that) and leave it alone. The selected do it, or with
+nobody selected whoever is free and closest. Possessed, the same buttons are
+what the person does with their own hands, in reach.
+
+**Leave alone** keeps crew who find their own work off an item
+(`src/game/left_alone.rs`): they never haul, use or eat it. An order to someone
+always wins, and the mark goes when the stack is picked up.
+
 ### What lies on a tile
 
 `src/render/ui/tile_window.rs`: a card for each stack on a tile, then those in
@@ -216,6 +226,11 @@ about the item. More than fit go on another page. In the free camera a left
 click opens the item's own window when the click is on its picture, the
 machine's console on a machine that has one, else this one. Possessed, or by
 right click, it is the row "What is here".
+
+Shift-click picks several things, here or in the world, for one order to all of
+them: the buttons are along the window's foot, or on a small bar over the bottom
+one once it is closed (`src/render/ui/pick_bar.rs`). They are shared out among
+the selected.
 
 Someone has to know what is there (`src/game/view/tile_things.rs`): on the
 player's own grids everything is known; elsewhere one of their people has to see

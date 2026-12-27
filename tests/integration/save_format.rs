@@ -164,6 +164,7 @@ fn sample_commands() -> Vec<PlayerCommand> {
         PlayerCommand::Drop { item: 4, count: 3 },
         PlayerCommand::Place {
             item: 4,
+            count: 5,
             dx: 1,
             dy: 0,
             spot: starstrata::game::spots::Spot { x: 5, y: -5 },
@@ -1294,6 +1295,7 @@ fn sample_components() -> Vec<ComponentRecord> {
             coming_in: false,
         }),
         ComponentRecord::Spot(starstrata::game::spots::Spot { x: -3, y: 9 }),
+        ComponentRecord::LeftAlone,
         ComponentRecord::Looting(starstrata::game::looting::Looting {
             from: 2,
             wanted: vec![3],
@@ -1357,6 +1359,18 @@ fn sample_orders() -> Vec<starstrata::game::pawn_orders::PawnOrder> {
             at,
         },
         PawnOrder::Hold(at),
+        PawnOrder::Bring {
+            item: 1,
+            kind: 4,
+            count: 9,
+            from: at,
+            at,
+        },
+        PawnOrder::Use {
+            item: 1,
+            kind: 4,
+            at,
+        },
     ]
 }
 
@@ -1677,6 +1691,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (118, 0x8e8e0746a3a298bc),
     // 119: where on its tile a loose item lies (`Spot`, the `Place` command).
     (119, 0x5e3a262c00702d79),
+    // 120: things crew leave alone (`LeftAlone`), the `Bring` and `Use`
+    // orders, and how many `Place` puts down.
+    (120, 0x243d1c32a66e9e8f),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

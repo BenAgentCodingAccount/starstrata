@@ -1,6 +1,7 @@
 //! How a selection looks: corner brackets on the tile of each selected
 //! person, and the box dragged out to select several.
 
+use crate::game::world::Position;
 use crate::game::{GameEngine, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::render::shots::place::{layer_of, middle};
 use crate::render::snapshot::{Color, Dab, RenderSnapshot};
@@ -25,9 +26,25 @@ const LEAST_PIXELS: f32 = 1.5;
 /// grid in view. The brackets are marks on the floor, so people are drawn
 /// over them; they are as bright in the dark. `zoom` is in pixels per tile.
 pub fn push_rings(snapshot: &mut RenderSnapshot, engine: &GameEngine, selected: &[u64], zoom: f32) {
+    let at = selected.iter().filter_map(|&id| engine.person_position(id));
+    push_brackets(snapshot, engine, at, zoom);
+}
+
+/// The same round the tiles of the things `picked`.
+pub fn push_picked(snapshot: &mut RenderSnapshot, engine: &GameEngine, picked: &[u64], zoom: f32) {
+    let at = picked.iter().filter_map(|&id| engine.item_at(id));
+    push_brackets(snapshot, engine, at, zoom);
+}
+
+fn push_brackets(
+    snapshot: &mut RenderSnapshot,
+    engine: &GameEngine,
+    tiles: impl Iterator<Item = Position>,
+    zoom: f32,
+) {
     let least = (LEAST_PIXELS / zoom.max(0.01) * TILE as f32) as i64;
     let line = LINE.max(least);
-    for at in selected.iter().filter_map(|&id| engine.person_position(id)) {
+    for at in tiles {
         if let Some((layer, _)) = layer_of(snapshot, engine, at) {
             layer
                 .marks
@@ -83,7 +100,7 @@ pub fn box_elements(a: (f32, f32), b: (f32, f32)) -> Vec<UiElement> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game::world::{PersistId, Position};
+    use crate::game::world::PersistId;
     use crate::render::build_snapshot;
 
     fn id_of(engine: &GameEngine) -> u64 {

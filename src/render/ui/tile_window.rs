@@ -1,6 +1,8 @@
 //! The window of what lies on a tile and in its containers: a card for each
-//! stack, under a heading for where it is. A click on a card asks about it.
+//! stack, under a heading for where it is. A click on a card asks about it,
+//! one with Shift picks it; along the foot are the orders for all picked.
 
+use super::item_window::ItemButton;
 use super::widgets::{self, boxed, button, button_width, heading, label, titled_window, Look};
 use super::{theme, Align, ItemIcons, Rect, UiElement};
 use crate::game::view::{TileItem, TileThings};
@@ -26,6 +28,21 @@ pub enum TileHit {
     Item(u64),
     /// The next page, round to the first again.
     NextPage,
+    /// Button `n` of those given.
+    Button(usize),
+}
+
+/// What the window shows.
+pub struct TileSheet<'a> {
+    pub things: &'a TileThings,
+    /// Which page, round to the first again after the last.
+    pub page: usize,
+    /// The things picked, lit.
+    pub picked: &'a [u64],
+    /// The orders for them, along the foot.
+    pub buttons: &'a [ItemButton<'a>],
+    /// What the foot says without any.
+    pub hint: &'static str,
 }
 
 /// A line of the window.
@@ -102,19 +119,18 @@ struct Layout<'a> {
     panel: Rect,
     lines: Vec<(Rect, Line<'a>)>,
     next: Option<(Rect, String)>,
+    /// The row along the foot, and the buttons in it.
+    foot: Rect,
+    buttons: Vec<Rect>,
 }
 
-fn layout(things: &TileThings, page: usize, (w, h): (u32, u32)) -> Layout<'_> {
-    let mut pages = pages(things);
+fn layout<'a>(sheet: &TileSheet<'a>, (w, h): (u32, u32)) -> Layout<'a> {
+    let mut pages = pages(sheet.things);
     let count = pages.len();
-    let page = page % count;
+    let page = sheet.page % count;
     let lines = pages.swap_remove(page);
     let body: i32 = lines.iter().map(Line::height).sum();
-    let foot = if count > 1 {
-        theme::BUTTON_H + theme::PAD
-    } else {
-        0
-    };
+    let foot = theme::BUTTON_H + theme::PAD;
     let high = theme::TITLE_H + theme::PAD + body + theme::PAD + foot;
     let panel = Rect::new((w as i32 - W) / 2, (h as i32 - high) / 2, W, high);
     let (x, inner) = (panel.x + theme::PAD, W - 2 * theme::PAD);
@@ -125,14 +141,32 @@ fn layout(things: &TileThings, page: usize, (w, h): (u32, u32)) -> Layout<'_> {
         (at, line)
     });
     let lines = lines.collect();
+    let foot = Rect::new(
+        x,
+        panel.bottom() - theme::PAD - theme::BUTTON_H,
+        inner,
+        theme::BUTTON_H,
+    );
+    let mut left = x;
+    let buttons = sheet.buttons.iter().map(|(text, _)| {
+        let r = Rect::new(left, foot.y, button_width(text), theme::BUTTON_H);
+        left = r.right() + theme::GAP;
+        r
+    });
+    let buttons = buttons.collect();
     let next = (count > 1).then(|| {
         let text = format!("Page {} of {count}: more", page + 1);
         let wide = button_width(&text);
-        let y = panel.bottom() - theme::PAD - theme::BUTTON_H;
-        let x = panel.right() - theme::PAD - wide;
-        (Rect::new(x, y, wide, theme::BUTTON_H), text)
+        let x = foot.right() - wide;
+        (Rect::new(x, foot.y, wide, theme::BUTTON_H), text)
     });
-    Layout { panel, lines, next }
+    Layout {
+        panel,
+        lines,
+        next,
+        foot,
+        buttons,
+    }
 }
 
 /// Card `i` of a line in `r`.
@@ -142,9 +176,9 @@ fn card(r: Rect, i: usize) -> Rect {
     Rect::new(r.x + i as i32 * (wide + theme::GAP), r.y, wide, CARD_H)
 }
 
-/// What of page `page` of the window is at pixel `(x, y)`.
-pub fn tile_hit(things: &TileThings, page: usize, win: (u32, u32), (x, y): (i32, i32)) -> TileHit {
-    let layout = layout(things, page, win);
+/// What of the window is at pixel `(x, y)`.
+pub fn tile_hit(sheet: &TileSheet, win: (u32, u32), (x, y): (i32, i32)) -> TileHit {
+    let layout = layout(sheet, win);
     if !layout.panel.contains(x, y) {
         return TileHit::Outside;
     }
@@ -153,6 +187,9 @@ pub fn tile_hit(things: &TileThings, page: usize, win: (u32, u32), (x, y): (i32,
     }
     if layout.next.is_some_and(|(r, _)| r.contains(x, y)) {
         return TileHit::NextPage;
+    }
+    if let Some(n) = layout.buttons.iter().position(|b| b.contains(x, y)) {
+        return TileHit::Button(n);
     }
     for (r, line) in &layout.lines {
         let Line::Cards(items) = line else { continue };
@@ -164,16 +201,15 @@ pub fn tile_hit(things: &TileThings, page: usize, win: (u32, u32), (x, y): (i32,
     TileHit::Panel
 }
 
-/// Page `page` of the window; what is under `cursor` brighter.
+/// The window; what is under `cursor` brighter.
 pub fn tile_elements(
-    things: &TileThings,
-    page: usize,
+    sheet: &TileSheet,
     icons: &ItemIcons,
     win: (u32, u32),
     cursor: Option<(i32, i32)>,
 ) -> Vec<UiElement> {
-    let layout = layout(things, page, win);
-    let mut out = titled_window(layout.panel, &things.name, cursor);
+    let layout = layout(sheet, win);
+    let mut out = titled_window(layout.panel, &sheet.things.name, cursor);
     for (r, line) in &layout.lines {
         match line {
             Line::Head(title) => out.extend(heading(*r, title)),
@@ -183,7 +219,8 @@ pub fn tile_elements(
             }
             Line::Cards(items) => {
                 for (i, item) in items.iter().enumerate() {
-                    draw_card(&mut out, item, card(*r, i), icons, cursor);
+                    let picked = sheet.picked.contains(&item.id);
+                    draw_card(&mut out, item, (card(*r, i), picked), icons, cursor);
                 }
             }
         }
@@ -192,18 +229,27 @@ pub fn tile_elements(
         let hovered = cursor.is_some_and(|(x, y)| r.contains(x, y));
         out.extend(button(*r, text, Look::Normal, hovered));
     }
+    for (&(text, does), &r) in sheet.buttons.iter().zip(&layout.buttons) {
+        let hovered = cursor.is_some_and(|(x, y)| r.contains(x, y));
+        let look = if does { Look::Normal } else { Look::Off };
+        out.extend(button(r, text, look, hovered));
+    }
+    if sheet.buttons.is_empty() {
+        let (small, dim) = (theme::SMALL, theme::TEXT_DIM);
+        out.push(label(layout.foot, Align::Left, small, dim, sheet.hint));
+    }
     out
 }
 
 fn draw_card(
     out: &mut Vec<UiElement>,
     item: &TileItem,
-    r: Rect,
+    (r, picked): (Rect, bool),
     icons: &ItemIcons,
     cursor: Option<(i32, i32)>,
 ) {
     let hovered = cursor.is_some_and(|(x, y)| r.contains(x, y));
-    let (fill, edge, text) = Look::Normal.colors(hovered);
+    let (fill, edge, text) = Look::on(picked).colors(hovered);
     out.push(boxed(r, fill, edge));
     let inset = (CARD_H - ICON) / 2;
     out.extend(icons.get(item.kind).map(|sprite| UiElement::Sprite {
@@ -220,17 +266,13 @@ fn draw_card(
     let wide = widgets::text_width(&count, theme::BODY);
     let x = r.x + 2 * inset + ICON;
     let mut words = Rect::new(x, r.y, r.right() - 14 - wide - x, CARD_H);
-    if let Some(within) = &item.within {
+    let mut notes: Vec<String> = item.within.iter().map(|w| format!("in {w}")).collect();
+    notes.extend(item.left_alone.then(|| "left alone".to_string()));
+    if !notes.is_empty() {
         let under = Rect::new(x, r.y + CARD_H / 2, words.w as i32, CARD_H / 2 - 4);
         words = Rect::new(x, r.y + 4, words.w as i32, CARD_H / 2);
         let (small, dim) = (theme::SMALL, theme::TEXT_DIM);
-        out.push(label(
-            under,
-            Align::Left,
-            small,
-            dim,
-            format!("in {within}"),
-        ));
+        out.push(label(under, Align::Left, small, dim, notes.join(", ")));
     }
     let name = icons.named(item.kind, &item.name);
     out.push(label(words, Align::Left, theme::BODY, text, name));
@@ -254,6 +296,7 @@ mod tests {
             kind: 1,
             name: "Wrench".into(),
             within: None,
+            left_alone: false,
             count: 1,
         };
         (0..n).map(item).collect()
@@ -275,21 +318,32 @@ mod tests {
         }
     }
 
+    fn sheet(things: &TileThings, page: usize) -> TileSheet<'_> {
+        TileSheet {
+            things,
+            page,
+            picked: &[],
+            buttons: &[("Pick up all", true), ("Clear", true)],
+            hint: "",
+        }
+    }
+
     #[test]
     fn every_stack_is_on_a_page_that_fits() {
         let things = things(5, 100);
         let mut found = 0;
         for page in 0..tile_pages(&things) {
-            let layout = layout(&things, page, WIN);
+            let sheet = sheet(&things, page);
+            let layout = layout(&sheet, WIN);
             assert!(layout.panel.y >= 0, "{:?}", layout.panel);
             for (r, line) in &layout.lines {
                 let Line::Cards(items) = line else { continue };
                 found += items.len();
                 let at = card(*r, 0).centre();
-                assert_eq!(tile_hit(&things, page, WIN, at), TileHit::Item(items[0].id));
+                assert_eq!(tile_hit(&sheet, WIN, at), TileHit::Item(items[0].id));
             }
             let next = layout.next.unwrap().0.centre();
-            assert_eq!(tile_hit(&things, page, WIN, next), TileHit::NextPage);
+            assert_eq!(tile_hit(&sheet, WIN, next), TileHit::NextPage);
         }
         assert_eq!(found, 105);
     }
@@ -298,7 +352,7 @@ mod tests {
     fn an_empty_container_says_so() {
         let mut things = things(0, 0);
         let said = |things: &TileThings, what: &str| {
-            let all = tile_elements(things, 0, &ItemIcons::default(), WIN, None);
+            let all = tile_elements(&sheet(things, 0), &ItemIcons::default(), WIN, None);
             all.iter().any(|e| e.text() == Some(what))
         };
         assert!(said(&things, "Empty"));

@@ -30,11 +30,16 @@ pub(super) fn handle_game_input(
     ui: &mut UiState,
 ) {
     use StarstrataInput as I;
-    // Right-click and Esc put the build tool away first.
+    // Right-click and Esc put the build tool away first, then what is
+    // picked.
     let stops_build = matches!(input, I::Back | I::MouseRight { .. });
     if engine.player().is_none() && ui.build.active() && stops_build {
         ui.build.stop();
         ui.say("Build mode off");
+        return;
+    }
+    if engine.player().is_none() && ui.picks.any() && stops_build {
+        ui.picks.put_away();
         return;
     }
     if engine.player().is_none() && !possession::needs_nobody(input) {

@@ -107,6 +107,7 @@ pub(crate) const CODECS: [Codec; ComponentRecord::KINDS] = [
     codec::<crate::game::looting::Looting>(),
     codec::<crate::game::mood::Mood>(),
     codec::<crate::game::spots::Spot>(),
+    codec::<crate::game::left_alone::LeftAlone>(),
 ];
 
 /// Every saved component of `entity`, in [`CODECS`] order.
@@ -350,6 +351,12 @@ impl Persist for crate::game::spots::Spot {
     }
 }
 
+impl Persist for crate::game::left_alone::LeftAlone {
+    fn record(&self, _: &World) -> ComponentRecord {
+        ComponentRecord::LeftAlone
+    }
+}
+
 impl Persist for crate::game::looting::Looting {
     fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::Looting(self.clone())
@@ -536,7 +543,7 @@ impl LoadContext<'_> {
 
 impl ComponentRecord {
     /// How many kinds of component a save keeps: the length of `CODECS`.
-    pub const KINDS: usize = 50;
+    pub const KINDS: usize = 51;
 
     /// The variant's place in declaration order, which is its place in
     /// `CODECS` and in an entity's list of records.
@@ -592,6 +599,7 @@ impl ComponentRecord {
             Self::Looting(_) => 47,
             Self::Mood(_) => 48,
             Self::Spot(_) => 49,
+            Self::LeftAlone => 50,
         }
     }
 
@@ -722,6 +730,9 @@ impl ComponentRecord {
             }
             Self::Spot(spot) => {
                 entity.insert(*spot);
+            }
+            Self::LeftAlone => {
+                entity.insert(crate::game::left_alone::LeftAlone);
             }
             Self::Looting(looting) => {
                 entity.insert(looting.clone());

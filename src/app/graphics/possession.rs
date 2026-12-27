@@ -122,7 +122,8 @@ pub(super) fn needs_nobody(input: StarstrataInput) -> bool {
 /// to open floor or gives them orders for anything else ([`send`]; with nobody
 /// selected it looks), the climb keys change the level
 /// in view, and `[` and `]` the grid. B opens the build palette; with a build tool in hand, a press
-/// plans with it (`build_mode.rs`). R opens the resource menu. The held keys pan (`held.rs`). Anything else needs a body, and
+/// plans with it (`build_mode.rs`); with things to be carried, it says where
+/// to (`picks.rs`). R opens the resource menu. The held keys pan (`held.rs`). Anything else needs a body, and
 /// says so.
 pub(super) fn handle_free_input(
     input: StarstrataInput,
@@ -136,6 +137,13 @@ pub(super) fn handle_free_input(
         I::MouseLeft { x, y } if ui.build.active() => {
             let fb = window_to_fb(handler, backend, x, y);
             super::build_mode::press(fb, engine, backend, ui);
+        }
+        I::MouseLeft { x, y } if ui.picks.is_carrying() => {
+            let (fx, fy) = window_to_fb(handler, backend, x, y);
+            let point = camera(backend).map(|cam| cam.screen_to_world(fx, fy));
+            let at = point
+                .and_then(|(x, y)| engine.tile_at_point(selection::units(x), selection::units(y)));
+            super::picks::carry_to(at, handler.modifiers.shift_key(), engine, ui);
         }
         I::Build => {
             let palette = super::build_palette::BuildPalette::open(engine, ui.build.color);

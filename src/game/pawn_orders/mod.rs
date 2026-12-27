@@ -17,6 +17,7 @@
 
 mod attack;
 mod carry_out;
+pub(crate) mod item_use;
 mod select;
 #[cfg(test)]
 mod tests;
@@ -35,6 +36,7 @@ pub(crate) use carry_out::{
     at_stand, beside, can_stand, carry_out, least_steps, path_to, run, shortest_path, stands,
     steps_to, Holder,
 };
+pub use item_use::{use_of, ItemUse};
 pub use select::{closest_first, pick_closest_healthy, spread};
 
 /// How long someone stays put after their last order, in ticks (1.5 s).
@@ -87,6 +89,20 @@ pub enum PawnOrder {
     /// Go to a tile and stay there, shooting at what comes in sight, until
     /// ordered otherwise.
     Hold(Position),
+    /// Put `count` of the `item` fetched at `from` down at `at`, from beside
+    /// it, or into the storage unit there; and go back for what is left of
+    /// it. When it went onto a stack of its `kind` they have, that many of
+    /// those.
+    Bring {
+        item: u64,
+        kind: u16,
+        count: u16,
+        from: Position,
+        at: Position,
+    },
+    /// Eat the `item` of kind `kind` fetched at `at`, put it on, or treat
+    /// themself with it ([`use_of`]).
+    Use { item: u64, kind: u16, at: Position },
 }
 
 impl PawnOrder {
@@ -99,6 +115,8 @@ impl PawnOrder {
             | Self::Repair(at)
             | Self::PickUp { from: at, .. }
             | Self::Drop { at, .. }
+            | Self::Bring { at, .. }
+            | Self::Use { at, .. }
             | Self::CancelSite(at)
             | Self::ManSensors(at)
             | Self::Farm(at)

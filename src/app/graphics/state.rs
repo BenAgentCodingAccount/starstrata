@@ -62,6 +62,8 @@ pub(super) struct UiState {
     pub possession: Possession,
     /// Who is selected in the free camera.
     pub selection: SelectedPawns,
+    /// The things picked, and those the next click sends somewhere.
+    pub picks: super::picks::Picks,
     /// The free camera's build tool, if one is in hand.
     pub build: super::build_mode::BuildMode,
     /// The alerts on the free camera's bar, kept a few ticks.

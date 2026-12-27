@@ -20,6 +20,7 @@ mod layers;
 mod menu_input;
 mod menu_mouse;
 mod panels;
+mod picks;
 #[cfg(test)]
 mod pictures;
 mod possession;

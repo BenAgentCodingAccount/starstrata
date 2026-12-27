@@ -18,6 +18,7 @@ use crate::game::equipment::{Contents, StorageUnit};
 use crate::game::fabricator;
 use crate::game::fast_hash::FastMap;
 use crate::game::grid::Grids;
+use crate::game::left_alone::LeftAlone;
 use crate::game::medical::hazard::{safe_in_suit, safe_unsuited};
 use crate::game::pathfinding::{find_nearest_across, find_nearest_out, MAX_SEARCH_NODES};
 use crate::game::pawn_orders::{beside, can_stand, stands, PawnOrder};
@@ -508,7 +509,8 @@ fn nearest_for(
     // Each tile's lowest-id stack: looked up, never iterated.
     let mut stacks: FastMap<Position, u64> = FastMap::default();
     let found = read::with::<Item>(world)
-        .filter(|(e, _)| !e.contains::<ReservedFor>() && wanted(e.id()))
+        .filter(|(e, _)| !e.contains::<ReservedFor>() && !e.contains::<LeftAlone>())
+        .filter(|(e, _)| wanted(e.id()))
         .filter_map(|(e, _)| Some((place(e.id())?, e.get::<PersistId>()?.0)));
     for (p, id) in found.filter(|&(p, _)| is_players(grids, p)) {
         stacks

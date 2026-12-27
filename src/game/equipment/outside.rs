@@ -78,6 +78,19 @@ pub fn inside_reach(world: &World, who: Entity) -> Vec<Carried> {
     out
 }
 
+/// Where `item` lies, or the container it is in stands; `None` when someone
+/// has it on them.
+pub fn place_of(world: &World, item: Entity) -> Option<Position> {
+    let mut at = item;
+    loop {
+        if let Some(&here) = world.get::<Position>(at) {
+            return Some(here);
+        }
+        let mut holders = read::with::<super::Contents>(world);
+        at = holders.find(|(_, c)| c.0.contains(&at))?.0.id();
+    }
+}
+
 /// The containers standing on tile `at` (its storage unit, boxes on the
 /// floor), by `PersistId`.
 pub fn containers_at(world: &World, at: Position) -> Vec<Entity> {

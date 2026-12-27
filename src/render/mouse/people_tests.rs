@@ -302,6 +302,7 @@ fn the_fallen_are_looked_through_and_stripped_piece_by_piece() {
     let item = |id, name: &str| TileItem {
         kind: 1,
         within: None,
+        left_alone: false,
         id,
         name: name.to_string(),
         count: 1,

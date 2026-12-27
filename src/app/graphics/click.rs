@@ -28,7 +28,8 @@ pub(super) fn apply_click(
         ClickEffect::Look(screen) => ui.screens.push(screen),
         ClickEffect::Things => {
             let at = Position::new(engine.view_grid().id, x, y, engine.view_z());
-            ui.screens.open(TileScreen::open(engine, at));
+            let screen = TileScreen::open(engine, at, ui.picks.ids());
+            ui.screens.open(screen);
         }
         ClickEffect::UnderFloor => {
             let at = Position::new(engine.view_grid().id, x, y, engine.view_z());

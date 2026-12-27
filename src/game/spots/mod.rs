@@ -8,11 +8,13 @@ use bevy_ecs::query::{With, Without};
 use bevy_ecs::world::World;
 use serde::{Deserialize, Serialize};
 
+use crate::game::defs::Defs;
 use crate::game::equipment::{carried, rules};
 use crate::game::grid::Grids;
 use crate::game::heading::Heading;
 use crate::game::orders::take_commands;
 use crate::game::pathfinding::crew_can_stand;
+use crate::game::read;
 use crate::game::world::{Item, PersistId, PlayerCommand, Position, TileKind};
 
 /// The farthest from the middle of its tile an item lies, either way, in
@@ -77,16 +79,31 @@ impl Spot {
 
 /// Whether things can be put down on `at`: someone could stand there, and it
 /// is no doorway and no machine.
-pub fn takes_things(world: &World, at: Position) -> bool {
-    let level = world.resource::<Grids>().get(at.grid);
+pub fn takes_things(defs: &Defs, grids: &Grids, at: Position) -> bool {
+    let level = grids.get(at.grid);
     let Some(level) = level.and_then(|g| g.level(at.z)) else {
         return false;
     };
-    let defs = world.resource();
     crew_can_stand(defs, level, at.x, at.y)
         && level.tile_map.tile(at.x, at.y).is_some_and(|kind| {
             !kind.is_machine() && !matches!(kind, TileKind::Door | TileKind::Airlock)
         })
+}
+
+/// The first spot of [`FREE`] that none of `there` is on; with none free,
+/// one after the other.
+fn first_free<I: Iterator<Item = Spot>>(there: impl Fn() -> I) -> Spot {
+    let free = FREE.into_iter().find(|f| !there().any(|s| s.is_on(*f)));
+    free.unwrap_or_else(|| FREE[there().count() % FREE.len()])
+}
+
+/// Where the next thing put down on `at` would lie by itself.
+pub fn free_spot(world: &World, at: Position) -> Spot {
+    let lying: Vec<Spot> = read::with::<Spot>(world)
+        .filter(|(e, _)| e.get::<Position>() == Some(&at))
+        .map(|(_, spot)| *spot)
+        .collect();
+    first_free(|| lying.iter().copied())
 }
 
 /// Carry out this tick's `Place` commands, then give each loose item without
@@ -94,8 +111,15 @@ pub fn takes_things(world: &World, at: Position) -> bool {
 /// one after the other.
 pub fn spot_system(world: &mut World) {
     for order in take_commands(world, |c| matches!(c, PlayerCommand::Place { .. })) {
-        if let PlayerCommand::Place { item, dx, dy, spot } = order.command {
-            place(world, order.actor, item, (dx, dy), spot);
+        if let PlayerCommand::Place {
+            item,
+            count,
+            dx,
+            dy,
+            spot,
+        } = order.command
+        {
+            place(world, order.actor, (item, count), (dx, dy), spot);
         }
     }
     let mut loose =
@@ -117,26 +141,31 @@ pub fn spot_system(world: &mut World) {
         .collect();
     for (_, item, at) in loose {
         let there = || lying.iter().filter(|l| l.0 == at).map(|l| l.1);
-        let free = FREE.into_iter().find(|f| !there().any(|s| s.is_on(*f)));
-        let spot = free.unwrap_or_else(|| FREE[there().count() % FREE.len()]);
+        let spot = first_free(there);
         world.entity_mut(item).insert(spot);
         lying.push((at, spot));
     }
 }
 
-/// `who` puts the whole stack `item` they carry down at `spot` of the tile
+/// `who` puts `count` of the stack `item` they carry down at `spot` of the tile
 /// `way` from them, when it is in reach and takes things.
-fn place(world: &mut World, who: Entity, item: u64, way: (i8, i8), spot: Spot) -> Option<()> {
+fn place(
+    world: &mut World,
+    who: Entity,
+    (item, count): (u64, u16),
+    way: (i8, i8),
+    spot: Spot,
+) -> Option<()> {
     let here = *world.get::<Position>(who)?;
     let facing = world.get::<Heading>(who).copied().unwrap_or_default();
     let x = here.x.checked_add_signed(way.0.into())?;
     let y = here.y.checked_add_signed(way.1.into())?;
     let at = here.with_xy(x, y);
-    if !facing.reaches(way.0, way.1) || !takes_things(world, at) {
+    if !facing.reaches(way.0, way.1) || !takes_things(world.resource(), world.resource(), at) {
         return None;
     }
     let item = carried::find_by_id(world, who, item)?.item;
-    let item = rules::put_down(world, who, item, at).ok()?;
+    let item = rules::put_down(world, who, item, count, at).ok()?;
     world.entity_mut(item).insert(spot.on_tile());
     Some(())
 }
