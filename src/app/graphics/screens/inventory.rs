@@ -79,6 +79,11 @@ impl Screen for InventoryScreen {
                 cx.engine.enqueue(command);
                 Outcome::Stay
             }
+            InvEffect::Describe(item) => {
+                let screen = super::ItemScreen::open(cx.engine, item);
+                cx.ui.screens.open(screen);
+                Outcome::Stay
+            }
             InvEffect::ScanSelf => {
                 let engine = &*cx.engine;
                 if let Some(scan) = engine.player().and_then(|p| engine.scan_of(p)) {

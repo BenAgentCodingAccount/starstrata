@@ -57,6 +57,7 @@ fn an_empty_syringe_offers_to_draw_and_a_full_one_to_inject_or_fill() {
         vec![
             "Draw from Bicaridine Bottle (Bicaridine 15u)",
             "Drop",
+            "What it is",
             "Swap hands"
         ]
     );
@@ -88,7 +89,10 @@ fn pills_are_swallowed_and_bottles_are_not_taken() {
     let pill = ItemMenu::new(&view, 3, (0, 0), &hands_only).unwrap();
     assert_eq!(pill.labels()[0], "Swallow");
     let bottle = ItemMenu::new(&view, 2, (0, 0), &hands_only).unwrap();
-    assert_eq!(bottle.labels(), vec!["Put in hand", "Drop", "Swap hands"]);
+    assert_eq!(
+        bottle.labels(),
+        vec!["Put in hand", "Drop", "What it is", "Swap hands"]
+    );
 }
 
 #[test]

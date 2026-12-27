@@ -415,6 +415,7 @@ fn sample_defs() -> starstrata::game::Defs {
             }],
         },
         build_menu: Vec::new(),
+        item_text: Vec::new(),
         signals: starstrata::game::defs::SignalsDef {
             button_ticks: 1,
             people_reach: 2,

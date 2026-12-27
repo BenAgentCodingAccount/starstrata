@@ -112,6 +112,8 @@ pub enum InvEffect {
     Enqueue(PlayerCommand),
     /// Show the player's own health analyzer readout.
     ScanSelf,
+    /// Open the window about this item.
+    Describe(u64),
 }
 
 /// What an input reads: the view, the rules and the window size.
@@ -382,6 +384,7 @@ impl InventoryScreen {
             ItemChoice::Wield => self.act(Act::Enqueue(PlayerCommand::Wield), cx),
             ItemChoice::Unload => self.act(Act::Enqueue(PlayerCommand::Unload { item }), cx),
             ItemChoice::ScanSelf => InvEffect::ScanSelf,
+            ItemChoice::Describe => InvEffect::Describe(item),
             ItemChoice::Transfer { from, to } => self.act(
                 Act::Enqueue(PlayerCommand::TransferReagents { from, to }),
                 cx,
