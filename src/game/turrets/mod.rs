@@ -7,7 +7,7 @@
 //!
 //! Each tick it has power ([`turret_system`]) it cools down, and once cool
 //! it shoots the nearest living enemy in range, in its arc and in sight,
-//! on any grid of its sector at its world level. Those who are down come
+//! on any grid of its sector or adrift in it, at its world level. Those who are down come
 //! after everyone who is up, and only while nobody who is up is about
 //! ([`threatened`]). It holds its fire while anything but an enemy
 //! would take the shot: a crew mate, a window, a machine
@@ -24,8 +24,8 @@ use std::collections::BTreeMap;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use crate::game::ai::foes::{everyone, Fighter};
-use crate::game::ai::line_of_fire::{offset, risk, Line, Risk};
+use crate::game::ai::foes::{everyone, everyone_adrift, Fighter};
+use crate::game::ai::line_of_fire::{offset_to, risk_towards, Line, Risk};
 use crate::game::defs::Defs;
 use crate::game::grid::{GridOwner, Grids, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::game::guns::fire::{leaving, let_fly, stray};
@@ -35,7 +35,7 @@ use crate::game::guns::{Projectile, Weapon};
 use crate::game::heading::Heading;
 use crate::game::medical::is_downed;
 use crate::game::schedule::with_grids;
-use crate::game::sight::in_sight_across;
+use crate::game::sight::in_sight_of;
 use crate::game::trig::{cos_q30, ONE_Q30};
 use crate::game::world::{Position, TileKind, TileMap};
 
@@ -76,10 +76,10 @@ pub fn turret_system(world: &mut World) {
         }
         for at in ready {
             // Looked up for each: the one before may have killed someone.
-            let Some(shot) = aim(world, grids, at) else {
+            let Some(foe) = aim(world, grids, at) else {
                 continue;
             };
-            shoot(world, grids, at, shot);
+            shoot(world, grids, at, &foe);
         }
     });
 }
@@ -114,113 +114,148 @@ fn cool(grids: &mut Grids) -> Vec<Position> {
     ready
 }
 
+/// Someone alive on the level of a turret, on a tile or adrift.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Mark {
+    who: Entity,
+    id: u64,
+    side: GridOwner,
+    /// Their middle in the sector.
+    at: Point,
+    /// The tile they are on; `None` adrift.
+    tile: Option<Position>,
+}
+
 /// The way from the turret at `at` to whom it would shoot now, were it cool,
 /// in its grid's tile space; `None` with nobody to shoot.
 pub(crate) fn aims_at(world: &World, grids: &Grids, at: Position) -> Option<Point> {
-    offset(grids, at, aim(world, grids, at)?.aimed?)
+    offset_to(grids, at, aim(world, grids, at)?.at)
 }
 
-/// The shot, dead on, that the turret at `at` has at the first of its
-/// [`targets`] it can hit; `None` with nobody to shoot. It saves its fire
-/// rather than shoot someone who is down while an enemy who is up is about.
-fn aim(world: &World, grids: &Grids, at: Position) -> Option<Projectile> {
+/// Everyone in the sector and on the world level of the turret at `at`:
+/// `all` on their tiles, and those adrift.
+fn marks(world: &World, grids: &Grids, all: &[Fighter], at: Position) -> Vec<Mark> {
+    let (sector, level) = (grids.sector_of(at.grid), grids.world_level(at));
+    let standing = all
+        .iter()
+        .filter(|f| grids.sector_of(f.at.grid) == sector && grids.world_level(f.at) == level)
+        .filter_map(|f| {
+            Some(Mark {
+                who: f.who,
+                id: f.id,
+                side: f.side,
+                at: grids.middle_of(f.at)?,
+                tile: Some(f.at),
+            })
+        });
+    let adrift = everyone_adrift(world);
+    let adrift = adrift
+        .iter()
+        .filter(|f| f.body.sector == sector && Some(f.body.z) == level)
+        .map(|f| Mark {
+            who: f.who,
+            id: f.id,
+            side: f.side,
+            at: (f.body.x, f.body.y),
+            tile: None,
+        });
+    standing.chain(adrift).collect()
+}
+
+/// The first of its [`targets`] the turret at `at` can hit; `None` with
+/// nobody to shoot. It saves its fire rather than shoot someone who is down
+/// while an enemy who is up is about.
+fn aim(world: &World, grids: &Grids, at: Position) -> Option<Mark> {
     let side = grids.get(at.grid)?.owner;
     let all = everyone(world);
-    let targets = targets(world, grids, at, side);
-    let (down, up): (Vec<Fighter>, Vec<Fighter>) =
-        targets.into_iter().partition(|f| is_downed(world, f.who));
-    let first = |foes: &[Fighter]| {
-        foes.iter()
-            .find_map(|foe| clear_shot(world, grids, &all, at, side, foe.at))
+    let marks = marks(world, grids, &all, at);
+    let targets = targets(world, grids, &marks, at, side);
+    let (down, up): (Vec<Mark>, Vec<Mark>) =
+        targets.into_iter().partition(|m| is_downed(world, m.who));
+    let first = |foes: &[Mark]| {
+        let mut foes = foes.iter();
+        foes.find(|foe| can_hit(world, grids, &all, at, side, foe))
+            .copied()
     };
     first(&up).or_else(|| {
-        let waits = down.is_empty() || !up.is_empty() || threatened(world, grids, &all, at, side);
+        let waits = down.is_empty() || !up.is_empty() || threatened(world, grids, &marks, at, side);
         (!waits).then(|| first(&down)).flatten()
     })
 }
 
 /// Whether an enemy of `side` who is up is in sight of the turret at `at`,
 /// however far off.
-fn threatened(
+fn threatened(world: &World, grids: &Grids, marks: &[Mark], at: Position, side: GridOwner) -> bool {
+    let defs = world.resource::<Defs>();
+    marks
+        .iter()
+        .filter(|m| side.is_hostile_to(m.side) && !is_downed(world, m.who))
+        .any(|m| in_sight_of(defs, grids, at, m.at, m.tile))
+}
+
+/// Whether the turret at `at` has a shot, dead on, at `foe`: it sees them,
+/// puts none of its own at risk and an enemy is the first thing the shot
+/// meets.
+fn can_hit(
     world: &World,
     grids: &Grids,
     all: &[Fighter],
     at: Position,
     side: GridOwner,
+    foe: &Mark,
 ) -> bool {
     let defs = world.resource::<Defs>();
-    all.iter()
-        .filter(|f| side.is_hostile_to(f.side) && !is_downed(world, f.who))
-        .filter(|f| on_its_level(grids, at, f.at))
-        .any(|f| in_sight_across(defs, grids, at, f.at))
-}
-
-/// Whether `there` is in the sector and on the world level of the turret at
-/// `at`.
-fn on_its_level(grids: &Grids, at: Position, there: Position) -> bool {
-    grids.sector_of(there.grid) == grids.sector_of(at.grid)
-        && grids.world_level(there) == grids.world_level(at)
-}
-
-/// The shot, dead on, from the turret at `at` at an enemy of `side` on the
-/// tile `to`, if it sees them, puts none of its own at risk and an enemy is
-/// the first thing it meets.
-fn clear_shot(
-    world: &World,
-    grids: &Grids,
-    all: &[Fighter],
-    at: Position,
-    side: GridOwner,
-    to: Position,
-) -> Option<Projectile> {
-    let defs = world.resource::<Defs>();
-    if !in_sight_across(defs, grids, at, to) {
-        return None;
+    if !in_sight_of(defs, grids, at, foe.at, foe.tile) {
+        return false;
     }
+    let Some(way) = offset_to(grids, at, foe.at) else {
+        return false;
+    };
     let line = Line {
         shooter: NOBODY,
         side,
         from: at,
-        to,
+        to: foe.tile.unwrap_or(at),
         spread: defs.turret().spread,
     };
-    if risk(world, grids, all, &line) != Risk::Clear {
-        return None;
+    if risk_towards(world, grids, all, &line, way) != Risk::Clear {
+        return false;
     }
-    let shot = shot_at(defs, grids, at, to, 0)?;
-    let struck: Entity = first_struck(world, grids, &shot)?;
-    let hostile = crate::game::allegiance::allegiance_of(world, struck).is_hostile_to(side);
-    hostile.then_some(shot)
+    let struck = shot_at(defs, grids, at, foe, 0).and_then(|s| first_struck(world, grids, &s));
+    struck.is_some_and(|who| crate::game::allegiance::allegiance_of(world, who).is_hostile_to(side))
 }
 
-/// The living enemies of `side` within range and arc of the turret at `at`,
-/// on its world level: those who are up before those who are down (critical
-/// or knocked down), then nearest, then the lowest
-/// `PersistId`.
-fn targets(world: &World, grids: &Grids, at: Position, side: GridOwner) -> Vec<Fighter> {
+/// The enemies of `side` among `marks` within range and arc of the turret at
+/// `at`: those who are up before those who are down (critical or knocked
+/// down), then nearest, then the lowest `PersistId`.
+fn targets(
+    world: &World,
+    grids: &Grids,
+    marks: &[Mark],
+    at: Position,
+    side: GridOwner,
+) -> Vec<Mark> {
     let def = world.resource::<Defs>().turret();
     let range = i64::from(def.range_tiles) * TILE;
-    let mut found: Vec<(bool, i64, Fighter)> = everyone(world)
-        .into_iter()
-        .filter(|f| side.is_hostile_to(f.side))
-        .filter(|f| on_its_level(grids, at, f.at))
-        .filter_map(|f| {
-            let off = offset(grids, at, f.at)?;
+    let map = grids.get(at.grid).and_then(|g| g.level(at.z));
+    let Some(facing) = map.map(|l| l.tile_map.heading(at.x, at.y)) else {
+        return Vec::new();
+    };
+    let mut found: Vec<(bool, i64, Mark)> = marks
+        .iter()
+        .filter(|m| side.is_hostile_to(m.side))
+        .filter_map(|m| {
+            let off = offset_to(grids, at, m.at)?;
             let away = off
                 .0
                 .saturating_mul(off.0)
                 .saturating_add(off.1.saturating_mul(off.1));
-            let facing = grids
-                .get(at.grid)?
-                .level(at.z)?
-                .tile_map
-                .heading(at.x, at.y);
             let reached = away <= range * range && in_arc(facing, def.arc, off);
-            reached.then(|| (is_downed(world, f.who), away, f))
+            reached.then(|| (is_downed(world, m.who), away, *m))
         })
         .collect();
-    found.sort_unstable_by_key(|&(down, away, f)| (down, away, f.id));
-    found.into_iter().map(|(_, _, f)| f).collect()
+    found.sort_unstable_by_key(|&(down, away, m)| (down, away, m.id));
+    found.into_iter().map(|(_, _, m)| m).collect()
 }
 
 /// Whether `(x, y)` is within `arc` degrees about `facing`, half to a side.
@@ -234,31 +269,24 @@ fn in_arc(facing: Heading, arc: u16, (x, y): Point) -> bool {
     i128::from(ahead) * i128::from(ONE_Q30) >= i128::from(long) * i128::from(cos_q30(half))
 }
 
-/// A shot from the turret at `at` towards the middle of tile `to`, turned
-/// off it by `turn`.
-fn shot_at(
-    defs: &Defs,
-    grids: &Grids,
-    at: Position,
-    to: Position,
-    turn: u16,
-) -> Option<Projectile> {
-    let off = offset(grids, at, to)?;
+/// A shot from the turret at `at` towards the middle of `foe`, turned off it
+/// by `turn`.
+fn shot_at(defs: &Defs, grids: &Grids, at: Position, foe: &Mark, turn: u16) -> Option<Projectile> {
+    let off = offset_to(grids, at, foe.at)?;
     let mut shot = leaving(defs, grids, (Weapon::LaserTurret, NOBODY), at, off, turn)?;
-    shot.aimed = Some(to);
+    shot.aimed = foe.tile;
+    // On a tile, it is meant for whoever is there.
+    shot.meant = foe.tile.is_none().then_some(foe.id);
     Some(shot)
 }
 
-/// The turret at `at` shoots as `aimed`, off it by its spread, and starts to
-/// cool down.
-fn shoot(world: &mut World, grids: &mut Grids, at: Position, aimed: Projectile) {
+/// The turret at `at` shoots at `foe`, off by its spread, and starts to cool
+/// down.
+fn shoot(world: &mut World, grids: &mut Grids, at: Position, foe: &Mark) {
     let def = world.resource::<Defs>().turret();
     let (wait, spread) = (def.fire_cooldown_ticks, def.spread);
     let turn = stray(world, spread);
-    let shot = aimed
-        .aimed
-        .and_then(|to| shot_at(world.resource::<Defs>(), grids, at, to, turn));
-    if let Some(shot) = shot {
+    if let Some(shot) = shot_at(world.resource::<Defs>(), grids, at, foe, turn) {
         let_fly(world, grids, shot);
     }
     if let Some(level) = grids.get_mut(at.grid).and_then(|g| g.level_mut(at.z)) {

@@ -99,6 +99,7 @@ impl ShotEffects {
             let hit = now + tick.mul_f64(f64::from(trace.until) / 65536.0);
             match trace.end {
                 Some(ShotEnd::Person(tile)) => self.hit_person(engine, trace, look, tile, hit),
+                Some(ShotEnd::Adrift) => self.hit_adrift(engine, trace, look, hit),
                 Some(ShotEnd::Tile(tile)) => self.hit_tile(engine, trace, look, tile, hit),
                 Some(ShotEnd::Spent) | None => {}
             }
@@ -150,6 +151,30 @@ impl ShotEffects {
             let stain = self.placed(Mark::Blood, tile, at, way, when);
             self.marks.push(stain);
         }
+    }
+
+    /// Someone on no grid: shown on the one in view, off its map or not.
+    fn hit_adrift(
+        &mut self,
+        engine: &GameEngine,
+        trace: &ShotTrace,
+        look: ShotLook,
+        when: Instant,
+    ) {
+        let view = engine.view_grid();
+        if (trace.sector, trace.level) != (view.sector, place::view_level(engine)) {
+            return;
+        }
+        let kind = match look.hit {
+            Hit::Bullet => BurstKind::Blood,
+            Hit::Zap => BurstKind::Zap,
+            Hit::Soft => return,
+        };
+        let tile = Position::new(view.id, 0, 0, engine.view_z());
+        let at = point_on(engine, tile, trace);
+        let way = angle_on(engine, tile, trace);
+        let burst = self.placed(kind, tile, at, way, when);
+        self.bursts.push(burst);
     }
 
     fn hit_tile(

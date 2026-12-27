@@ -10,7 +10,7 @@ use super::glue::window_to_fb;
 use super::state::UiState;
 use super::{
     activity_panel, debug_menu, helm_panel, inventory_panel, picks, resource_panel, rts_bar,
-    skills_panel, top_hud,
+    skills_panel, suit_panel, top_hud,
 };
 use crate::app::winit_input::WinitInputHandler;
 
@@ -26,10 +26,11 @@ pub(super) enum Layer {
     Resources,
     Speed,
     Helm,
+    Suit,
 }
 
 /// Every layer, the last drawn first.
-const FROM_TOP: [Layer; 9] = [
+const FROM_TOP: [Layer; 10] = [
     Layer::Debug,
     Layer::Skills,
     Layer::Picks,
@@ -39,6 +40,7 @@ const FROM_TOP: [Layer; 9] = [
     Layer::Resources,
     Layer::Speed,
     Layer::Helm,
+    Layer::Suit,
 ];
 
 impl Layer {
@@ -59,6 +61,7 @@ impl Layer {
             Self::Resources => resource_panel::covers(fb, engine, backend, ui),
             Self::Speed => top_hud::covers(fb, backend),
             Self::Helm => helm_panel::covers(fb, engine, backend),
+            Self::Suit => suit_panel::covers(fb, backend, ui),
         }
     }
 }
@@ -103,6 +106,7 @@ pub(super) fn click(
         Layer::Resources => resource_panel::click(input, engine, backend, handler, ui),
         Layer::Speed => top_hud::click(input, backend, handler, &mut ui.time),
         Layer::Helm => helm_panel::press(input, engine, backend, handler, ui),
+        Layer::Suit => suit_panel::click(input, fb, engine, backend, ui),
     }
 }
 

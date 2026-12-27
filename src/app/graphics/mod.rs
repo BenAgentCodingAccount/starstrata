@@ -31,6 +31,7 @@ mod selection;
 mod shortcuts;
 mod skills_panel;
 mod state;
+mod suit_panel;
 mod system_map;
 mod tick_cache;
 mod time_control;

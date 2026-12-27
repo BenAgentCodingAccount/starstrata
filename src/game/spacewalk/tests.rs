@@ -68,7 +68,7 @@ fn wear(engine: &mut GameEngine, who: Entity, slot: EquipSlot, kind: u16, count:
 }
 
 /// Put an EVA suit and helmet, a mask and a full tank on `who`.
-pub(super) fn suit_up(engine: &mut GameEngine, who: Entity) {
+pub(crate) fn suit_up(engine: &mut GameEngine, who: Entity) {
     wear(engine, who, EquipSlot::OuterSuit, 27, 1);
     wear(engine, who, EquipSlot::Head, 28, 1);
     wear(engine, who, EquipSlot::Mask, 12, 1);

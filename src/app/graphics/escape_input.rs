@@ -173,4 +173,6 @@ pub(super) fn replace_game(
     ui.resources.tally.forget();
     ui.time = Default::default();
     ui.reorient.clear();
+    ui.landing.clear();
+    ui.suit = Default::default();
 }

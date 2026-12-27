@@ -171,7 +171,11 @@ Nothing stops you going out without a suit, but space hurts at once. Crew nobody
 
 **Pushing off.** Hold a direction towards open space for half a second. You let go of the hull and drift that way, 1.5 tiles a second and as fast as the hull moved under you, until another hull is within reach, or the same one after you were clear of it. You take hold of it by yourself.
 
-**Suit thrusters.** In a sealed suit with gas in the tank, `Y` switches them on while you drift. Then W and S push you the way your head points and back, A and D sideways, and the left and right arrows turn you. A second of it takes a minute of the air you breathe, so use them for emergencies: a full tank is 20 seconds. Without them you can't steer at all. They are off again after every push.
+**The suit's panel.** With a suit helmet on, the top left of the screen shows whether you are sealed in and how full your tank is. Outside it adds how fast you go, where you head (white) and where you drift (orange), the way to the nearest wall, how long your air lasts as you use it now, and the suit's switches. The jetpack and the combat armor display are places for later. A sealed suit opens its tank by itself when you push off.
+
+**Suit thrusters.** In a sealed suit with gas in the tank, `Y` switches them on while you drift. The suit's panel has a switch for them too. Then W and S push you the way your head points and back, A and D sideways, and the left and right arrows turn you. A second of it takes a minute of the air you breathe, so use them for emergencies: a full tank is 20 seconds. Without them you can't steer at all. They are off again after every push.
+
+Laser turrets shoot enemies who drift past, and hold their fire when one of your own drifts in the way. Bullets hit people adrift too.
 
 Nobody can come for you yet: someone who drifts off with no gas is lost, and stops at the edge of the sector, 500 tiles out.
 

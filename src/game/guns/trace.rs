@@ -48,6 +48,8 @@ pub enum ShotEnd {
     Spent,
     /// It hit someone standing (or lying) here.
     Person(Position),
+    /// It hit someone adrift, on no tile.
+    Adrift,
     /// It hit this tile, or an object on it.
     Tile(Position),
 }

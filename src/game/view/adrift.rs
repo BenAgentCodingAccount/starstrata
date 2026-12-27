@@ -35,6 +35,13 @@ impl GameEngine {
         PlayerCommand::ToggleSuitRcs { on: !on }
     }
 
+    /// Whether anything in view moves between ticks: a grid, or someone
+    /// adrift.
+    pub fn glides(&self) -> bool {
+        let drifts = |b: &AdriftBody| (b.body.vx, b.body.vy, b.body.ang_vel) != (0, 0, 0);
+        self.grids().iter().any(|g| g.moving()) || self.adrift_in_view().iter().any(drifts)
+    }
+
     /// Everyone adrift in the sector and at the world level in view, by
     /// `PersistId`.
     pub fn adrift_in_view(&self) -> Vec<AdriftBody> {

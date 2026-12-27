@@ -155,4 +155,6 @@ fn map_of(grids: &Grids, at: Position) -> Option<&TileMap> {
 #[cfg(test)]
 mod drift_tests;
 #[cfg(test)]
+pub(crate) mod test_kit;
+#[cfg(test)]
 mod tests;

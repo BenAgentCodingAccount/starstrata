@@ -8,7 +8,9 @@ use crate::game::defs::Defs;
 use crate::game::grid::{GridOwner, Grids};
 use crate::game::medical::Body;
 use crate::game::people::people;
+use crate::game::read;
 use crate::game::sight::in_sight;
+use crate::game::spacewalk::drift::Drifting;
 use crate::game::world::{PersistId, Position};
 
 /// One living person, as the combat AI sees them.
@@ -30,6 +32,33 @@ pub fn everyone(world: &World) -> Vec<Fighter> {
                 id: e.get::<PersistId>()?.0,
                 at: *e.get::<Position>()?,
                 side: allegiance_of(world, e.id()),
+            })
+        })
+        .collect();
+    found.sort_unstable_by_key(|f| f.id);
+    found
+}
+
+/// One living person adrift, on no tile: what turrets shoot at besides
+/// [`everyone`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Drifter {
+    pub who: Entity,
+    pub id: u64,
+    pub side: GridOwner,
+    pub body: Drifting,
+}
+
+/// Everyone alive adrift, by `PersistId`.
+pub fn everyone_adrift(world: &World) -> Vec<Drifter> {
+    let mut found: Vec<Drifter> = read::with::<Drifting>(world)
+        .filter(|(e, _)| e.get::<Body>().is_some_and(|b| !b.dead))
+        .filter_map(|(e, body)| {
+            Some(Drifter {
+                who: e.id(),
+                id: e.get::<PersistId>()?.0,
+                side: allegiance_of(world, e.id()),
+                body: *body,
             })
         })
         .collect();

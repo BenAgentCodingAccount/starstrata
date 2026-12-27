@@ -83,6 +83,8 @@ pub(super) struct UiState {
     pub resources: super::resource_panel::ResourcePanel,
     /// The display of the helm the possessed person is at.
     pub helm: super::helm_panel::HelmPanel,
+    /// The suit panel of the possessed person.
+    pub suit: super::suit_panel::SuitPanel,
     /// The helm controls last sent to the engine, while piloting.
     pub helm_sent: Option<(i8, i8, i8)>,
     /// The WASD walk of the possessed person.
@@ -119,6 +121,8 @@ pub(super) struct UiState {
     pub aiming: bool,
     /// Grids swinging to a new up after a dock or an undock.
     pub reorient: starstrata::render::reorient::Reorient,
+    /// The view swinging to the up of a hull just caught.
+    pub landing: starstrata::render::landing::Landing,
     /// The body part treatment is aimed at, picked on the health doll.
     pub target: starstrata::game::medical::BodyPart,
 }

@@ -1,18 +1,14 @@
-use bevy_ecs::entity::Entity;
-
 use super::drift::Drifting;
 use super::drive::{active_drive, DriveKind};
-use super::tests::{act, put, suit_up, undocked, SHIP};
+use super::test_kit::{adrift_at, give, pushed_off, HOLD};
+use super::tests::{act, suit_up, undocked, SHIP};
 use super::*;
-use crate::game::demo_scene::{SHUTTLE_HELM, STATION_MIN_X};
+use crate::game::demo_scene::SHUTTLE_HELM;
 use crate::game::medical::Body;
 use crate::game::sector::SectorId;
 use crate::game::state::ComponentRecord;
 use crate::game::test_support::*;
 use crate::game::world::{Heading, Path, PlayerCommand};
-
-/// Holding on to the station's west side.
-const HOLD: (u16, u16) = (STATION_MIN_X - 1, 80);
 
 const fn steer(thrust: i8, strafe: i8, turn: i8) -> PlayerCommand {
     PlayerCommand::SteerDrift {
@@ -24,42 +20,6 @@ const fn steer(thrust: i8, strafe: i8, turn: i8) -> PlayerCommand {
 
 fn body(engine: &GameEngine) -> Drifting {
     *engine.player_adrift().expect("adrift")
-}
-
-fn give(engine: &mut GameEngine, command: PlayerCommand) {
-    engine.enqueue(command);
-    engine.tick();
-}
-
-/// The demo with the player just off the station's west side, going west.
-fn pushed_off(suited: bool) -> (GameEngine, Entity) {
-    let mut engine = GameEngine::new_demo_scene();
-    let who = put(&mut engine, Position::primary(HOLD.0, HOLD.1), Heading::W);
-    if suited {
-        suit_up(&mut engine, who);
-        give(&mut engine, PlayerCommand::ToggleInternals);
-    }
-    give(&mut engine, PlayerCommand::PushOff { dx: -1, dy: 0 });
-    (engine, who)
-}
-
-/// Put `who` adrift at `(x, y)` tiles of the home sector, by `v`.
-fn adrift_at(engine: &mut GameEngine, who: Entity, (x, y): (i64, i64), v: (i64, i64)) {
-    let body = Drifting {
-        sector: SectorId::HOME,
-        x: x * TILE + TILE / 2,
-        y: y * TILE + TILE / 2,
-        vx: v.0,
-        vy: v.1,
-        z: 0,
-        heading_angle: 0,
-        ang_vel: 0,
-        camera_angle: 0,
-        rcs_armed: false,
-        left_grid: None,
-        left_cleared: false,
-    };
-    engine.ecs.entity_mut(who).remove::<Position>().insert(body);
 }
 
 /// Tick until the player holds on to a hull again, `most` ticks at most.
@@ -393,4 +353,54 @@ fn whoever_drifts_is_seen_and_can_be_picked() {
     // Between ticks they are drawn on their way.
     let half = at.pose(32768).to_parent(TILE / 2, TILE / 2);
     assert_eq!(half, (at.x - at.vx / 2, at.y));
+}
+
+#[test]
+fn adrift_is_as_bad_as_a_space_tile_and_a_sealed_suit_opens_its_tank() {
+    use crate::game::medical::exposure::{exposure, exposure_at};
+    for suited in [false, true] {
+        let mut engine = GameEngine::new_demo_scene();
+        let who = engine.player().unwrap();
+        let hold = Position::primary(HOLD.0, HOLD.1);
+        engine.ecs.entity_mut(who).insert(hold);
+        if suited {
+            suit_up(&mut engine, who);
+        }
+        assert!(!engine.ecs.get::<Body>(who).unwrap().internals);
+        give(&mut engine, PlayerCommand::PushOff { dx: -1, dy: 0 });
+        let body = engine.ecs.get::<Body>(who).unwrap().clone();
+        assert_eq!(body.internals, suited, "opened by itself");
+        let (world, grids) = (&engine.ecs, engine.grids());
+        let adrift = exposure(world, grids, who, &body);
+        assert_eq!(adrift, exposure_at(world, grids, who, &body, hold));
+        assert_eq!(adrift.vacuum, !suited);
+        assert_eq!(adrift.breath_ok, suited);
+        assert_eq!(adrift.from_tank.is_some(), suited);
+    }
+}
+
+#[test]
+fn a_bullet_hits_someone_adrift_in_its_way_and_misses_beside_them() {
+    use crate::game::guns::{fire, ShotEnd, Weapon};
+    let hits = |aside: i64| {
+        let mut engine = GameEngine::new_demo_scene();
+        let who = engine.player().unwrap();
+        let (x, y) = (i64::from(HOLD.0), i64::from(HOLD.1));
+        adrift_at(&mut engine, who, (x - 8, y + aside), (-2000, 0));
+        let from = Position::primary(HOLD.0, HOLD.1);
+        crate::game::schedule::with_grids(&mut engine.ecs, |world, grids| {
+            let defs = world.resource::<Defs>();
+            let pistol = (Weapon::Gun(85), 0);
+            let shot = fire::leaving(defs, grids, pistol, from, (-8 * TILE, 0), 0);
+            fire::let_fly(world, grids, shot.unwrap());
+        });
+        (0..10).any(|_| {
+            let hit = |t: &crate::game::guns::ShotTrace| t.end == Some(ShotEnd::Adrift);
+            let now = engine.shot_traces().iter().any(hit);
+            engine.tick();
+            now
+        })
+    };
+    assert!(hits(0));
+    assert!(!hits(3));
 }
