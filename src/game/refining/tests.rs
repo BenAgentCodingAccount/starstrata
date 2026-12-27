@@ -88,6 +88,7 @@ fn co2(engine: &GameEngine) -> u64 {
 fn put_in(engine: &mut GameEngine, ore: u16, count: u16) {
     let load = Refining {
         ore,
+        variant: None,
         count,
         done: 0,
     };
@@ -133,6 +134,25 @@ fn crew_fetch_ore_refine_it_and_leave_what_it_makes_in_front() {
     assert!(lies, "on the floor in front");
     assert_eq!(load_of(&engine), None);
     assert!(until(&mut engine, 5, |e| job(e, who).is_none()));
+}
+
+#[test]
+fn what_it_makes_is_as_good_as_the_ore() {
+    use crate::game::crafting::grade::graded;
+    let mut engine = room(4);
+    worker(&mut engine, (2, 8));
+    let stack = ore(&mut engine, (3, 8), ALLOY_ORE, 4);
+    let fine = graded(&mut engine.ecs, ALLOY_ORE, 8);
+    engine.ecs.get_mut::<Item>(stack).unwrap().variant = fine;
+    assert!(until(&mut engine, 200, |e| load_of(e).is_some()));
+    assert_eq!(load_of(&engine).unwrap().variant, fine);
+    assert!(GameEngine::from_sim_state(&engine.sim_state()).is_ok());
+    assert!(until(&mut engine, 600, |e| count(e, ALLOY) == 4));
+    let made = graded(&mut engine.ecs, ALLOY, 8);
+    let kept = read::with::<Item>(&engine.ecs)
+        .filter(|(_, i)| i.item_type_id == ALLOY)
+        .all(|(_, i)| made.is_some() && i.variant == made);
+    assert!(kept);
 }
 
 #[test]

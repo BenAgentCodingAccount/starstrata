@@ -23,7 +23,7 @@ use crate::game::visitors::{self, Course};
 
 mod deal;
 
-pub use deal::{deal, Good, TradeRow, TradeView};
+pub use deal::{deal, Good, TradeRow, TradeView, Ware};
 
 /// Trading: what the player has to pay with, and who is here. Saved.
 #[derive(Resource, Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -54,7 +54,7 @@ pub struct Trader {
     pub ship: GridId,
     /// How it docks: `link.parent` is the station's airlock.
     pub link: DockLink,
-    /// What they have, by item kind.
+    /// What they have, in order.
     pub goods: Vec<Good>,
     pub credits: u32,
     pub stage: Stage,
@@ -142,11 +142,11 @@ pub(crate) fn set_out(world: &mut World, grids: &mut Grids) -> Option<Trader> {
     }
     let target = menace::target(world, grids)?;
     let mut rng = world.remove_resource::<SimRng>()?;
-    let def = &world.resource::<Defs>().trade;
+    let def = world.resource::<Defs>().trade.clone();
     let (far, speed_names) = (def.from_tiles, def.names.len() as u32);
     let port = entry::choose(world, grids, target, (&[true], far, false), &mut rng);
     let name = def.names[rng.range(0, speed_names - 1) as usize].clone();
-    let (goods, credits) = deal::stock(def, &mut rng);
+    let (goods, credits) = deal::stock(world, &def, &mut rng);
     world.insert_resource(rng);
     let link = DockLink::new(port?, craft::port(grids.next_id()));
     let start = (grids.sector_of(target), visitors::off(grids, &link, far)?);

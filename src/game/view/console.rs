@@ -338,6 +338,7 @@ mod tests {
         assert_eq!(engine.faced_idle_machine(), Some(at), "empty");
         let load = refining::Refining {
             ore: 105,
+            variant: None,
             count: 1,
             done: 0,
         };

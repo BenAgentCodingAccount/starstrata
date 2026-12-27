@@ -20,13 +20,14 @@ mod group;
 
 pub use group::ResourceGroup;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use crate::game::allegiance::allegiance_of;
-use crate::game::crafting::variant_of;
+use crate::game::crafting::grade::grade_of;
+use crate::game::crafting::{variant_of, ItemVariants};
 use crate::game::engine::GameEngine;
 use crate::game::equipment::{carried, outside, Contents};
 use crate::game::grid::{Grids, TRANSFORM_UNITS_PER_TILE as TILE};
@@ -65,6 +66,9 @@ pub struct ResourceRow {
     pub name: String,
     pub stockpiled: Amount,
     pub owned: Amount,
+    /// The same of each grade there is any of, the worst first; empty for
+    /// what comes in no grades: `(grade, stockpiled, owned)`.
+    pub grades: Vec<(u8, Amount, Amount)>,
 }
 
 /// A group of kinds, by id.
@@ -209,19 +213,28 @@ impl GameEngine {
         let fetched = being_fetched(world);
         // By item kind. Looked up, never iterated.
         let mut amounts: HashMap<u16, (Amount, Amount)> = HashMap::new();
+        let mut grades: BTreeMap<(u16, u8), (Amount, Amount)> = BTreeMap::new();
+        let defs = self.defs();
+        let variants = world.resource::<ItemVariants>();
         each_stack(&self.ecs, self.grids(), |stack| {
             let Some(item) = world.get::<Item>(stack.item) else {
                 return;
             };
             let count = u32::from(item.stack_count);
             let taken = reserved(world, stack.item, count, &fetched);
-            let (stockpiled, owned) = amounts.entry(item.item_type_id).or_default();
-            owned.add(count, taken);
-            if stack.stockpiled {
-                stockpiled.add(count, taken);
+            let add = |(stockpiled, owned): &mut (Amount, Amount)| {
+                owned.add(count, taken);
+                if stack.stockpiled {
+                    stockpiled.add(count, taken);
+                }
+            };
+            let kind = item.item_type_id;
+            add(amounts.entry(kind).or_default());
+            if defs.crafting.material(kind).is_some_and(|m| m.graded) {
+                let grade = grade_of(variants, item.variant);
+                add(grades.entry((kind, grade)).or_default());
             }
         });
-        let defs = self.defs();
         let mut categories = ResourceGroup::ALL.map(|group| ResourceCategory {
             group,
             rows: Vec::new(),
@@ -235,6 +248,9 @@ impl GameEngine {
                     name: def.name.clone(),
                     stockpiled,
                     owned,
+                    grades: (grades.range((def.id, 0)..=(def.id, u8::MAX)))
+                        .map(|(&(_, grade), &(stockpiled, owned))| (grade, stockpiled, owned))
+                        .collect(),
                 });
             }
         }

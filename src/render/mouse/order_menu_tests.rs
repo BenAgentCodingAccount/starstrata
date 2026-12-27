@@ -173,7 +173,7 @@ fn a_fabricator_offers_what_it_makes_and_the_work_when_all_is_in() {
         queue: vec![(1, 1)],
         making: Some(1),
         loaded: vec![crate::game::crafting::Feedstock {
-            item: 4,
+            item: 148,
             variant: None,
             count: 1,
         }],
@@ -200,6 +200,7 @@ fn a_refinery_offers_its_switch_and_the_ore_left_in_it() {
     assert!(!labels(&menu).contains(&refine));
     let load = refining::Refining {
         ore: 96,
+        variant: None,
         count: 1,
         done: 0,
     };

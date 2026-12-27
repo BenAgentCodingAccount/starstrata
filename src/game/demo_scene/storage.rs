@@ -17,7 +17,7 @@ use crate::game::world::Position;
 
 /// `(x, y, item kind, count)` of each stack, in the unit on that tile.
 /// A unit named twice holds each stack, in this order.
-pub const STOCK: [(u16, u16, u16, u16); 141] = [
+pub const STOCK: [(u16, u16, u16, u16); 142] = [
     // Reactor fuel: 44 canisters, two for each of the station's 21
     // reactors, which all run low together, and two over;
     // each lasts one 20 minutes at full load.
@@ -38,12 +38,13 @@ pub const STOCK: [(u16, u16, u16, u16); 141] = [
     (105, 95, 2, 10), // Ration x10
     (106, 95, 2, 10), // Ration x10
     // Batteries and what builders need.
-    (109, 95, 3, 3),  // Battery x3
-    (110, 95, 4, 20), // Steel Sheet x20
-    (110, 95, 4, 20), // Steel Sheet x20
-    (111, 95, 5, 20), // Cable Coil x20
-    (112, 95, 6, 5),  // Machine Parts x5
-    (112, 95, 6, 5),  // Machine Parts x5
+    (109, 95, 3, 3),    // Battery x3
+    (110, 95, 4, 20),   // Steel Sheet x20
+    (110, 95, 4, 20),   // Steel Sheet x20
+    (111, 95, 5, 20),   // Cable Coil x20
+    (111, 95, 148, 20), // Refined Copper x20
+    (112, 95, 6, 5),    // Machine Parts x5
+    (112, 95, 6, 5),    // Machine Parts x5
     // Two sets of EVA gear: suit, helmet, oxygen tank and gas mask.
     (103, 97, 27, 1), // EVA Suit
     (103, 97, 28, 1), // EVA Helmet

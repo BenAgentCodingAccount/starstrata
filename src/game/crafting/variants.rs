@@ -8,7 +8,8 @@ use bevy_ecs::system::Resource;
 use serde::{Deserialize, Serialize};
 
 use super::formula::FULL;
-use crate::game::defs::{CraftStat, Defs, MaterialProps, Stat, StatOverrides};
+use super::grade;
+use crate::game::defs::{CraftStat, Defs, Stat, StatOverrides};
 
 /// The number of a [`VariantRecord`]: its place in [`ItemVariants`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -27,10 +28,8 @@ pub struct VariantRecord {
     /// For a gun or gear: what that and its parts come to, as multipliers of
     /// what its kind does ([`super::gear`]).
     pub sets: StatOverrides,
-    /// For a material: what it is like, in place of what its kind is
-    /// (`crafting.ron`). For what one site's rock holds; nothing makes any
-    /// yet.
-    pub props: Option<MaterialProps>,
+    /// For a material: how good it is, if not normal ([`grade`]).
+    pub grade: Option<u8>,
 }
 
 impl VariantRecord {
@@ -42,14 +41,14 @@ impl VariantRecord {
             material,
             stats,
             sets: StatOverrides::default(),
-            props: None,
+            grade: None,
         }
     }
 
-    /// Material `base_item` with `props` of its own.
-    pub fn mineral(base_item: u16, props: MaterialProps) -> Self {
+    /// Material `base_item` of `grade`.
+    pub fn of_grade(base_item: u16, grade: u8) -> Self {
         Self {
-            props: Some(props),
+            grade: Some(grade),
             ..Self::made(base_item, None, Vec::new())
         }
     }
@@ -72,7 +71,12 @@ impl VariantRecord {
             && self.material.is_none_or(known)
             && in_order
             && self.stats.iter().all(full)
-            && self.props.is_none_or(|p| p.is_valid())
+            && self.grade.is_none_or(|g| {
+                let graded = defs.crafting.material(self.base_item);
+                graded.is_some_and(|m| m.graded)
+                    && (1..=grade::FINEST).contains(&g)
+                    && g != grade::NORMAL
+            })
     }
 }
 

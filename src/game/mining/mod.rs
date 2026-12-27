@@ -24,8 +24,9 @@ use std::collections::BTreeMap;
 
 use bevy_ecs::world::World;
 
+use crate::game::crafting::grade::graded;
 use crate::game::defs::{Defs, MiningDef};
-use crate::game::equipment::stock::pile_up;
+use crate::game::equipment::stock::pile_up_made;
 use crate::game::grid::{GridId, Grids, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::game::heading::Heading;
 use crate::game::orders::take_commands;
@@ -35,8 +36,10 @@ use crate::game::systems::{notify, TAKE_THE_HELM};
 use crate::game::world::{Piloting, PlayerCommand, Position, TileKind, TileMap};
 
 mod status;
+mod vein;
 
 pub use status::{modules, status, Status};
+pub use vein::{vein_grade, vein_grades};
 
 /// The work each module has done on its present rock, by `(x, y)`: percent
 /// of a plain tick, summed. A module without an entry has done none.
@@ -229,8 +232,14 @@ fn drill(world: &mut World, grids: &mut Grids, at: Position, work: u32) {
         return;
     }
     level.mining.remove(&(at.x, at.y));
-    if let Some(ore) = take_rock(world, grids, rock) {
-        pile_up(world, bay, ore, yield_per_cycle);
+    let kind = grids.get(rock.grid).and_then(|g| {
+        let map = &g.level(rock.z)?.tile_map;
+        map.tile(rock.x, rock.y)
+    });
+    if let (Some(kind), Some(ore)) = (kind, take_rock(world, grids, rock)) {
+        let grade = vein_grade(world, grids, rock.grid, kind, ore);
+        let variant = graded(world, ore, grade);
+        pile_up_made(world, bay, (ore, variant), yield_per_cycle);
     }
 }
 

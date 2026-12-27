@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use super::{Defs, Stat, PLAIN};
+use crate::game::crafting::grade::{FINEST, NORMAL};
 use crate::game::world::TileKind;
 
 /// What the weights of a formula add up to: one is a hundredth of a percent.
@@ -59,6 +60,23 @@ pub struct CraftMaterialDef {
     /// What a thing made of it is called: "Steel" Chassis.
     pub name: String,
     pub props: MaterialProps,
+    /// Whether it comes in grades ([`crate::game::crafting::grade`]).
+    /// Default: yes.
+    #[serde(default = "yes")]
+    pub graded: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+/// What a grade does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GradeDef {
+    /// How good what is made of it comes out, in 1/1000 of a normal one's.
+    pub lift: u32,
+    /// What it is worth, in 1/1000 of a normal one.
+    pub worth: u32,
 }
 
 /// What a formula counts.
@@ -233,6 +251,8 @@ pub struct CraftingDef {
     /// How much of a maker's skill shows in a material that can't be
     /// shaped, in 1/1000.
     pub skill_floor: u32,
+    /// What each grade does, the worst first.
+    pub grades: Vec<GradeDef>,
     pub materials: Vec<CraftMaterialDef>,
     pub products: Vec<ProductDef>,
     pub gear: Vec<GearDef>,
@@ -240,6 +260,21 @@ pub struct CraftingDef {
 }
 
 impl CraftingDef {
+    /// How good what is made of something of `grade` comes out, in 1/1000.
+    pub fn lift(&self, grade: u8) -> u32 {
+        self.grade(grade).map_or(PLAIN, |g| g.lift)
+    }
+
+    fn grade(&self, grade: u8) -> Option<&GradeDef> {
+        self.grades.get(usize::from(grade).checked_sub(1)?)
+    }
+
+    /// What one worth `value` is worth at `grade`: at least 1 if it was.
+    pub fn worth(&self, value: u32, grade: u8) -> u32 {
+        let by = self.grade(grade).map_or(PLAIN, |g| g.worth);
+        super::scaled(value, by).max(value.min(1))
+    }
+
     /// Item kind `item` as a material, if it is one.
     pub fn material(&self, item: u16) -> Option<&CraftMaterialDef> {
         self.materials.iter().find(|m| m.item == item)
@@ -305,6 +340,18 @@ impl Defs {
         let def = &self.crafting;
         if def.skill_floor > 1000 {
             return Err("crafting.ron: skill_floor is over 1000".into());
+        }
+        let normal = def.grades.get(usize::from(NORMAL) - 1);
+        let rising = |g: &[GradeDef]| g[0].lift < g[1].lift && g[0].worth < g[1].worth;
+        let fine = def.grades.len() == usize::from(FINEST)
+            && def.grades.windows(2).all(rising)
+            && def.grades[0].lift > 0
+            && normal.is_some_and(|g| (g.lift, g.worth) == (PLAIN, PLAIN));
+        if !fine {
+            return Err(format!(
+                "crafting.ron: grades needs {FINEST}, each better than the one before, the \
+                 {NORMAL}th of them 1000 and 1000"
+            ));
         }
         let mut seen = BTreeSet::new();
         for m in &def.materials {

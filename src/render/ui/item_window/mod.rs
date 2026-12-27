@@ -14,6 +14,7 @@ use super::widgets::{self, boxed, button, button_width, heading, label, titled_w
 use super::widgets::{Ink, Look, Rich};
 use super::{theme, Align, ItemIcons, Rect, UiElement};
 use crate::game::crafting::gear::as_made;
+use crate::game::crafting::grade::NORMAL;
 use crate::game::defs::Defs;
 use crate::game::view::crafting::{told, Seen};
 use crate::game::view::ItemView;
@@ -100,10 +101,12 @@ fn basics(defs: &Defs, kind: u16, view: Option<&ItemView>) -> Vec<Rich> {
     let count = view.map_or(1, |v| u64::from(v.row.count));
     let mass = facts::thousands(def.mass_g.into(), "kg");
     let volume = facts::thousands(def.volume_ml.into(), "L");
+    let grade = view.and_then(|v| v.made.as_ref()?.grade);
+    let worth = defs.crafting.worth(def.value, grade.unwrap_or(NORMAL));
     let size = defs.size_class(kind).map_or("", |s| s.name());
     let mut out = vec![
         Rich::from(format!("{mass}   ·   {volume}   ·   {size} size")),
-        Rich::from("Worth ").ink(Ink::Good, &format!("{} credits", def.value)),
+        Rich::from("Worth ").ink(Ink::Good, &format!("{worth} credits")),
     ];
     if let Some(like) = view.and_then(|v| told(v.made.as_ref()?, Seen::Glance)) {
         out.push(Rich::from("Looks ").ink(Ink::Material, &like));

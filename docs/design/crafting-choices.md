@@ -80,5 +80,10 @@ and reach, variants, the table and the preview know nothing of which family.
 
 ## Built so far
 
-Nothing yet. In this order, one PR each: materials and grades; slots and one
-recipe per item; the fabricator's window; the build prompt; changing parts.
+- **Materials and grades.** Copper, aluminium, tungsten and quartz with their
+  ores; grades in `src/game/crafting/grade.rs` (numbers in `crafting.ron`
+  `grades`), set by the rock (`src/game/mining/vein.rs`), kept by refining,
+  told apart on stacks, in trade and in the resource readout. Stockpiles do not
+  choose by grade yet.
+
+Still to come, one PR each: slots and one recipe per item; the fabricator's window; the build prompt; changing parts.

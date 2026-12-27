@@ -4,6 +4,7 @@
 
 use std::collections::BTreeMap;
 
+use starstrata::game::trade::Ware;
 use starstrata::game::view::ResourceGroup;
 use starstrata::game::GameEngine;
 use starstrata::render::graphics::ui_draw::MenuHit;
@@ -16,8 +17,8 @@ use super::{Cx, Outcome, Screen};
 
 pub(in crate::app::graphics) struct TradeScreen {
     icons: ItemIcons,
-    /// Bought above 0, sold below, by item kind.
-    amounts: BTreeMap<u16, i32>,
+    /// Bought above 0, sold below.
+    amounts: BTreeMap<Ware, i32>,
     shown: (ResourceGroup, usize),
     cursor: Option<(i32, i32)>,
 }
@@ -38,7 +39,7 @@ impl TradeScreen {
     /// The window with `amounts` chosen already, for a picture.
     #[cfg(test)]
     pub fn with(self, amounts: &[(u16, i32)]) -> Self {
-        let amounts = amounts.iter().copied().collect();
+        let amounts = amounts.iter().map(|&(i, n)| (i.into(), n)).collect();
         Self { amounts, ..self }
     }
 
@@ -120,8 +121,8 @@ impl Screen for TradeScreen {
                 let pages = view.map_or(1, |v| trade_pages(&v, self.shown.0, win(cx.backend)));
                 self.shown.1 = (self.shown.1 + 1) % pages;
             }
-            TradeHit::Set(item, amount) => {
-                self.amounts.insert(item, amount);
+            TradeHit::Set(ware, amount) => {
+                self.amounts.insert(ware, amount);
             }
             TradeHit::Clear => self.amounts.clear(),
             TradeHit::Deal => match cx.engine.trade(&self.amounts) {

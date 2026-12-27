@@ -3,7 +3,7 @@
 
 use super::tests::*;
 use super::*;
-use crate::game::crafting::{variant_of, ItemVariants, VariantRecord};
+use crate::game::crafting::{grade, variant_of};
 use crate::game::defs::{CraftStat, FabTab};
 use crate::game::read;
 use crate::game::GameEngine;
@@ -82,10 +82,7 @@ fn what_is_kept_in_stock_counts_only_its_own_material() {
 fn a_materials_variant_goes_in_and_comes_back_out_as_it_was() {
     let mut engine = room(2);
     worker(&mut engine, (10, 10), 5);
-    let mut props = engine.defs().crafting.material(STEEL).unwrap().props;
-    props.hardness = 90;
-    let hard = VariantRecord::mineral(STEEL, props);
-    let hard = engine.ecs.resource_mut::<ItemVariants>().intern(hard);
+    let hard = grade::graded(&mut engine.ecs, STEEL, 9).unwrap();
     let sheets = Item {
         variant: Some(hard),
         ..engine.defs().new_item(STEEL, 2)

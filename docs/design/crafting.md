@@ -106,11 +106,6 @@ definitions as the formulas, so what is shown is what is worked out.
 
 - **Parts in guns** can't be swapped: a gun keeps what its parts come to, not
   the parts. `InstalledParts` could go on its entity as it does on a reactor's.
-- **Minerals that differ by site.** `VariantRecord::mineral` gives a material
-  numbers of its own, which `crafting::props_of` reads before its kind's, and a
-  fabricator takes and gives back. Before mining makes any, a refinery has to
-  carry them from ore to metal (`Refining` keeps only a kind and a count).
-- **A trader** keeps goods by kind: a component sold and bought back is plain,
-  with no stats.
-- **Worth** is a kind's, and so is a component's weight: a titanium chassis has
-  a higher Lightness but weighs the same to carry.
+- **Worth** is a kind's, and a material's by its grade too; a component's is
+  the same however good it is. So is its weight: a titanium chassis has a
+  higher Lightness but weighs the same to carry.

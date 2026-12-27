@@ -2,7 +2,7 @@
 //! made them (`crafting.ron`).
 //!
 //! [`make`] works out the stats of what is made, once, from what each
-//! material is like ([`props_of`]) by weighted formulas ([`formula`]), and
+//! material is like and its grade ([`grade`]) by weighted formulas ([`formula`]), and
 //! has them kept as a variant ([`variants`]). An item then carries only its
 //! variant's number ([`Item::variant`]): reading a stat is a lookup, and
 //! nothing is worked out again as the game runs. See
@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 
 pub mod formula;
 pub mod gear;
+pub mod grade;
 pub mod parts;
 pub mod variants;
 
@@ -33,18 +34,22 @@ pub struct Feedstock {
     pub count: u16,
 }
 
-/// What `item` of `variant` is like as a material: its own numbers, or its
-/// kind's. `None` for what is no material.
-pub fn props_of(
-    defs: &Defs,
-    variants: &ItemVariants,
-    item: u16,
-    variant: Option<VariantId>,
-) -> Option<MaterialProps> {
-    let own = variant
-        .and_then(|id| variants.get(id))
-        .and_then(|r| r.props);
-    own.or_else(|| Some(defs.crafting.material(item)?.props))
+/// Some of a material, as a formula takes it: what it is like, its grade and
+/// how much.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Portion {
+    pub props: MaterialProps,
+    pub grade: u8,
+    pub count: u16,
+}
+
+/// `from` as a material; `None` for what is none.
+fn portion(defs: &Defs, variants: &ItemVariants, from: &Feedstock) -> Option<Portion> {
+    Some(Portion {
+        props: defs.crafting.material(from.item)?.props,
+        grade: grade::grade_of(variants, from.variant),
+        count: from.count,
+    })
 }
 
 /// What item kind `item` is, made `from` that by someone at `level`; `None`
@@ -61,7 +66,7 @@ pub fn derive(
     }
     let product = defs.crafting.product(item)?;
     let materials: Vec<_> = (from.iter())
-        .filter_map(|f| Some((props_of(defs, variants, f.item, f.variant)?, f.count)))
+        .filter_map(|f| portion(defs, variants, f))
         .collect();
     let inputs = formula::Inputs::new(&defs.crafting, &materials, level);
     let stats = product.stats.iter().map(|s| (s.stat, inputs.stat(s)));
@@ -82,11 +87,16 @@ pub fn variant_of(world: &World, item: Item) -> Option<&VariantRecord> {
     world.get_resource::<ItemVariants>()?.get(item.variant?)
 }
 
-/// What `item` is called: "Steel Chassis".
+/// What `item` is called: "Steel Chassis", "Copper Ore 7" for one of a grade
+/// other than normal.
 pub fn name_of(world: &World, item: Item) -> String {
-    let material = variant_of(world, item).and_then(|r| r.material);
+    let record = variant_of(world, item);
     let defs = world.resource::<Defs>();
-    defs.made_name(item.item_type_id, material)
+    let name = defs.made_name(item.item_type_id, record.and_then(|r| r.material));
+    match record.and_then(|r| r.grade) {
+        Some(grade) => format!("{name} {grade}"),
+        None => name,
+    }
 }
 
 #[cfg(test)]
