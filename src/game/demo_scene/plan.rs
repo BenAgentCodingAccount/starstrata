@@ -23,6 +23,7 @@
 //! | `%` | Wall with a cable under it | `U` | Sensor console |
 //! | `P` | Battery bank with a cable under it | `s` | Stairs up, climbing north |
 //! | `J` | Engine facing south | `*` | Space |
+//! | `c` | Card table | `a` | Arcade cabinet |
 //!
 //! `^`, `v`, `[` and `]` are Floor with a cable under it and a wall light
 //! hanging over it on the wall to its north, south, west or east
@@ -88,6 +89,8 @@ pub fn glyph(c: char) -> Option<(TileKind, SubfloorSet, Option<Heading>)> {
         'O' => return Some((TileKind::GasTank, cable, None)),
         '_' => TileKind::Open,
         'J' => TileKind::Engine,
+        'c' => TileKind::CardTable,
+        'a' => TileKind::Arcade,
         '*' => return Some((TileKind::Space, SubfloorSet::EMPTY, None)),
         '^' => return lit(Heading::N),
         'v' => return lit(Heading::S),

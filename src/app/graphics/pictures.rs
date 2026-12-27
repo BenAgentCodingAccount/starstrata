@@ -809,7 +809,7 @@ fn refinery_with_a_part(s: &mut Shown) -> Position {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 126] = [
+const SCENES: [Scene; 127] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -1506,6 +1506,36 @@ const SCENES: [Scene; 126] = [
         };
         let id = crew.iter().find(abed).expect("someone sleeps").id;
         s.ui.selection.click(Some(id), false);
+        s.ui.skills.show_mood();
+    }),
+    // The day shift's evening off, in the lounge.
+    ("lounge", |s| {
+        s.free();
+        starstrata::game::clock::give_schedules(&mut s.engine.ecs);
+        s.engine
+            .ecs
+            .resource_mut::<starstrata::game::schedule::TickCount>()
+            .0 = 11 * 600;
+        for _ in 0..500 {
+            s.engine.tick();
+        }
+        let crew = s.engine.roster();
+        let plays = |r: &&starstrata::game::view::RosterEntry| {
+            s.engine.fun_of(r.who).is_some_and(|f| f.doing.is_some())
+        };
+        let one = crew.iter().find(plays).expect("someone has fun");
+        let at = *s
+            .engine
+            .ecs
+            .get::<starstrata::game::world::Position>(one.who)
+            .unwrap();
+        while s.engine.view_z() < at.z {
+            assert!(s.engine.look_at_next_level(true));
+        }
+        glue::start_camera(&mut s.backend, &s.engine);
+        let cam = glue::camera(&mut s.backend).unwrap();
+        cam.set_position(f32::from(at.x) + 2.0, f32::from(at.y) + 1.0);
+        s.ui.selection.click(Some(one.id), false);
         s.ui.skills.show_mood();
     }),
     ("bunk-menu", |s| {

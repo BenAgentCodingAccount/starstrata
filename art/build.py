@@ -15,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from draw import clothing, crops, effects, food, furniture, ground, held, hull, machines, materials  # noqa: E402
+from draw import clothing, crops, effects, food, furniture, games, ground, held, hull, machines, materials  # noqa: E402
 from draw import medical, openings, organs, paint, people, tools, ways, weapons, worn  # noqa: E402
 from draw.finish import item, on_deck  # noqa: E402
 from kit import Canvas  # noqa: E402
@@ -125,6 +125,7 @@ def tiles():
 
     switched = [(machines, n) for n in ("machine", "sensor_console", "refinery", "fabricator")]
     plain = [(machines, n) for n in ("helm", "gas_pump", "logic_box", "gas_filter", "air_supply", "air_vent", "air_intake", "pipe_valve", "gas_tank", "water_melter", "water_tank", "stove", "battery", "recharger", "oxygen_generator")]
+    plain += [(games, "arcade")]
     plain += [(furniture, n) for n in ("lamp", "locker", "table", "bunk", "medical_bed", "operating_table",
                                        "iv_stand", "sleeper", "body_scanner", "hydroponics", "vent")]
     for h in HEADINGS:
@@ -143,6 +144,7 @@ def tiles():
     yield "tiles/machine_broken", lambda: on_deck(machines.machine_broken)
     for name in ("signal_button", "signal_switch", "signal_switch_on", "signal_sensor"):
         yield f"tiles/{name}", lambda f=getattr(machines, name): on_deck(f)
+    yield "tiles/card_table", lambda: on_deck(games.card_table)
     yield "tiles/cable_riser", lambda: on_deck(ways.cable_riser)
     for which in ("up", "down", "both"):
         yield f"tiles/ladder_{which}", lambda w=which: ways.ladder(w)

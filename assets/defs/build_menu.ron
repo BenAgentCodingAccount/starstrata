@@ -88,7 +88,11 @@
     (name: "Living", groups: [
         (name: "Furniture", things: [
             (what: Structure(Bunk), about: "Someone sleeps here. The hurt are treated on a medical bed."),
-            (what: Structure(Table), about: "A surface to put things on."),
+            (what: Structure(Table), about: "A surface to put things on. The crew sit at one together in their free time."),
+        ]),
+        (name: "Fun", things: [
+            (what: Structure(CardTable), about: "For up to four in their free time. It is the most fun of all in company."),
+            (what: Structure(Arcade), about: "A game for one in their free time. It needs power."),
         ]),
         (name: "Keeping things", things: [
             (what: Structure(Storage), about: "A large unit for anything, opened from any side. To pile things on the floor instead, mark a stockpile in Orders & Zones."),

@@ -59,6 +59,8 @@ pub struct MoodSheet {
     pub state: MoodState,
     /// How rested they are, for those who tire.
     pub rest: Option<super::RestView>,
+    /// How much fun they have had, for those who need any.
+    pub fun: Option<super::FunView>,
 }
 
 /// How someone's mood is, at a glance.
@@ -84,6 +86,7 @@ impl GameEngine {
             base: def.base,
             work_pct: mood::pace_pct(&self.ecs, who),
             rest: self.rest_of(who),
+            fun: self.fun_of(who),
             state: self.mood_state(self.ecs.get::<Mood>(who)?),
             thoughts: thoughts
                 .into_iter()

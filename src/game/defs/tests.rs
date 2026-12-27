@@ -141,6 +141,7 @@ fn builtin_files_hold_the_rules_that_were_in_code() {
             TileKind::Stove,
             TileKind::Engine,
             TileKind::ShipFrame,
+            TileKind::Arcade,
         ]
     );
     assert_eq!(

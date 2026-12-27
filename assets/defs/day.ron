@@ -18,6 +18,14 @@
 //                on. Tired below tired_below and worn out below worn_below
 //                (mood.ron); below spent_below they take no work and sleep
 //                whatever the hour.
+//   fun:         every `every` ticks someone up loses `wear` of it, in
+//                thousandths of a percent, unless they have some: at an
+//                arcade cabinet, at cards with others or alone (solitaire),
+//                at a table together or alone; possessed possessed_pct
+//                percent of that. A meal gives `meal`. New people have
+//                starts_at percent. In free hours they look for some once
+//                below play_below. Bored below bored_below, and glad of it
+//                from glad_from on (mood.ron).
 (
     hour_ticks: 600,
     starts_at: 7,
@@ -38,5 +46,20 @@
         tired_below: 15,
         worn_below: 5,
         spent_below: 2,
+    ),
+    fun: (
+        every: 10,
+        wear: 83,
+        arcade: 450,
+        cards: 550,
+        solitaire: 250,
+        together: 280,
+        alone: 100,
+        possessed_pct: 200,
+        meal: 6000,
+        starts_at: 60,
+        play_below: 90,
+        bored_below: 20,
+        glad_from: 80,
     ),
 )

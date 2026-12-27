@@ -77,9 +77,9 @@ pub(super) fn handle_game_input(
                     ui.screens.push(screen);
                     return;
                 }
-                // Someone broken down ahead is talked to.
-                let talk = engine.talk_ahead();
-                engine.enqueue(talk.unwrap_or(PlayerCommand::Interact));
+                // Someone broken down ahead is talked to, a game played.
+                let ahead = engine.talk_ahead().or_else(|| engine.game_ahead());
+                engine.enqueue(ahead.unwrap_or(PlayerCommand::Interact));
                 if engine.faced_console().is_some() {
                     ui.screens.push(SystemMapScreen::open(engine, false));
                 }

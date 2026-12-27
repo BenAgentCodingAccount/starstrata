@@ -103,7 +103,7 @@ fn an_order_and_the_alarm_wake_them() {
 fn without_a_bunk_they_sleep_on_the_floor_and_mind_it() {
     let mut engine = at_hour(23);
     let who = first(&engine);
-    let bunks = every_bunk(engine.grids());
+    let bunks = tiles_of_ours(engine.grids(), &[TileKind::Bunk]);
     for at in bunks {
         let level = engine.grids_mut().get_mut(at.grid).unwrap();
         let map = &mut level.levels.get_mut(at.z).unwrap().tile_map;

@@ -30,6 +30,7 @@ impl GameEngine {
     pub fn jobs_by_hand(&self, at: Position) -> Vec<(String, PlayerCommand)> {
         let mut jobs = self.talks_at(at);
         jobs.extend(self.bunk_by_hand(at));
+        jobs.extend(self.fun_by_hand(at));
         let Some(who) = self.player() else {
             return jobs;
         };

@@ -291,6 +291,8 @@ fn snapshot_site_menu_floor_labels_and_costs() {
             "Ice melter",
             "Water tank",
             "Stove",
+            "Card table",
+            "Arcade cabinet",
             "Reactor",
             "Deconstruct"
         ]

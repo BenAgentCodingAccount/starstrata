@@ -606,7 +606,12 @@ fn crew_0_work_then_home_cycle() {
 
     // Now the hours they keep have them off.
     let free = crate::game::clock::Schedule([crate::game::clock::Slot::Free; 24]);
-    engine.ecs.entity_mut(crew_entity).insert(free);
+    // They have had their fill of fun.
+    let fun = crate::game::fun::Fun {
+        level: crate::game::fun::FULL,
+        at: None,
+    };
+    engine.ecs.entity_mut(crew_entity).insert((free, fun));
     engine.tick();
 
     // Phase should now be Home

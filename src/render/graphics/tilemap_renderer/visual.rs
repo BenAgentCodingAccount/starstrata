@@ -143,11 +143,15 @@ pub enum TileVisual {
     RoofDoor,
     /// An airlock at the edge of a roof, from above.
     RoofAirlock,
+    /// Card table.
+    CardTable,
+    /// Arcade cabinet.
+    Arcade,
 }
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 70] = [
+    pub const ALL: [TileVisual; 72] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -218,6 +222,8 @@ impl TileVisual {
         TileVisual::RoofWindow,
         TileVisual::RoofDoor,
         TileVisual::RoofAirlock,
+        TileVisual::CardTable,
+        TileVisual::Arcade,
     ];
 
     /// What this visual adds to its tile kind's sprite key: the state of
@@ -356,6 +362,8 @@ impl TileVisual {
             TileVisual::Stove => TileKind::Stove,
             TileVisual::Engine => TileKind::Engine,
             TileVisual::ShipFrame => TileKind::ShipFrame,
+            TileVisual::CardTable => TileKind::CardTable,
+            TileVisual::Arcade => TileKind::Arcade,
             TileVisual::BrokenWindow => TileKind::BrokenWindow,
             TileVisual::BrokenMachine => TileKind::BrokenMachine,
             TileVisual::Roof
@@ -438,6 +446,8 @@ impl TileVisual {
             TileVisual::RoofWindow => 67,
             TileVisual::RoofDoor => 68,
             TileVisual::RoofAirlock => 69,
+            TileVisual::CardTable => 70,
+            TileVisual::Arcade => 71,
         }
     }
 }
@@ -509,6 +519,8 @@ pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
         (TileKind::Stove, _) => TileVisual::Stove,
         (TileKind::Engine, _) => TileVisual::Engine,
         (TileKind::ShipFrame, _) => TileVisual::ShipFrame,
+        (TileKind::CardTable, _) => TileVisual::CardTable,
+        (TileKind::Arcade, _) => TileVisual::Arcade,
         (TileKind::BrokenWindow, _) => TileVisual::BrokenWindow,
         (TileKind::BrokenMachine, _) => TileVisual::BrokenMachine,
     }

@@ -431,6 +431,10 @@ fn plan(world: &mut World, crew: &mut QueryState<CrewIds, Planned>) {
             if !broken && crate::game::sleep::turn_in(world, grids, entity) {
                 continue;
             }
+            // Off work, something fun.
+            if !broken && crate::game::fun::play(world, grids, entity) {
+                continue;
+            }
             // Read routine into locals to avoid holding &mut world across accesses.
             let mut routine = match world.get::<Routine>(entity).cloned() {
                 Some(r) => r,
