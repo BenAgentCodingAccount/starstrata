@@ -35,7 +35,7 @@ mod care;
 mod carried;
 pub mod dispatch;
 mod firefight;
-mod meals;
+pub(crate) mod meals;
 pub mod outside;
 mod steps;
 pub mod tidy;

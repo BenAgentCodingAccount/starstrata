@@ -582,7 +582,7 @@ fn build_tab(s: &mut Shown, name: &str) {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 89] = [
+const SCENES: [Scene; 90] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -1145,6 +1145,22 @@ const SCENES: [Scene; 89] = [
         for (person, level) in crew.iter().zip([2200, 7800]) {
             s.engine.ecs.get_mut::<Mood>(person.who).unwrap().level = level;
         }
+        s.ui.selection.click(Some(crew[0].id), false);
+        s.ui.skills.show_mood();
+    }),
+    // One broken down, one near it: their marks, alerts and the page.
+    ("breakdown", |s| {
+        use starstrata::game::mood::{breakdown, Mood};
+        for _ in 0..10 {
+            s.engine.tick();
+        }
+        s.free();
+        let crew = s.engine.roster();
+        let refuse = breakdown::BreakKind::Refuse;
+        breakdown::break_down(&mut s.engine.ecs, crew[0].who, refuse);
+        s.engine.ecs.get_mut::<Mood>(crew[0].who).unwrap().level = 900;
+        let mut near = s.engine.ecs.get_mut::<Mood>(crew[1].who).unwrap();
+        (near.level, near.low) = (1200, 30);
         s.ui.selection.click(Some(crew[0].id), false);
         s.ui.skills.show_mood();
     }),

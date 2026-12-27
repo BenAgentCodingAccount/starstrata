@@ -69,6 +69,7 @@ pub(super) fn compose_frame(
     ui.sight = ui.sight_cache.look_around(engine, &snapshot);
     snapshot.grids.sight = ui.sight.clone();
     if let Some(cam) = camera(backend) {
+        starstrata::render::mood_marks::push_mood_marks(&mut snapshot, engine, cam);
         starstrata::render::job_bars::push_job_bars(&mut snapshot, engine, cam);
     }
     push_atmos_legend(&mut snapshot, backend.width());

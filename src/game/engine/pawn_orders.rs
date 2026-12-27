@@ -12,9 +12,9 @@ use crate::game::world::{
 
 impl GameEngine {
     /// Give `who` an order, after those they have. Returns whether they
-    /// take it ([`GameEngine::can_command`]).
+    /// take it ([`GameEngine::can_command`]; nobody broken down does).
     pub fn order(&mut self, who: Entity, order: PawnOrder) -> bool {
-        if !self.can_command(who) {
+        if !self.can_command(who) || crate::game::mood::breakdown::is_broken(&self.ecs, who) {
             return false;
         }
         let mut person = self.ecs.entity_mut(who);

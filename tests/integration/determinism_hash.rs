@@ -412,7 +412,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated because only the player's people foul the air.
 /// Updated for a possessed surgeon's better odds (nothing in the game moved).
 /// Updated for mood (a new saved component and mood.ron).
-const DEMO_SCENE_HASH_1000: u64 = 3738977324175955345;
+/// Updated for breakdowns (new fields in Mood, mood.ron).
+const DEMO_SCENE_HASH_1000: u64 = 10717463614679718504;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -668,7 +669,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated because only the player's people foul the air.
 /// Updated for a possessed surgeon's better odds (nothing in the game moved).
 /// Updated for mood (a new saved component and mood.ron).
-const DEMO_CREW_HASH_3000: u64 = 18147309750755124710;
+/// Updated for breakdowns (new fields in Mood, mood.ron).
+const DEMO_CREW_HASH_3000: u64 = 17909915035123134811;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

@@ -280,6 +280,18 @@ pub fn raid_aboard(world: &mut World, at: Position) {
     sensors(world, Tone::Bad, text, vec![at]);
 }
 
+/// How `who` feels, `what` of it worth stopping for.
+pub fn mood(world: &mut World, who: Entity, tone: Tone, what: &str) {
+    let name = crate::game::names::full_name(world, who);
+    let at = world.get::<Position>(who).copied();
+    sensors(
+        world,
+        tone,
+        format!("{name} {what}"),
+        at.into_iter().collect(),
+    );
+}
+
 /// The sensors see raiders from the outpost at `from`, here in `left` ticks.
 pub fn raid_seen(world: &mut World, from: SectorId, left: u32) {
     let site = world.resource::<SectorMap>().get(from);

@@ -79,7 +79,8 @@ fn useful(
         .ok_or(MedicineRefusal::NoBody)?;
     if food_def(world, item).is_some() {
         let full_below = world.resource::<Defs>().medical.hunger.full_below;
-        let room = body.hunger >= full_below;
+        let binge = crate::game::mood::breakdown::is_broken(world, patient);
+        let room = body.hunger >= full_below || binge;
         return room.then_some(()).ok_or(MedicineRefusal::NotNeeded);
     }
     if let Some(care) = wound_care_def(world, item) {

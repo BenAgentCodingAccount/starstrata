@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::Defs;
+use crate::game::world::TileKind;
 
 /// Something that weighs on or lifts someone's mood.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -26,10 +27,12 @@ pub enum Cause {
     Raided,
     RaidBeaten,
     Joined,
+    LetOut,
+    TalkedDown,
 }
 
 impl Cause {
-    pub const ALL: [Cause; 18] = [
+    pub const ALL: [Cause; 20] = [
         Self::Hungry,
         Self::Weak,
         Self::Starving,
@@ -48,6 +51,8 @@ impl Cause {
         Self::Raided,
         Self::RaidBeaten,
         Self::Joined,
+        Self::LetOut,
+        Self::TalkedDown,
     ];
 
     /// Whether it is about the last meal: only one of these at a time.
@@ -76,6 +81,64 @@ pub struct ThoughtDef {
     pub stacks: bool,
 }
 
+/// What someone who breaks down does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BreakKind {
+    /// Refuses to work, and keeps to their quarters.
+    Refuse,
+    /// Eats and eats.
+    Binge,
+    /// Smashes furniture and machines. Rare.
+    Smash,
+}
+
+/// One kind of breakdown.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BreakKindDef {
+    pub kind: BreakKind,
+    pub weight: u32,
+    /// The least and most seconds it lasts.
+    pub secs: (u32, u32),
+    /// What they do, after "Broke down: ".
+    pub words: String,
+}
+
+/// When people break down, how, and talking them down: see `mood.ron`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BreakdownDef {
+    pub below: u8,
+    pub warn_secs: u32,
+    pub risk_permille: u32,
+    pub kinds: Vec<BreakKindDef>,
+    pub smashes: Vec<TileKind>,
+    pub smash_ticks: u16,
+    pub smash_blow: u32,
+    pub talk_ticks: u16,
+    pub talk_odds_pct: u32,
+    pub talk_wait_secs: u32,
+}
+
+impl BreakdownDef {
+    /// The rules of `kind`.
+    pub fn kind(&self, kind: BreakKind) -> &BreakKindDef {
+        let mut all = self.kinds.iter();
+        all.find(|k| k.kind == kind)
+            .expect("validated definitions cover every breakdown")
+    }
+
+    fn is_sound(&self) -> bool {
+        let kinds = [BreakKind::Refuse, BreakKind::Binge, BreakKind::Smash];
+        let once = |k| self.kinds.iter().filter(|d| d.kind == k).count() == 1;
+        let lasts = |d: &BreakKindDef| 0 < d.secs.0 && d.secs.0 <= d.secs.1;
+        kinds.into_iter().all(once)
+            && self.kinds.iter().all(lasts)
+            && self.kinds.iter().any(|d| d.weight > 0)
+            && self.smash_ticks > 0
+            && self.talk_ticks > 0
+            && self.talk_odds_pct <= 100
+    }
+}
+
 /// Mood's rules: see `mood.ron`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MoodDef {
@@ -90,6 +153,7 @@ pub struct MoodDef {
     pub cold_below: u32,
     pub hot_above: u32,
     pub thoughts: Vec<ThoughtDef>,
+    pub breakdown: BreakdownDef,
 }
 
 impl MoodDef {
@@ -113,6 +177,9 @@ impl Defs {
             if (one.secs > 0) != cause.is_remembered() {
                 return Err(format!("mood.ron: {cause:?} has the wrong secs"));
             }
+        }
+        if !m.breakdown.is_sound() || m.breakdown.below > m.bad_below {
+            return Err("mood.ron: breakdown makes no sense".to_string());
         }
         let rising = m.bad_below <= m.base && m.base < m.good_from && m.good_from <= 100;
         if m.every == 0 || m.drift == 0 || !rising {

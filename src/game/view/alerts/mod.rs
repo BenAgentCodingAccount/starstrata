@@ -19,6 +19,8 @@
 //! - Low food: less food on the player's grids than their people need for
 //!   a while (`medical.ron` `hunger.low_per_head`).
 //! - Hunger: one of the player's people weak with hunger, or starving.
+//! - Near breakdown, breakdown: one of the player's people miserable enough to
+//!   break down, or who has ([`crate::game::mood::breakdown`]).
 //! - Hostiles: someone hostile to the player, up and about, on a grid
 //!   docked together with (the same dock tree as) one of the player's
 //!   people still alive. A hostile alone on a derelict is no alert.
@@ -49,6 +51,9 @@ pub enum AlertKind {
     HighCo2,
     LowFood,
     Hunger,
+    /// Someone may break down soon.
+    NearBreakdown,
+    Breakdown,
     Hostiles,
     RaidComing,
     CrewDown,
@@ -95,6 +100,8 @@ impl GameEngine {
             (AlertKind::HighCo2, self.bad_air(AlertKind::HighCo2)),
             (AlertKind::LowFood, self.low_food()),
             (AlertKind::Hunger, self.weak_with_hunger()),
+            (AlertKind::NearBreakdown, self.breaking(false)),
+            (AlertKind::Breakdown, self.breaking(true)),
             (AlertKind::Hostiles, self.hostile_near()),
             (AlertKind::RaidComing, self.raid_coming()),
             (AlertKind::CrewDown, self.crew_down()),

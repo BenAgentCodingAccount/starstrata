@@ -161,7 +161,7 @@ pub(super) fn best_for(
 }
 
 /// Whether `who` is crew free to take a job: up (nobody at rest, or on a
-/// table or a drip, gets up for one), not possessed, with no
+/// table or a drip, gets up for one), not possessed or broken down, with no
 /// orders or wait after them, no job, and not busy at a site, a patient, a
 /// helm or a fight.
 pub(crate) fn is_free(world: &World, who: Entity) -> bool {
@@ -172,6 +172,7 @@ pub(crate) fn is_free(world: &World, who: Entity) -> bool {
     person.contains::<Crew>()
         && possessed != Some(who)
         && !crate::game::medical::is_lying(world, who)
+        && !crate::game::mood::breakdown::is_broken(world, who)
         && !person.contains::<OrderQueue>()
         && !person.contains::<GraceWait>()
         && !person.contains::<JobAssignment>()

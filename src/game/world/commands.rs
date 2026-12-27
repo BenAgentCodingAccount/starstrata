@@ -185,6 +185,10 @@ pub enum PlayerCommand {
     /// Spray the tile `dx`, `dy` off with a fire extinguisher they carry
     /// (`crate::game::fire::extinguish`).
     Spray { dx: i8, dy: i8 },
+    /// Talk the broken-down person `who` (a `PersistId`) beside them round.
+    /// Only the possessed do. Consumed by `mood_system`
+    /// (`crate::game::mood::talk`).
+    TalkDown { who: u64 },
 }
 
 /// Queued request to move the player one tile, resolved on the next tick.

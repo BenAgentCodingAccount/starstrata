@@ -245,6 +245,7 @@ fn sample_commands() -> Vec<PlayerCommand> {
             item: Some(7),
         },
         PlayerCommand::Spray { dx: 2, dy: -1 },
+        PlayerCommand::TalkDown { who: 3 },
     ]
 }
 
@@ -1304,6 +1305,19 @@ fn sample_components() -> Vec<ComponentRecord> {
             level: 4200,
             memories: vec![(starstrata::game::mood::Cause::Raided, 7)],
             mourned: false,
+            low: 3,
+            broken: Some(starstrata::game::mood::breakdown::Breakdown {
+                kind: starstrata::game::defs::BreakKind::Binge,
+                left: 9,
+            }),
+            unmoved: 5,
+            talk: Some(starstrata::game::mood::talk::Talk {
+                to: 2,
+                left: 5,
+                total: 100,
+                at: starstrata::game::world::Position::primary(1, 1),
+                to_at: starstrata::game::world::Position::primary(2, 1),
+            }),
         }),
     ]
 }
@@ -1650,6 +1664,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (116, 0x32ad21892ae78dc9),
     // 117: mood (`ComponentRecord::Mood`, `mood.ron`).
     (117, 0xbb08c2a16ad5ce33),
+    // 118: breakdowns and talking people down (`Mood`, `mood.ron`
+    // `breakdown`, the `TalkDown` command).
+    (118, 0x8e8e0746a3a298bc),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

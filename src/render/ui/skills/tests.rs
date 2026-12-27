@@ -176,7 +176,7 @@ fn experience_fills_the_next_segment_and_learning_shows_an_arrow() {
 
 #[test]
 fn the_mood_page_lists_every_thought_and_adds_up_what_does_not_fit() {
-    use crate::game::view::{MoodBand, MoodSheet, ThoughtRow};
+    use crate::game::view::{MoodBand, MoodSheet, MoodState, ThoughtRow};
     let thought = |words: &str, points, left| ThoughtRow {
         words: words.to_string(),
         points,
@@ -192,6 +192,10 @@ fn the_mood_page_lists_every_thought_and_adds_up_what_does_not_fit() {
                 heading: 32,
                 base: 55,
                 work_pct: 85,
+                state: MoodState::Near {
+                    wait: 0,
+                    pct_a_minute: 26,
+                },
                 thoughts: vec![
                     thought("Hungry", -5, None),
                     thought("A crewmate died", -18, Some(1000)),
@@ -209,6 +213,7 @@ fn the_mood_page_lists_every_thought_and_adds_up_what_does_not_fit() {
     for want in [
         "41 / 100, falling to 32",
         "-15% work speed",
+        "May break down: 26% chance a minute",
         "Hungry",
         "-5",
         "-18",

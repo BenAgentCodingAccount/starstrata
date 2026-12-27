@@ -1,12 +1,13 @@
 //! One progress bar over every job under way, with its percentage: on each
 //! building site work has begun on (one bar, however many work on it) and
 //! each refinery and fabricator with its work begun, and
-//! above each person treating someone. Screen-sized and never darkened, so
+//! above each person treating someone or talking them down. Screen-sized and never darkened, so
 //! they read at any zoom; none where the possessed person can't see.
 
 use crate::game::construction::SITE_WORK;
 use crate::game::looting::Looting;
 use crate::game::medical::Treating;
+use crate::game::mood::Mood;
 use crate::game::{GameEngine, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::render::graphics::camera::Camera;
 use crate::render::shots::place::middle;
@@ -76,7 +77,9 @@ fn jobs(snapshot: &RenderSnapshot, engine: &GameEngine) -> Vec<Job> {
         let treating = treating.map(|t| (t.left, t.total, TREAT_FILL));
         let looting = || engine.ecs.get::<Looting>(p.who);
         let looting = || looting().map(|l| (l.left, l.total, DECONSTRUCT_FILL));
-        let (left, total, fill) = treating.or_else(looting)?;
+        let talking = || engine.ecs.get::<Mood>(p.who)?.talk;
+        let talking = || talking().map(|t| (t.left, t.total, TREAT_FILL));
+        let (left, total, fill) = treating.or_else(looting).or_else(talking)?;
         Some(Job {
             at: p.middle,
             done: total.saturating_sub(left),
