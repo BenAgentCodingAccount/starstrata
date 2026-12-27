@@ -7,9 +7,9 @@
 //! click does is the window game's.
 
 use crate::game::grid::GridId;
-use crate::game::view::{AlertKind, Condition};
+use crate::game::view::{AlertKind, Condition, MoodBand};
 use crate::render::ui::widgets::{self, boxed, label, Look};
-use crate::render::ui::{theme, Align, Rect, UiElement};
+use crate::render::ui::{mood_color, theme, Align, Rect, UiElement, SKILLS_TAB};
 
 /// Space to the window's edges and between rows.
 const MARGIN: u32 = theme::SCREEN_MARGIN as u32;
@@ -39,6 +39,9 @@ pub enum BarButton {
     Tool(BarTool),
     /// A crew chip, by `PersistId`.
     Crew(u64),
+    /// The mood along the bottom of a crew chip, by `PersistId`: shows what
+    /// is on their mind.
+    Mood(u64),
     Grid(GridId),
     /// An alert pill, by its place in [`BarModel::alerts`].
     Alert(usize),
@@ -56,13 +59,24 @@ pub enum BarButton {
     Trade,
 }
 
+/// One of the player's people on the bar.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CrewChip {
+    /// Their `PersistId`.
+    pub id: u64,
+    pub name: String,
+    pub condition: Condition,
+    pub selected: bool,
+    /// Their mood, 0 to 100, and how good that is.
+    pub mood: Option<(u8, MoodBand)>,
+}
+
 /// What the bar shows.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct BarModel {
     /// The tool in hand, lit.
     pub tool: Option<BarTool>,
-    /// `(PersistId, name, condition, selected)`.
-    pub crew: Vec<(u64, String, Condition, bool)>,
+    pub crew: Vec<CrewChip>,
     /// `(grid, name, in view)`.
     pub grids: Vec<(GridId, String, bool)>,
     pub alerts: Vec<AlertKind>,
@@ -128,6 +142,8 @@ struct Item {
     key: &'static str,
     look: Look,
     dot: Option<theme::Rgba>,
+    /// A crew chip's mood, and whose.
+    mood: Option<(u64, u8, MoodBand)>,
     /// Starts a new kind of button, a little apart from the last.
     apart: bool,
 }
@@ -140,6 +156,7 @@ impl Item {
             key: "",
             look,
             dot: None,
+            mood: None,
             apart: false,
         }
     }
@@ -165,7 +182,7 @@ fn groups(model: &BarModel) -> Vec<Vec<Item>> {
         let look = Look::on(model.tool == Some(t));
         Item::new(BarButton::Tool(t), text, look).key(key)
     });
-    let mut skills = Item::new(BarButton::Skills, "Skills", Look::on(model.skills_open)).key("K");
+    let mut skills = Item::new(BarButton::Skills, SKILLS_TAB, Look::on(model.skills_open)).key("K");
     skills.apart = true;
     let open = Look::on(model.resources_open);
     let resources = Item::new(BarButton::Resources, "Resources", open).key("R");
@@ -187,9 +204,10 @@ fn groups(model: &BarModel) -> Vec<Vec<Item>> {
             apart: i == 0,
             ..Item::new(BarButton::Grid(*id), name, Look::on(*on))
         });
-    let crew = model.crew.iter().map(|(id, name, condition, on)| Item {
-        dot: Some(condition_color(*condition)),
-        ..Item::new(BarButton::Crew(*id), name, Look::on(*on))
+    let crew = model.crew.iter().map(|c| Item {
+        dot: Some(condition_color(c.condition)),
+        mood: c.mood.map(|(points, band)| (c.id, points, band)),
+        ..Item::new(BarButton::Crew(c.id), &c.name, Look::on(c.selected))
     });
     let alerts = model.alerts.iter().enumerate();
     let alerts = alerts
@@ -214,6 +232,11 @@ fn width(item: &Item) -> u32 {
         (key, _) => widgets::key_button_width(&item.text, key),
     };
     text as u32
+}
+
+/// Where the mood on a crew chip in `r` takes clicks: along its bottom.
+fn mood_strip(r: Rect) -> Rect {
+    Rect::new(r.x, r.bottom() - 11, r.w as i32, 11)
 }
 
 /// Every button with its box, in a window `win_w` by `win_h`: rows from
@@ -266,8 +289,9 @@ pub fn button_at(
     (x, y): (i32, i32),
 ) -> Option<BarButton> {
     let mut all = placed(model, win_w, win_h).into_iter();
-    all.find(|(_, r)| r.contains(x, y))
-        .map(|(item, _)| item.button)
+    let (item, r) = all.find(|(_, r)| r.contains(x, y))?;
+    let mood = item.mood.filter(|_| mood_strip(r).contains(x, y));
+    Some(mood.map_or(item.button, |(id, ..)| BarButton::Mood(id)))
 }
 
 /// Where `button` is drawn, if it is on the bar.
@@ -286,7 +310,10 @@ pub fn bar_elements(
     let under = cursor.and_then(|at| button_at(model, win_w, win_h, at));
     let mut out = Vec::new();
     for (item, r) in placed(model, win_w, win_h) {
-        let hovered = under == Some(item.button);
+        let on_mood = item
+            .mood
+            .is_some_and(|m| under == Some(BarButton::Mood(m.0)));
+        let hovered = under == Some(item.button) || on_mood;
         if !item.key.is_empty() {
             let button = widgets::key_button(r, &item.text, item.key, item.look, hovered);
             out.extend(button);
@@ -317,6 +344,13 @@ pub fn bar_elements(
             r.h as i32,
         );
         out.push(label(words, Align::Left, theme::BODY, color, item.text));
+        if let Some((_, points, band)) = item.mood {
+            // Thicker under the mouse: it is a button of its own.
+            let (up, thick) = if on_mood { (10, 8) } else { (8, 5) };
+            let strip = Rect::new(inner.x, r.bottom() - up, inner.w as i32, thick);
+            let done = (u64::from(points), 100);
+            out.extend(widgets::bar(strip, done, mood_color(band)));
+        }
     }
     out
 }

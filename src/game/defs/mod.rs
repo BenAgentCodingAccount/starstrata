@@ -50,6 +50,7 @@ mod materials;
 mod medical;
 mod medicine;
 mod mining;
+mod mood;
 mod outfits;
 mod paint;
 mod pipes;
@@ -106,6 +107,7 @@ pub use medical::{
 };
 pub use medicine::{MedicineDef, MedicineKind};
 pub use mining::MiningDef;
+pub use mood::{Cause, MoodDef, ThoughtDef};
 pub use outfits::{OutfitDef, OutfitItem};
 pub use paint::{PaintColorDef, PaintColorId, PaintDefs, PaintPatternDef, PaintPatternId};
 pub use pipes::{MoverDef, PipesDef};
@@ -522,6 +524,8 @@ pub struct Defs {
     pub stockpiles: Vec<StockpileDef>,
     /// Starting skill levels and the rules of skilled work.
     pub skills: SkillsDef,
+    /// How the player's people feel, and why (`mood.ron`).
+    pub mood: MoodDef,
     /// What a refinery makes of each ore.
     pub refining: RefiningDef,
     /// What a fabricator makes.
@@ -544,7 +548,7 @@ pub struct Defs {
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 36] = [
+const BUILTIN: [(&str, &str); 37] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -636,6 +640,7 @@ const BUILTIN: [(&str, &str); 36] = [
         "skills.ron",
         include_str!("../../../assets/defs/skills.ron"),
     ),
+    ("mood.ron", include_str!("../../../assets/defs/mood.ron")),
     (
         "refining.ron",
         include_str!("../../../assets/defs/refining.ron"),
@@ -733,6 +738,7 @@ impl Defs {
             spacewalk: one("spacewalk.ron", &text)?,
             stockpiles: one("stockpiles.ron", &text)?,
             skills: one("skills.ron", &text)?,
+            mood: one("mood.ron", &text)?,
             refining: one("refining.ron", &text)?,
             fabricator: one("fabricator.ron", &text)?,
             sectors: one("sectors.ron", &text)?,
@@ -858,6 +864,7 @@ impl Defs {
         self.validate_subfloor()?;
         self.validate_stockpiles()?;
         self.validate_skills()?;
+        self.validate_mood()?;
         self.validate_outfits()?;
         self.validate_build_menu()
     }

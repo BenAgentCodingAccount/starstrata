@@ -1,0 +1,47 @@
+// Mood (docs/design/mood.md): how the player's people feel, 0 to 100, and
+// what each thing that happens to them adds or takes away.
+//
+//   every:       ticks between two looks at everyone's mood (a second).
+//   base:        what mood is with nothing on their mind.
+//   drift:       how far mood moves toward the sum of its thoughts each look,
+//                in hundredths of a point.
+//   good_from:   from this mood they work at good_work_pct percent;
+//   bad_below:   below this one at bad_work_pct.
+//   near:        how near a fire or a body has to be, in tiles, and in sight.
+//   cold_below, hot_above: air this cold or hot bothers them, in hundredths
+//                of a kelvin; gear that keeps out half of it is enough.
+//   thoughts:    each cause once: points, the words shown for it, and for what
+//                they remember, how many seconds (0: for as long as it is so).
+//                What stacks is felt once for each time it happened.
+(
+    every: 10,
+    base: 55,
+    drift: 15,
+    good_from: 70,
+    good_work_pct: 110,
+    bad_below: 30,
+    bad_work_pct: 85,
+    near: 6,
+    cold_below: 28300,
+    hot_above: 30800,
+    thoughts: [
+        (cause: Hungry, points: -5, words: "Hungry"),
+        (cause: Weak, points: -15, words: "Weak with hunger"),
+        (cause: Starving, points: -30, words: "Starving"),
+        (cause: Pain, points: -6, words: "In pain"),
+        (cause: BadPain, points: -15, words: "Badly hurt"),
+        (cause: Dark, points: -6, words: "In the dark"),
+        (cause: BadAir, points: -12, words: "Bad air"),
+        (cause: Cold, points: -6, words: "Cold"),
+        (cause: Hot, points: -6, words: "Too hot"),
+        (cause: Fire, points: -10, words: "Fire close by"),
+        (cause: Body, points: -10, words: "A body left lying"),
+        (cause: RawMeal, points: -3, words: "Ate something raw", secs: 600),
+        (cause: PlainMeal, points: 4, words: "Had a cooked meal", secs: 600),
+        (cause: FineMeal, points: 8, words: "Had a fine meal", secs: 900),
+        (cause: CrewmateDied, points: -18, words: "A crewmate died", secs: 1440, stacks: true),
+        (cause: Raided, points: -8, words: "Raiders came aboard", secs: 600),
+        (cause: RaidBeaten, points: 10, words: "Beat the raiders", secs: 900),
+        (cause: Joined, points: 8, words: "Someone was rescued and joined", secs: 900),
+    ],
+)

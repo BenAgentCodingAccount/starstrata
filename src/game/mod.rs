@@ -49,6 +49,7 @@ pub mod look;
 pub mod looting;
 pub mod medical;
 pub mod mining;
+pub mod mood;
 pub mod names;
 pub mod objects;
 pub mod orders;

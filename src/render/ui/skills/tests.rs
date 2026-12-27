@@ -34,6 +34,7 @@ fn each_row_says_its_level_and_what_it_does() {
     let view = SkillsPanelView {
         people: vec![(7, "Engineer".into())],
         sheet: Some(sheet(7)),
+        ..Default::default()
     };
     let texts: Vec<String> = skills_elements(&view, WIN, None)
         .iter()
@@ -66,6 +67,7 @@ fn each_skill_has_its_own_colour_in_its_name_and_bar() {
     let view = SkillsPanelView {
         people: vec![(7, "Engineer".into())],
         sheet: Some(own),
+        ..Default::default()
     };
     let drawn = skills_elements(&view, WIN, None);
     let said: Vec<_> = drawn.iter().flat_map(UiElement::inked).collect();
@@ -91,6 +93,7 @@ fn with_several_a_row_of_names_picks_whose_sheet() {
     let view = SkillsPanelView {
         people: vec![(7, "Engineer".into()), (9, "Quartermaster".into())],
         sheet: Some(sheet(7)),
+        ..Default::default()
     };
     assert!(view.chooses());
     let names = chooser_rects(&view, WIN);
@@ -112,6 +115,7 @@ fn every_name_shows_on_as_many_lines_as_they_need() {
     let view = SkillsPanelView {
         people: (0..12).map(|id| (id, "Quartermaster".into())).collect(),
         sheet: Some(sheet(0)),
+        ..Default::default()
     };
     let win = (1280, 720);
     let panel = panel_rect(&view, win);
@@ -147,6 +151,7 @@ fn experience_fills_the_next_segment_and_learning_shows_an_arrow() {
     let mut view = SkillsPanelView {
         people: vec![(7, "Engineer".into())],
         sheet: Some(sheet(7)),
+        ..Default::default()
     };
     assert_eq!(arrows(&view), 0);
     let before = skills_elements(&view, WIN, None).len();
@@ -167,4 +172,59 @@ fn experience_fills_the_next_segment_and_learning_shows_an_arrow() {
         .iter()
         .any(|e| matches!(e, UiElement::Panel { x, w, .. } if *x == next.x && *w == next.w / 2));
     assert!(part, "half of the fifth segment");
+}
+
+#[test]
+fn the_mood_page_lists_every_thought_and_adds_up_what_does_not_fit() {
+    use crate::game::view::{MoodBand, MoodSheet, ThoughtRow};
+    let thought = |words: &str, points, left| ThoughtRow {
+        words: words.to_string(),
+        points,
+        left,
+    };
+    let mut view = SkillsPanelView {
+        people: vec![(7, "Engineer".into())],
+        sheet: Some(sheet(7)),
+        page: Page::Mood,
+        mood: Some((
+            MoodSheet {
+                points: 41,
+                heading: 32,
+                base: 55,
+                work_pct: 85,
+                thoughts: vec![
+                    thought("Hungry", -5, None),
+                    thought("A crewmate died", -18, Some(1000)),
+                ],
+            },
+            MoodBand::Plain,
+        )),
+    };
+    let texts = |view: &SkillsPanelView| -> Vec<String> {
+        let all = skills_elements(view, WIN, None);
+        let texts = all.iter().filter_map(|e| e.text().map(str::to_string));
+        texts.collect()
+    };
+    let shown = texts(&view);
+    for want in [
+        "41 / 100, falling to 32",
+        "-15% work speed",
+        "Hungry",
+        "-5",
+        "-18",
+        "17 min",
+    ] {
+        assert!(shown.iter().any(|t| t == want), "{want} in {shown:?}");
+    }
+    assert!(!shown.iter().any(|t| t == "Engineering"));
+    let many = &mut view.mood.as_mut().unwrap().0.thoughts;
+    many.extend((0..30).map(|_| thought("A crewmate died", -18, Some(9))));
+    let shown = texts(&view);
+    let more = shown.iter().find(|t| t.ends_with(" more")).unwrap();
+    let hidden: i32 = more.split(' ').next().unwrap().parse().unwrap();
+    assert!(shown.contains(&format!("{:+}", hidden * -18)));
+    // The buttons over the page pick it.
+    let [skills, mood] = page_rects(&view, WIN);
+    assert_eq!(page_at(&view, WIN, skills.1.centre()), Some(Page::Skills));
+    assert_eq!(page_at(&view, WIN, mood.1.centre()), Some(Page::Mood));
 }

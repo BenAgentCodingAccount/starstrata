@@ -7,6 +7,7 @@ use bevy_ecs::entity::Entity;
 use crate::game::engine::GameEngine;
 use crate::game::grid::{GridTransform, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::game::medical::Stage;
+use crate::game::mood::Mood;
 use crate::game::people::people;
 use crate::game::view::HealthStatus;
 use crate::game::world::{PersistId, Position};
@@ -31,6 +32,8 @@ pub struct RosterEntry {
     /// What to call them ([`GameEngine::person_name`]).
     pub name: String,
     pub condition: Condition,
+    /// Their mood, 0 to 100, once they have one.
+    pub mood: Option<u8>,
 }
 
 /// Someone standing at the world level in view.
@@ -118,6 +121,7 @@ impl GameEngine {
                     who: e.id(),
                     name: self.person_name(e.id()),
                     condition,
+                    mood: e.get::<Mood>().map(Mood::points),
                 })
             })
             .collect();

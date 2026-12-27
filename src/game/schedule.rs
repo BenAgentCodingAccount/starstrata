@@ -134,6 +134,8 @@ pub fn core_systems() -> Vec<SystemConfigs> {
         one(crew_move_system),
         // Every body's tick: breathing, exposure, organs, healing.
         one(crate::game::medical::medical_system),
+        // Then how they feel, in this tick's light and air.
+        one(crate::game::mood::mood_system),
         // Floors left hanging come down once every tile has changed.
         // Falling runs last of what moves anything, so whatever ends the tick
         // over a hole drops.

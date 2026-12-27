@@ -582,7 +582,7 @@ fn build_tab(s: &mut Shown, name: &str) {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 87] = [
+const SCENES: [Scene; 89] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -1130,6 +1130,29 @@ const SCENES: [Scene; 87] = [
             grew: [Some(s.engine.tick_count()), None, None, None, None],
         };
         s.engine.ecs.entity_mut(who).insert(learnt);
+    }),
+    // What is on someone's mind, from the mood on their chip.
+    ("mood", |s| {
+        use starstrata::game::mood::{everyone_remembers, Cause, Mood};
+        for _ in 0..10 {
+            s.engine.tick();
+        }
+        s.free();
+        let crew = s.engine.roster();
+        for cause in [Cause::CrewmateDied, Cause::Raided, Cause::FineMeal] {
+            everyone_remembers(&mut s.engine.ecs, cause, None);
+        }
+        for (person, level) in crew.iter().zip([2200, 7800]) {
+            s.engine.ecs.get_mut::<Mood>(person.who).unwrap().level = level;
+        }
+        s.ui.selection.click(Some(crew[0].id), false);
+        s.ui.skills.show_mood();
+    }),
+    ("mood-possessed", |s| {
+        for _ in 0..10 {
+            s.engine.tick();
+        }
+        s.ui.skills.show_mood();
     }),
     ("log", |s| {
         s.free();

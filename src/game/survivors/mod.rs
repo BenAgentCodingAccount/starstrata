@@ -13,6 +13,7 @@ use crate::game::defs::{Defs, Who};
 use crate::game::equipment::outfit::dress;
 use crate::game::grid::{GridOwner, Grids};
 use crate::game::medical::{is_downed, Body, BodyPart, DamageKind};
+use crate::game::mood;
 use crate::game::people::people;
 use crate::game::rng::SimRng;
 use crate::game::routine::{CrewRole as Role, Phase, SHIFT_TICKS};
@@ -77,6 +78,7 @@ pub fn join_system(world: &mut World) {
             if !dead && is_found(world, grids, &ours, at) {
                 join(world, who);
                 news::joined(world, who);
+                mood::everyone_remembers(world, mood::Cause::Joined, Some(who));
                 settle(world, grids, at);
             }
         }

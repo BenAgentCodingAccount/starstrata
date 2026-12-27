@@ -21,6 +21,7 @@ use crate::game::ai::raiders::RAIDER_FACTION;
 use crate::game::defs::Defs;
 use crate::game::dock::{self, DockLink};
 use crate::game::grid::{GridId, GridOwner, Grids};
+use crate::game::mood;
 use crate::game::rng::SimRng;
 use crate::game::schedule::with_grids;
 use crate::game::sector::SectorId;
@@ -243,6 +244,7 @@ fn board(world: &mut World, grids: &mut Grids, raid: &Raid) -> Option<Stage> {
         return None;
     }
     news::raid_aboard(world, raid.link.parent.position());
+    mood::everyone_remembers(world, mood::Cause::Raided, None);
     let left = world.resource::<Defs>().threats.raid.stay_ticks;
     Some(Stage::Aboard { left })
 }
@@ -265,6 +267,7 @@ fn depart(world: &mut World, grids: &mut Grids, raid: &Raid) -> Option<Stage> {
 /// outpost they are from will remember it.
 fn beaten(world: &mut World, grids: &mut Grids, raid: &Raid) -> Option<Stage> {
     news::raid_beaten(world);
+    mood::everyone_remembers(world, mood::Cause::RaidBeaten, None);
     menace::grudge(world, raid.from);
     taken(grids, raid)
 }
