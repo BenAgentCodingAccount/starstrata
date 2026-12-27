@@ -587,12 +587,12 @@ fn item_window(s: &mut Shown, kind: u16) {
     let item = s.engine.defs().new_item(kind, 1);
     let item = s.engine.spawn_with_id((at, item));
     let id = s.engine.persist_id(item).unwrap();
-    let screen = super::screens::ItemScreen::open(&s.engine, id);
+    let screen = super::screens::ItemScreen::open(&s.engine, id, None);
     s.ui.screens.open(screen);
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 97] = [
+const SCENES: [Scene; 98] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -1262,6 +1262,29 @@ const SCENES: [Scene; 97] = [
     }),
     ("item-steel", |s| {
         item_window(s, 4);
+    }),
+    // A clicked storage unit, with things lying on it and in it.
+    ("things", |s| {
+        s.free();
+        let grid = s.engine.view_grid();
+        let (id, w, h) = (
+            grid.id,
+            s.engine.tile_map().width(),
+            s.engine.tile_map().height(),
+        );
+        let tiles = (0..h).flat_map(|y| (0..w).map(move |x| Position::new(id, x, y, 0)));
+        let held = |at: &Position| {
+            let things = s.engine.tile_things(*at);
+            let stored = things.and_then(|t| t.stored).unwrap_or_default();
+            stored.iter().map(|c| c.items.len()).sum::<usize>()
+        };
+        let at = tiles.max_by_key(held).expect("a tile");
+        for kind in [1, 2, 85] {
+            s.engine
+                .spawn_with_id((at, s.engine.defs().new_item(kind, 1)));
+        }
+        let screen = super::screens::TileScreen::open(&s.engine, at);
+        s.ui.screens.open(screen);
     }),
     // Things put on a table by clicking, and what else can be done there.
     ("table", |s| {

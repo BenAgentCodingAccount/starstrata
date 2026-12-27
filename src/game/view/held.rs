@@ -4,6 +4,7 @@
 use super::order_tile::TileItem;
 use crate::game::engine::GameEngine;
 use crate::game::equipment::carried;
+use crate::game::grid::TRANSFORM_UNITS_PER_TILE as TILE;
 use crate::game::read;
 use crate::game::spots::{self, Spot};
 use crate::game::world::{Item, PersistId, PlayerCommand, Position};
@@ -30,19 +31,25 @@ impl GameEngine {
         spots::takes_things(&self.ecs, at)
     }
 
-    /// The loose item drawn at point `(x, y)` of the level in view, in
-    /// tiles: of several, the one whose middle is nearest, the newest first.
+    /// The loose item drawn at point `(x, y)` of the view grid, in tiles,
+    /// on whichever grid has something there: of several, the one whose
+    /// middle is nearest, the newest first.
     pub fn item_at_point(&self, (x, y): (f32, f32)) -> Option<u64> {
-        let (grid, z) = (self.view_grid().id, self.view_z());
-        let off = |tile: u16, spot: i8, v: f32| {
-            let middle = f32::from(tile) + 0.5;
-            ((v - middle) * f32::from(spots::PER_TILE) - f32::from(spot)).abs()
+        let units = |v: f32| (f64::from(v) * TILE as f64) as i64;
+        let on = self.tile_at_point(units(x), units(y))?;
+        let grid = self.grids().get(on.grid)?.transform;
+        let pose = grid.relative_to(&self.view_grid().transform);
+        let (x, y) = pose.from_parent(units(x), units(y));
+        // How far off an item's middle, in a spot's units.
+        let off = |v: i64, spot: i8| {
+            let from_middle = v.rem_euclid(TILE) - TILE / 2;
+            (from_middle as f32 / TILE as f32 * f32::from(spots::PER_TILE) - f32::from(spot)).abs()
         };
         read::with::<Item>(&self.ecs)
             .filter_map(|(e, _)| {
-                let at = e.get::<Position>().filter(|p| (p.grid, p.z) == (grid, z))?;
+                e.get::<Position>().filter(|&&at| at == on)?;
                 let spot = e.get::<Spot>().copied().unwrap_or_default();
-                let (dx, dy) = (off(at.x, spot.x, x), off(at.y, spot.y, y));
+                let (dx, dy) = (off(x, spot.x), off(y, spot.y));
                 let near = dx <= REACH && dy <= REACH;
                 near.then_some((dx.hypot(dy), e.get::<PersistId>()?.0))
             })

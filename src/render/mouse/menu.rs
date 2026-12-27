@@ -49,6 +49,8 @@ pub enum MenuChoice {
     SleeperInject(crate::game::medical::Reagent),
     /// Climb the ladder the player stands on, up (`true`) or down.
     Climb(bool),
+    /// The window of what lies there and in the containers there.
+    Things,
     /// The window of what lies under the floor.
     UnderFloor,
     /// Set how it goes by the signal wire under it.
@@ -66,6 +68,8 @@ pub enum MenuChoice {
 /// A point of the world, in 1/64 tiles.
 pub type Point = (i32, i32);
 
+/// The row that shows what lies on a tile and in its containers.
+pub(super) const THINGS: &str = "What is here";
 /// The row that shows what lies under the floor.
 pub(super) const UNDER_FLOOR: &str = "Look under the floor";
 /// The row for how a thing goes by its signal wire.
@@ -349,6 +353,18 @@ impl ContextMenu {
         self
     }
 
+    /// Add the row for the window of what lies there, before Detailed look,
+    /// when `any` does.
+    pub fn with_things(mut self, any: bool) -> Self {
+        if any {
+            let at = self.rows.len().saturating_sub(1);
+            self.rows
+                .insert(at, (THINGS.to_string(), MenuChoice::Things));
+            self.menu = MenuState::new(self.rows.len());
+        }
+        self
+    }
+
     /// Add the row for the window of what lies under the floor, before
     /// Detailed look, when there is something to `see`.
     pub fn with_under_floor(mut self, see: bool) -> Self {
@@ -583,6 +599,7 @@ pub fn apply_choice(choice: &MenuChoice, look: &TileLook, player: PlayerAt) -> C
             commands: vec![PlayerCommand::Climb { up: *up }],
             message: None,
         },
+        MenuChoice::Things => ClickEffect::Things,
         MenuChoice::UnderFloor => ClickEffect::UnderFloor,
         MenuChoice::WireRule => ClickEffect::WireRule,
         MenuChoice::Look => ClickEffect::Look(LookScreen::detailed(look)),

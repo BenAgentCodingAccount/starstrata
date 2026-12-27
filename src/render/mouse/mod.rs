@@ -104,6 +104,8 @@ pub enum ClickEffect {
     },
     /// Open a look window (detailed look or crew inspect).
     Look(LookScreen),
+    /// The window of what lies on the tile and in its containers.
+    Things,
     /// Open the window of what lies under the tile's floor.
     UnderFloor,
     /// Open the window of the rule the tile goes by its signal wire with.

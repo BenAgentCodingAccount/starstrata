@@ -41,6 +41,8 @@ pub enum OrderChoice {
     SystemMap,
     /// The console of the machine there.
     Console,
+    /// The window of what lies there and in the containers there.
+    Things,
     /// The window of what lies under the floor there.
     UnderFloor,
     /// Set how it goes by the signal wire under it.
@@ -286,6 +288,13 @@ impl Rows<'_> {
                 label: "Cancel orders".to_string(),
                 able: true,
                 choice: OrderChoice::CancelOrders,
+            });
+        }
+        if tile.has_things() {
+            pages[0].rows.push(OrderRow {
+                label: super::menu::THINGS.to_string(),
+                able: true,
+                choice: OrderChoice::Things,
             });
         }
         if let Some(look) = self.look(tile.at) {

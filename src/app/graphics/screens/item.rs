@@ -12,14 +12,19 @@ use super::{Cx, Outcome, Screen};
 /// What there is to know of the item `id`.
 pub(in crate::app::graphics) struct ItemScreen {
     id: u64,
+    /// Whose things it is compared with, with nobody possessed.
+    who: Option<u64>,
     icons: ItemIcons,
     cursor: Option<(i32, i32)>,
 }
 
 impl ItemScreen {
-    pub fn open(engine: &GameEngine, id: u64) -> Option<Self> {
+    /// The window for the item `id`, beside what `who` has, with nobody
+    /// possessed.
+    pub fn open(engine: &GameEngine, id: u64, who: Option<u64>) -> Option<Self> {
         engine.item_view(id).map(|_| Self {
             id,
+            who,
             icons: ItemIcons::of(engine.defs()),
             cursor: None,
         })
@@ -28,10 +33,14 @@ impl ItemScreen {
     fn sheet(&self, engine: &GameEngine) -> Option<ItemSheet> {
         let view = engine.item_view(self.id)?;
         let kind = view.row.kind;
-        let who = engine.player();
+        let me = engine.player();
+        let who = me.or_else(|| engine.body_by_id(self.who?));
         let has = who.and_then(|who| engine.instead_of(who, kind));
         let beside = has.as_ref().map(|row| Beside {
-            how: "you have".into(),
+            how: match (me, who) {
+                (None, Some(who)) => format!("{} has", engine.person_name(who)),
+                _ => "you have".into(),
+            },
             row,
         });
         let sheet = ItemSheet::new(engine.defs(), &self.icons, kind, Some(&view), beside);

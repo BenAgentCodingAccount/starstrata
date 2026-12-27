@@ -205,3 +205,19 @@ glow, numbers rather than bars.
   they carry: a number given to `Block::number` says which way is better, and
   the difference stands beside it, green or red.
 - A test checks that every item kind fits a 1280x720 window.
+
+It opens over the window it was clicked in, and closing it goes back there.
+
+### What lies on a tile
+
+`src/render/ui/tile_window.rs`: a card for each stack on a tile, then those in
+each container there, with how full it is; a click on a card opens the window
+about the item. More than fit go on another page. In the free camera a left
+click opens the item's own window when the click is on its picture, the
+machine's console on a machine that has one, else this one. Possessed, or by
+right click, it is the row "What is here".
+
+Someone has to know what is there (`src/game/view/tile_things.rs`): on the
+player's own grids everything is known; elsewhere one of their people has to see
+the tile, and stand beside a container to look into it. The menu of orders
+follows the same rule.

@@ -97,6 +97,8 @@ The table below lists every mapped action and its key bindings in each mode.
 | A machine's console (reactor, battery bank, refinery, scrubber, oxygen generator, hydroponics tray, air vent, air supply, sleeper, body scanner, fabricator, stove): how it stands, and buttons to switch it or inject whoever lies in it | — | Left click on it, possessed or not, or `E` facing it with nothing to put in or work at; its buttons are clicked or pressed with their numbers |
 | Look at a tile (outline and tooltip, bottom right) | — | Hover the mouse |
 | Use, pick up or look at a tile | — | Left click |
+| Free camera: what is this? | — | Left click an item for the window about it; a table, locker, box or storage unit for all that lies there and is inside |
+| The same, possessed | — | Right click the tile, **What is here** |
 | Tile menu (use, pick up, build, deconstruct, inspect, detailed look) | — | Right click |
 
 **Notes:**

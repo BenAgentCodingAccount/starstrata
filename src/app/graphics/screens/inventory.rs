@@ -80,7 +80,7 @@ impl Screen for InventoryScreen {
                 Outcome::Stay
             }
             InvEffect::Describe(item) => {
-                let screen = super::ItemScreen::open(cx.engine, item);
+                let screen = super::ItemScreen::open(cx.engine, item, None);
                 cx.ui.screens.open(screen);
                 Outcome::Stay
             }

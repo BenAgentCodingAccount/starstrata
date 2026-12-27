@@ -222,7 +222,12 @@ impl GameEngine {
     /// grid (in 1/65536 tiles): of those in stockpiles, or of all the player
     /// owns with `owned`. Those in the sector in view come first, then levels nearer the one in view, then
     /// tiles in a straight line, then `(grid, z, y, x)`.
-    pub fn nearest_resource(&self, item: u16, owned: bool, from: (i64, i64)) -> Option<Position> {
+    pub fn nearest_resource(
+        &self,
+        item: u16,
+        owned: bool,
+        from: (i64, i64),
+    ) -> Option<(Position, u64)> {
         let (view, sector) = (self.view_grid().transform, self.view_grid().sector);
         let view_level = i32::from(view.level) + i32::from(self.view_z());
         let far = |at: Position| {
@@ -248,11 +253,15 @@ impl GameEngine {
             let Some(key) = far(stack.at) else {
                 return;
             };
+            let Some(id) = self.persist_id(stack.item) else {
+                return;
+            };
+            let key = (key, id);
             if nearest.is_none_or(|(best, _)| key < best) {
-                nearest = Some((key, stack.at));
+                nearest = Some((key, (stack.at, id)));
             }
         });
-        nearest.map(|(_, at)| at)
+        nearest.map(|(_, found)| found)
     }
 }
 

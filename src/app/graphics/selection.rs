@@ -1,7 +1,7 @@
 //! Selecting people in the free camera: a click selects one (Shift adds or
 //! takes away), dragging the left button out selects everyone in the box
-//! (Shift adds them), and a click on nobody clears the selection (on a
-//! fabricator it opens its window, on a sensor console the system map).
+//! (Shift adds them), and a click on nobody clears the selection, or opens
+//! the window of what is there: an item, a machine, a locker.
 //!
 //! A press starts a [`Drag`]; what it was, a click or a box, is known when
 //! the button is up again ([`follow`]).
@@ -16,7 +16,7 @@ use starstrata::render::ui::UiElement;
 use starstrata::render::RenderBackend;
 
 use super::glue::{camera, window_to_fb};
-use super::screens::{FabricatorScreen, MachineScreen};
+use super::screens::{FabricatorScreen, ItemScreen, MachineScreen, TileScreen};
 use super::state::UiState;
 use super::system_map::SystemMapScreen;
 use crate::app::winit_input::WinitInputHandler;
@@ -202,6 +202,29 @@ pub(super) fn open_console(engine: &GameEngine, at: Position, ui: &mut UiState) 
     true
 }
 
+/// Open the window of what is at `point`, in tiles of the view grid: of the
+/// item pointed at, else the console of the machine there, else all that
+/// lies or is stored on the tile. Returns whether there is anything.
+fn open_thing(engine: &GameEngine, point: (f32, f32), ui: &mut UiState) -> bool {
+    let Some(at) = engine.tile_at_point(units(point.0), units(point.1)) else {
+        return false;
+    };
+    let seen = engine.sees_things_at(at);
+    let item = engine.item_at_point(point).filter(|_| seen);
+    let who = ui.selection.ids().first().copied();
+    if let Some(screen) = item.and_then(|id| ItemScreen::open(engine, id, who)) {
+        ui.screens.push(screen);
+    } else if open_console(engine, at, ui) {
+    } else if let Some(screen) = TileScreen::open(engine, at) {
+        ui.screens.push(screen);
+    } else if !seen && engine.has_things_at(at) {
+        ui.say("None of your people can see what is there");
+    } else {
+        return false;
+    }
+    true
+}
+
 /// The button is up: select what was clicked or boxed.
 fn finish(
     engine: &GameEngine,
@@ -215,11 +238,8 @@ fn finish(
     let shift = handler.modifiers.shift_key();
     if !drag.boxing {
         let clicked = person_under(engine, drag.from).filter(|p| engine.can_command(p.who));
-        // On nobody: a machine there shows its console, and who is selected
-        // stays so.
-        let at = clicked.is_none().then_some(drag.from);
-        let at = at.and_then(|(x, y)| engine.tile_at_point(units(x), units(y)));
-        if !at.is_some_and(|at| open_console(engine, at, ui)) {
+        // On nobody: what is there opens, and who is selected stays so.
+        if clicked.is_some() || !open_thing(engine, drag.from, ui) {
             ui.selection.click(clicked.map(|p| p.id), shift);
         }
         return;
@@ -283,6 +303,41 @@ mod tests {
         let ours = ours.filter(|p| engine.can_command(p.who)).count();
         assert_eq!(everyone.len(), ours);
         assert!(everyone.len() > 1);
+    }
+
+    /// A click at `from`, on a window with whoever `ui` has selected.
+    fn click_on(engine: &GameEngine, from: (f32, f32), ui: &mut UiState) {
+        let mut backend = RenderBackend::new(Box::new(TerminalRenderer::new()));
+        let mut handler = WinitInputHandler {
+            cursor: Some((50.0, 50.0)),
+            left_down: true,
+            ..Default::default()
+        };
+        press((50, 50), from, engine, &mut backend, &handler, ui);
+        handler.left_down = false;
+        follow(engine, &mut backend, &handler, ui);
+    }
+
+    #[test]
+    fn a_click_on_a_thing_opens_its_window_and_keeps_the_selection() {
+        let mut engine = GameEngine::new_demo_scene();
+        let me = engine.player_position().unwrap();
+        engine.release_player();
+        let at = me.with_xy(me.x + 1, me.y);
+        engine.spawn_with_id((at, engine.defs().new_item(1, 1)));
+        let mut ui = UiState::default();
+        let who = engine.first_person().unwrap();
+        ui.selection.click(engine.persist_id(who), false);
+        let middle = |at: Position| (f32::from(at.x) + 0.5, f32::from(at.y) + 0.5);
+        click_on(&engine, middle(at), &mut ui);
+        assert!(ui.screens.any_open());
+        assert_eq!(ui.selection.ids().len(), 1, "still selected");
+        // What is stored opens as a list.
+        let mut ui = UiState::default();
+        let (unit, _) = engine.nearest_resource(4, false, (0, 0)).unwrap();
+        assert_eq!(unit.grid, engine.view_grid().id);
+        click_on(&engine, middle(unit), &mut ui);
+        assert!(ui.screens.any_open());
     }
 
     /// Press on the player's tile, then let the button go.

@@ -5,7 +5,7 @@ use bevy_ecs::entity::Entity;
 use super::Fallen;
 use crate::game::construction::{ConstructionSite, SiteAction};
 use crate::game::engine::GameEngine;
-use crate::game::equipment::outside;
+use crate::game::equipment::{outside, Location};
 use crate::game::grid::TRANSFORM_UNITS_PER_TILE;
 use crate::game::heading::Heading;
 use crate::game::pathfinding::crew_can_stand;
@@ -18,7 +18,11 @@ use crate::game::world::{Item, PersistId, Position, TileKind};
 pub struct TileItem {
     /// Its `PersistId`.
     pub id: u64,
+    /// Its kind (`items.ron` id).
+    pub kind: u16,
     pub name: String,
+    /// The box or kit it is in, inside the container it is listed under.
+    pub within: Option<String>,
     pub count: u16,
 }
 
@@ -28,6 +32,8 @@ pub struct StoredItems {
     /// The container's name.
     pub name: String,
     pub items: Vec<TileItem>,
+    /// How full it is.
+    pub used: super::StorageUse,
 }
 
 /// What there is to order at a tile.
@@ -46,10 +52,11 @@ pub struct OrderTile {
     pub open_floor: bool,
     /// The name of its storage unit, if it has one.
     pub unit: Option<String>,
-    /// Loose items, by id. Someone possessed sees none in the dark, nor
-    /// anything stored; the free camera sees them all.
+    /// Loose items, by id, if the player can know of them
+    /// ([`GameEngine::sees_things_at`]).
     pub items: Vec<TileItem>,
-    /// Its containers with something in them: the storage unit, boxes.
+    /// Its containers with something in them: the storage unit, boxes. None
+    /// where nobody can look inside ([`GameEngine::sees_inside_at`]).
     pub stored: Vec<StoredItems>,
     /// The fallen there whose things can be taken.
     pub fallen: Vec<Fallen>,
@@ -135,18 +142,15 @@ impl GameEngine {
         let map = &level.tile_map;
         let kind = map.tile(at.x, at.y)?;
         let standable = crew_can_stand(defs, level, at.x, at.y);
-        // Someone possessed doesn't see things in the dark; the free
-        // camera sees everything.
-        let dark = self.player().is_some() && level.light.light(at.x, at.y).level == 0;
-        let (items, stored, fallen) = if dark {
-            (Vec::new(), Vec::new(), Vec::new())
-        } else {
-            (
-                self.loose_items(at),
-                self.stored_items(at),
-                self.fallen_at(at),
-            )
-        };
+        let (mut items, mut stored, mut fallen) = (Vec::new(), Vec::new(), Vec::new());
+        if self.sees_things_at(at) {
+            items = self.loose_items(at);
+            fallen = self.fallen_at(at);
+        }
+        if self.sees_inside_at(at) {
+            stored = self.stored_items(at);
+            stored.retain(|s| !s.items.is_empty());
+        }
         let site = read::with::<ConstructionSite>(&self.ecs)
             .find(|(e, _)| e.get::<Position>() == Some(&at))
             .map(|(_, site)| site.action);
@@ -180,7 +184,7 @@ impl GameEngine {
         })
     }
 
-    fn loose_items(&self, at: Position) -> Vec<TileItem> {
+    pub(super) fn loose_items(&self, at: Position) -> Vec<TileItem> {
         let mut items: Vec<TileItem> = read::with::<Item>(&self.ecs)
             .filter(|(e, _)| e.get::<Position>() == Some(&at))
             .filter_map(|(e, _)| self.tile_item(e.id()))
@@ -189,17 +193,25 @@ impl GameEngine {
         items
     }
 
-    fn stored_items(&self, at: Position) -> Vec<StoredItems> {
+    /// Its containers and what is in them, the empty ones too.
+    pub(super) fn stored_items(&self, at: Position) -> Vec<StoredItems> {
         outside::containers_at(&self.ecs, at)
             .into_iter()
             .map(|container| StoredItems {
                 name: self.container_name(container),
                 items: outside::inside(&self.ecs, container)
                     .into_iter()
-                    .filter_map(|c| self.tile_item(c.item))
+                    .filter_map(|c| {
+                        let mut item = self.tile_item(c.item)?;
+                        item.within = match c.at {
+                            Location::In(kit) if kit != container => Some(self.container_name(kit)),
+                            _ => None,
+                        };
+                        Some(item)
+                    })
                     .collect(),
+                used: self.storage_use(container),
             })
-            .filter(|stored| !stored.items.is_empty())
             .collect()
     }
 
@@ -207,7 +219,9 @@ impl GameEngine {
         let stack = self.ecs.get::<Item>(item)?;
         Some(TileItem {
             id: self.ecs.get::<PersistId>(item)?.0,
+            kind: stack.item_type_id,
             name: self.defs().item_name(stack.item_type_id).to_string(),
+            within: None,
             count: stack.stack_count,
         })
     }
