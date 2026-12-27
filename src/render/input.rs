@@ -87,6 +87,8 @@ pub enum StarstrataInput {
     DebugBoardNextGrid,
     /// Switch internals: breathe from the worn tank, or the air (T)
     ToggleInternals,
+    /// Shut or open the suit helmet's visor (P)
+    ToggleVisor,
     /// Switch the suit's thrusters while adrift (Y)
     ToggleSuitRcs,
     /// Debug: hurt the player, 10 brute on a random part (F8)
@@ -271,6 +273,7 @@ pub fn map_key(key: KeyEvent) -> Option<StarstrataInput> {
         KeyCode::Char('9') => Some(StarstrataInput::Drop(8)),
         KeyCode::Char('0') => Some(StarstrataInput::Drop(9)),
         KeyCode::Char('t') | KeyCode::Char('T') => Some(StarstrataInput::ToggleInternals),
+        KeyCode::Char('p') | KeyCode::Char('P') => Some(StarstrataInput::ToggleVisor),
         KeyCode::Char('y') | KeyCode::Char('Y') => Some(StarstrataInput::ToggleSuitRcs),
         KeyCode::F(8) => Some(StarstrataInput::DebugHurt),
         KeyCode::F(9) => Some(StarstrataInput::DebugHeal),
@@ -561,7 +564,7 @@ mod tests {
         );
         assert_eq!(
             map_key(make_key_event(KeyCode::Char('p'))),
-            Some(StarstrataInput::Skip)
+            Some(StarstrataInput::ToggleVisor)
         );
         assert_eq!(
             map_key(make_key_event(KeyCode::Enter)),

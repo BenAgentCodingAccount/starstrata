@@ -202,6 +202,7 @@ fn sample_commands() -> Vec<PlayerCommand> {
         PlayerCommand::LeaveHelm,
         PlayerCommand::Climb { up: true },
         PlayerCommand::ToggleInternals,
+        PlayerCommand::ToggleHelmetSeal { sealed: true },
         PlayerCommand::DebugHurt {
             kind: starstrata::game::medical::DamageKind::Burn,
             part: Some(starstrata::game::medical::BodyPart::LeftArm),
@@ -1397,6 +1398,7 @@ fn sample_components() -> Vec<ComponentRecord> {
         ComponentRecord::InstalledParts(starstrata::game::crafting::InstalledParts(vec![
             sample_part(),
         ])),
+        ComponentRecord::VisorOpen,
         ComponentRecord::Looting(starstrata::game::looting::Looting {
             from: 2,
             wanted: vec![3],
@@ -1821,6 +1823,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (125, 0xa75d98d7ebec9833),
     // 126: components asked to be built in (`Blueprint::parts`).
     (126, 0xba1721f5bafbf88f),
+    // 127: helmet visors (`ComponentRecord::VisorOpen`,
+    // `PlayerCommand::ToggleHelmetSeal`), `face_travel_speed`.
+    (127, 0x2cc71a89e47b5171),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

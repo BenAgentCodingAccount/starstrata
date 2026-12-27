@@ -181,6 +181,8 @@ pub enum ComponentRecord {
     /// `InstalledParts`: what is fitted into an object or a site.
     /// SAVE_VERSION 124+.
     InstalledParts(crate::game::crafting::InstalledParts),
+    /// Their helmet's visor stands open.
+    VisorOpen,
 }
 
 /// Record of a character's `Equipment`.

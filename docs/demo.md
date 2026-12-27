@@ -74,6 +74,7 @@ The table below lists every mapped action and its key bindings in each mode.
 | Toggle debug overlay (F3) | — | `F3` |
 | Toggle path debug view (F4) | — | `F4` |
 | Cycle atmosphere overlay (F5) | — | `F5` |
+| Suit helmet's visor: shut or open | `P` | `P`, or its switch on the suit's panel |
 | Activity log | — | `L` |
 | Debug: lighting (F6), board the next grid (F7), hurt (F8) or heal (F9) yourself, bring in raiders (F10), start a fire (Insert), send a raider ship (F12) | — | `F6` to `F10`, `Ins`, `F12`; raiders and fires work in the free camera too |
 | Interact | `E` | `E` |
@@ -173,7 +174,9 @@ Nothing stops you going out without a suit, but space hurts at once. Crew nobody
 
 **The suit's panel.** With a suit helmet on, the top left of the screen shows whether you are sealed in and how full your tank is. Outside it adds how fast you go, where you head (white) and where you drift (orange), the way to the nearest wall, how long your air lasts as you use it now, and the suit's switches. The jetpack and the combat armor display are places for later. A sealed suit opens its tank by itself when you push off.
 
-**Suit thrusters.** In a sealed suit with gas in the tank, `Y` switches them on while you drift. The suit's panel has a switch for them too. Then W and S push you the way your head points and back, A and D sideways, and the left and right arrows turn you. A second of it takes a minute of the air you breathe, so use them for emergencies: a full tank is 20 seconds. Without them you can't steer at all. They are off again after every push.
+**The visor.** `P`, or the switch on the suit's panel, opens and shuts it. Open, you breathe the air of the room, your tank stays shut and full, and the suit keeps nothing out: no thrusters, and the panel warns you when there is no pressure. It shuts by itself as you step outside, but opened out there it stays open. Crew nobody controls keep theirs shut.
+
+**Suit thrusters.** In a sealed suit with gas in the tank, `Y` switches them on while you drift. The suit's panel has a switch for them too. Then the view turns with you, head up: W and S push you up and down the screen, A and D sideways, and the left and right arrows turn you. Switched off, the view stays as it is. Going backwards, you turn round to face your way. A second of it takes a minute of the air you breathe, so use them for emergencies: a full tank is 20 seconds. Without them you can't steer at all. They are off again after every push.
 
 Laser turrets shoot enemies who drift past, and hold their fire when one of your own drifts in the way. Bullets hit people adrift too.
 

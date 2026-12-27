@@ -7,7 +7,7 @@ use super::catching::motion;
 use super::drift::Drifting;
 use super::{covered_tile, holds, is_outside, is_suited};
 use crate::game::defs::Defs;
-use crate::game::grid::{Grids, TRANSFORM_UNITS_PER_TILE as TILE};
+use crate::game::grid::{Grid, Grids, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::game::medical::{Body, Lying, Treating};
 use crate::game::pull::Pulling;
 use crate::game::trig::rotate;
@@ -73,12 +73,7 @@ pub(crate) fn launch(world: &mut World, grids: &Grids, who: Entity, (px, py): (i
     let middle = |v: u16| i64::from(v) * TILE + TILE / 2;
     let middle = (middle(here.x), middle(here.y));
     let (x, y) = grid.transform.to_parent(middle.0, middle.1);
-    // The tile's own motion, not `Grid::velocity`: a docked ship has none
-    // of that, and the far end of a turning one moves faster.
-    let (mut vx, mut vy) = motion(grid, middle);
-    if vx.abs().max(vy.abs()) > MOST_THROW {
-        (vx, vy) = (grid.velocity.x, grid.velocity.y);
-    }
+    let (vx, vy) = carried(grid, middle);
     // Up stays the up they had, which is their dock tree's.
     let up = grids.get(grids.docks.root(here.grid)).unwrap_or(grid);
     let up = up.transform.angle;
@@ -115,6 +110,17 @@ pub(crate) fn launch(world: &mut World, grids: &Grids, who: Entity, (px, py): (i
         .remove::<(Position, WorkingOn, Piloting, Pulling, Treating, Lying)>()
         .insert(body);
     true
+}
+
+/// How the point `at` of `grid` (its own tile space) moves, in the sector.
+/// Its own motion, not `Grid::velocity`: a docked ship has none of that, and
+/// the far end of a turning one moves faster.
+pub(super) fn carried(grid: &Grid, at: (i64, i64)) -> (i64, i64) {
+    let (vx, vy) = motion(grid, at);
+    match vx.abs().max(vy.abs()) > MOST_THROW {
+        true => (grid.velocity.x, grid.velocity.y),
+        false => (vx, vy),
+    }
 }
 
 /// `speed` along `(dx, dy)`, by their signs: no faster both ways at once.

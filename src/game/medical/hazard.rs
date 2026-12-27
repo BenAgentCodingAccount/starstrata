@@ -98,6 +98,7 @@ pub fn safe_in_suit(defs: &Defs, grids: &Grids, at: Position) -> bool {
     let dressed = Dressed {
         gear: Worn {
             sealed: true,
+            visor_open: false,
             breath_mask: true,
             cold_pct: cold.min(100),
             heat_pct: heat.min(100),

@@ -12,7 +12,7 @@ use super::is_suited;
 use super::push_off::both_ways;
 use crate::game::defs::Defs;
 use crate::game::medical::exposure::dressed;
-use crate::game::medical::gear::take_breath;
+use crate::game::medical::gear::{take_breath, VisorOpen};
 use crate::game::trig::rotate;
 
 /// What drives someone adrift.
@@ -41,6 +41,9 @@ pub fn active_drive(world: &World, who: Entity, _defs: &Defs) -> DriveKind {
 pub fn arm_rcs(world: &mut World, who: Entity, on: bool) -> &'static str {
     if world.get::<Drifting>(who).is_none() {
         return "Suit thrusters are for drifting free";
+    }
+    if on && world.get::<VisorOpen>(who).is_some() {
+        return "Shut the visor first";
     }
     if on && !is_suited(world, who) {
         return "Suit thrusters need a sealed suit and gas in the tank";

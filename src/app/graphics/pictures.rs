@@ -128,6 +128,14 @@ pub(super) fn push_off(s: &mut Shown, turns: usize) {
     glue::settle_camera(&mut s.backend, &s.engine);
 }
 
+fn open_visor(s: &mut Shown) {
+    let command = s.engine.visor_toggle();
+    s.engine.enqueue(command);
+    s.engine.tick();
+    s.engine.tick();
+    glue::settle_camera(&mut s.backend, &s.engine);
+}
+
 /// Open the console of what [`plant`] put at `x`.
 fn open_console(s: &mut Shown, x: u16) {
     let at = Position::primary(x, 94);
@@ -721,7 +729,7 @@ fn hand_part(engine: &mut GameEngine, part: (u16, &[(u16, u16)])) -> u64 {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 116] = [
+const SCENES: [Scene; 118] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -884,6 +892,15 @@ const SCENES: [Scene; 116] = [
     ("suit-inside", |s| {
         suit_up(s);
         glue::settle_camera(&mut s.backend, &s.engine);
+    }),
+    // Its visor open: in good air, and adrift.
+    ("suit-visor-open", |s| {
+        suit_up(s);
+        open_visor(s);
+    }),
+    ("adrift-visor-open", |s| {
+        push_off(s, 5);
+        open_visor(s);
     }),
     ("suit-hull", |s| {
         let who = s.engine.player().unwrap();

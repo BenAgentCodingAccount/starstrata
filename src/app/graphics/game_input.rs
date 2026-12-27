@@ -184,6 +184,10 @@ pub(super) fn handle_game_input(
         }
         // The view is the possessed person's own grid.
         I::LookAtGrid { .. } => {}
+        I::ToggleVisor => {
+            let command = engine.visor_toggle();
+            engine.enqueue(command);
+        }
         I::ToggleSuitRcs => {
             let command = engine.suit_rcs_toggle();
             engine.enqueue(command);

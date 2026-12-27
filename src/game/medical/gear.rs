@@ -7,6 +7,8 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use serde::{Deserialize, Serialize};
 
+use super::exposure::{dressed, exposure};
+use super::Body;
 use crate::game::atmosphere::{Gas, GasMix};
 use crate::game::defs::{Defs, ItemDef};
 use crate::game::equipment::carried::contents;
@@ -14,6 +16,7 @@ use crate::game::equipment::{EquipSlot, Equipment, StorageUnit};
 use crate::game::grid::Grids;
 use crate::game::read;
 use crate::game::schedule::TickCount;
+use crate::game::spacewalk::drift::Drifting;
 use crate::game::storage;
 use crate::game::world::{Item, Position};
 
@@ -21,6 +24,12 @@ use crate::game::world::{Item, Position};
 /// `gas_capacity` of air at 20 °C): it gets one on its first breath.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GasTank(pub GasMix);
+
+/// On someone whose helmet's visor stands open: they breathe the air round
+/// them and the helmet seals nothing, though they wear it. Without this it
+/// is shut, as every helmet put on is. Only the possessed open theirs.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VisorOpen;
 
 /// What a person's worn gear does for them now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -31,7 +40,10 @@ pub struct Worn {
     pub cold_pct: u32,
     /// Percent of heat burn kept out.
     pub heat_pct: u32,
-    /// A worn mask or head item lets them breathe from a tank.
+    /// They wear a helmet that seals, its visor open.
+    pub visor_open: bool,
+    /// A worn mask or head item lets them breathe from a tank. The hose is
+    /// the helmet's where there is one: not with its visor open.
     pub breath_mask: bool,
     /// The tank they would breathe from: on the back, else in suit storage.
     pub tank: Option<Entity>,
@@ -50,11 +62,12 @@ pub fn worn(world: &World, who: Entity) -> Worn {
     let defs = world.resource::<Defs>();
     let def = |slot| equipment.get(slot).and_then(|e| kind(world, defs, e));
     let seals = |slot| def(slot).is_some_and(|d| d.protection.seals);
+    let visor_open = world.get::<VisorOpen>(who).is_some() && seals(EquipSlot::Head);
+    let mask = |slot| def(slot).is_some_and(|d| d.protection.breath_mask);
     let mut worn = Worn {
-        sealed: seals(EquipSlot::Head) && seals(EquipSlot::OuterSuit),
-        breath_mask: [EquipSlot::Mask, EquipSlot::Head]
-            .into_iter()
-            .any(|s| def(s).is_some_and(|d| d.protection.breath_mask)),
+        sealed: seals(EquipSlot::Head) && seals(EquipSlot::OuterSuit) && !visor_open,
+        visor_open,
+        breath_mask: !visor_open && (mask(EquipSlot::Mask) || mask(EquipSlot::Head)),
         tank: [EquipSlot::Back, EquipSlot::SuitStorage]
             .into_iter()
             .filter_map(|s| equipment.get(s))
@@ -73,6 +86,42 @@ pub fn worn(world: &World, who: Entity) -> Worn {
     worn.cold_pct = worn.cold_pct.min(100);
     worn.heat_pct = worn.heat_pct.min(100);
     worn
+}
+
+/// Shut the visor of `who`, if it stands open. Where there is no good breath
+/// round them, their tank opens with it. Returns whether it stood open.
+pub fn shut_visor(world: &mut World, grids: &Grids, who: Entity) -> bool {
+    if world.entity_mut(who).take::<VisorOpen>().is_none() {
+        return false;
+    }
+    let Some(body) = world.get::<Body>(who).cloned() else {
+        return true;
+    };
+    let air = exposure(world, grids, who, &body);
+    let bad = !air.breath_ok || air.hypercapnia;
+    if bad && !body.dead && dressed(world, who).tank.is_some() {
+        if let Some(mut body) = world.get_mut::<Body>(who) {
+            body.internals = true;
+        }
+    }
+    true
+}
+
+/// Open the visor of `who`: their tank shuts, and their suit's thrusters go
+/// off. Nothing without a helmet that seals.
+pub fn open_visor(world: &mut World, who: Entity) -> bool {
+    world.entity_mut(who).insert(VisorOpen);
+    if !worn(world, who).visor_open {
+        world.entity_mut(who).remove::<VisorOpen>();
+        return false;
+    }
+    if let Some(mut body) = world.get_mut::<Body>(who) {
+        body.internals = false;
+    }
+    if let Some(mut body) = world.get_mut::<Drifting>(who) {
+        body.rcs_armed = false;
+    }
+    true
 }
 
 /// The gas in `tank` now: its `GasTank`, or full (of oxygen).

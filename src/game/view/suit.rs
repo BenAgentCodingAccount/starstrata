@@ -7,17 +7,20 @@ use super::helm::{degrees, way};
 use crate::game::engine::GameEngine;
 use crate::game::equipment::{EquipSlot, Equipment};
 use crate::game::grid::TRANSFORM_UNITS_PER_TILE as TILE;
-use crate::game::medical::gear::{tank_gas, worn};
+use crate::game::medical::exposure::exposure;
+use crate::game::medical::gear::{tank_gas, worn, VisorOpen};
 use crate::game::medical::Body;
 use crate::game::spacewalk::drift::{seen_from, Drifting};
 use crate::game::spacewalk::drive::{active_drive, DriveKind};
 use crate::game::spacewalk::{is_outside, is_suited};
 use crate::game::trig::rotate;
-use crate::game::world::{Heading, Item};
+use crate::game::world::{Heading, Item, PlayerCommand};
 
 /// Something a suit can have that the panel has a switch for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SuitModule {
+    /// The helmet's visor: on is shut. The only one indoors.
+    Visor,
     /// The emergency thrusters every sealed suit has.
     Rcs,
     Jetpack,
@@ -26,7 +29,7 @@ pub enum SuitModule {
 
 impl SuitModule {
     /// In the order the panel lists them.
-    pub const ALL: [SuitModule; 3] = [Self::Rcs, Self::Jetpack, Self::CombatHud];
+    pub const ALL: [SuitModule; 4] = [Self::Visor, Self::Rcs, Self::Jetpack, Self::CombatHud];
 }
 
 /// How a module stands.
@@ -83,8 +86,11 @@ pub struct SuitFlight {
 /// What the suit panel shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SuitView {
-    /// Helmet and suit both seal.
+    /// Helmet and suit both seal, and the visor is shut.
     pub sealed: bool,
+    pub visor_open: bool,
+    /// Not sealed, and the air round them is too thin to be so.
+    pub exposed: bool,
     pub tank: Option<SuitTank>,
     /// They breathe from it.
     pub on_tank: bool,
@@ -104,6 +110,8 @@ impl SuitView {
     pub fn module(&self, module: SuitModule) -> ModuleState {
         let armed = self.flight.as_ref().is_some_and(|f| f.rcs_armed);
         match module {
+            SuitModule::Visor if self.visor_open => ModuleState::Off,
+            SuitModule::Visor => ModuleState::On,
             SuitModule::Rcs if !self.has_rcs => ModuleState::NotFitted,
             SuitModule::Rcs if armed => ModuleState::On,
             SuitModule::Rcs if self.rcs_ready => ModuleState::Off,
@@ -121,12 +129,24 @@ fn speed((x, y): (i64, i64)) -> u32 {
 }
 
 impl GameEngine {
+    /// The command that shuts or opens the possessed person's visor.
+    pub fn visor_toggle(&self) -> PlayerCommand {
+        let open = |who| self.ecs.get::<VisorOpen>(who).is_some();
+        PlayerCommand::ToggleHelmetSeal {
+            sealed: self.player().is_some_and(open),
+        }
+    }
+
     /// The possessed person's suit; `None` without a helmet that seals.
     pub fn suit_view(&self) -> Option<SuitView> {
         let who = self.player()?;
-        let helmet = self.ecs.get::<Equipment>(who)?.get(EquipSlot::Head)?;
+        let equipment = self.ecs.get::<Equipment>(who)?;
         let kind = |item| self.defs().item(self.ecs.get::<Item>(item)?.item_type_id);
-        if !kind(helmet)?.protection.seals {
+        let seals = |slot| {
+            let item = equipment.get(slot).and_then(kind);
+            item.is_some_and(|d| d.protection.seals)
+        };
+        if !seals(EquipSlot::Head) {
             return None;
         }
         let gear = worn(&self.ecs, who);
@@ -135,13 +155,17 @@ impl GameEngine {
             gas: tank_gas(&self.ecs, item).total(),
             capacity: kind(item).map_or(0, |d| d.gas_capacity.into()),
         });
-        let on = self.ecs.get::<Body>(who).is_some_and(|b| b.internals);
+        let body = self.ecs.get::<Body>(who);
+        let on = body.is_some_and(|b| b.internals);
+        let round = body.map(|b| exposure(&self.ecs, self.grids(), who, b));
         Some(SuitView {
             sealed: gear.sealed,
+            visor_open: gear.visor_open,
+            exposed: round.is_some_and(|r| r.vacuum),
             tank,
             on_tank: on && gear.breath_mask && tank.is_some_and(|t| t.gas > 0),
             flight: self.suit_flight(who),
-            has_rcs: gear.sealed,
+            has_rcs: seals(EquipSlot::OuterSuit),
             has_jetpack: false,
             has_combat_hud: false,
             rcs_ready: self.player_adrift().is_some() && is_suited(&self.ecs, who),

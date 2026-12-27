@@ -20,6 +20,8 @@
 //   rcs_turn_rate:         how fast they turn: 50 degrees a second
 //   rcs_gas_cost:          tank gas a tick of them takes: 6 seconds of
 //                          breathing, so a full tank is 20 seconds of thrust
+//   face_travel_speed:     going backwards faster than this (0.3 tiles a
+//                          second), they turn about
 //   sector_edge_tiles:     how far from a sector's middle anyone drifts
 (
     suit: 27,
@@ -36,5 +38,6 @@
     rcs_impulse: 1000,
     rcs_turn_rate: 910,
     rcs_gas_cost: 600,
+    face_travel_speed: 1966,
     sector_edge_tiles: 500,
 )

@@ -170,6 +170,7 @@ mod tests {
             PlayerCommand::Climb { up: false },
             PlayerCommand::PushOff { dx: 0, dy: -1 },
             PlayerCommand::ToggleSuitRcs { on: true },
+            PlayerCommand::ToggleHelmetSeal { sealed: false },
             PlayerCommand::SteerDrift {
                 thrust: 1,
                 strafe: -1,

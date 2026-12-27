@@ -1,6 +1,6 @@
 //! The suit panel: what a sealed helmet shows whoever wears it, at the top
-//! left. Small indoors, with the flight dial and the modules' switches
-//! outside. What it shows is [`SuitView`]; a new module only needs its state
+//! left. Small indoors, with only the visor's switch; the flight dial and the
+//! other modules' switches are there outside. What it shows is [`SuitView`]; a new module only needs its state
 //! there and its words in [`words`].
 
 use crate::game::view::{ModuleState, SuitFlight, SuitModule, SuitView};
@@ -33,11 +33,11 @@ impl Parts {
         let count = SuitModule::ALL.len() as i32;
         let small = deck.px(118);
         // The dial, its two lines, and the switches.
-        let first = m + small + deck.px(190);
-        let tall = match open {
-            true => first - m + count * (high + gap) + deck.px(6),
-            false => small,
+        let (first, count) = match open {
+            true => (m + small + deck.px(190), count),
+            false => (m + small, 1),
         };
+        let tall = first - m + count * (high + gap) + deck.px(6);
         let pad = deck.px(14);
         let key = |i| {
             let y = first + i as i32 * (high + gap);
@@ -55,6 +55,14 @@ fn open(view: &SuitView) -> bool {
     view.flight.is_some()
 }
 
+/// The modules it has switches for now, from the top.
+fn shown(view: &SuitView) -> &'static [SuitModule] {
+    match open(view) {
+        true => &SuitModule::ALL,
+        false => &[SuitModule::Visor],
+    }
+}
+
 /// Whether pixel `(x, y)` is on the panel.
 pub fn covers(view: &SuitView, win: (u32, u32), (x, y): (i32, i32)) -> bool {
     Parts::of(win, open(view)).panel.contains(x, y)
@@ -64,7 +72,7 @@ pub fn covers(view: &SuitView, win: (u32, u32), (x, y): (i32, i32)) -> bool {
 pub fn module_at(view: &SuitView, win: (u32, u32), (x, y): (i32, i32)) -> Option<SuitModule> {
     let keys = Parts::of(win, open(view)).keys;
     let on = keys.iter().position(|r| r.contains(x, y))?;
-    open(view).then_some(SuitModule::ALL[on])
+    shown(view).get(on).copied()
 }
 
 /// The panel, with what is under `cursor` brighter.
@@ -76,33 +84,52 @@ pub fn elements(
 ) -> Vec<UiElement> {
     let mut deck = Deck::new(win, cursor);
     let parts = Parts::of(win, open(view));
-    let tag = if view.sealed { "SEALED" } else { "NOT SEALED" };
+    let tag = match (view.sealed, view.visor_open) {
+        (true, _) => "SEALED",
+        (false, true) => "VISOR OPEN",
+        (false, false) => "NOT SEALED",
+    };
     let inner = deck.pane(parts.panel, "SUIT", tag);
     air(&mut deck, view, air_use, inner);
     if let Some(flight) = &view.flight {
         dial(&mut deck, flight, inner);
-        for (module, r) in SuitModule::ALL.into_iter().zip(parts.keys) {
-            let state = view.module(module);
-            let look = match state {
-                ModuleState::NotFitted | ModuleState::Waiting => Key::Off,
-                ModuleState::Off => Key::Ready,
-                ModuleState::On => Key::On,
-            };
-            deck.key(r, words(module, state), look);
-        }
+    }
+    for (&module, r) in shown(view).iter().zip(parts.keys) {
+        let state = view.module(module);
+        let look = match (module, state) {
+            // Shut is how it should be: open stands out.
+            (SuitModule::Visor, ModuleState::On) => Key::Ready,
+            (SuitModule::Visor, _) if view.exposed => Key::Main,
+            (SuitModule::Visor, _) => Key::On,
+            (_, ModuleState::NotFitted | ModuleState::Waiting) => Key::Off,
+            (_, ModuleState::Off) => Key::Ready,
+            (_, ModuleState::On) => Key::On,
+        };
+        deck.key(r, words(view, module, state), look);
     }
     deck.done()
 }
 
 /// A module's name, how it stands, and its key.
-fn words(module: SuitModule, state: ModuleState) -> (&'static str, &'static str, &'static str) {
+fn words(
+    view: &SuitView,
+    module: SuitModule,
+    state: ModuleState,
+) -> (&'static str, &'static str, &'static str) {
     let (name, key) = match module {
+        SuitModule::Visor if view.visor_open => ("VISOR: OPEN", "P"),
+        SuitModule::Visor => ("VISOR: SEALED", "P"),
         SuitModule::Rcs => ("EMERGENCY RCS", "Y"),
         SuitModule::Jetpack => ("JETPACK", ""),
         SuitModule::CombatHud => ("COMBAT ARMOR HUD", ""),
     };
     let note = match (module, state) {
+        (SuitModule::Visor, _) if view.visor_open && view.exposed => "NO AIR: SEAL IT NOW",
+        (SuitModule::Visor, _) if view.visor_open => "breathing the air here",
+        (SuitModule::Visor, _) if view.on_tank => "breathing from the tank",
+        (SuitModule::Visor, _) => "tank shut (T)",
         (_, ModuleState::NotFitted) => "not fitted",
+        (SuitModule::Rcs, ModuleState::Waiting) if view.visor_open => "seal the visor first",
         (SuitModule::Rcs, ModuleState::Waiting) => "once you drift free",
         (SuitModule::Rcs, ModuleState::Off) => "safe",
         (SuitModule::Rcs, ModuleState::On) => "ARMED: burns your air",
@@ -132,6 +159,10 @@ fn air(deck: &mut Deck, view: &SuitView, used: AirUse, r: Rect) {
     // Breathing alone takes a twentieth of a tank a minute: more is a burn.
     let burning = used.per_minute > 100;
     let (words, color) = match (view.on_tank, used.lasts) {
+        _ if view.exposed => ("NO PRESSURE".to_string(), theme::HEAT_BRIGHT),
+        (false, _) if view.tank.is_some() && view.visor_open => {
+            ("shut".to_string(), theme::HOLO_DIM)
+        }
         (false, _) if view.tank.is_some() => ("shut".to_string(), theme::HEAT_BRIGHT),
         (true, Some(s)) => {
             let rate = format!("{}.{}%/min", used.per_minute / 10, used.per_minute % 10);
@@ -145,6 +176,7 @@ fn air(deck: &mut Deck, view: &SuitView, used: AirUse, r: Rect) {
         _ => ("—".to_string(), theme::HOLO_DIM),
     };
     let name = match (view.tank, view.on_tank) {
+        _ if view.exposed => "UNSEALED",
         (Some(_), false) => "VALVE",
         _ if burning => "BURNING",
         _ => "USE, LEFT",

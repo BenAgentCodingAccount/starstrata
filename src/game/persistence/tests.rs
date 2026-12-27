@@ -1070,6 +1070,7 @@ fn every_saved_component_round_trips_in_codec_order() {
                 variant: None,
             },
         ])),
+        ComponentRecord::VisorOpen,
     ];
     let _ = item;
     // `Contents` and `Equipment` name other entities and can't sit on one

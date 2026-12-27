@@ -22,6 +22,7 @@ pub struct SpacewalkDef {
     pub push_off_speed: i64,
     pub regrab_cooldown_ticks: u16,
     pub rcs_impulse: i64,
+    pub face_travel_speed: i64,
     /// In 1/65536 turns a tick.
     pub rcs_turn_rate: i16,
     pub rcs_gas_cost: u32,
@@ -46,7 +47,7 @@ impl Defs {
             return Err("spacewalk.ron: turn_back_percent below set_out_percent".into());
         }
         let tile = crate::game::grid::TRANSFORM_UNITS_PER_TILE;
-        let speeds = [def.push_off_speed, def.rcs_impulse];
+        let speeds = [def.push_off_speed, def.rcs_impulse, def.face_travel_speed];
         if speeds.iter().any(|v| !(1..=tile).contains(v)) || def.rcs_turn_rate <= 0 {
             return Err("spacewalk.ron: speeds above 0, at most a tile a tick".into());
         }

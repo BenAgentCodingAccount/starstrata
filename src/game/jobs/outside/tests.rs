@@ -93,6 +93,27 @@ fn crew_suit_up_build_on_the_hull_and_put_the_suit_away() {
 }
 
 #[test]
+fn whoever_goes_out_shuts_their_visor_first() {
+    use crate::game::medical::gear::VisorOpen;
+    use crate::game::spacewalk::is_outside;
+    let mut engine = GameEngine::new_demo_scene();
+    plan(&mut engine, PLACE, floor());
+    let who = |e: &GameEngine| out(e).first().copied();
+    assert!(until(&mut engine, 3000, |e| {
+        who(e).is_some_and(|w| is_suited(&e.ecs, w))
+    }));
+    let who = who(&engine).unwrap();
+    engine.ecs.entity_mut(who).insert(VisorOpen);
+    engine.tick();
+    assert!(is_suited(&engine.ecs, who), "at once, still inside");
+    assert!(until(&mut engine, 3000, |e| {
+        let at = *e.ecs.get::<Position>(who).unwrap();
+        assert!(!is_outside(e.grids(), at) || is_suited(&e.ecs, who));
+        is_outside(e.grids(), at)
+    }));
+}
+
+#[test]
 fn nobody_goes_out_without_a_full_enough_tank() {
     let mut engine = GameEngine::new_demo_scene();
     let tank = engine.defs().spacewalk.tank;

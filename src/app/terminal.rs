@@ -120,6 +120,7 @@ pub(crate) fn run_terminal_loop(
                 StarstrataInput::LookAtGrid { forward } => {
                     engine.look_at_next_grid(forward);
                 }
+                StarstrataInput::ToggleVisor => engine.enqueue(engine.visor_toggle()),
                 StarstrataInput::ToggleSuitRcs => engine.enqueue(engine.suit_rcs_toggle()),
                 StarstrataInput::ToggleInternals
                 | StarstrataInput::DebugHurt

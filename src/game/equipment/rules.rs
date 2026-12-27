@@ -16,7 +16,7 @@ use super::outside;
 use super::place::Target;
 use super::{EquipSlot, Equipment, Hand, ItemPlace, Location, Refusal};
 use crate::game::defs::Defs;
-use crate::game::medical::cuts;
+use crate::game::medical::{cuts, gear::VisorOpen};
 use crate::game::world::{Item, PersistId, Position};
 
 /// The slot or container `to` names for `who`: a container must be one
@@ -125,6 +125,10 @@ pub fn move_item(
     let kind = world.get::<Item>(item).map(|i| i.item_type_id);
     let part = lift(world, who, item, Source::Carried(at), take);
     put(world, who, part, target);
+    if matches!(target, Target::Slot(EquipSlot::Head)) {
+        // Every helmet goes on shut.
+        world.entity_mut(who).remove::<VisorOpen>();
+    }
     if let (Some(hand), Some(kind)) = (hand_of(target), kind) {
         cuts::handled(world, who, kind, hand);
     }

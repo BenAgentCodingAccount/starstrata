@@ -86,7 +86,7 @@ pub fn afloat(engine: &GameEngine, t: u32) -> Option<Afloat> {
     let view = engine.view_grid().drawn_transform(t);
     Some(Afloat {
         middle: body.pose(t).relative_to(&view).to_parent(HALF, HALF),
-        turn: view.angle.wrapping_sub(body.camera_angle),
+        turn: view.angle.wrapping_sub(body.up(t)),
     })
 }
 

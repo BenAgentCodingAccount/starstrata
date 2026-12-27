@@ -4,6 +4,7 @@ use super::test_kit::{adrift_at, give, pushed_off, HOLD};
 use super::tests::{act, suit_up, undocked, SHIP};
 use super::*;
 use crate::game::demo_scene::SHUTTLE_HELM;
+use crate::game::medical::exposure::exposure;
 use crate::game::medical::Body;
 use crate::game::sector::SectorId;
 use crate::game::state::ComponentRecord;
@@ -127,8 +128,10 @@ fn turning_costs_to_start_and_stop_and_thrust_goes_where_they_head() {
     let burnt = (before - gas(&engine)) / u64::from(def.rcs_gas_cost);
     assert_eq!(burnt, 2);
     let now = body(&engine);
-    let turned = now.heading_angle.wrapping_sub(now.camera_angle);
-    assert_eq!((turned, now.ang_vel), (3 * def.rcs_turn_rate as u16, 0));
+    assert_eq!(
+        (now.heading_angle, now.ang_vel),
+        (3 * def.rcs_turn_rate as u16, 0)
+    );
     let mut east = now;
     east.heading_angle = 0x4000;
     engine.ecs.entity_mut(who).insert(east);
@@ -137,6 +140,117 @@ fn turning_costs_to_start_and_stop_and_thrust_goes_where_they_head() {
         (body(&engine).vx, body(&engine).vy),
         (now.vx + def.rcs_impulse, now.vy)
     );
+}
+
+#[test]
+fn the_view_turns_with_them_only_while_the_thrusters_work() {
+    let (mut engine, who) = pushed_off(true);
+    let mut spinning = body(&engine);
+    (spinning.ang_vel, spinning.heading_angle) = (500, 0x2000);
+    engine.ecs.entity_mut(who).insert(spinning);
+    engine.tick();
+    assert_eq!(body(&engine).camera_angle, 0, "drifting it is locked");
+    give(&mut engine, PlayerCommand::ToggleSuitRcs { on: true });
+    for turn in [0, 1, 1, -1] {
+        give(&mut engine, steer(0, 0, turn));
+        let now = body(&engine);
+        assert_eq!(now.camera_angle, now.heading_angle);
+        // Between ticks too it is feet down.
+        assert_eq!(now.up(20_000), now.pose(20_000).angle);
+    }
+    let left = body(&engine).camera_angle;
+    assert_ne!(left, 0);
+    give(&mut engine, PlayerCommand::ToggleSuitRcs { on: false });
+    engine.tick();
+    let now = body(&engine);
+    assert_eq!((now.camera_angle, now.up(0)), (left, left));
+    assert_ne!(now.heading_angle, left, "they turn on");
+    // Armed with nothing to burn it stays too.
+    let mut armed = now;
+    armed.rcs_armed = true;
+    engine.ecs.entity_mut(who).insert(armed);
+    suit_off(&mut engine, who);
+    engine.tick();
+    assert_eq!(body(&engine).camera_angle, left);
+}
+
+fn suit_off(engine: &mut GameEngine, who: bevy_ecs::entity::Entity) {
+    use crate::game::equipment::{EquipSlot, Equipment};
+    let mut worn = engine.ecs.get_mut::<Equipment>(who).unwrap();
+    worn.set(EquipSlot::Head, None);
+}
+
+#[test]
+fn going_backwards_they_turn_about_once_and_never_flicker_near_a_stop() {
+    let (mut engine, who) = pushed_off(true);
+    let least = engine.defs().spacewalk.face_travel_speed;
+    let mut faces = |v: (i64, i64), heading_angle: u16| {
+        let mut them = body(&engine);
+        (them.vx, them.vy, them.heading_angle) = (v.0, v.1, heading_angle);
+        engine.ecs.entity_mut(who).insert(them);
+        engine.tick();
+        *engine.ecs.get::<Heading>(who).unwrap()
+    };
+    assert_eq!(faces((-9830, 0), 0), Heading::W);
+    // Slowing to a stop, and to and fro about it.
+    for vx in [-900, 0, 900, -900, least, -least, least] {
+        assert_eq!(faces((vx, 0), 0), Heading::W, "{vx}");
+    }
+    assert_eq!(faces((least + 1, 0), 0), Heading::E);
+    for vx in [-least, 0, 100, -100] {
+        assert_eq!(faces((vx, 0), 0), Heading::E, "{vx}");
+    }
+    // Sideways is no way back, nor is a little back and more sideways.
+    assert_eq!(faces((0, 9000), 0), Heading::E);
+    assert_eq!(faces((-5000, 5001), 0), Heading::E);
+    assert_eq!(faces((-5002, 5001), 0), Heading::W);
+    // By their own up: upside down, west is to their right.
+    assert_eq!(faces((-9000, 0), 0x8000), Heading::E);
+}
+
+#[test]
+fn beside_a_moving_hull_they_face_the_way_they_go_past_it() {
+    let (mut engine, who) = pushed_off(false);
+    let mut them = body(&engine);
+    // Both go east, the station faster: they fall back along it.
+    let speed = 20_000;
+    them.vx = speed - 9830;
+    let mut grids = std::mem::take(engine.grids_mut());
+    let station = grids.primary_mut();
+    station.previous_transform.x = station.transform.x - speed;
+    super::drift::face_travel(&mut engine.ecs, &grids, who, &them);
+    assert_eq!(engine.ecs.get::<Heading>(who), Some(&Heading::W));
+}
+
+#[test]
+fn an_open_visor_stops_the_thrusters_and_lets_space_in() {
+    let (mut engine, who) = pushed_off(true);
+    give(&mut engine, PlayerCommand::ToggleSuitRcs { on: true });
+    let tank = dressed(&engine.ecs, who).tank.unwrap().0;
+    let gas = |e: &GameEngine| crate::game::medical::gear::tank_gas(&e.ecs, tank).total();
+    give(
+        &mut engine,
+        PlayerCommand::ToggleHelmetSeal { sealed: false },
+    );
+    let (before, was) = (body(&engine), gas(&engine));
+    assert!(!before.rcs_armed);
+    give(&mut engine, PlayerCommand::ToggleSuitRcs { on: true });
+    give(&mut engine, steer(1, 0, 0));
+    assert_eq!((body(&engine).vy, body(&engine).ang_vel), (before.vy, 0));
+    assert!(was - gas(&engine) < 100, "a breath at most");
+    let hurts = |e: &GameEngine| {
+        let them = e.ecs.get::<Body>(who).unwrap();
+        exposure(&e.ecs, e.grids(), who, them)
+    };
+    let open = hurts(&engine);
+    assert!(open.vacuum && !open.breath_ok && open.from_tank.is_none());
+    // Shut again, the tank opens with it.
+    give(
+        &mut engine,
+        PlayerCommand::ToggleHelmetSeal { sealed: true },
+    );
+    let shut = hurts(&engine);
+    assert!(!shut.vacuum && shut.breath_ok && shut.from_tank == Some(tank));
 }
 
 #[test]

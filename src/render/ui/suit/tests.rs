@@ -14,7 +14,7 @@ fn words_of(view: &SuitView, air: AirUse) -> String {
 }
 
 #[test]
-fn indoors_it_is_small_and_has_no_switches() {
+fn indoors_it_is_small_and_has_only_the_visors_switch() {
     let mut engine = GameEngine::new_demo_scene();
     let who = engine.player().unwrap();
     suit_up(&mut engine, who);
@@ -23,8 +23,30 @@ fn indoors_it_is_small_and_has_no_switches() {
     assert!(words.contains("100%") && words.contains("VALVE|shut"));
     assert!(!words.contains("RCS"));
     let all = (0..720).map(|y| module_at(&view, WIN, (100, y)));
-    assert!(all.into_iter().flatten().next().is_none());
+    let mut found: Vec<SuitModule> = all.into_iter().flatten().collect();
+    found.dedup();
+    assert_eq!(found, [SuitModule::Visor]);
+    assert!(words.contains("VISOR: SEALED"));
     assert!(covers(&view, WIN, (100, 60)) && !covers(&view, WIN, (100, 300)));
+}
+
+#[test]
+fn an_open_visor_is_said_and_warned_of_in_space() {
+    use crate::game::world::PlayerCommand;
+    let (mut engine, _) = pushed_off(true);
+    let open = engine.visor_toggle();
+    assert_eq!(open, PlayerCommand::ToggleHelmetSeal { sealed: false });
+    engine.enqueue(open);
+    engine.tick();
+    let words = words_of(&engine.suit_view().unwrap(), AirUse::default());
+    for word in [
+        "VISOR: OPEN",
+        "NO AIR: SEAL IT NOW",
+        "UNSEALED|NO PRESSURE",
+        "seal the visor first",
+    ] {
+        assert!(words.contains(word), "{word} in {words}");
+    }
 }
 
 #[test]
@@ -39,6 +61,7 @@ fn outside_it_has_a_switch_for_every_module_and_marks_a_burn() {
         "1.50",
         "BURNING",
         "0:19",
+        "VISOR: SEALED",
         "EMERGENCY RCS",
         "JETPACK",
         "COMBAT ARMOR HUD",

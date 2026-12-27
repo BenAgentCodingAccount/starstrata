@@ -60,5 +60,6 @@ fn adrift_it_tells_speed_course_and_thrusters() {
     assert_eq!(view.module(SuitModule::Rcs), ModuleState::On);
     let flight = view.flight.unwrap();
     assert_eq!(flight.drive, DriveKind::EmergencyRcs);
-    assert!(flight.turning == 1 && flight.nose > 0);
+    assert_eq!((flight.turning, flight.nose), (1, 0), "the view turns too");
+    assert!(flight.heading_angle > 0 && flight.course.unwrap() < 270);
 }
