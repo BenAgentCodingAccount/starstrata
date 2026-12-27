@@ -46,6 +46,12 @@ is built as before, of plain sheets, and is plain: parts are an upgrade.
 - **Fitting.** One is fitted into the machine, or into its building site before
   it is done: right-click it, "Fit a part...", and someone fetches it; or by
   hand, facing it, as someone possessed. What was in the socket comes out.
+- **Planned with it.** The build window's details list the sockets under "Better
+  parts": none, the best there is, or only of one material (`PartWish`). A plan
+  keeps them (`Blueprint::parts`), and crew bring them and wait for them like any
+  other material. None is asked for to begin with, as a plan would otherwise use
+  up components wanted for something else. Someone possessed fits the best of
+  what they carry as they place it.
 - **What a part does** is an effect of one of its stats: `low` thousandths of
   the machine's own number at 0, `high` at 1000. A poor part can make a machine
   worse. A plain part (one with no stats) does nothing.
@@ -75,8 +81,23 @@ round a capacitor, and an armour vest and helmet of plates (`gear` in
   good they are.
 - **A gun is named for its chassis**: "Titanium Rifle". Its cell or magazine
   stays the one that went in (`GunLoad::clip`).
-- **Which component goes in**: anything of the kind, or, clicked in the
-  fabricator's window, only those of one material (`Fabricating::chosen`).
+- **Which component goes in**: the best of the kind there is, or, clicked in
+  the fabricator's window, the best of one material (`Fabricating::chosen`).
+  Best is what the thing being made gets most from (`parts::worth`).
+
+## Where it shows
+
+All words and numbers come from `src/game/view/crafting.rs`, which reads the same
+definitions as the formulas, so what is shown is what is worked out.
+
+- **The mouse on a component or product** in the fabricator's window, or on a part
+  in the build window, says how each stat comes about and what it does there
+  (`craft_tip.rs`). A click on a name opens the item window on that kind.
+- **The item window** gives the same with this one's numbers, and what a
+  component does in each machine and gun.
+- **A machine** looked at closely tells the numbers of its parts; its console
+  only words like "sturdy". That is `Seen::{Closely, Glance}`, the place to hook
+  in how much someone can tell by looking.
 
 ## What is not there yet
 

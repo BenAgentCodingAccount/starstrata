@@ -88,25 +88,6 @@ impl Inputs {
     }
 }
 
-/// `formula` in words, what counts most first: "45% Hardness, 30% low
-/// Density, 25% Craft skill".
-pub fn describe_formula(formula: &StatFormula) -> String {
-    let mut terms = formula.from.clone();
-    terms.sort_by_key(|t| std::cmp::Reverse(t.weight));
-    let words = terms.iter().map(|t| {
-        let low = if t.less { "low " } else { "" };
-        format!("{} {low}{}", percent(t.weight), t.of.name())
-    });
-    words.collect::<Vec<_>>().join(", ")
-}
-
-/// A weight as a percentage, to its last decimal: "45%", "12.5%", "0.25%".
-fn percent(weight: u32) -> String {
-    let exact = format!("{}.{:02}", weight / 100, weight % 100);
-    let short = exact.trim_end_matches('0').trim_end_matches('.');
-    format!("{short}%")
-}
-
 /// How many of each kind there are in `from`, whatever each is made of.
 pub(super) fn by_kind(from: &[Feedstock]) -> Vec<(u16, u16)> {
     let mut kinds: Vec<(u16, u16)> = Vec::new();
@@ -226,19 +207,5 @@ mod tests {
         assert_eq!((of(5, 10), of(101, 10)), (928, 436));
         assert_eq!(of(5, 5), 464);
         assert_eq!(of(5, 0), 0);
-    }
-
-    #[test]
-    fn a_formula_says_what_counts_and_how_much() {
-        let f = formula(&[
-            (FormulaInput::CraftSkill, 1250, false),
-            (FormulaInput::Density, 3000, true),
-            (FormulaInput::Hardness, 5725, false),
-            (FormulaInput::ThermalMass, 25, false),
-        ]);
-        assert_eq!(
-            describe_formula(&f),
-            "57.25% Hardness, 30% low Density, 12.5% Craft skill, 0.25% Thermal mass"
-        );
     }
 }

@@ -659,6 +659,36 @@ fn item_window(s: &mut Shown, kind: u16) {
     s.ui.screens.open(screen);
 }
 
+/// The Weapons tab, a rifle of steel queued.
+fn fabricator_weapons(s: &mut Shown) {
+    use super::screens::FabricatorScreen;
+    use starstrata::game::defs::FabTab;
+    let (x, y) = starstrata::game::demo_scene::STATION_FABRICATOR;
+    let at = Position::primary(x, y);
+    s.engine.choose_component(at, 82, 146);
+    s.engine.choose_component(at, 82, 142);
+    s.engine.queue_fabrication(at, 82, 1);
+    let mut screen = FabricatorScreen::open(&s.engine, at).unwrap();
+    screen.show(FabTab::Weapons, &s.engine);
+    s.ui.screens.open(Some(screen));
+}
+
+/// The build window on the laser turret, its emitter to be of flux and the
+/// mouse on it.
+fn build_parts(s: &mut Shown) {
+    s.free();
+    let parts = [(144, &[(101, 2), (5, 1)][..]), (143, &[(101, 2), (5, 1)])];
+    let at = Position::primary(80, 90);
+    for part in parts {
+        let made = made_part(&mut s.engine, part);
+        let made = (made.item, made.variant);
+        starstrata::game::equipment::stock::pile_up_made(&mut s.engine.ecs, at, made, 2);
+    }
+    let screen = super::build_palette::BuildPalette::showing(&s.engine, "Laser turret", &[0, 0, 1]);
+    s.ui.screens.push(screen);
+    s.point((1100, 433));
+}
+
 /// A `kind` made of `of` by a master.
 fn made_part(
     engine: &mut GameEngine,
@@ -691,7 +721,7 @@ fn hand_part(engine: &mut GameEngine, part: (u16, &[(u16, u16)])) -> u64 {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 112] = [
+const SCENES: [Scene; 116] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -1077,18 +1107,7 @@ const SCENES: [Scene; 112] = [
         screen.show(FabTab::Fittings, &s.engine);
         s.ui.screens.open(Some(screen));
     }),
-    ("fabricator-weapons", |s| {
-        use super::screens::FabricatorScreen;
-        use starstrata::game::defs::FabTab;
-        let (x, y) = starstrata::game::demo_scene::STATION_FABRICATOR;
-        let at = Position::primary(x, y);
-        s.engine.choose_component(at, 82, 146);
-        s.engine.choose_component(at, 82, 142);
-        s.engine.queue_fabrication(at, 82, 1);
-        let mut screen = FabricatorScreen::open(&s.engine, at).unwrap();
-        screen.show(FabTab::Weapons, &s.engine);
-        s.ui.screens.open(Some(screen));
-    }),
+    ("fabricator-weapons", fabricator_weapons),
     ("reactor", |s| {
         s.console(starstrata::game::demo_scene::STATION_REACTOR, |_, _| {});
     }),
@@ -1425,6 +1444,19 @@ const SCENES: [Scene; 112] = [
     }),
     // The window about an item: a gun, armour beside what is worn, food,
     // medicine and what everything is made of.
+    ("fabricator-tip", |s| {
+        fabricator_weapons(s);
+        s.point((430, 343));
+    }),
+    ("fabricator-tip-gun", |s| {
+        fabricator_weapons(s);
+        s.point((290, 310));
+    }),
+    ("item-kind", |s| {
+        let screen = super::screens::ItemScreen::of_kind(&s.engine, 146);
+        s.ui.screens.push(screen);
+    }),
+    ("build-parts", build_parts),
     ("item-made-gun", |s| {
         use starstrata::game::crafting::make;
         let parts: [(u16, &[(u16, u16)]); 3] = [

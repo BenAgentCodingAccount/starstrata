@@ -318,6 +318,32 @@ fn a_part_put_into_a_site_is_built_in_or_comes_back() {
 }
 
 #[test]
+fn what_the_possessed_carries_goes_in_as_they_begin_building() {
+    use crate::game::construction::Structure;
+    let build = SiteAction::Build(Structure::Refinery);
+    let (mut engine, _, who) = room(TileKind::Floor);
+    let parts = [0, 1000].map(|good| made(&mut engine, MANIPULATOR, good));
+    let here = *engine.ecs.get::<Position>(who).unwrap();
+    for part in parts {
+        stock::give_made(&mut engine.ecs, who, here, (part.item, part.variant), 1);
+    }
+    let pick = |wish| engine.carried_part(who, build, (MANIPULATOR, wish));
+    let item = pick(PartWish::Best).expect("carried");
+    assert_eq!(pick(PartWish::Of(4)), Some(item));
+    assert_eq!(pick(PartWish::Of(99)), None);
+    engine.spawn_with_id((
+        at(),
+        ConstructionSite {
+            action: build,
+            progress: 0,
+        },
+    ));
+    engine.enqueue(PlayerCommand::Fit { item });
+    engine.tick();
+    assert_eq!((loose(&engine, parts[1]), loose(&engine, parts[0])), (0, 1));
+}
+
+#[test]
 fn someone_sent_fetches_a_part_and_fits_it() {
     let (mut engine, _, who) = room(TileKind::Refinery);
     engine.release_player();

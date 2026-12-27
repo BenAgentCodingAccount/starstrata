@@ -4,8 +4,9 @@
 //! them.
 
 use starstrata::game::construction::SiteAction;
+use starstrata::game::crafting::parts::machine_built;
 use starstrata::game::defs::{
-    BuildThing, Buildable, Defs, PaintColorId, RoomPart, StockpileFilter,
+    BuildThing, Buildable, Defs, MachineDef, PaintColorId, RoomPart, StockpileFilter,
 };
 use starstrata::game::engine::Brush;
 use starstrata::game::facing;
@@ -38,6 +39,22 @@ pub(super) struct Entry {
     /// The rules, each a name and what it says.
     pub facts: Vec<(String, String)>,
     pub pick: Pick,
+}
+
+impl Entry {
+    /// What picking it builds.
+    pub fn builds(&self) -> Option<SiteAction> {
+        match self.pick {
+            Pick::Tool(BuildTool::Place(action))
+            | Pick::Do(PlayerCommand::PlaceSite { action }) => action.is_build().then_some(action),
+            _ => None,
+        }
+    }
+
+    /// The machine it is, if components go into it.
+    pub fn machine<'a>(&self, defs: &'a Defs) -> Option<&'a MachineDef> {
+        machine_built(defs, self.builds()?)
+    }
 }
 
 /// Things that do one job, under a heading.

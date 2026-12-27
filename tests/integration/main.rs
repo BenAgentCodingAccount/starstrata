@@ -7,6 +7,7 @@
 //! Graphics-only modules gate themselves with `#![cfg(feature = "graphics")]`.
 
 mod assets;
+mod crafting;
 mod demo_scene;
 mod determinism_hash;
 mod drifting;

@@ -27,6 +27,7 @@ use bevy_ecs::world::World;
 use serde::{Deserialize, Serialize};
 
 use crate::game::construction::{build_blocks, ConstructionSite, SiteAction, Structure};
+use crate::game::crafting::parts::{as_part, machine_built, InstalledParts, PartWish};
 use crate::game::defs::Defs;
 use crate::game::facing::{can_face, planned_facing};
 use crate::game::grid::Grids;
@@ -46,9 +47,25 @@ pub struct Blueprint {
     /// What it takes, `(item kind, count)`: the action's cost when it was
     /// placed.
     pub required: Vec<(u16, u16)>,
+    /// The components asked to be built in, by kind, each one of
+    /// [`Self::required`] too: they are brought and waited for like the
+    /// rest.
+    pub parts: Vec<(u16, PartWish)>,
     /// Whether people bring its materials on their own, unasked (for
     /// hauling; nothing reads it yet).
     pub auto: bool,
+}
+
+impl Blueprint {
+    /// Whether what is asked to be built in can be, for loading a save.
+    pub(crate) fn has_sane_parts(&self, defs: &Defs) -> bool {
+        let sockets = machine_built(defs, self.action).map_or(&[][..], |m| &m.parts);
+        let known = |wish: PartWish| wish.material().is_none_or(|m| defs.item(m).is_some());
+        self.parts.windows(2).all(|p| p[0].0 < p[1].0)
+            && (self.parts.iter()).all(|&(kind, wish)| {
+                sockets.contains(&kind) && known(wish) && self.required.contains(&(kind, 1))
+            })
+    }
 }
 
 /// Plan `action` at `at`. `None` (nothing placed) when the action can't be
@@ -69,6 +86,7 @@ pub fn place_blueprint(
     let blueprint = Blueprint {
         action,
         required,
+        parts: Vec::new(),
         auto,
     };
     Some(crate::game::spawn_with_id(world, (at, blueprint)))
@@ -96,6 +114,33 @@ pub fn place_turned(
         world.entity_mut(blueprint).insert(facing);
     }
     Some(blueprint)
+}
+
+/// Ask for `parts` to be built into what the blueprint `bp` builds; those
+/// that don't go in it are left out.
+pub fn ask_for_parts(world: &mut World, bp: Entity, parts: &[(u16, PartWish)]) {
+    let Some(mut blueprint) = world.get::<Blueprint>(bp).cloned() else {
+        return;
+    };
+    let machine = machine_built(world.resource(), blueprint.action);
+    let sockets = machine.map_or(Vec::new(), |m| m.parts.clone());
+    for &(kind, wish) in parts {
+        let asked = blueprint.parts.iter().any(|p| p.0 == kind);
+        if sockets.contains(&kind) && !asked {
+            blueprint.parts.push((kind, wish));
+            blueprint.required.push((kind, 1));
+        }
+    }
+    blueprint.parts.sort_unstable();
+    world.entity_mut(bp).insert(blueprint);
+}
+
+/// Whether the stack `item` will do for the blueprint `bp`, which needs some
+/// of its kind.
+pub(crate) fn suits(world: &World, bp: Entity, item: Item) -> bool {
+    let parts = world.get::<Blueprint>(bp).map_or(&[][..], |b| &b.parts);
+    let wish = parts.iter().find(|p| p.0 == item.item_type_id);
+    wish.is_none_or(|(_, wish)| wish.suits(world.resource(), item.variant))
 }
 
 /// Whether `action` can be done at `at` as the tile is now.
@@ -233,6 +278,7 @@ pub fn try_promote_blueprint(world: &mut World, grids: &Grids, bp: Entity) -> Op
             return None;
         }
     }
+    let parts = staged_parts(world, id, at, &blueprint.parts);
     use_up(world, id, at, &blueprint.required);
     free_claims(world, id);
     let facing = world.get::<Heading>(bp).copied();
@@ -244,6 +290,9 @@ pub fn try_promote_blueprint(world: &mut World, grids: &Grids, bp: Entity) -> Op
     let site = crate::game::spawn_with_id(world, (at, site));
     if let Some(facing) = facing {
         world.entity_mut(site).insert(facing);
+    }
+    if !parts.0.is_empty() {
+        world.entity_mut(site).insert(parts);
     }
     Some(site)
 }
@@ -259,13 +308,30 @@ pub(crate) fn blocks(defs: &Defs, action: SiteAction) -> bool {
     }
 }
 
-/// Use up `required` from the stacks staged for `id` at `at`, lowest
-/// `PersistId` first, splitting the last stack of a kind when it has more.
-fn use_up(world: &mut World, id: u64, at: Position, required: &[(u16, u16)]) {
+/// The stacks staged for `id` at `at`, lowest `PersistId` first.
+fn staged(world: &World, id: u64, at: Position) -> Vec<Claimed> {
     let mut staged: Vec<Claimed> = claimed(world, id)
         .filter(|c| c.claim.hauler.is_none() && c.at.is_some_and(|p| is_in_staging_range(p, at)))
         .collect();
     staged.sort_by_key(|c| c.id);
+    staged
+}
+
+/// The components [`use_up`] will take for `parts` of those staged for `id`
+/// at `at`: the very ones that are built in.
+fn staged_parts(world: &World, id: u64, at: Position, parts: &[(u16, PartWish)]) -> InstalledParts {
+    let staged = staged(world, id, at);
+    let part = |&(kind, _): &(u16, PartWish)| {
+        let stack = staged.iter().find(|c| c.kind == kind)?;
+        as_part(world, stack.item)
+    };
+    InstalledParts(parts.iter().filter_map(part).collect())
+}
+
+/// Use up `required` from the stacks staged for `id` at `at`, lowest
+/// `PersistId` first, splitting the last stack of a kind when it has more.
+fn use_up(world: &mut World, id: u64, at: Position, required: &[(u16, u16)]) {
+    let staged = staged(world, id, at);
     for &(kind, count) in required {
         let mut need = count;
         for stack in staged.iter().filter(|c| c.kind == kind) {

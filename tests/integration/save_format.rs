@@ -1344,6 +1344,7 @@ fn sample_components() -> Vec<ComponentRecord> {
         ComponentRecord::Blueprint(starstrata::game::blueprint::Blueprint {
             action: SiteAction::Deconstruct,
             required: vec![(4, 2)],
+            parts: vec![(141, starstrata::game::crafting::PartWish::Of(5))],
             auto: true,
         }),
         ComponentRecord::JobAssignment(starstrata::game::jobs::JobAssignment {
@@ -1818,6 +1819,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // `GunLoad::clip`, `crafting.ron`'s `gear`), components asked for of one
     // material (`Fabricating::chosen`).
     (125, 0xa75d98d7ebec9833),
+    // 126: components asked to be built in (`Blueprint::parts`).
+    (126, 0xba1721f5bafbf88f),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

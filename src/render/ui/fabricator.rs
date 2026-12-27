@@ -43,6 +43,8 @@ pub enum FabHit {
     Keep(u16, u16),
     /// Have a recipe take a component of the next material.
     Choose(u16, u16),
+    /// All about an item kind.
+    About(u16),
 }
 
 /// The recipes under `tab`.
@@ -159,10 +161,16 @@ pub fn fabricator_hit(
     let found = all.find_map(|(i, recipe)| {
         let mut on = buttons(rows.at(i), recipe).into_iter();
         let button = on.find(|(r, _, _, live)| *live && r.contains(x, y));
-        let mut parts = components(rows.at(i), recipe).into_iter();
-        let mut part = || parts.find(|(_, r)| r.contains(x, y));
-        let choose = || Some(FabHit::Choose(recipe.id, part()?.0));
-        button.map(|b| b.2).or_else(choose)
+        let mut parts = inputs(rows.at(i), recipe).into_iter();
+        let mut part = || parts.find(|(_, r)| r.contains(x, y)).map(|p| p.0);
+        let made = || (made_name(rows.at(i), recipe).contains(x, y)).then_some(&recipe.output);
+        let named = || {
+            Some(match part().or_else(made)? {
+                item if item.choice => FabHit::Choose(recipe.id, item.item),
+                item => FabHit::About(item.item),
+            })
+        };
+        button.map(|b| b.2).or_else(named)
     });
     found.unwrap_or(FabHit::Panel)
 }
@@ -191,17 +199,31 @@ fn takes_line(row: Rect, recipe: &FabRecipe) -> Rect {
     Rect::new(row.x + 10, keep.y, keep.x - 90 - row.x - 18, LINE)
 }
 
-/// The components `recipe` in `row` takes, and where each is named.
-fn components(row: Rect, recipe: &FabRecipe) -> Vec<(u16, Rect)> {
+/// Where the line of what `recipe` makes is in `row`.
+fn makes_line(row: Rect, recipe: &FabRecipe) -> Rect {
+    let first = buttons(row, recipe)[0].0;
+    Rect::new(row.x + 10, first.y, first.x - row.x - 18, LINE)
+}
+
+/// Where what `recipe` in `row` makes is named.
+fn made_name(row: Rect, recipe: &FabRecipe) -> Rect {
+    let line = makes_line(row, recipe);
+    let width = |words: &str| widgets::text_width(words, theme::BODY);
+    let x = line.x + width(&format!("{} ", recipe.output.count));
+    Rect::new(x, line.y, width(&recipe.output.name), LINE)
+}
+
+/// What `recipe` in `row` takes, and where each is named.
+fn inputs(row: Rect, recipe: &FabRecipe) -> Vec<(&FabItem, Rect)> {
     let line = takes_line(row, recipe);
     let width = |words: &str| widgets::text_width(words, theme::SMALL);
     let mut x = line.x + width(FROM);
-    let place = |item: &FabItem| {
+    let place = |item| {
         let r = Rect::new(x, line.y, width(&input(item)), LINE);
         x = r.right() + width(AND);
-        item.choice.then_some((item.item, r))
+        (item, r)
     };
-    recipe.inputs.iter().filter_map(place).collect()
+    recipe.inputs.iter().map(place).collect()
 }
 
 /// What a meal's `boost` does.
@@ -237,8 +259,12 @@ pub fn fabricator_elements(
     let says = view.says.as_str();
     out.push(label(top, Align::Left, theme::BODY, theme::TEXT_DIM, says));
     let mut shown = recipes_in(view, tab).flat_map(|r| &r.inputs);
-    if shown.any(|i| i.choice) {
-        let hint = "Click a component to choose its material";
+    let hint = match shown.any(|i| i.choice) {
+        true => "Click a component to choose its material, a name for all about it",
+        false => "Click a name for all about it",
+    };
+    let width = |words: &str, size| widgets::text_width(words, size);
+    if width(says, theme::BODY) + width(hint, theme::SMALL) + 24 < top.w as i32 {
         out.push(label(
             top,
             Align::Right,
@@ -261,8 +287,7 @@ pub fn fabricator_elements(
         };
         out.push(boxed(r, theme::WELL, edge));
         let on = buttons(r, recipe);
-        let line = |y: i32, end: i32| Rect::new(r.x + 10, y, end - r.x - 18, LINE);
-        let (first, second) = (on[0].0, on[3].0);
+        let second = on[3].0;
         // What it makes and how many there are, the skill it takes; the runs
         // queued.
         let made = icons.named(recipe.output.item, &recipe.output.name);
@@ -277,7 +302,7 @@ pub fn fabricator_elements(
                 name.plain("  ·  ").ink(Ink::Good, &does)
             }
         };
-        let words = line(first.y, first.x);
+        let words = makes_line(r, recipe);
         out.push(label(words, Align::Left, theme::BODY, theme::TEXT, name));
         if recipe.queued > 0 {
             let queued = format!("Queued {}", recipe.queued);
@@ -399,14 +424,18 @@ mod tests {
         let seen = view(&engine);
         let (_, rows) = super::panel(&seen, FabTab::Weapons, WIN);
         let rifle = recipes_in(&seen, FabTab::Weapons).nth(2).unwrap();
-        let parts = components(rows.at(2), rifle);
+        let hit = |r: Rect| fabricator_hit(&seen, FabTab::Weapons, WIN, r.centre());
+        let parts = inputs(rows.at(2), rifle);
         assert_eq!(parts.len(), 3);
-        for (item, r) in parts {
-            let hit = fabricator_hit(&seen, FabTab::Weapons, WIN, r.centre());
-            assert_eq!(hit, FabHit::Choose(rifle.id, item));
+        for (part, r) in parts {
+            assert_eq!(hit(r), FabHit::Choose(rifle.id, part.item));
         }
+        assert_eq!(hit(made_name(rows.at(2), rifle)), FabHit::About(106));
+        // Plain sheets are always the same.
         let vest = recipes_in(&seen, FabTab::Weapons).last().unwrap();
-        assert!(components(rows.at(6), vest).is_empty(), "plain sheets");
+        for (part, r) in inputs(rows.at(6), vest) {
+            assert_eq!(hit(r), FabHit::About(part.item));
+        }
     }
 
     #[test]

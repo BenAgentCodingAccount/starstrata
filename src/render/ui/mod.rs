@@ -16,6 +16,7 @@ pub mod activity;
 mod build;
 mod build_palette;
 pub mod console;
+mod craft_tip;
 mod death;
 mod debug_menu;
 mod escape;
@@ -48,6 +49,7 @@ pub use activity::{
 };
 pub use build::*;
 pub use build_palette::*;
+pub use craft_tip::craft_tip;
 pub use death::*;
 pub use debug_menu::*;
 pub use escape::*;

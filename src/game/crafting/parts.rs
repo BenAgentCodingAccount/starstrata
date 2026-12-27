@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 use super::{ItemVariants, VariantId};
 use crate::game::activity::other;
 use crate::game::construction::{ConstructionSite, SiteAction};
-use crate::game::defs::{combined, Defs, Host, MachineDef, Stat, StatOverrides};
+use crate::game::defs::{combined, Defs, EffectDef, Host, MachineDef, Stat, StatOverrides, PLAIN};
 use crate::game::equipment::{carried, stock};
 use crate::game::grid::{Grids, TileOverride};
 use crate::game::level::Level;
@@ -80,6 +80,63 @@ impl InstalledParts {
     }
 }
 
+/// Which component of a kind is asked for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum PartWish {
+    /// The best there is.
+    Best,
+    /// The best of those mostly made of this item kind.
+    Of(u16),
+}
+
+impl PartWish {
+    /// Whether an item of `variant` is one.
+    pub fn suits(self, variants: &ItemVariants, variant: Option<VariantId>) -> bool {
+        let made = || variants.get(variant?)?.material;
+        match self {
+            Self::Best => true,
+            Self::Of(material) => made() == Some(material),
+        }
+    }
+
+    /// The material asked for, if one is.
+    pub fn material(self) -> Option<u16> {
+        match self {
+            Self::Best => None,
+            Self::Of(material) => Some(material),
+        }
+    }
+}
+
+/// How much more a component of kind `part` and `variant` does than a plain
+/// one, by all that `effects` go by; by how good it is at everything when
+/// they go by none of it. More is better, 0 is a plain one.
+pub fn worth(
+    variants: &ItemVariants,
+    effects: &[EffectDef],
+    part: u16,
+    variant: Option<VariantId>,
+) -> i64 {
+    let Some(made) = variant.and_then(|id| variants.get(id)) else {
+        return 0;
+    };
+    // How good one has to be to change nothing.
+    let plain = |e: &EffectDef| {
+        let (low, high) = (i64::from(e.low), i64::from(e.high));
+        match high - low {
+            0 => 500,
+            all => (i64::from(PLAIN) - low) * 1000 / all,
+        }
+    };
+    let its = effects.iter().filter(|e| e.part == part);
+    let gains = its.filter_map(|e| Some(i64::from(made.stat(e.from)?) - plain(e)));
+    let gains: Vec<i64> = gains.collect();
+    match gains.is_empty() {
+        true => made.stats.iter().map(|&(_, n)| i64::from(n) - 500).sum(),
+        false => gains.iter().sum(),
+    }
+}
+
 /// The parts in the machines of a level that are tiles, by `(x, y)`.
 pub type TileParts = BTreeMap<(u16, u16), InstalledParts>;
 
@@ -105,15 +162,25 @@ fn host_of(world: &World, grids: &Grids, machine: Machine) -> Option<Host> {
             let made = world.get::<crate::game::world::Decoration>(object)?;
             Some(Host::Object(made.kind))
         }
-        Machine::Site(site) => match world.get::<ConstructionSite>(site)?.action {
-            SiteAction::Build(structure) => {
-                let becomes = world.resource::<Defs>().structure(structure).becomes;
-                Some(Host::Tile(becomes))
-            }
-            SiteAction::BuildObject(kind) => Some(Host::Object(kind)),
-            _ => None,
-        },
+        Machine::Site(site) => {
+            let action = world.get::<ConstructionSite>(site)?.action;
+            host_built(world.resource(), action)
+        }
     }
+}
+
+/// What `action` builds, as something parts could go into.
+fn host_built(defs: &Defs, action: SiteAction) -> Option<Host> {
+    match action {
+        SiteAction::Build(structure) => Some(Host::Tile(defs.structure(structure).becomes)),
+        SiteAction::BuildObject(kind) => Some(Host::Object(kind)),
+        _ => None,
+    }
+}
+
+/// The machine `action` builds, if parts go into it.
+pub fn machine_built(defs: &Defs, action: SiteAction) -> Option<&MachineDef> {
+    defs.crafting.machine(host_built(defs, action)?)
 }
 
 /// The machine at `at` that has sockets, or is being built there, and what

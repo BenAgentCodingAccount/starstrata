@@ -95,7 +95,7 @@ pub(super) enum ItemAct {
 }
 
 /// Something to do, its button's words, and whether it can be done now.
-type ActButton = (ItemAct, &'static str, bool);
+pub(super) type ActButton = (ItemAct, &'static str, bool);
 
 /// A button for each thing to do with `items`, and whether it can be done
 /// now.

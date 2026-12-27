@@ -165,6 +165,8 @@ pub fn blocks(defs: &Defs, kind: u16, view: Option<&ItemView>) -> Vec<Block> {
         body::tank(defs, def, view),
         combat::sharp(def),
         craft::product(defs, def, view),
+        craft::effects(defs, def, view),
+        craft::goes_into(defs, def),
         craft::material(defs, def, view),
         uses::storage(defs, def, view),
         uses::used_for(defs, def),

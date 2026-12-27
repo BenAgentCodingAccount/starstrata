@@ -16,7 +16,7 @@ use bevy_ecs::world::World;
 
 use super::outside::Outing;
 use super::{board, in_hazard, JobAssignment, JobKind, JobStage, STOCKPILE_OWNER};
-use crate::game::blueprint::unclaimed_missing;
+use crate::game::blueprint::{suits, unclaimed_missing};
 use crate::game::defence::UnderArms;
 use crate::game::defs::StockpileFilter;
 use crate::game::equipment::{rules, Equipment};
@@ -85,6 +85,9 @@ fn wanted_by(world: &World, grids: &Grids, who: Entity, item: Entity, id: u64) -
             unclaimed_missing(world, bp)
                 .into_iter()
                 .find(|&(kind, _)| kind == stack.item_type_id && !coming(bp_id))?;
+            if !suits(world, bp, stack) {
+                return None;
+            }
             let target = board::drop_target(world, grids, bp, at)?;
             if in_hazard(world, grids, who, here, target) {
                 return None;

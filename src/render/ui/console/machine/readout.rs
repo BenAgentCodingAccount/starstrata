@@ -7,6 +7,7 @@ mod water;
 
 use super::{MachineAct, Notes};
 use crate::game::medical::Stage;
+use crate::game::view::crafting::Seen;
 use crate::game::view::{FuelView, MachineIs, MachineView, Patient, ScanView};
 use crate::render::medical_text::hurt_lines;
 use crate::render::ui::theme::{self, Rgba};
@@ -188,7 +189,8 @@ impl Readout {
             });
         }
         if let Some(parts) = &view.parts {
-            out.notes.extend(parts.lines().into_iter().map(Rich::from));
+            out.notes
+                .extend(parts.lines(Seen::Glance).into_iter().map(Rich::from));
         }
         let later = std::mem::take(&mut out.later);
         out.keys.extend(later);

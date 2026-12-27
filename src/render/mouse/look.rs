@@ -2,6 +2,7 @@
 //! window ([`LookScreen`]) and the hover outline.
 
 use super::*;
+use crate::game::view::crafting::Seen;
 use crate::render::ui::widgets::{plain_lines, Rich};
 use crate::render::ui::{theme, Anchor, MenuLook, UiElement};
 
@@ -103,11 +104,14 @@ fn tile_lines(look: &TileLook) -> Vec<String> {
         lines.push(format!("{} ({})", crew.name, crew.role));
     }
     for item in &look.items {
-        lines.push(if item.count > 1 {
-            format!("{} x{}", item.name, item.count)
-        } else {
-            item.name.clone()
-        });
+        let mut line = item.name.clone();
+        if item.count > 1 {
+            line.push_str(&format!(" x{}", item.count));
+        }
+        if let Some(like) = &item.like {
+            line.push_str(&format!(" ({like})"));
+        }
+        lines.push(line);
     }
     lines
 }
@@ -178,7 +182,7 @@ impl LookScreen {
         let mut lines = seen_lines(look, false);
         let title = lines.remove(0);
         if let Some(parts) = &look.parts {
-            lines.extend(parts.lines());
+            lines.extend(parts.lines(Seen::Closely));
         }
         if let Some(label) = use_label(look) {
             lines.push(format!("Left click: {label}"));

@@ -10,10 +10,12 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::outside::way_in::{gets_in, shuts_out};
-use super::stacks::{nearest_item, FreeStacks};
+use super::stacks::{best_item, FreeStacks};
 use super::{by_id, JobAssignment, JobKind, Load};
 use crate::game::blueprint::{blocks, try_promote_blueprint, unclaimed_missing, Blueprint};
 use crate::game::construction::ConstructionSite;
+use crate::game::crafting::parts::{machine_built, worth};
+use crate::game::crafting::ItemVariants;
 use crate::game::defs::FuelDef;
 use crate::game::fabricator;
 use crate::game::grid::Grids;
@@ -25,7 +27,7 @@ use crate::game::schedule::TickCount;
 use crate::game::spacewalk::can_stay;
 use crate::game::storage;
 use crate::game::workplace::has_site;
-use crate::game::world::{Decoration, PersistId, Position, WorkingOn};
+use crate::game::world::{Decoration, Item, PersistId, Position, WorkingOn};
 use crate::game::{read, Defs};
 
 /// Turn every blueprint on the player's grids that has all it needs into a
@@ -60,7 +62,15 @@ pub fn open_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
     };
     for (bp_id, bp, at) in blueprints(world, grids) {
         if let Some(target) = drop_target(world, grids, bp, at) {
-            jobs.extend(hauls(world, &stacks, &taken, (bp_id, bp), target, false));
+            jobs.extend(hauls(
+                world,
+                grids,
+                &stacks,
+                &taken,
+                (bp_id, bp),
+                target,
+                false,
+            ));
         }
     }
     let sites = open_sites(world, grids, &taken);
@@ -80,6 +90,7 @@ pub fn open_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
 /// bring it.
 fn hauls(
     world: &World,
+    grids: &Grids,
     stacks: &FreeStacks,
     taken: &[JobKind],
     (blueprint, bp): (u64, Entity),
@@ -94,7 +105,10 @@ fn hauls(
         if hauled {
             return None;
         }
-        let (source, source_item) = stacks.nearest_for(item_type, target, out)?;
+        let (source, source_item) = match part_rank(world, bp, item_type) {
+            Some(rank) => best_item(world, grids, rank, target, out)?,
+            None => stacks.nearest_for(item_type, target, out)?,
+        };
         Some(JobKind::HaulToBlueprint {
             blueprint,
             item_type,
@@ -108,6 +122,19 @@ fn hauls(
     missing.filter_map(haul).collect()
 }
 
+/// How good each item is as the component of kind `part` asked to be built
+/// into what `bp` builds; `None` for a kind that isn't one.
+fn part_rank(world: &World, bp: Entity, part: u16) -> Option<impl Fn(&Item) -> Option<i64> + '_> {
+    let blueprint = world.get::<Blueprint>(bp)?;
+    let &(_, wish) = blueprint.parts.iter().find(|p| p.0 == part)?;
+    let effects = &machine_built(world.resource(), blueprint.action)?.effects;
+    let variants: &ItemVariants = world.resource();
+    Some(move |item: &Item| {
+        let suits = item.item_type_id == part && wish.suits(variants, item.variant);
+        suits.then(|| worth(variants, effects, part, item.variant))
+    })
+}
+
 /// The jobs nobody has taken that take a space suit ([`super::outside`]):
 /// sites, then what blueprints lack.
 pub(super) fn suit_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
@@ -119,7 +146,7 @@ pub(super) fn suit_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
     jobs.retain(|job| needs_suit(world, grids, job));
     for (id, bp, at) in blueprints(world, grids) {
         if let Some(target) = outside_target(world, grids, bp, at) {
-            jobs.extend(hauls(world, &stacks, &taken, (id, bp), target, true));
+            jobs.extend(hauls(world, grids, &stacks, &taken, (id, bp), target, true));
         }
     }
     jobs
@@ -333,6 +360,7 @@ fn fabricate_jobs(
     stacks: Option<&FreeStacks>,
 ) -> Vec<JobKind> {
     let defs = world.resource::<Defs>();
+    let variants: &ItemVariants = world.resource();
     let mut open: Vec<Position> = Vec::new();
     for grid in grids.iter().filter(|g| g.owner.is_player()) {
         for (z, level) in grid.levels.iter() {
@@ -355,12 +383,18 @@ fn fabricate_jobs(
             None => None,
             Some((kind, count)) => {
                 let stacks = stacks?;
-                let (source, item) = match its.chosen.get(&(recipe.id, kind)) {
+                let (source, item) = match defs.crafting.product(kind) {
                     None => stacks.nearest(kind, at)?,
-                    // Only those of what was chosen.
+                    // The best there is, of what was chosen.
                     Some(_) => {
-                        let suits = |e| fabricator::takes(world, grids, at, e) > 0;
-                        nearest_item(world, grids, suits, at)?
+                        let gear = defs.crafting.gear(recipe.output.0);
+                        let effects = gear.map_or(&[][..], |g| &g.effects);
+                        let rank = |i: &Item| {
+                            let what = (i.item_type_id, i.variant);
+                            let suits = what.0 == kind && its.suits(variants, recipe.id, what);
+                            suits.then(|| worth(variants, effects, kind, i.variant))
+                        };
+                        best_item(world, grids, rank, at, false)?
                     }
                 };
                 Some(Load {

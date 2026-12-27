@@ -6,12 +6,14 @@ use starstrata::game::defs::FabTab;
 use starstrata::game::world::Position;
 use starstrata::game::GameEngine;
 use starstrata::render::graphics::ui_draw::MenuHit;
+use starstrata::render::ui::widgets::Tooltip;
 use starstrata::render::ui::{
-    fabricator_elements, fabricator_hit, recipes_in, FabHit, ItemIcons, MenuState, UiElement,
+    craft_tip, fabricator_elements, fabricator_hit, recipes_in, FabHit, ItemIcons, MenuState,
+    UiElement,
 };
 use starstrata::render::{RenderBackend, StarstrataInput};
 
-use super::{Cx, Outcome, Screen};
+use super::{Cx, ItemScreen, Outcome, Screen};
 
 /// The window of the fabricator at `at`.
 pub(in crate::app::graphics) struct FabricatorScreen {
@@ -53,6 +55,22 @@ impl FabricatorScreen {
         FabHit::Tab(all[(now + by) % all.len()])
     }
 
+    /// How good ones of what is under the mouse come about.
+    fn tip(&self, engine: &GameEngine, hit: FabHit) -> Option<Tooltip> {
+        let defs = engine.defs();
+        match hit {
+            FabHit::About(kind) => craft_tip(defs, kind, None, "Click for all about it"),
+            FabHit::Choose(recipe, kind) => {
+                let makes = defs.fabricator.recipe(recipe)?.output.0;
+                let effects = defs.crafting.gear(makes).map(|g| &g.effects[..]);
+                let into = effects.map(|e| (defs.item_name(makes), e));
+                let note = "Click to change: the best there is, or only of one material";
+                craft_tip(defs, kind, into, note)
+            }
+            _ => None,
+        }
+    }
+
     fn hit_at(&self, at: (f32, f32), engine: &GameEngine, win: (u32, u32)) -> FabHit {
         match engine.fabricator_view(self.at) {
             Some(view) => fabricator_hit(&view, self.tab, win, (at.0 as i32, at.1 as i32)),
@@ -91,7 +109,13 @@ impl Screen for FabricatorScreen {
         let view = engine.fabricator_view(self.at);
         view.map_or(Vec::new(), |view| {
             let shown = (self.tab, self.menu.selected);
-            fabricator_elements(&view, &self.icons, win(backend), shown, self.cursor)
+            let win = win(backend);
+            let mut out = fabricator_elements(&view, &self.icons, win, shown, self.cursor);
+            if let Some(at) = self.cursor {
+                let tip = self.tip(engine, fabricator_hit(&view, self.tab, win, at));
+                out.extend(tip.map_or(Vec::new(), |t| t.at_pointer(at, win)));
+            }
+            out
         })
     }
 
@@ -128,6 +152,10 @@ impl Screen for FabricatorScreen {
             FabHit::Queue(recipe, runs) => cx.engine.queue_fabrication(self.at, recipe, runs),
             FabHit::Clear(recipe) => cx.engine.clear_fabrication(self.at, recipe),
             FabHit::Keep(recipe, count) => cx.engine.keep_fabricated(self.at, recipe, count),
+            FabHit::About(kind) => {
+                let screen = ItemScreen::of_kind(cx.engine, kind);
+                cx.ui.screens.push(screen);
+            }
             FabHit::Choose(recipe, item) => cx.engine.choose_component(self.at, recipe, item),
         }
         Outcome::Stay

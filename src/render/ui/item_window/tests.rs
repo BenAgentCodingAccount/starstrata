@@ -28,7 +28,11 @@ fn every_item_fits_the_smallest_window_whole() {
         let layout = Layout::new(&sheet, &BUTTONS, WIN);
         assert!(layout.panel.y >= 0, "{}: {:?}", def.name, layout.panel);
         let words = layout.about.len() as i32 + sheet.basics.len() as i32;
-        assert!(LINE_H * (words + 1) + 4 <= PICTURE_BOX, "{}", def.name);
+        assert!(
+            LINE_H * (words + 1) + 4 <= layout.picture.h as i32,
+            "{}",
+            def.name
+        );
         for block in &sheet.blocks {
             for f in block.facts.iter().filter(|f| !f.label.is_empty()) {
                 let both = [&*f.label, &*f.value];

@@ -18,8 +18,7 @@ pub mod gear;
 pub mod parts;
 pub mod variants;
 
-pub use formula::describe_formula;
-pub use parts::{InstalledPart, InstalledParts};
+pub use parts::{InstalledPart, InstalledParts, PartWish};
 pub use variants::{ItemVariants, VariantId, VariantRecord};
 
 use crate::game::defs::{main_input, Defs, MaterialProps};
