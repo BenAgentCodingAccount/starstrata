@@ -72,6 +72,57 @@ fn what_it_says_of_a_thing_comes_from_the_game() {
 }
 
 #[test]
+fn a_machine_is_planned_with_the_parts_chosen_in_its_details() {
+    let (mut p, mut s) = open();
+    find(&mut p, "Battery bank");
+    let row = |p: &BuildPalette, s: &Shown| {
+        let detail = p.view(s.engine.defs()).detail.unwrap();
+        detail.parts[0].choice.clone()
+    };
+    assert_eq!(row(&p, &s), "none");
+    let mut said = Vec::new();
+    for _ in 0..4 {
+        act(&mut p, &mut s, CLICK, Some(PaletteHit::Part(0)));
+        said.push(row(&p, &s));
+    }
+    assert_eq!(said[0], "best (0)");
+    assert_eq!(said.last().unwrap(), "none", "{said:?}: round again");
+    act(&mut p, &mut s, CLICK, Some(PaletteHit::Part(0)));
+    let done = act(&mut p, &mut s, CLICK, Some(PaletteHit::Card(0)));
+    assert!(matches!(done, Outcome::Close));
+    assert_eq!(s.ui.build.parts, [(141, PartWish::Best)]);
+}
+
+#[test]
+fn all_about_everything_fits_the_smallest_window() {
+    let (mut p, s) = open();
+    for tab in 0..p.tabs.len() {
+        for i in 0..p.tabs[tab].entries().count() {
+            (p.tab, p.selected) = (tab, i);
+            // It says so itself if it does not fit.
+            let view = p.view(s.engine.defs());
+            assert!(view.detail.is_some());
+            palette_elements(&view, (1280, 720), None);
+        }
+    }
+}
+
+#[test]
+fn the_mouse_reaches_the_details_past_other_cards() {
+    let (mut p, mut s) = open();
+    let mut to = |p: &mut BuildPalette, at| p.point(at, &s.engine, &mut s.backend);
+    find(&mut p, "Battery bank");
+    to(&mut p, (400.0, 300.0));
+    to(&mut p, (420.0, 305.0));
+    assert!(p.crossing, "on the way right");
+    to(&mut p, (421.0, 330.0));
+    assert!(!p.crossing, "looking at another");
+    find(&mut p, "Wall");
+    to(&mut p, (500.0, 330.0));
+    assert!(!p.crossing, "a wall has nothing to click there");
+}
+
+#[test]
 fn a_search_finds_by_name_first_then_by_what_things_are_for() {
     let (mut p, mut s) = open();
     act(&mut p, &mut s, CLICK, Some(PaletteHit::Search));

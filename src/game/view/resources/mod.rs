@@ -146,6 +146,14 @@ pub fn owned_makes(world: &World, grids: &Grids) -> HashMap<(u16, u16), u32> {
     counts
 }
 
+impl GameEngine {
+    /// How many of each made thing the player owns, by its kind and what it
+    /// is mostly made of.
+    pub fn owned_by_material(&self) -> HashMap<(u16, u16), u32> {
+        owned_makes(&self.ecs, self.grids())
+    }
+}
+
 /// How many of each stack (by `PersistId`) someone is on their way to
 /// fetch for a blueprint or a reactor. Lookups only.
 fn being_fetched(world: &World) -> HashMap<u64, u32> {

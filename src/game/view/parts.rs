@@ -2,13 +2,18 @@
 //! console and the menus; and sending someone to fit it
 //! ([`crate::game::crafting::parts`]).
 
+use std::cmp::Reverse;
+
 use bevy_ecs::entity::Entity;
 
+use super::crafting::{told, Seen};
 use super::resources::each_stack;
-use crate::game::crafting::name_of;
+use crate::game::construction::SiteAction;
 use crate::game::crafting::parts::{
-    as_part, effects_of, machine_at, parts_of, takes, InstalledPart, InstalledParts,
+    as_part, effects_of, machine_at, machine_built, parts_of, takes, worth, InstalledPart,
+    InstalledParts, PartWish,
 };
+use crate::game::crafting::{name_of, variant_of, ItemVariants, VariantRecord};
 use crate::game::defs::{Stat, PLAIN};
 use crate::game::engine::GameEngine;
 use crate::game::equipment::carried::{carried, find_by_id};
@@ -18,11 +23,26 @@ use crate::game::persist_index::by_id;
 use crate::game::reservations::ReservedFor;
 use crate::game::world::{Item, PersistId, PlayerCommand, Position};
 
+/// Room for one kind of part.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Socket {
+    /// What the kind is called.
+    pub kind: String,
+    pub part: Option<Fitted>,
+}
+
+/// A part in its socket.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Fitted {
+    pub name: String,
+    /// How good it is; `None` for a plain one.
+    pub made: Option<VariantRecord>,
+}
+
 /// A machine's sockets.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PartsView {
-    /// Each socket: the kind of part, and what the one in it is called.
-    pub sockets: Vec<(String, Option<String>)>,
+    pub sockets: Vec<Socket>,
     /// What they do: a stat and its multiplier, in 1/1000.
     pub changes: Vec<(Stat, u32)>,
 }
@@ -41,11 +61,16 @@ impl PartsView {
         (!all.is_empty()).then(|| all.join(", "))
     }
 
-    /// A line for each socket, and what they do.
-    pub fn lines(&self) -> Vec<String> {
-        let sockets = self.sockets.iter().map(|(kind, part)| match part {
-            Some(part) => format!("Fitted: {part}"),
-            None => format!("Room for a better {kind}"),
+    /// A line for each socket, `seen` that way, and what they do.
+    pub fn lines(&self, seen: Seen) -> Vec<String> {
+        let sockets = self.sockets.iter().map(|socket| {
+            let Some(part) = &socket.part else {
+                return format!("Room for a better {}", socket.kind);
+            };
+            match part.made.as_ref().and_then(|made| told(made, seen)) {
+                Some(like) => format!("Fitted: {}, {like}", part.name),
+                None => format!("Fitted: {}", part.name),
+            }
         });
         sockets.chain(self.does()).collect()
     }
@@ -68,14 +93,21 @@ impl GameEngine {
         let world = &self.ecs;
         let (machine, def) = machine_at(world, self.grids(), at)?;
         let parts = parts_of(world, self.grids(), machine);
-        let name = |part: InstalledPart| {
-            let stack = self.defs().new_item(part.item, 1);
+        let fitted = |part: InstalledPart| {
             let variant = part.variant;
-            name_of(world, Item { variant, ..stack })
+            let item = Item {
+                variant,
+                ..self.defs().new_item(part.item, 1)
+            };
+            Fitted {
+                name: name_of(world, item),
+                made: variant_of(world, item).cloned(),
+            }
         };
         let sockets = def.parts.iter().map(|&kind| {
-            let part = parts.and_then(|p| p.get(kind)).map(name);
-            (self.defs().item_name(kind).to_string(), part)
+            let part = parts.and_then(|p| p.get(kind)).map(fitted);
+            let kind = self.defs().item_name(kind).to_string();
+            Socket { kind, part }
         });
         let does = effects_of(def, world.resource(), parts);
         let changes = does.into_iter().map(|(s, m)| (s, m.max(0) as u32));
@@ -83,6 +115,25 @@ impl GameEngine {
             sockets: sockets.collect(),
             changes: changes.collect(),
         })
+    }
+
+    /// The best component `who` has on them, of kind `part` and as `wish`
+    /// says, for the machine `action` builds: its `PersistId`.
+    pub fn carried_part(
+        &self,
+        who: Entity,
+        action: SiteAction,
+        (part, wish): (u16, PartWish),
+    ) -> Option<u64> {
+        let effects = &machine_built(self.defs(), action)?.effects;
+        let variants: &ItemVariants = self.ecs.resource();
+        let all = carried(&self.ecs, who).into_iter().filter_map(|held| {
+            let item = self.ecs.get::<Item>(held.item)?;
+            let suits = item.item_type_id == part && wish.suits(variants, item.variant);
+            let id = self.ecs.get::<PersistId>(held.item)?.0;
+            suits.then(|| (worth(variants, effects, part, item.variant), Reverse(id)))
+        });
+        all.max().map(|(_, Reverse(id))| id)
     }
 
     /// The parts that could go into the machine at `at`: what `who` have on

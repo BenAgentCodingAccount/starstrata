@@ -1008,6 +1008,7 @@ fn every_saved_component_round_trips_in_codec_order() {
         ComponentRecord::Blueprint(crate::game::blueprint::Blueprint {
             action: SiteAction::Deconstruct,
             required: vec![(4, 2)],
+            parts: Vec::new(),
             auto: false,
         }),
         ComponentRecord::JobAssignment(crate::game::jobs::JobAssignment::new(

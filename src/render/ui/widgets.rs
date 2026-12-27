@@ -398,6 +398,16 @@ impl Tooltip {
         self.rows.len().div_ceil(columns)
     }
 
+    /// Drawn under the pointer at `(x, y)`, or over it where there is no
+    /// room below, so that it never hides what is pointed at.
+    pub fn at_pointer(&self, (x, y): (i32, i32), win: (u32, u32)) -> Vec<UiElement> {
+        let h = self.size().1;
+        let below = y + 26;
+        let room = win.1 as i32 - theme::SCREEN_MARGIN;
+        let y = if below + h <= room { below } else { y - h - 14 };
+        self.elements((x + 14, y), win)
+    }
+
     /// Drawn with its top-left at `(x, y)`, moved to be all in window `win`.
     pub fn elements(&self, (x, y): (i32, i32), (win_w, win_h): (u32, u32)) -> Vec<UiElement> {
         let (w, h, each) = self.size();

@@ -2,9 +2,10 @@
 //! why (`crafting.ron`).
 
 use super::facts::Block;
-use crate::game::crafting::describe_formula;
-use crate::game::crafting::formula::{thermal_mass, FULL};
-use crate::game::defs::{Defs, FormulaInput, ItemDef};
+use crate::game::crafting::formula::thermal_mass;
+use crate::game::defs::{Defs, FormulaInput, ItemDef, StatOverrides};
+use crate::game::view::crafting::formula_text;
+use crate::game::view::crafting::{effects_text, percent, terms_text, used_in};
 use crate::game::view::ItemView;
 use crate::render::ui::widgets::{Ink, Rich};
 
@@ -19,20 +20,43 @@ pub fn product(defs: &Defs, def: &ItemDef, view: Option<&ItemView>) -> Option<Bl
     };
     let mut out = Block::new(title);
     for formula in stats {
-        let name = formula.stat.name();
-        let from = describe_formula(formula);
-        match made.and_then(|m| m.stat(formula.stat)) {
-            Some(n) => {
-                let of = Rich::from("").ink(Ink::Good, &n.to_string());
-                out.fact(name, of.plain(&format!(" of {FULL}")));
-                out.words(from);
-            }
-            None => out.words(
-                Rich::from("")
-                    .ink(Ink::Good, name)
-                    .plain(&format!(": {from}")),
-            ),
-        }
+        let good = made.and_then(|m| m.stat(formula.stat)).map(u32::from);
+        out.words(equation(formula.stat.name(), good, &formula_text(formula)));
+    }
+    for (name, how) in terms_text(defs, stats) {
+        out.words(format!("{name} = {how}"));
+    }
+    out.some()
+}
+
+/// "Integrity 66.1% = 45% Hardness + ...", without the number for any.
+fn equation(name: &str, much: Option<u32>, how: &str) -> Rich {
+    let name = match much {
+        Some(much) => format!("{name} {}", percent(much)),
+        None => name.to_string(),
+    };
+    Rich::inked(name, Ink::Good).plain(&format!(" = {how}"))
+}
+
+/// What its parts and how good it is itself make of a gun or gear: each
+/// formula, with what it came to for `view`, the one asked about.
+pub fn effects(defs: &Defs, def: &ItemDef, view: Option<&ItemView>) -> Option<Block> {
+    let gear = defs.crafting.gear(def.id)?;
+    let made = view.and_then(|v| v.made.as_ref());
+    let mut out = Block::new("What that does");
+    for (stat, how) in effects_text(defs, &gear.effects, Some(def.id)) {
+        let by = made.map(|made| StatOverrides::mult(Some(&made.sets), stat));
+        out.words(equation(stat.name(), by, &how));
+    }
+    out.some()
+}
+
+/// What a component does for each thing it goes into.
+pub fn goes_into(defs: &Defs, def: &ItemDef) -> Option<Block> {
+    let mut out = Block::new("What it does in");
+    for (thing, stat, how) in used_in(defs, def.id) {
+        let name = Rich::inked(thing, Ink::Item);
+        out.words(name.plain(&format!(": {} {how}", stat.name())));
     }
     out.some()
 }

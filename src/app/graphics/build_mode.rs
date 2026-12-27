@@ -14,6 +14,7 @@
 
 use starstrata::game::blueprint::designate::Plan;
 use starstrata::game::construction::{SiteAction, Structure};
+use starstrata::game::crafting::PartWish;
 use starstrata::game::defs::{Defs, PaintColorId, StockpileFilter};
 use starstrata::game::engine::Brush;
 use starstrata::game::facing;
@@ -52,6 +53,8 @@ pub(super) struct BuildMode {
     pub tool: BuildTool,
     /// The way R turned what it plans; `None` as it sits by itself.
     pub turned: Option<Heading>,
+    /// The components to build into what it plans.
+    pub parts: Vec<(u16, PartWish)>,
     /// The paint colour last chosen, kept with no tool in hand.
     pub color: Option<PaintColorId>,
     /// The tile pressed on, while the button is down.
@@ -131,11 +134,16 @@ pub(super) fn draws_lines(defs: &Defs, action: SiteAction) -> bool {
 
 /// What the badge says while `tool` is in hand, and whether what it would
 /// plan has its front `blocked`; `None` without one.
-pub(super) fn badge(defs: &Defs, tool: BuildTool, blocked: bool) -> Option<String> {
+pub(super) fn badge(defs: &Defs, build: &BuildMode, blocked: bool) -> Option<String> {
+    let tool = build.tool;
     if tool == BuildTool::None {
         return None;
     }
-    let name = tool_name(defs, tool);
+    let mut name = tool_name(defs, tool);
+    if !build.parts.is_empty() {
+        let parts = build.parts.iter().map(|&part| wish_name(defs, part));
+        name = format!("{name} with {}", parts.collect::<Vec<_>>().join(", "));
+    }
     let turns = match tool {
         BuildTool::Place(action) => facing::turns(defs, action),
         BuildTool::Paint(brush) => marking_turns(defs, brush),
@@ -155,6 +163,15 @@ pub(super) fn badge(defs: &Defs, tool: BuildTool, blocked: bool) -> Option<Strin
     Some(format!(
         "{name}  ·  {blocked}{turn}right-click or Esc to stop"
     ))
+}
+
+/// What `kind` is called, asked for as `wish` says: "best Capacitor",
+/// "Copper Capacitor".
+pub(super) fn wish_name(defs: &Defs, (kind, wish): (u16, PartWish)) -> String {
+    match wish {
+        PartWish::Best => format!("best {}", defs.item_name(kind)),
+        PartWish::Of(material) => defs.made_name(kind, Some(material)),
+    }
 }
 
 /// Whether what `brush` paints looks different turned round.
@@ -268,7 +285,9 @@ pub(super) fn follow(
         BuildTool::Place(action) if draws_lines(engine.defs(), action) => {
             engine.place_line(from, to, action, turned)
         }
-        BuildTool::Place(action) => engine.place_line(from, from, action, turned),
+        BuildTool::Place(action) => {
+            usize::from(engine.place_fitted(from, action, turned, &ui.build.parts))
+        }
         BuildTool::DeconstructRect => engine.deconstruct_rect(from, to),
         BuildTool::CancelRect => {
             let n = engine.cancel_in(from, to);
@@ -416,17 +435,23 @@ mod tests {
     fn a_tool_in_hand_has_a_badge() {
         let engine = GameEngine::new_demo_scene();
         let defs = engine.defs();
-        assert_eq!(badge(defs, BuildTool::None, false), None);
+        assert_eq!(badge(defs, &BuildMode::with(BuildTool::None), false), None);
         assert_eq!(
-            badge(defs, BuildTool::CancelRect, false).as_deref(),
+            badge(defs, &BuildMode::with(BuildTool::CancelRect), false).as_deref(),
             Some("Cancel plans  ·  right-click or Esc to stop")
         );
         let wall = BuildTool::Place(SiteAction::Build(Structure::Wall));
-        assert!(badge(defs, wall, false).unwrap().starts_with("Wall  "));
-        assert!(!badge(defs, wall, false).unwrap().contains("R to turn"));
+        assert!(badge(defs, &BuildMode::with(wall), false)
+            .unwrap()
+            .starts_with("Wall  "));
+        assert!(!badge(defs, &BuildMode::with(wall), false)
+            .unwrap()
+            .contains("R to turn"));
         let bunk = BuildTool::Place(SiteAction::Build(Structure::Bunk));
-        assert!(badge(defs, bunk, false).unwrap().contains("R to turn"));
-        assert!(badge(defs, bunk, true)
+        assert!(badge(defs, &BuildMode::with(bunk), false)
+            .unwrap()
+            .contains("R to turn"));
+        assert!(badge(defs, &BuildMode::with(bunk), true)
             .unwrap()
             .contains("Front is blocked"));
     }
@@ -483,7 +508,7 @@ mod tests {
         let (pattern, color) = (&defs.paint.patterns[0], &defs.paint.colors[4]);
         let tool = BuildTool::Paint(Brush::Marking(pattern.id, color.id));
         ui.build.take(tool);
-        let said = badge(defs, tool, false).unwrap();
+        let said = badge(defs, &BuildMode::with(tool), false).unwrap();
         assert!(said.starts_with("Floor paint: Border, Red") && said.contains("R to turn"));
         turn(&engine, &mut backend, &handler, &mut ui);
         let at = Position::primary(4, 4);

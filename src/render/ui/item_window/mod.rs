@@ -15,15 +15,19 @@ use super::widgets::{Ink, Look, Rich};
 use super::{theme, Align, ItemIcons, Rect, UiElement};
 use crate::game::crafting::gear::as_made;
 use crate::game::defs::Defs;
+use crate::game::view::crafting::{told, Seen};
 use crate::game::view::ItemView;
 use crate::render::snapshot::SpriteId;
 
 pub use facts::Block;
 
-const W: i32 = 900;
-/// The box round the picture, and the picture: three times its own size.
+const W: i32 = 1000;
+/// The box round the picture: three times its own size and some room round
+/// it, or twice where the window would be too high.
 const PICTURE_BOX: i32 = 212;
-const PICTURE: i32 = 192;
+const SMALL_BOX: i32 = 148;
+/// The room round the picture.
+const ROUND: i32 = 10;
 const LINE_H: i32 = 22;
 const ROW_H: i32 = 24;
 const HEAD_H: i32 = 26;
@@ -101,6 +105,9 @@ fn basics(defs: &Defs, kind: u16, view: Option<&ItemView>) -> Vec<Rich> {
         Rich::from(format!("{mass}   ·   {volume}   ·   {size} size")),
         Rich::from("Worth ").ink(Ink::Good, &format!("{} credits", def.value)),
     ];
+    if let Some(like) = view.and_then(|v| told(v.made.as_ref()?, Seen::Glance)) {
+        out.push(Rich::from("Looks ").ink(Ink::Material, &like));
+    }
     if count > 1 {
         let all = facts::thousands(u64::from(def.mass_g) * count, "kg");
         out.push(format!("{count} here, {all} together").into());
@@ -159,6 +166,31 @@ fn line_height(line: &Line) -> i32 {
     }
 }
 
+/// The column each block goes in, `highs` high: under the shorter one, unless
+/// that needs more than `room`; then as even as they can be shared out.
+fn places(highs: &[i32], room: i32) -> Vec<usize> {
+    let needs = |places: &[usize]| {
+        let mut columns = [0; 2];
+        for (&high, &column) in highs.iter().zip(places) {
+            columns[column] += high + BLOCK_GAP;
+        }
+        columns
+    };
+    let mut simple = Vec::new();
+    for _ in highs {
+        let columns = needs(&simple);
+        simple.push(usize::from(columns[1] < columns[0]));
+    }
+    let high = |places: &Vec<usize>| needs(places).into_iter().max().unwrap_or(0);
+    // More than a dozen blocks is more than there are kinds of.
+    if high(&simple) <= room || highs.len() > 12 {
+        return simple;
+    }
+    let ways = (0..1usize << highs.len())
+        .map(|way| (0..highs.len()).map(|i| way >> i & 1).collect::<Vec<_>>());
+    ways.min_by_key(high).unwrap_or(simple)
+}
+
 /// Where everything goes.
 struct Layout {
     panel: Rect,
@@ -171,31 +203,43 @@ struct Layout {
 }
 
 impl Layout {
-    fn new(sheet: &ItemSheet, buttons: &[ItemButton], (w, h): (u32, u32)) -> Self {
-        let text_w = W - 2 * theme::PAD - PICTURE_BOX - SPACE;
+    fn new(sheet: &ItemSheet, buttons: &[ItemButton], win: (u32, u32)) -> Self {
+        let large = Self::with(sheet, buttons, win, PICTURE_BOX);
+        match large.panel.y >= 0 {
+            true => large,
+            false => Self::with(sheet, buttons, win, SMALL_BOX),
+        }
+    }
+
+    /// With the picture in a box `side` wide and high.
+    fn with(sheet: &ItemSheet, buttons: &[ItemButton], (w, h): (u32, u32), side: i32) -> Self {
+        let text_w = W - 2 * theme::PAD - side - SPACE;
         let about = wrap(&sheet.about, theme::BODY, text_w);
-        let top = theme::TITLE_H + theme::PAD + PICTURE_BOX + theme::PAD;
+        let top = theme::TITLE_H + theme::PAD + side + theme::PAD;
         let beside_h = if sheet.beside.is_some() {
             LINE_H + 4
         } else {
             0
         };
-        // Each block goes under the shorter column.
-        let mut columns = [top + beside_h; 2];
-        let mut blocks = Vec::new();
-        for block in &sheet.blocks {
-            let lines = lines(block);
-            let column = usize::from(columns[1] < columns[0]);
-            let x = theme::PAD + column as i32 * (COLUMN_W + SPACE);
-            let high: i32 = lines.iter().map(line_height).sum();
-            blocks.push(((x, columns[column]), lines));
-            columns[column] += high + BLOCK_GAP;
-        }
-        let low = columns[0].max(columns[1]);
         let foot = match buttons.is_empty() {
             true => 0,
             false => theme::BUTTON_H + theme::PAD,
         };
+        let all: Vec<Vec<Line>> = sheet.blocks.iter().map(lines).collect();
+        let highs: Vec<i32> = all
+            .iter()
+            .map(|b| b.iter().map(line_height).sum())
+            .collect();
+        let first = top + beside_h;
+        let places = places(&highs, h as i32 - first - foot);
+        let mut columns = [first; 2];
+        let mut blocks = Vec::new();
+        for ((lines, high), column) in all.into_iter().zip(highs).zip(places) {
+            let x = theme::PAD + column as i32 * (COLUMN_W + SPACE);
+            blocks.push(((x, columns[column]), lines));
+            columns[column] += high + BLOCK_GAP;
+        }
+        let low = columns[0].max(columns[1]);
         let high = low + foot;
         let panel = Rect::new((w as i32 - W) / 2, (h as i32 - high) / 2, W, high);
         let (x, y) = (panel.x, panel.y);
@@ -211,12 +255,7 @@ impl Layout {
         Self {
             buttons: buttons.collect(),
             panel,
-            picture: Rect::new(
-                x + theme::PAD,
-                y + theme::TITLE_H + theme::PAD,
-                PICTURE_BOX,
-                PICTURE_BOX,
-            ),
+            picture: Rect::new(x + theme::PAD, y + theme::TITLE_H + theme::PAD, side, side),
             about,
             blocks,
             beside: Rect::new(x + theme::PAD, y + top, W - 2 * theme::PAD, LINE_H),
@@ -276,11 +315,10 @@ pub fn item_elements(
 fn header(out: &mut Vec<UiElement>, sheet: &ItemSheet, layout: &Layout) {
     let picture = layout.picture;
     out.push(boxed(picture, theme::WELL, theme::EDGE));
-    let inset = (PICTURE_BOX - PICTURE) / 2;
     out.extend(sheet.picture.map(|sprite| UiElement::Sprite {
-        x: picture.x + inset,
-        y: picture.y + inset,
-        size: PICTURE as u32,
+        x: picture.x + ROUND,
+        y: picture.y + ROUND,
+        size: picture.w - 2 * ROUND as u32,
         sprite,
         tint: None,
     }));

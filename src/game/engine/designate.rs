@@ -5,8 +5,9 @@
 
 use super::GameEngine;
 use crate::game::blueprint::designate::{self, line_tiles, Plan};
-use crate::game::blueprint::{place_blueprint, place_turned};
+use crate::game::blueprint::{ask_for_parts, place_blueprint, place_turned};
 use crate::game::construction::SiteAction;
+use crate::game::crafting::PartWish;
 use crate::game::grid::{GridId, Grids, TRANSFORM_UNITS_PER_TILE};
 use crate::game::heading::Heading;
 use crate::game::storage::stockpile::{self, StockpileFilter};
@@ -61,6 +62,25 @@ impl GameEngine {
             plan.into_iter()
                 .filter_map(|p| place_turned(world, grids, p.at, p.action?, turned))
                 .count()
+        })
+    }
+
+    /// Plan the machine `action` builds at `at`, with `parts` built in.
+    /// Whether it was planned.
+    pub fn place_fitted(
+        &mut self,
+        at: Position,
+        action: SiteAction,
+        turned: Option<Heading>,
+        parts: &[(u16, PartWish)],
+    ) -> bool {
+        let plan = designate::plan(&self.ecs, self.grids(), at, action, turned);
+        self.with_grids(|world, grids| {
+            let planned = (plan.action).and_then(|a| place_turned(world, grids, at, a, turned));
+            if let Some(bp) = planned {
+                ask_for_parts(world, bp, parts);
+            }
+            planned.is_some()
         })
     }
 

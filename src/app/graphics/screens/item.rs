@@ -8,11 +8,20 @@ use starstrata::render::ui::{ItemSheet, UiElement};
 use starstrata::render::{RenderBackend, StarstrataInput};
 
 use super::{Cx, Outcome, Screen};
-use crate::app::graphics::picks;
+use crate::app::graphics::picks::{self, ActButton};
 
-/// What there is to know of the item `id`.
+/// What a window is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum About {
+    /// The item with this `PersistId`.
+    One(u64),
+    /// Any item of this kind.
+    Kind(u16),
+}
+
+/// What there is to know of an item.
 pub(in crate::app::graphics) struct ItemScreen {
-    id: u64,
+    about: About,
     /// Whose things it is compared with, with nobody possessed.
     who: Option<u64>,
     icons: ItemIcons,
@@ -24,15 +33,46 @@ impl ItemScreen {
     /// possessed.
     pub fn open(engine: &GameEngine, id: u64, who: Option<u64>) -> Option<Self> {
         engine.item_view(id).map(|_| Self {
-            id,
+            about: About::One(id),
             who,
             icons: ItemIcons::of(engine.defs()),
             cursor: None,
         })
     }
 
+    /// The window for items of `kind`, whether there are any or not.
+    pub fn of_kind(engine: &GameEngine, kind: u16) -> Self {
+        Self {
+            about: About::Kind(kind),
+            who: None,
+            icons: ItemIcons::of(engine.defs()),
+            cursor: None,
+        }
+    }
+
+    /// The item it is about, when it is about one.
+    fn id(&self) -> Option<u64> {
+        match self.about {
+            About::One(id) => Some(id),
+            About::Kind(_) => None,
+        }
+    }
+
+    /// What can be done with it.
+    fn acts(&self, engine: &GameEngine) -> Vec<ActButton> {
+        self.id()
+            .map_or(Vec::new(), |id| picks::acts(engine, &[id]))
+    }
+
     fn sheet(&self, engine: &GameEngine) -> Option<ItemSheet> {
-        let view = engine.item_view(self.id)?;
+        let id = match self.about {
+            About::One(id) => id,
+            About::Kind(kind) => {
+                let defs = engine.defs();
+                return Some(ItemSheet::new(defs, &self.icons, kind, None, None));
+            }
+        };
+        let view = engine.item_view(id)?;
         let kind = view.row.kind;
         let me = engine.player();
         let who = me.or_else(|| engine.body_by_id(self.who?));
@@ -53,7 +93,7 @@ impl ItemScreen {
         let at = (at.0 as i32, at.1 as i32);
         let sheet = self.sheet(engine);
         sheet.map_or(ItemHit::Outside, |s| {
-            let acts = picks::acts(engine, &[self.id]);
+            let acts = self.acts(engine);
             item_hit(&s, &picks::buttons(&acts), win, at)
         })
     }
@@ -67,7 +107,7 @@ impl Screen for ItemScreen {
     fn elements(&self, engine: &GameEngine, backend: &mut RenderBackend) -> Vec<UiElement> {
         let sheet = self.sheet(engine);
         sheet.map_or(Vec::new(), |s| {
-            let acts = picks::acts(engine, &[self.id]);
+            let acts = self.acts(engine);
             item_elements(&s, &picks::buttons(&acts), win(backend), self.cursor)
         })
     }
@@ -104,10 +144,10 @@ impl Screen for ItemScreen {
             ItemHit::Outside | ItemHit::Close => Outcome::Close,
             ItemHit::Panel => Outcome::Stay,
             ItemHit::Button(n) => {
-                let acts = picks::acts(cx.engine, &[self.id]);
+                let acts = self.acts(cx.engine);
                 let append = cx.handler.modifiers.shift_key();
                 let done = acts.get(n).is_some_and(|&(act, ..)| {
-                    picks::act(act, &[self.id], append, cx.engine, cx.ui)
+                    (self.id()).is_some_and(|id| picks::act(act, &[id], append, cx.engine, cx.ui))
                 });
                 match done {
                     true => Outcome::Close,
@@ -122,6 +162,6 @@ impl Screen for ItemScreen {
     }
 
     fn stale(&self, engine: &GameEngine) -> bool {
-        engine.item_view(self.id).is_none()
+        (self.id()).is_some_and(|id| engine.item_view(id).is_none())
     }
 }

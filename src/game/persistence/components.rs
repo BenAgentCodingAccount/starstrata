@@ -748,6 +748,9 @@ impl ComponentRecord {
             }
             Self::Blueprint(blueprint) => {
                 ctx.site_action(&blueprint.action)?;
+                if !blueprint.has_sane_parts(ctx.defs) {
+                    return Err("a blueprint asks for parts that don't go in".into());
+                }
                 entity.insert(blueprint.clone());
             }
             Self::JobAssignment(assignment) => {

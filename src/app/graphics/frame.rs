@@ -124,7 +124,7 @@ pub(super) fn compose_frame(
     snapshot.ui.extend(picks);
     let skills = super::skills_panel::elements(engine, backend, handler, ui);
     snapshot.ui.extend(skills);
-    let tool = super::build_mode::badge(engine.defs(), ui.build.tool, blocked);
+    let tool = super::build_mode::badge(engine.defs(), &ui.build, blocked);
     if let Some(text) = tool.or_else(|| ui.picks.badge(engine)) {
         let badge = starstrata::render::hud::tool_badge(text, backend.width());
         snapshot.ui.push(badge);

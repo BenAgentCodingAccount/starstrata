@@ -3,7 +3,7 @@
 //!
 //! Read-only: looking never changes the simulation.
 
-use crate::game::crafting::name_of;
+use crate::game::crafting::{name_of, variant_of};
 use crate::game::defs::{StatOverrides, Use};
 use crate::game::engine::GameEngine;
 use crate::game::front::Access;
@@ -11,6 +11,7 @@ use crate::game::grid::GridId;
 use crate::game::sight::{SightDown, SightEnd};
 use crate::game::structure_damage::DamageStage;
 use crate::game::vertical::SEE_BELOW_LEVELS;
+use crate::game::view::crafting::{told, Seen};
 use crate::game::world::{Item, PersistId, Position, TileKind, TileState};
 
 /// A wall fixture (a wall light) hanging over a looked-at tile.
@@ -45,6 +46,8 @@ pub struct LookItem {
     pub id: u64,
     /// The item kind's name, and whether it burns or is charred.
     pub name: String,
+    /// What it is like at a glance, if it is not just any of its kind.
+    pub like: Option<String>,
     /// How many are in the stack.
     pub count: u16,
     /// What left-clicking it does.
@@ -338,6 +341,8 @@ impl GameEngine {
                     LookItem {
                         id: id.0,
                         name: format!("{}{burnt}", name_of(&self.ecs, *item)),
+                        like: variant_of(&self.ecs, *item)
+                            .and_then(|made| told(made, Seen::Glance)),
                         count: item.stack_count,
                         default_use: def.map_or(Use::PickUp, |d| d.default_use),
                         container: def.is_some_and(|d| d.storage.is_some()),

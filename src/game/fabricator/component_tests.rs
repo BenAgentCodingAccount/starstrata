@@ -178,18 +178,20 @@ fn a_gun_is_made_of_the_components_chosen() {
     ];
     assert_eq!(names, all);
 
-    // Steel goes in, then comes back out once titanium is asked for.
+    // Of any, the best goes in, though it is further; it comes back out
+    // once steel is asked for.
     engine.queue_fabrication(at(), PISTOL_RECIPE, 1);
     let loaded = |e: &GameEngine| {
         let its = level_of(e.grids(), at()).unwrap().fabricators.get(&AT);
         its.map_or(0, |f| f.loaded.len())
     };
     until(&mut engine, 600, |e| loaded(e) == 1);
-    for _ in 0..2 {
-        engine.choose_component(at(), PISTOL_RECIPE, CHASSIS);
-    }
+    let left = stacks(&engine, CHASSIS);
+    assert_eq!(crafting::name_of(&engine.ecs, left[0]), "Steel Chassis");
+    engine.choose_component(at(), PISTOL_RECIPE, CHASSIS);
     engine.tick();
     assert_eq!((loaded(&engine), stacks(&engine, CHASSIS).len()), (0, 2));
+    engine.choose_component(at(), PISTOL_RECIPE, CHASSIS);
     let state = engine.sim_state();
     let mut engine = GameEngine::from_sim_state(&state).unwrap();
     assert_eq!(engine.sim_state(), state);

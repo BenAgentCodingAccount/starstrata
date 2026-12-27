@@ -5,6 +5,8 @@
 //! search ([`nearest_item`]) looks only at what it wants.
 
 use std::cell::OnceCell;
+use std::cmp::Reverse;
+use std::collections::BTreeMap;
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::{EntityRef, World};
@@ -82,6 +84,31 @@ pub(super) fn nearest_item(
     let mut found = Vec::new();
     each_free(world, grids, wanted, |_, place| found.push(place));
     nearest_of(world, grids, &found, to, false)
+}
+
+/// The unclaimed item to bring to `to` that `rank`s highest, the nearest of
+/// those as good ([`nearest_item`]); `rank` gives `None` for one that will
+/// not do. With `out`, for someone in a suit.
+pub(super) fn best_item(
+    world: &World,
+    grids: &Grids,
+    rank: impl Fn(&Item) -> Option<i64>,
+    to: Position,
+    out: bool,
+) -> Option<Place> {
+    let mut found: BTreeMap<Reverse<i64>, Vec<Place>> = BTreeMap::new();
+    each_free(
+        world,
+        grids,
+        |_| true,
+        |item, place| {
+            if let Some(rank) = rank(item) {
+                found.entry(Reverse(rank)).or_default().push(place);
+            }
+        },
+    );
+    let mut best_first = found.values();
+    best_first.find_map(|as_good| nearest_of(world, grids, as_good, to, out))
 }
 
 /// [`nearest_item`], of any kind that is `wanted`.
