@@ -94,7 +94,7 @@ pub fn hand(world: &mut World, who: Entity, at: Position, kind: u16, count: u16)
 }
 
 /// Put `count` new items of `kind` on the ground at `at`, onto the stacks of
-/// it lying there first (lowest `PersistId` first; none claimed for a job,
+/// it lying there first (lowest `PersistId` first; none claimed for a job, left alone,
 /// burning or scorched), then in new ones.
 pub fn pile_up(world: &mut World, at: Position, kind: u16, count: u16) {
     let mut stacks: Vec<(u64, Entity)> = crate::game::read::with::<Item>(world)
@@ -102,6 +102,7 @@ pub fn pile_up(world: &mut World, at: Position, kind: u16, count: u16) {
             item.item_type_id == kind
                 && e.get::<Position>() == Some(&at)
                 && !e.contains::<crate::game::reservations::ReservedFor>()
+                && !e.contains::<crate::game::left_alone::LeftAlone>()
                 && !e.contains::<crate::game::fire::Burning>()
                 && !e.contains::<crate::game::fire::ItemCondition>()
         })

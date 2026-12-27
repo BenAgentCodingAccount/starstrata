@@ -592,7 +592,7 @@ fn item_window(s: &mut Shown, kind: u16) {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 98] = [
+const SCENES: [Scene; 100] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -1283,8 +1283,32 @@ const SCENES: [Scene; 98] = [
             s.engine
                 .spawn_with_id((at, s.engine.defs().new_item(kind, 1)));
         }
-        let screen = super::screens::TileScreen::open(&s.engine, at);
+        let screen = super::screens::TileScreen::open(&s.engine, at, &[]);
         s.ui.screens.open(screen);
+    }),
+    // Several things picked with Shift: the orders for them all.
+    ("things-picked", |s| {
+        s.free();
+        let at = s.engine.nearest_resource(4, false, (0, 0)).unwrap().0;
+        for kind in [1, 2, 85] {
+            let item = s.engine.defs().new_item(kind, 1);
+            let item = s.engine.spawn_with_id((at, item));
+            s.ui.picks.toggle(s.engine.persist_id(item).unwrap());
+        }
+        let left = s.engine.tile_things(at).unwrap().lying[0].id;
+        s.engine.leave_alone(left, true);
+        let picked = s.ui.picks.ids();
+        let screen = super::screens::TileScreen::open(&s.engine, at, picked);
+        s.ui.screens.open(screen);
+    }),
+    ("things-picked-bar", |s| {
+        let at = s.engine.player_position().unwrap();
+        s.free();
+        for x in 1..4 {
+            let item = s.engine.defs().new_item(1, 1);
+            let item = s.engine.spawn_with_id((at.with_xy(at.x + x, at.y), item));
+            s.ui.picks.toggle(s.engine.persist_id(item).unwrap());
+        }
     }),
     // Things put on a table by clicking, and what else can be done there.
     ("table", |s| {

@@ -98,6 +98,8 @@ The table below lists every mapped action and its key bindings in each mode.
 | Look at a tile (outline and tooltip, bottom right) | — | Hover the mouse |
 | Use, pick up or look at a tile | — | Left click |
 | Free camera: what is this? | — | Left click an item for the window about it; a table, locker, box or storage unit for all that lies there and is inside |
+| Free camera: pick several things for one order | — | `Shift` + left click each; `Esc` lets go of them |
+| Fetch, use, carry somewhere or leave alone | — | The buttons in the window about an item |
 | The same, possessed | — | Right click the tile, **What is here** |
 | Tile menu (use, pick up, build, deconstruct, inspect, detailed look) | — | Right click |
 

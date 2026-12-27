@@ -67,7 +67,7 @@ fn ticks(world: &World, who: Entity, patient: Entity, item: Entity) -> Option<u1
 }
 
 /// Whether `item` would do anything for `patient` now.
-fn useful(
+pub(crate) fn useful(
     world: &World,
     patient: Entity,
     item: Entity,

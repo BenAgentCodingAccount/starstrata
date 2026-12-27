@@ -56,6 +56,7 @@ fn something_held_is_put_where_it_was_pointed_at() {
     engine.enqueue(PlayerCommand::Face { dx: 1, dy: 0 });
     engine.enqueue(PlayerCommand::Place {
         item: id,
+        count: u16::MAX,
         dx: 1,
         dy: 0,
         spot: chosen,
@@ -77,6 +78,7 @@ fn nothing_goes_into_a_wall_or_behind_you() {
     for dx in [1, -1] {
         engine.enqueue(PlayerCommand::Place {
             item: id,
+            count: u16::MAX,
             dx,
             dy: 0,
             spot: Spot::default(),
@@ -93,5 +95,5 @@ fn a_table_takes_things() {
         .tile_map_mut()
         .set_tile(6, 5, TileKind::Table)
         .unwrap();
-    assert!(takes_things(&engine.ecs, Position::primary(6, 5)));
+    assert!(engine.can_carry_to(Position::primary(6, 5)));
 }

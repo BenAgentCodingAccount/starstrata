@@ -109,7 +109,7 @@ pub fn hang(
     if !in_reach(world, who, &stand) {
         return Err(IvRefusal::OutOfReach);
     }
-    crate::game::equipment::rules::put_down(world, who, item, stand)
+    crate::game::equipment::rules::put_down(world, who, item, u16::MAX, stand)
         .map(|_| ())
         .map_err(|_| IvRefusal::OutOfReach)
 }

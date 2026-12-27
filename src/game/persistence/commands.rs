@@ -128,6 +128,7 @@ mod tests {
             },
             PlayerCommand::Place {
                 item: 9,
+                count: 5,
                 dx: -1,
                 dy: 1,
                 spot: crate::game::spots::Spot { x: -20, y: 20 },

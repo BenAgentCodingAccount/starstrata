@@ -26,11 +26,12 @@ pub enum PlayerCommand {
     /// player's feet. `count >= stack_count` drops the whole stack (a
     /// container with what is inside); `count == 0` does nothing.
     Drop { item: u64, count: u16 },
-    /// Put the whole stack `item` (a `PersistId`) they carry down on the tile
+    /// Put `count` of the stack `item` (a `PersistId`) they carry down on the tile
     /// `(dx, dy)` from the player, in reach, at `spot` of it. Consumed by
     /// `spot_system`.
     Place {
         item: u64,
+        count: u16,
         dx: i8,
         dy: i8,
         spot: crate::game::spots::Spot,

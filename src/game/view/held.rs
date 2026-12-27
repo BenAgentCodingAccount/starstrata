@@ -28,7 +28,7 @@ impl GameEngine {
 
     /// Whether things can be put down on `at`.
     pub fn can_put_down_on(&self, at: Position) -> bool {
-        spots::takes_things(&self.ecs, at)
+        spots::takes_things(self.defs(), self.grids(), at)
     }
 
     /// The loose item drawn at point `(x, y)` of the view grid, in tiles,

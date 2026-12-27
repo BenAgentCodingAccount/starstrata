@@ -151,6 +151,7 @@ pub fn put_down(item: u64, (x, y): (f32, f32), p: PlayerAt) -> ClickEffect {
     let way = |to: u16, from: u16| (i32::from(to) - i32::from(from)).clamp(-1, 1) as i8;
     let command = PlayerCommand::Place {
         item,
+        count: u16::MAX,
         dx: way(tx, p.x),
         dy: way(ty, p.y),
         spot: crate::game::spots::Spot::at(x - f32::from(tx), y - f32::from(ty)),

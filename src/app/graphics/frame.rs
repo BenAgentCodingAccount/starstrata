@@ -55,6 +55,8 @@ pub(super) fn compose_frame(
         if engine.player().is_none() {
             let selected = ui.selection.ids();
             starstrata::render::selection::push_rings(&mut snapshot, engine, selected, cam.zoom());
+            let picked = ui.picks.ids();
+            starstrata::render::selection::push_picked(&mut snapshot, engine, picked, cam.zoom());
             starstrata::render::order_lines::push_order_lines(
                 &mut snapshot,
                 engine,
@@ -114,9 +116,12 @@ pub(super) fn compose_frame(
     }
     let bar = super::rts_bar::elements(engine, backend, handler, ui);
     snapshot.ui.extend(bar);
+    let picks = super::picks::elements(engine, backend, handler, ui);
+    snapshot.ui.extend(picks);
     let skills = super::skills_panel::elements(engine, backend, handler, ui);
     snapshot.ui.extend(skills);
-    if let Some(text) = super::build_mode::badge(engine.defs(), ui.build.tool, blocked) {
+    let tool = super::build_mode::badge(engine.defs(), ui.build.tool, blocked);
+    if let Some(text) = tool.or_else(|| ui.picks.badge(engine)) {
         let badge = starstrata::render::hud::tool_badge(text, backend.width());
         snapshot.ui.push(badge);
     }

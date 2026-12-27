@@ -200,7 +200,7 @@ fn take(world: &mut World, who: Entity, from: Entity, item: Entity) -> bool {
     let Some(&at) = world.get::<Position>(from) else {
         return false;
     };
-    let Ok(item) = rules::put_down(world, from, item, at) else {
+    let Ok(item) = rules::put_down(world, from, item, u16::MAX, at) else {
         return false;
     };
     let _ = rules::pick_up(world, who, item, u16::MAX);

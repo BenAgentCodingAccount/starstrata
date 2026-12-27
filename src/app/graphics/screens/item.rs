@@ -8,6 +8,7 @@ use starstrata::render::ui::{ItemSheet, UiElement};
 use starstrata::render::{RenderBackend, StarstrataInput};
 
 use super::{Cx, Outcome, Screen};
+use crate::app::graphics::picks;
 
 /// What there is to know of the item `id`.
 pub(in crate::app::graphics) struct ItemScreen {
@@ -50,7 +51,10 @@ impl ItemScreen {
     fn hit_at(&self, at: (f32, f32), engine: &GameEngine, win: (u32, u32)) -> ItemHit {
         let at = (at.0 as i32, at.1 as i32);
         let sheet = self.sheet(engine);
-        sheet.map_or(ItemHit::Outside, |s| item_hit(&s, &[], win, at))
+        sheet.map_or(ItemHit::Outside, |s| {
+            let acts = picks::acts(engine, &[self.id]);
+            item_hit(&s, &picks::buttons(&acts), win, at)
+        })
     }
 }
 
@@ -62,7 +66,8 @@ impl Screen for ItemScreen {
     fn elements(&self, engine: &GameEngine, backend: &mut RenderBackend) -> Vec<UiElement> {
         let sheet = self.sheet(engine);
         sheet.map_or(Vec::new(), |s| {
-            item_elements(&s, &[], win(backend), self.cursor)
+            let acts = picks::acts(engine, &[self.id]);
+            item_elements(&s, &picks::buttons(&acts), win(backend), self.cursor)
         })
     }
 
@@ -96,7 +101,18 @@ impl Screen for ItemScreen {
         };
         match hit {
             ItemHit::Outside | ItemHit::Close => Outcome::Close,
-            ItemHit::Panel | ItemHit::Button(_) => Outcome::Stay,
+            ItemHit::Panel => Outcome::Stay,
+            ItemHit::Button(n) => {
+                let acts = picks::acts(cx.engine, &[self.id]);
+                let append = cx.handler.modifiers.shift_key();
+                let done = acts.get(n).is_some_and(|&(act, ..)| {
+                    picks::act(act, &[self.id], append, cx.engine, cx.ui)
+                });
+                match done {
+                    true => Outcome::Close,
+                    false => Outcome::Stay,
+                }
+            }
         }
     }
 

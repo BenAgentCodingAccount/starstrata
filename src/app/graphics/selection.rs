@@ -1,7 +1,8 @@
 //! Selecting people in the free camera: a click selects one (Shift adds or
 //! takes away), dragging the left button out selects everyone in the box
 //! (Shift adds them), and a click on nobody clears the selection, or opens
-//! the window of what is there: an item, a machine, a locker.
+//! the window of what is there: an item, a machine, a locker. With Shift, a
+//! click on an item picks it (`picks.rs`).
 //!
 //! A press starts a [`Drag`]; what it was, a click or a box, is known when
 //! the button is up again ([`follow`]).
@@ -185,6 +186,7 @@ pub(super) fn follow(
         finish(engine, backend, handler, ui);
     }
     ui.selection.prune(engine);
+    ui.picks.prune(engine);
 }
 
 /// Open the console of the machine at `at`: a fabricator's, a sensor
@@ -202,6 +204,24 @@ pub(super) fn open_console(engine: &GameEngine, at: Position, ui: &mut UiState) 
     true
 }
 
+/// Pick the item at `point` with Shift, or not any more; of the only thing
+/// on its tile, anywhere on the tile will do. Returns whether one is there.
+fn pick(engine: &GameEngine, point: (f32, f32), ui: &mut UiState) -> bool {
+    let at = engine.tile_at_point(units(point.0), units(point.1));
+    let Some(at) = at.filter(|&at| engine.sees_things_at(at)) else {
+        return false;
+    };
+    let only = || {
+        let lying = engine.tile_things(at)?.lying;
+        (lying.len() == 1).then(|| lying[0].id)
+    };
+    let item = engine.item_at_point(point).or_else(only);
+    if let Some(id) = item {
+        ui.picks.toggle(id);
+    }
+    item.is_some()
+}
+
 /// Open the window of what is at `point`, in tiles of the view grid: of the
 /// item pointed at, else the console of the machine there, else all that
 /// lies or is stored on the tile. Returns whether there is anything.
@@ -215,7 +235,7 @@ fn open_thing(engine: &GameEngine, point: (f32, f32), ui: &mut UiState) -> bool 
     if let Some(screen) = item.and_then(|id| ItemScreen::open(engine, id, who)) {
         ui.screens.push(screen);
     } else if open_console(engine, at, ui) {
-    } else if let Some(screen) = TileScreen::open(engine, at) {
+    } else if let Some(screen) = TileScreen::open(engine, at, ui.picks.ids()) {
         ui.screens.push(screen);
     } else if !seen && engine.has_things_at(at) {
         ui.say("None of your people can see what is there");
@@ -239,7 +259,11 @@ fn finish(
     if !drag.boxing {
         let clicked = person_under(engine, drag.from).filter(|p| engine.can_command(p.who));
         // On nobody: what is there opens, and who is selected stays so.
-        if clicked.is_some() || !open_thing(engine, drag.from, ui) {
+        let picks = clicked.is_none() && shift;
+        if picks && pick(engine, drag.from, ui) {
+            return;
+        }
+        if clicked.is_some() || picks || !open_thing(engine, drag.from, ui) {
             ui.selection.click(clicked.map(|p| p.id), shift);
         }
         return;

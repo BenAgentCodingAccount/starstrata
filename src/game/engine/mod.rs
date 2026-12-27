@@ -13,10 +13,12 @@
 mod debug;
 mod defence;
 mod designate;
+mod item_orders;
 mod paint;
 mod pawn_orders;
 mod possess;
 
+pub use item_orders::ItemOrder;
 pub use paint::Brush;
 
 use bevy_ecs::entity::Entity;

@@ -8,6 +8,7 @@ use crate::game::engine::GameEngine;
 use crate::game::equipment::{outside, Location};
 use crate::game::grid::TRANSFORM_UNITS_PER_TILE;
 use crate::game::heading::Heading;
+use crate::game::left_alone::LeftAlone;
 use crate::game::pathfinding::crew_can_stand;
 use crate::game::read;
 use crate::game::storage;
@@ -23,6 +24,8 @@ pub struct TileItem {
     pub name: String,
     /// The box or kit it is in, inside the container it is listed under.
     pub within: Option<String>,
+    /// Crew leave it alone.
+    pub left_alone: bool,
     pub count: u16,
 }
 
@@ -222,6 +225,7 @@ impl GameEngine {
             kind: stack.item_type_id,
             name: self.defs().item_name(stack.item_type_id).to_string(),
             within: None,
+            left_alone: self.ecs.get::<LeftAlone>(item).is_some(),
             count: stack.stack_count,
         })
     }

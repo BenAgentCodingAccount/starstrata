@@ -360,6 +360,7 @@ fn what_is_held_goes_down_where_the_click_was() {
     let spot = crate::game::spots::Spot { x: -16, y: 16 };
     let place = PlayerCommand::Place {
         item: 7,
+        count: u16::MAX,
         dx: 1,
         dy: 0,
         spot,

@@ -206,20 +206,22 @@ pub fn drop_item(
     Ok(part)
 }
 
-/// Put the carried `item`'s whole stack down on the tile `at` (beside
+/// Put `count` of the carried `item`'s stack down on the tile `at` (beside
 /// `who`; the caller checks reach), as a drop does at their feet.
 pub fn put_down(
     world: &mut World,
     who: Entity,
     item: Entity,
+    count: u16,
     at: crate::game::world::Position,
 ) -> Result<Entity, Refusal> {
     world.get::<Equipment>(who).ok_or(Refusal::NoEquipment)?;
     let from = find(world, who, item).ok_or(Refusal::NoSuchItem)?.at;
     let stack = world.get::<Item>(item).map_or(0, |i| i.stack_count);
-    let part = lift(world, who, item, Source::Carried(from), stack);
+    let take = count.min(stack);
+    let part = lift(world, who, item, Source::Carried(from), take);
     lay_down(world, part, at);
-    if let Location::Worn(slot) = from {
+    if let (Location::Worn(slot), true) = (from, take == stack) {
         drop_dependents(world, who, slot, at);
     }
     Ok(part)

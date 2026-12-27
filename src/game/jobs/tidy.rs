@@ -5,6 +5,7 @@
 //!
 //! A stack goes when it lies loose (not in a container), on one of the
 //! player's grids, claimed by nobody and named by no job, not burning,
+//! not marked to be left alone ([`LeftAlone`]),
 //! not hung on an IV stand, and not on a stockpile tile that takes it. Where it goes is
 //! [`Stockpiles::target`]. The hauler claims what they lift
 //! ([`STOCKPILE_OWNER`]), so nobody else goes for it, and anyone may
@@ -20,6 +21,7 @@ use crate::game::equipment::carried::{contents, find_by_id};
 use crate::game::fast_hash::FastSet;
 use crate::game::fire::Burning;
 use crate::game::grid::Grids;
+use crate::game::left_alone::LeftAlone;
 use crate::game::pawn_orders::PawnOrder;
 use crate::game::read;
 use crate::game::reservations::ReservedFor;
@@ -43,7 +45,8 @@ pub(crate) fn untidy(world: &World, grids: &Grids) -> Vec<(Entity, Position)> {
             let grid = grids.get(at.grid).filter(|g| g.owner.is_player())?;
             let filter = grid.level(at.z)?.stockpiles.get(&at.xy());
             let kept = filter.is_some_and(|&f| defs.stockpile_takes(f, item.item_type_id));
-            let taken = e.contains::<ReservedFor>() || e.contains::<Burning>();
+            let taken =
+                e.contains::<ReservedFor>() || e.contains::<Burning>() || e.contains::<LeftAlone>();
             let hung = || crate::game::medical::iv::is_stand(grids, at);
             (!kept && !taken && !hung()).then_some((e.get::<PersistId>()?.0, e.id(), at))
         })

@@ -174,6 +174,8 @@ pub enum ComponentRecord {
     Practice(crate::game::skills::Practice),
     /// `Mood`: how a person feels and what they remember. SAVE_VERSION 117+.
     Mood(crate::game::mood::Mood),
+    /// Crew leave it alone. SAVE_VERSION 120+.
+    LeftAlone,
 }
 
 /// Record of a character's `Equipment`.

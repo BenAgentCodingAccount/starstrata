@@ -7,11 +7,11 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use super::{GraceWait, OrderQueue, PawnOrder, GRACE_TICKS};
+use super::{item_use, GraceWait, OrderQueue, PawnOrder, GRACE_TICKS};
 use crate::game::blueprint::blocks;
 use crate::game::construction::{ConstructionSite, SiteAction};
 use crate::game::defs::Defs;
-use crate::game::equipment::{carried, outside, rules, stock, ItemPlace, StorageUnit};
+use crate::game::equipment::{carried, outside, rules, stock, ItemPlace, Location, StorageUnit};
 use crate::game::fabricator;
 use crate::game::front::Access;
 use crate::game::grid::Grids;
@@ -27,6 +27,7 @@ use crate::game::read;
 use crate::game::refining;
 use crate::game::repair::Repair;
 use crate::game::spacewalk;
+use crate::game::spots;
 use crate::game::storage;
 use crate::game::systems::person_at;
 use crate::game::world::{Item, Path, PersistId, Piloting, PlayerCommand, Position, WorkingOn};
@@ -97,8 +98,10 @@ pub(crate) fn run(
     if acted {
         // Only work on a site, a refinery or a fabricator, and looting, take more than the tick they were commanded in.
         let works = world.get::<WorkingOn>(who) == Some(&WorkingOn(order.at()));
-        if !works && world.get::<Looting>(who).is_none() {
+        let uses = matches!(order, PawnOrder::Use { .. }) && world.get::<Treating>(who).is_some();
+        if !works && !uses && world.get::<Looting>(who).is_none() {
             done(world, who, holder);
+            go_back_for_more(world, who, order);
         }
         return;
     }
@@ -138,6 +141,67 @@ fn done(world: &mut World, who: Entity, holder: Holder) {
         Holder::Orders => next_order(world, who),
         Holder::Job => crate::game::jobs::step_done(world, who),
     }
+}
+
+/// Once `order` has brought some of a stack too heavy for one go, `who`
+/// fetches and brings more of it next.
+fn go_back_for_more(world: &mut World, who: Entity, order: PawnOrder) {
+    let PawnOrder::Bring { item, from, .. } = order else {
+        return;
+    };
+    let left = crate::game::persist_index::by_id(world, item);
+    if left.and_then(|e| outside::place_of(world, e)) != Some(from) {
+        return;
+    }
+    let mut person = world.entity_mut(who);
+    let mut queue = person.take::<OrderQueue>().unwrap_or_default();
+    queue.orders.push_front(order);
+    queue.orders.push_front(PawnOrder::PickUp { item, from });
+    person.remove::<GraceWait>().insert(queue);
+}
+
+/// The stack of `kind` that `who` got when they fetched `item`: itself, else
+/// one it went onto, in the hands first.
+fn fetched(world: &World, who: Entity, item: u64, kind: u16) -> Option<Entity> {
+    if let Some(it) = carried::find_by_id(world, who, item) {
+        return Some(it.item);
+    }
+    let mut same = carried::carried(world, who);
+    same.retain(|c| {
+        world
+            .get::<Item>(c.item)
+            .is_some_and(|i| i.item_type_id == kind)
+    });
+    let in_hand = |c: &&carried::Carried| matches!(c.at, Location::Worn(s) if s.is_hand());
+    same.iter().find(in_hand).or(same.first()).map(|c| c.item)
+}
+
+/// Put `count` of what they fetched ([`fetched`]) into the storage unit at
+/// `at`, or down there from beside it. `None` when they don't have it, or it
+/// doesn't fit.
+fn bring_command(
+    world: &World,
+    grids: &Grids,
+    who: Entity,
+    (item, kind, count): (u64, u16, u16),
+    at: Position,
+) -> Option<PlayerCommand> {
+    let stack = fetched(world, who, item, kind)?;
+    let item = world.get::<PersistId>(stack)?.0;
+    if let Some(unit) = storage::unit_at(world, at) {
+        let to = ItemPlace::Container(world.get::<PersistId>(unit)?.0);
+        let fits = rules::fits_in(world, who, stack, unit);
+        return fits.then_some(PlayerCommand::MoveItem { item, count, to });
+    }
+    let here = world.get::<Position>(who)?;
+    let way = |to: u16, from: u16| (i32::from(to) - i32::from(from)).clamp(-1, 1) as i8;
+    spots::takes_things(world.resource(), grids, at).then(|| PlayerCommand::Place {
+        item,
+        count,
+        dx: way(at.x, here.x),
+        dy: way(at.y, here.y),
+        spot: spots::free_spot(world, at),
+    })
 }
 
 /// The holder's order has had its commands given.
@@ -262,13 +326,25 @@ fn act(
     if matches!(command, PlayerCommand::PlaceSite { .. }) && person_at(world, order.at()) {
         return;
     }
+    let commands = match order {
+        PawnOrder::Use { item, kind, .. } => fetched(world, who, item, kind)
+            .and_then(|item| item_use::commands(world, who, item))
+            .unwrap_or_default(),
+        _ => vec![command],
+    };
     let turn = face
         .filter(|&h| world.get::<Heading>(who) != Some(&h))
         .map(|h| PlayerCommand::Face {
             dx: h.dx(),
             dy: h.dy(),
         });
-    give_next_tick(world, who, turn.into_iter().chain([command]));
+    // `spot_system` runs later this tick, before the turn: turn first, and
+    // put it down once they face there.
+    if let (Some(turn), PlayerCommand::Place { .. }) = (turn, command) {
+        give_next_tick(world, who, [turn]);
+        return;
+    }
+    give_next_tick(world, who, turn.into_iter().chain(commands));
     mark_acted(world, who, holder);
 }
 
@@ -293,6 +369,18 @@ fn commands_for(
         }
         PawnOrder::PickUp { item, from } => pick_up_command(world, who, item, from)?,
         PawnOrder::Drop { item, at } => put_down_command(world, who, item, at)?,
+        PawnOrder::Bring {
+            item,
+            kind,
+            count,
+            at,
+            ..
+        } => bring_command(world, grids, who, (item, kind, count), at)?,
+        PawnOrder::Use { item, kind, .. } => {
+            let item = fetched(world, who, item, kind)?;
+            let mut commands = item_use::commands(world, who, item)?;
+            commands.pop()?
+        }
         PawnOrder::Build { action, at } => site_command(world, who, action, at)?,
         PawnOrder::Deconstruct(at) => site_command(world, who, SiteAction::Deconstruct, at)?,
         PawnOrder::CancelSite(at) => read::with::<ConstructionSite>(world)
@@ -532,7 +620,7 @@ fn unit_stands(world: &World, grids: &Grids, order: &PawnOrder) -> Option<Vec<St
         PawnOrder::PickUp { item, .. } => outside::inside(world, unit)
             .iter()
             .any(|c| is_it(c.item, item)),
-        PawnOrder::Drop { .. } => true,
+        PawnOrder::Drop { .. } | PawnOrder::Bring { .. } => true,
         _ => false,
     };
     if !uses_it {
@@ -554,7 +642,7 @@ pub(crate) fn stands(world: &World, grids: &Grids, order: &PawnOrder) -> Vec<Sta
     let on_it = can_stand(world.resource::<Defs>(), grids, at);
     match *order {
         PawnOrder::Move(_) | PawnOrder::Hold(_) => vec![(at, None)],
-        PawnOrder::PickUp { .. } if on_it => vec![(at, None)],
+        PawnOrder::PickUp { .. } | PawnOrder::Use { .. } if on_it => vec![(at, None)],
         // Into a storage unit from beside it; on the floor only right there.
         PawnOrder::Drop { .. } if on_it || storage::unit_at(world, at).is_none() => {
             vec![(at, None)]
