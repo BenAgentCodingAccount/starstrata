@@ -91,7 +91,8 @@ fn renderer_headless_full_pipeline_draws_tiles_and_entities() {
         heading: Heading::S,
         footprint: (1, 1),
         layers: SpriteLayers::NONE,
-    }];
+    }]
+    .into();
     sprite_renderer
         .draw(&snapshot_with_entity, &cam, &mut fb)
         .expect("sprite draw should succeed");
@@ -139,7 +140,8 @@ fn renderer_headless_culling_skips_out_of_view_entities() {
         heading: Heading::S,
         footprint: (1, 1),
         layers: SpriteLayers::NONE,
-    }];
+    }]
+    .into();
     sprite_renderer
         .draw(&snapshot_with_entity, &cam, &mut fb)
         .expect("sprite draw should succeed");

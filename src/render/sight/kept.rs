@@ -51,7 +51,7 @@ fn seen(
     let others = &snapshot.grids.others;
     (0..=others.len()).map(move |i| match i.checked_sub(1) {
         None => (None, snapshot),
-        Some(i) => (Some(others[i].pose), &others[i].snapshot),
+        Some(i) => (Some(others[i].pose), &*others[i].snapshot),
     })
 }
 

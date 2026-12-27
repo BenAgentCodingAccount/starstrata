@@ -96,7 +96,7 @@ pub(super) fn build_unposed(engine: &GameEngine, kept: &mut GroundCache) -> Rend
     kept.keep(|id| id == view || others.iter().any(|&(other, _)| other == id));
     let layers = others.into_iter().map(|(id, z)| GridLayer {
         pose: GridTransform::IDENTITY,
-        snapshot: grid_stack_snapshot(engine, kept, id, z),
+        snapshot: grid_stack_snapshot(engine, kept, id, z).into(),
         sprite_up: 0,
         id,
         tile_up: 0,
@@ -140,7 +140,7 @@ pub(super) fn build_unposed(engine: &GameEngine, kept: &mut GroundCache) -> Rend
         .map_or_else(Default::default, |h| crate::render::vision::Vision::of(&h));
     snapshot.inventory = inventory;
     snapshot.ground_items = engine.ground_items();
-    snapshot.crew = engine.crew_debug();
+    snapshot.crew = engine.crew_debug().into();
     snapshot
 }
 
@@ -426,7 +426,7 @@ fn grid_layer_snapshot(
         player_facing: None,
         tick_count: 0,
         debug_text: String::new(),
-        entities,
+        entities: entities.into(),
         ui: Vec::new(),
         sites,
         site_menu: Vec::new(),
@@ -437,7 +437,7 @@ fn grid_layer_snapshot(
         headings: ground.headings.clone(),
         inventory: Vec::new(),
         ground_items: Vec::new(),
-        crew: Vec::new(),
+        crew: Cells::default(),
         power: PowerView {
             generators: engine.generators(grid, z),
             dark_lights: super::power::dark_lights(level, &ground.lamps),
@@ -459,7 +459,7 @@ fn grid_layer_snapshot(
         grids: GridLayers::default(),
         level: 0,
         ladders: ground.ladders.clone(),
-        below: Vec::new(),
+        below: Cells::default(),
         depth: 0,
         see_depth: Vec::new().into(),
         roofs: Vec::new().into(),

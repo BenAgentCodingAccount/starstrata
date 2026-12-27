@@ -76,7 +76,7 @@ fn share_grids(new: &mut RenderSnapshot, old: &RenderSnapshot) {
         true => Some(old),
         false => {
             let mut others = old.grids.others.iter();
-            others.find(|l| l.id == id).map(|l| &l.snapshot)
+            others.find(|l| l.id == id).map(|l| &*l.snapshot)
         }
     };
     if let Some(old) = was(view) {

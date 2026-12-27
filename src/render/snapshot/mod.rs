@@ -33,7 +33,7 @@ pub use build::{
     see_depths, tick_blend,
 };
 pub use cache::SnapshotCache;
-pub use cells::Cells;
+pub use cells::{Cells, Shared};
 pub use coats::TileCoat;
 pub use dabs::Dab;
 pub use entities::*;
@@ -249,7 +249,7 @@ pub struct RenderSnapshot {
     /// Optional debug text overlay (used by terminal renderer).
     pub debug_text: String,
     /// Entities to render.
-    pub entities: Vec<RenderEntity>,
+    pub entities: Cells<RenderEntity>,
     /// Immediate-mode UI elements to draw (graphics renderer).
     pub ui: Vec<UiElement>,
     /// Construction sites on the map, for the site overlay and progress bars.
@@ -275,7 +275,7 @@ pub struct RenderSnapshot {
     /// Item stacks on the player's tile, sorted by ascending id.
     pub ground_items: Vec<GroundItemRow>,
     /// Crew debug info for the F3 overlay and F4 path view.
-    pub crew: Vec<CrewDebug>,
+    pub crew: Cells<CrewDebug>,
     /// Power readout: which machines are unpowered and the per-network
     /// supply/demand, copied from `PowerStatus` in the same order.
     pub power: PowerView,
@@ -312,7 +312,7 @@ pub struct RenderSnapshot {
     /// coordinates, with this layer's `see_depth` and its own `depth`. Only
     /// the entities that can be seen are kept, and no sites. Empty in the
     /// layers themselves.
-    pub below: Vec<RenderSnapshot>,
+    pub below: Cells<RenderSnapshot>,
     /// How many levels below the drawn level this layer is: 0 for the
     /// drawn level. Each level down is drawn [`DEPTH_DIM`] light levels
     /// darker.
@@ -435,7 +435,7 @@ pub struct GridLayer {
     pub pose: GridTransform,
     /// The layer's tiles, light, air, entities and sites, in its own tile
     /// coordinates. Player, menu and UI fields are empty.
-    pub snapshot: RenderSnapshot,
+    pub snapshot: Shared<RenderSnapshot>,
     /// Which way is "up" for the sprites on this grid, as a binary angle in
     /// the snapshot grid's frame: the angle of the root of its dock tree.
     /// A free-flying ship's sprites turn with the ship; a ship docked a

@@ -42,12 +42,12 @@ fn snapshot_to_grid_oob_player_clamped_no_panic() {
         player_facing: None,
         tick_count: 0,
         debug_text: String::new(),
-        entities: vec![],
+        entities: vec![].into(),
         ui: Vec::new(),
         tile_states: vec![].into(),
         inventory: vec![],
         ground_items: vec![],
-        crew: vec![],
+        crew: vec![].into(),
         power: PowerView::default(),
         atmos: AtmosView::default(),
         atmos_overlay: AtmosOverlayMode::default(),
@@ -66,7 +66,7 @@ fn snapshot_to_grid_oob_player_clamped_no_panic() {
         see_depth: Vec::new().into(),
         roofs: Vec::new().into(),
         laid: Default::default(),
-        below: Vec::new(),
+        below: Vec::new().into(),
     };
     let grid = snapshot_to_grid(&snapshot);
     assert_eq!(grid.len(), 3);
@@ -91,12 +91,12 @@ fn snapshot_to_grid_zero_dims_returns_empty() {
         player_facing: None,
         tick_count: 0,
         debug_text: String::new(),
-        entities: vec![],
+        entities: vec![].into(),
         ui: Vec::new(),
         tile_states: vec![].into(),
         inventory: vec![],
         ground_items: vec![],
-        crew: vec![],
+        crew: vec![].into(),
         power: PowerView::default(),
         atmos: AtmosView::default(),
         atmos_overlay: AtmosOverlayMode::default(),
@@ -115,7 +115,7 @@ fn snapshot_to_grid_zero_dims_returns_empty() {
         see_depth: Vec::new().into(),
         roofs: Vec::new().into(),
         laid: Default::default(),
-        below: Vec::new(),
+        below: Vec::new().into(),
     };
     assert_eq!(snapshot_to_grid(&snapshot), Vec::<Vec<char>>::new());
 
@@ -133,12 +133,12 @@ fn snapshot_to_grid_zero_dims_returns_empty() {
         player_facing: None,
         tick_count: 0,
         debug_text: String::new(),
-        entities: vec![],
+        entities: vec![].into(),
         ui: Vec::new(),
         tile_states: vec![].into(),
         inventory: vec![],
         ground_items: vec![],
-        crew: vec![],
+        crew: vec![].into(),
         power: PowerView::default(),
         atmos: AtmosView::default(),
         atmos_overlay: AtmosOverlayMode::default(),
@@ -157,7 +157,7 @@ fn snapshot_to_grid_zero_dims_returns_empty() {
         see_depth: Vec::new().into(),
         roofs: Vec::new().into(),
         laid: Default::default(),
-        below: Vec::new(),
+        below: Vec::new().into(),
     };
     assert_eq!(snapshot_to_grid(&snapshot), Vec::<Vec<char>>::new());
 }

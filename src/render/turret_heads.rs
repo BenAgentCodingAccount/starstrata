@@ -84,12 +84,16 @@ impl TurretHeads {
         }
         let picture = SpriteRegistry::new(engine.defs()).effect(Effect::TurretHead);
         let top = engine.view_grid().transform.level + engine.view_z();
+        let on = |l: &RenderSnapshot| l.marks.iter().any(|m| m.picture == Some(picture));
         let point = |layer: &mut RenderSnapshot, id| {
             let Some(grid) = engine.grids().get(id) else {
                 return;
             };
             let z = top - grid.transform.level;
             self.point(layer, picture, |x, y| Position::new(id, x, y, z));
+            if !layer.below.iter().any(on) {
+                return;
+            }
             for below in &mut layer.below {
                 let z = z - i16::from(below.depth);
                 self.point(below, picture, |x, y| Position::new(id, x, y, z));
@@ -97,7 +101,13 @@ impl TurretHeads {
         };
         let id = snapshot.grids.id;
         point(snapshot, id);
-        for other in &mut snapshot.grids.others {
+        // A layer no head is on is left alone: it is shared with the last
+        // frame's for as long as nothing changes it.
+        let has = |l: &RenderSnapshot| on(l) || l.below.iter().any(on);
+        for other in snapshot.grids.others.iter_mut() {
+            if !has(&other.snapshot) {
+                continue;
+            }
             point(&mut other.snapshot, other.id);
         }
     }
