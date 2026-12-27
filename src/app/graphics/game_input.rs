@@ -66,7 +66,10 @@ pub(super) fn handle_game_input(
         // any other machine shows its console.
         // A sensor console shows the system map to who sits down at it.
         I::Interact => match engine.faced_idle_fabricator() {
-            Some(at) => ui.screens.open(FabricatorScreen::open(engine, at)),
+            Some(at) => {
+                let screen = FabricatorScreen::open(engine, at, &ui.last_made);
+                ui.screens.open(screen);
+            }
             None => {
                 let machine = engine.faced_idle_machine();
                 let machine = machine.and_then(|at| MachineScreen::open(engine, at));
@@ -254,7 +257,7 @@ fn left_click(
         }
     }
     let clicked = engine.player_position().map(|p| p.with_xy(look.x, look.y));
-    let fabricator = clicked.and_then(|at| FabricatorScreen::open(engine, at));
+    let fabricator = clicked.and_then(|at| FabricatorScreen::open(engine, at, &ui.last_made));
     if let Some(screen) = fabricator.filter(|_| !piloting) {
         ui.screens.push(screen);
         return;

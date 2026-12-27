@@ -1,44 +1,45 @@
 // Crafting: what materials are like, and how what is made of them comes out
 // (src/game/crafting). It is worked out once, when a thing is made.
 //
-//   skill_floor: how much of a maker's skill shows in a material that can't
-//                be shaped at all, in 1/1000; all of it does at a
-//                malleability of 100
+//   least_reach: how much of the best a thing can be somebody without any
+//                skill gets out of what it is made of, in 1/1000. Someone at
+//                level 10 gets it all, the others so much in between
 //   grades:      what a grade from 1 to 10 does, the worst first: `lift` is
 //                how good what is made of it comes out, and `worth` what a
 //                trader gives for it, both in 1/1000 of grade 5, the normal
 //                one, which has to be 1000
-//   materials:   what an item kind is like as a material, each number from 0
-//                to 100 beside the other materials here:
+//   materials:   what an item kind is like as a material: any of the names
+//                in Prop (src/game/defs/crafting.rs), each from 0 to 100
+//                beside the other materials here. A recipe's slot takes what
+//                has the numbers it asks for (fabricator.ron)
 //     item:           the item kind; name: what a thing made of it is called
-//     density:        how heavy it is for its size
-//     hardness:       how well it stands up to blows and wear
-//     conductivity:   how well it carries current and heat
-//     specific_heat:  the heat a given mass of it soaks up as it warms.
-//                     With density it gives the thermal mass, the heat a
+//     Density:        how heavy it is for its size
+//     Hardness:       how well it stands up to blows and wear
+//     Conductivity:   how well it carries current and heat
+//     SpecificHeat:   the heat a given mass of it soaks up as it warms.
+//                     With density it gives the ThermalMass, the heat a
 //                     given size of it soaks up: density x specific heat / 100
-//     melting_point:  the heat it stands before it fails
-//     malleability:   how easily it is shaped, so how much of a maker's skill
-//                     shows (skill_floor)
-//     energy_density: the energy it holds; 0 for plain metals
+//     MeltingPoint:   the heat it stands before it fails
+//     Malleability:   how easily it is shaped
+//     EnergyDensity:  the energy it holds; 0 for plain metals
 //     graded:         whether it comes in grades (default true)
+//     raw:            whether it has to be refined or used up first, so that
+//                     no slot takes it for its numbers (default false)
 //   products:    the item kinds that come out as good as what went in and
 //                who made them:
-//     item:   the kind; at least one recipe in fabricator.ron makes it, all
-//             of its inputs materials here and one of them the most of it
-//     stats:  each is 0 to 1000: the sum of its inputs, by weight
-//       from: (of: what counts, weight: how much, in 1/10000, less: true
-//             where little of it is the better). Weights add up to 10000.
-//             `of` is one of the seven above, ThermalMass or CraftSkill
-//             (the level in the recipe's skill of whoever made it, 10 at
-//             most). Name only what plainly matters to a stat, two to four.
+//     item:   the kind; one recipe in fabricator.ron makes it. It is named
+//             for what is in the recipe's first slot ("Steel Chassis")
+//     stats:  each is 0 to 1000: the best it can be is the sum of its inputs,
+//             by weight, each raised or lowered by the grade of what is in
+//             the slot; the maker's skill says how much of that is reached
+//       from: (slot: the name of the slot, the first if left out, of: what
+//             counts, weight: how much, in 1/10000, less: true where little
+//             of it is the better). Weights add up to 10000. `of` is
+//             Has(one of the above) of a material, or Is(a stat) of a
+//             component. Name only what plainly matters, one to four
 //   gear:        guns, armour and cells that come out as good as their parts
 //                and their maker. Shooting and wearing go by the outcome
-//     item:    the kind; a recipe in fabricator.ron makes it
-//     body:    the component it is named for ("Titanium Rifle"). Without,
-//              it is made of plain materials, one of them the most of it
-//     stats:   how good it is itself, as for products. A component counts
-//              as what it is mostly made of
+//     item, stats: as for products
 //     effects: as for machines; `part` is a component that goes in, or the
 //              item itself for a stat of its own
 //   machines:    the machines parts can be fitted into, one of each kind.
@@ -51,7 +52,7 @@
 //              where the part has 0 of the stat `from`, evenly to `high` at
 //              1000. Several on one stat multiply.
 (
-    skill_floor: 400,
+    least_reach: 650,
     grades: [
         (lift: 800, worth: 500),
         (lift: 850, worth: 600),
@@ -66,92 +67,92 @@
     ],
     materials: [
         // Refined, and ready to use
-        (item: 4, name: "Steel", props: (density: 70, hardness: 62, conductivity: 22, specific_heat: 35, melting_point: 60, malleability: 58, energy_density: 0)),
-        (item: 148, name: "Copper", props: (density: 78, hardness: 28, conductivity: 92, specific_heat: 30, melting_point: 42, malleability: 88, energy_density: 0)),
-        (item: 99, name: "Titanium", props: (density: 42, hardness: 72, conductivity: 10, specific_heat: 40, melting_point: 74, malleability: 36, energy_density: 0)),
-        (item: 150, name: "Aluminium", props: (density: 26, hardness: 34, conductivity: 62, specific_heat: 62, melting_point: 28, malleability: 80, energy_density: 0)),
-        (item: 152, name: "Tungsten", props: (density: 98, hardness: 94, conductivity: 34, specific_heat: 12, melting_point: 100, malleability: 10, energy_density: 0)),
-        (item: 154, name: "Quartz", props: (density: 24, hardness: 78, conductivity: 2, specific_heat: 52, melting_point: 64, malleability: 4, energy_density: 38)),
-        (item: 100, name: "Alloy", props: (density: 92, hardness: 48, conductivity: 97, specific_heat: 27, melting_point: 86, malleability: 74, energy_density: 0)),
-        (item: 101, name: "Flux", props: (density: 34, hardness: 88, conductivity: 48, specific_heat: 58, melting_point: 68, malleability: 6, energy_density: 92)),
-        (item: 117, name: "Plastic", props: (density: 12, hardness: 14, conductivity: 2, specific_heat: 76, melting_point: 8, malleability: 84, energy_density: 0), graded: false),
-        (item: 94, name: "Glass", props: (density: 28, hardness: 58, conductivity: 3, specific_heat: 48, melting_point: 52, malleability: 10, energy_density: 0), graded: false),
-        (item: 95, name: "Fuel", props: (density: 10, hardness: 0, conductivity: 1, specific_heat: 82, melting_point: 0, malleability: 0, energy_density: 74), graded: false),
+        (item: 4, name: "Steel", props: {Density: 70, Hardness: 62, Conductivity: 22, SpecificHeat: 35, MeltingPoint: 60, Malleability: 58, EnergyDensity: 0}),
+        (item: 148, name: "Copper", props: {Density: 78, Hardness: 28, Conductivity: 92, SpecificHeat: 30, MeltingPoint: 42, Malleability: 88, EnergyDensity: 0}),
+        (item: 99, name: "Titanium", props: {Density: 42, Hardness: 72, Conductivity: 10, SpecificHeat: 40, MeltingPoint: 74, Malleability: 36, EnergyDensity: 0}),
+        (item: 150, name: "Aluminium", props: {Density: 26, Hardness: 34, Conductivity: 62, SpecificHeat: 62, MeltingPoint: 28, Malleability: 80, EnergyDensity: 0}),
+        (item: 152, name: "Tungsten", props: {Density: 98, Hardness: 94, Conductivity: 34, SpecificHeat: 12, MeltingPoint: 100, Malleability: 10, EnergyDensity: 0}),
+        (item: 117, name: "Plastic", props: {Density: 12, Hardness: 14, Conductivity: 2, SpecificHeat: 76, MeltingPoint: 8, Malleability: 84, EnergyDensity: 0}, graded: false),
+        (item: 154, name: "Quartz", props: {Density: 24, Hardness: 78, Conductivity: 2, SpecificHeat: 52, MeltingPoint: 64, Malleability: 4, EnergyDensity: 38}),
+        (item: 100, name: "Alloy", props: {Density: 92, Hardness: 48, Conductivity: 97, SpecificHeat: 27, MeltingPoint: 86, Malleability: 74, EnergyDensity: 0}),
+        (item: 101, name: "Flux", props: {Density: 34, Hardness: 88, Conductivity: 48, SpecificHeat: 58, MeltingPoint: 68, Malleability: 6, EnergyDensity: 92}),
+        (item: 94, name: "Glass", props: {Density: 28, Hardness: 58, Conductivity: 3, SpecificHeat: 48, MeltingPoint: 52, Malleability: 8, EnergyDensity: 0}, graded: false),
+        (item: 95, name: "Fuel", props: {Density: 10, Hardness: 0, Conductivity: 1, SpecificHeat: 82, MeltingPoint: 0, Malleability: 0, EnergyDensity: 74}, graded: false, raw: true),
         // Raw: like what they refine into, but with the rock still in
-        (item: 105, name: "Iron", props: (density: 54, hardness: 50, conductivity: 8, specific_heat: 42, melting_point: 55, malleability: 6, energy_density: 0)),
-        (item: 147, name: "Raw Copper", props: (density: 58, hardness: 34, conductivity: 34, specific_heat: 38, melting_point: 40, malleability: 14, energy_density: 0)),
-        (item: 149, name: "Bauxite", props: (density: 32, hardness: 30, conductivity: 6, specific_heat: 58, melting_point: 44, malleability: 8, energy_density: 0)),
-        (item: 151, name: "Raw Tungsten", props: (density: 76, hardness: 60, conductivity: 10, specific_heat: 24, melting_point: 84, malleability: 3, energy_density: 0)),
-        (item: 153, name: "Raw Quartz", props: (density: 24, hardness: 66, conductivity: 1, specific_heat: 50, melting_point: 60, malleability: 2, energy_density: 20)),
-        (item: 96, name: "Raw Titanium", props: (density: 46, hardness: 56, conductivity: 3, specific_heat: 44, melting_point: 66, malleability: 4, energy_density: 0)),
-        (item: 97, name: "Raw Alloy", props: (density: 68, hardness: 42, conductivity: 32, specific_heat: 36, melting_point: 62, malleability: 12, energy_density: 0)),
-        (item: 98, name: "Raw Flux", props: (density: 32, hardness: 70, conductivity: 28, specific_heat: 56, melting_point: 58, malleability: 3, energy_density: 60)),
-        (item: 116, name: "Ice", props: (density: 9, hardness: 12, conductivity: 4, specific_heat: 100, melting_point: 0, malleability: 1, energy_density: 8), graded: false),
+        (item: 105, name: "Iron", props: {Density: 54, Hardness: 50, Conductivity: 8, SpecificHeat: 42, MeltingPoint: 55, Malleability: 6, EnergyDensity: 0}, raw: true),
+        (item: 147, name: "Raw Copper", props: {Density: 58, Hardness: 34, Conductivity: 34, SpecificHeat: 38, MeltingPoint: 40, Malleability: 14, EnergyDensity: 0}, raw: true),
+        (item: 149, name: "Bauxite", props: {Density: 32, Hardness: 30, Conductivity: 6, SpecificHeat: 58, MeltingPoint: 44, Malleability: 8, EnergyDensity: 0}, raw: true),
+        (item: 151, name: "Raw Tungsten", props: {Density: 76, Hardness: 60, Conductivity: 10, SpecificHeat: 24, MeltingPoint: 84, Malleability: 3, EnergyDensity: 0}, raw: true),
+        (item: 153, name: "Raw Quartz", props: {Density: 24, Hardness: 66, Conductivity: 1, SpecificHeat: 50, MeltingPoint: 60, Malleability: 2, EnergyDensity: 20}, raw: true),
+        (item: 96, name: "Raw Titanium", props: {Density: 46, Hardness: 56, Conductivity: 3, SpecificHeat: 44, MeltingPoint: 66, Malleability: 4, EnergyDensity: 0}, raw: true),
+        (item: 97, name: "Raw Alloy", props: {Density: 68, Hardness: 42, Conductivity: 32, SpecificHeat: 36, MeltingPoint: 62, Malleability: 12, EnergyDensity: 0}, raw: true),
+        (item: 98, name: "Raw Flux", props: {Density: 32, Hardness: 70, Conductivity: 28, SpecificHeat: 56, MeltingPoint: 58, Malleability: 3, EnergyDensity: 60}, raw: true),
+        (item: 116, name: "Ice", props: {Density: 9, Hardness: 12, Conductivity: 4, SpecificHeat: 100, MeltingPoint: 0, Malleability: 1, EnergyDensity: 8}, graded: false, raw: true),
     ],
     products: [
         // Circuit Board
         (item: 140, stats: [
-            (stat: Efficiency, from: [(of: Conductivity, weight: 7000), (of: CraftSkill, weight: 3000)]),
-            (stat: Speed, from: [(of: Conductivity, weight: 5000), (of: Density, weight: 2000, less: true), (of: CraftSkill, weight: 3000)]),
-            (stat: HeatTolerance, from: [(of: MeltingPoint, weight: 4000), (of: ThermalMass, weight: 2500), (of: Conductivity, weight: 2000), (of: CraftSkill, weight: 1500)]),
+            (stat: Efficiency, from: [(of: Has(Conductivity), weight: 8500), (slot: "Base", of: Has(Conductivity), weight: 1500, less: true)]),
+            (stat: Speed, from: [(of: Has(Conductivity), weight: 7000), (of: Has(Density), weight: 3000, less: true)]),
+            (stat: HeatTolerance, from: [(of: Has(MeltingPoint), weight: 3500), (of: Has(ThermalMass), weight: 2500), (slot: "Base", of: Has(MeltingPoint), weight: 4000)]),
         ]),
         // Capacitor
         (item: 141, stats: [
-            (stat: Capacity, from: [(of: EnergyDensity, weight: 5500), (of: Density, weight: 1500), (of: CraftSkill, weight: 3000)]),
-            (stat: ChargeRate, from: [(of: Conductivity, weight: 7500), (of: CraftSkill, weight: 2500)]),
-            (stat: HeatTolerance, from: [(of: ThermalMass, weight: 4500), (of: MeltingPoint, weight: 3000), (of: Conductivity, weight: 1000), (of: CraftSkill, weight: 1500)]),
+            (stat: Capacity, from: [(slot: "Core", of: Has(EnergyDensity), weight: 8000), (of: Has(Density), weight: 2000)]),
+            (stat: ChargeRate, from: [(of: Has(Conductivity), weight: 8000), (slot: "Core", of: Has(Conductivity), weight: 2000)]),
+            (stat: HeatTolerance, from: [(of: Has(ThermalMass), weight: 4000), (of: Has(MeltingPoint), weight: 2500), (slot: "Core", of: Has(MeltingPoint), weight: 3500)]),
         ]),
         // Micro-Manipulator
         (item: 142, stats: [
-            (stat: Precision, from: [(of: Hardness, weight: 4000), (of: Malleability, weight: 2000), (of: CraftSkill, weight: 4000)]),
-            (stat: Speed, from: [(of: Density, weight: 5500, less: true), (of: Conductivity, weight: 2000), (of: CraftSkill, weight: 2500)]),
-            (stat: Integrity, from: [(of: Hardness, weight: 5500), (of: MeltingPoint, weight: 1500), (of: Density, weight: 1000), (of: CraftSkill, weight: 2000)]),
+            (stat: Precision, from: [(of: Has(Hardness), weight: 7000), (of: Has(Malleability), weight: 3000)]),
+            (stat: Speed, from: [(of: Has(Density), weight: 6500, less: true), (slot: "Windings", of: Has(Conductivity), weight: 3500)]),
+            (stat: Integrity, from: [(of: Has(Hardness), weight: 7000), (of: Has(MeltingPoint), weight: 2000), (of: Has(Density), weight: 1000)]),
         ]),
         // Scanning Module
         (item: 143, stats: [
-            (stat: Sensitivity, from: [(of: Conductivity, weight: 4000), (of: EnergyDensity, weight: 2500), (of: CraftSkill, weight: 3500)]),
-            (stat: Precision, from: [(of: Hardness, weight: 4500), (of: ThermalMass, weight: 1000), (of: CraftSkill, weight: 4500)]),
-            (stat: HeatTolerance, from: [(of: ThermalMass, weight: 4000), (of: MeltingPoint, weight: 4500), (of: CraftSkill, weight: 1500)]),
+            (stat: Sensitivity, from: [(of: Has(EnergyDensity), weight: 5500), (slot: "Wiring", of: Has(Conductivity), weight: 4500)]),
+            (stat: Precision, from: [(of: Has(Hardness), weight: 8000), (of: Has(ThermalMass), weight: 2000)]),
+            (stat: HeatTolerance, from: [(of: Has(MeltingPoint), weight: 5500), (of: Has(ThermalMass), weight: 4500)]),
         ]),
         // Laser Emitter
         (item: 144, stats: [
-            (stat: Power, from: [(of: EnergyDensity, weight: 5500), (of: Conductivity, weight: 2500), (of: CraftSkill, weight: 2000)]),
-            (stat: Focus, from: [(of: Conductivity, weight: 4500), (of: Hardness, weight: 2500), (of: CraftSkill, weight: 3000)]),
-            (stat: HeatTolerance, from: [(of: ThermalMass, weight: 4000), (of: Conductivity, weight: 3000), (of: MeltingPoint, weight: 1500), (of: CraftSkill, weight: 1500)]),
+            (stat: Power, from: [(of: Has(EnergyDensity), weight: 7000), (slot: "Electrodes", of: Has(Conductivity), weight: 3000)]),
+            (stat: Focus, from: [(of: Has(Hardness), weight: 5000), (slot: "Electrodes", of: Has(Conductivity), weight: 5000)]),
+            (stat: HeatTolerance, from: [(slot: "Electrodes", of: Has(ThermalMass), weight: 4500), (slot: "Electrodes", of: Has(Conductivity), weight: 3500), (of: Has(MeltingPoint), weight: 2000)]),
         ]),
         // Matter Bin
         (item: 145, stats: [
-            (stat: Capacity, from: [(of: Malleability, weight: 4000), (of: Density, weight: 3000, less: true), (of: CraftSkill, weight: 3000)]),
-            (stat: Integrity, from: [(of: Hardness, weight: 5000), (of: Density, weight: 2500), (of: CraftSkill, weight: 2500)]),
-            (stat: HeatTolerance, from: [(of: MeltingPoint, weight: 5000), (of: ThermalMass, weight: 3500), (of: CraftSkill, weight: 1500)]),
+            (stat: Capacity, from: [(of: Has(Malleability), weight: 5500), (of: Has(Density), weight: 4500, less: true)]),
+            (stat: Integrity, from: [(of: Has(Hardness), weight: 6000), (of: Has(Density), weight: 2000), (slot: "Fastenings", of: Has(Hardness), weight: 2000)]),
+            (stat: HeatTolerance, from: [(of: Has(MeltingPoint), weight: 6000), (of: Has(ThermalMass), weight: 4000)]),
         ]),
         // Chassis
         (item: 146, stats: [
-            (stat: Integrity, from: [(of: Hardness, weight: 4500), (of: Density, weight: 2000), (of: MeltingPoint, weight: 1000), (of: CraftSkill, weight: 2500)]),
-            (stat: Lightness, from: [(of: Density, weight: 8000, less: true), (of: CraftSkill, weight: 2000)]),
-            (stat: HeatTolerance, from: [(of: MeltingPoint, weight: 5000), (of: ThermalMass, weight: 3500), (of: CraftSkill, weight: 1500)]),
+            (stat: Integrity, from: [(of: Has(Hardness), weight: 6000), (of: Has(Density), weight: 2700), (of: Has(MeltingPoint), weight: 1300)]),
+            (stat: Lightness, from: [(of: Has(Density), weight: 10000, less: true)]),
+            (stat: HeatTolerance, from: [(of: Has(MeltingPoint), weight: 6000), (of: Has(ThermalMass), weight: 4000)]),
         ]),
     ],
     gear: [
         // Armour Vest and Security Helmet
         (item: 8, stats: [
-            (stat: Integrity, from: [(of: Hardness, weight: 5000), (of: Density, weight: 1500), (of: CraftSkill, weight: 3500)]),
-            (stat: Lightness, from: [(of: Density, weight: 8000, less: true), (of: CraftSkill, weight: 2000)]),
+            (stat: Integrity, from: [(of: Has(Hardness), weight: 7500), (of: Has(Density), weight: 2500)]),
+            (stat: Lightness, from: [(of: Has(Density), weight: 10000, less: true)]),
         ], effects: [
             (stat: Integrity, part: 8, from: Integrity, low: 600, high: 1500),
             (stat: Mass, part: 8, from: Lightness, low: 1700, high: 500),
         ]),
         (item: 84, stats: [
-            (stat: Integrity, from: [(of: Hardness, weight: 5000), (of: Density, weight: 1500), (of: CraftSkill, weight: 3500)]),
-            (stat: Lightness, from: [(of: Density, weight: 8000, less: true), (of: CraftSkill, weight: 2000)]),
+            (stat: Integrity, from: [(of: Has(Hardness), weight: 7500), (of: Has(Density), weight: 2500)]),
+            (stat: Lightness, from: [(of: Has(Density), weight: 10000, less: true)]),
         ], effects: [
             (stat: Integrity, part: 84, from: Integrity, low: 600, high: 1500),
             (stat: Mass, part: 84, from: Lightness, low: 1700, high: 500),
         ]),
         // Pistol: a frame that stands more takes a hotter round
-        (item: 85, body: Some(146), stats: [
-            (stat: Integrity, from: [(of: Hardness, weight: 4500), (of: MeltingPoint, weight: 2500), (of: CraftSkill, weight: 3000)]),
-            (stat: Precision, from: [(of: Hardness, weight: 3000), (of: CraftSkill, weight: 7000)]),
+        (item: 85, stats: [
+            (stat: Integrity, from: [(of: Is(Integrity), weight: 7000), (of: Is(HeatTolerance), weight: 3000)]),
+            (stat: Precision, from: [(slot: "Micro-Manipulator", of: Is(Precision), weight: 6000), (of: Is(Integrity), weight: 4000)]),
         ], effects: [
             (stat: Damage, part: 85, from: Integrity, low: 750, high: 1300),
             (stat: SpreadMult, part: 85, from: Precision, low: 1250, high: 750),
@@ -159,9 +160,9 @@
             (stat: Mass, part: 146, from: Lightness, low: 1300, high: 500),
         ]),
         // Rifle: its scanning module is the sight
-        (item: 106, body: Some(146), stats: [
-            (stat: Integrity, from: [(of: Hardness, weight: 4500), (of: MeltingPoint, weight: 2500), (of: CraftSkill, weight: 3000)]),
-            (stat: Precision, from: [(of: Hardness, weight: 3000), (of: CraftSkill, weight: 7000)]),
+        (item: 106, stats: [
+            (stat: Integrity, from: [(of: Is(Integrity), weight: 7000), (of: Is(HeatTolerance), weight: 3000)]),
+            (stat: Precision, from: [(slot: "Micro-Manipulator", of: Is(Precision), weight: 6000), (of: Is(Integrity), weight: 4000)]),
         ], effects: [
             (stat: Damage, part: 106, from: Integrity, low: 750, high: 1300),
             (stat: SpreadMult, part: 106, from: Precision, low: 1250, high: 750),
@@ -170,9 +171,9 @@
             (stat: Mass, part: 146, from: Lightness, low: 1300, high: 500),
         ]),
         // Shotgun: its matter bin is the tube the shells go in
-        (item: 108, body: Some(146), stats: [
-            (stat: Integrity, from: [(of: Hardness, weight: 4500), (of: MeltingPoint, weight: 2500), (of: CraftSkill, weight: 3000)]),
-            (stat: Precision, from: [(of: Hardness, weight: 3000), (of: CraftSkill, weight: 7000)]),
+        (item: 108, stats: [
+            (stat: Integrity, from: [(of: Is(Integrity), weight: 7000), (of: Is(HeatTolerance), weight: 3000)]),
+            (stat: Precision, from: [(slot: "Micro-Manipulator", of: Is(Precision), weight: 6000), (of: Is(Integrity), weight: 4000)]),
         ], effects: [
             (stat: Damage, part: 108, from: Integrity, low: 750, high: 1300),
             (stat: SpreadMult, part: 108, from: Precision, low: 1250, high: 750),
@@ -180,8 +181,8 @@
             (stat: Mass, part: 146, from: Lightness, low: 1300, high: 500),
         ]),
         // Laser Rifle: the beam is all in its emitter
-        (item: 107, body: Some(146), stats: [
-            (stat: Precision, from: [(of: Hardness, weight: 3000), (of: CraftSkill, weight: 7000)]),
+        (item: 107, stats: [
+            (stat: Precision, from: [(of: Is(Integrity), weight: 10000)]),
         ], effects: [
             (stat: Damage, part: 144, from: Power, low: 750, high: 1500),
             (stat: SpreadMult, part: 144, from: Focus, low: 1300, high: 700),
@@ -189,9 +190,8 @@
             (stat: Range, part: 140, from: Efficiency, low: 850, high: 1200),
             (stat: Mass, part: 146, from: Lightness, low: 1300, high: 500),
         ]),
-        // Weapon Cell, made round a capacitor; one made round a battery is
-        // plain
-        (item: 89, body: Some(141), stats: [], effects: [
+        // Weapon Cell
+        (item: 89, stats: [], effects: [
             (stat: AmmoCap, part: 141, from: Capacity, low: 700, high: 2000),
         ]),
     ],

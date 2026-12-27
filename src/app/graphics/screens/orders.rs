@@ -62,7 +62,7 @@ impl Screen for OrderMenu {
             }) => {
                 cx.ui
                     .screens
-                    .open(FabricatorScreen::open(cx.engine, self.at));
+                    .open(FabricatorScreen::open(cx.engine, self.at, &cx.ui.last_made));
                 Outcome::Close
             }
             OrderEffect::Choose(OrderRow {

@@ -170,13 +170,12 @@ fn a_fabricator_offers_what_it_makes_and_the_work_when_all_is_in() {
     assert!(menu.rows().iter().find(choose).expect("its window").able);
     assert!(!labels(&menu).contains(&"Work at it"));
     let run = fabricator::Fabricating {
-        queue: vec![(1, 1)],
-        making: Some(1),
-        loaded: vec![crate::game::crafting::Feedstock {
-            item: 148,
-            variant: None,
-            count: 1,
-        }],
+        making: Some(fabricator::Run {
+            recipe: 1,
+            fill: vec![148.into()],
+            maker: fabricator::Maker::Anyone,
+        }),
+        loaded: vec![1],
         ..Default::default()
     };
     let level = engine.base_level_mut();

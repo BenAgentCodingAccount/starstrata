@@ -9,7 +9,7 @@ use starstrata::game::blueprint::Blueprint;
 use starstrata::game::construction::{ConstructionSite, Structure};
 use starstrata::game::crafting::parts::{machine_at, parts_of};
 use starstrata::game::crafting::{
-    make, variant_of, Feedstock, InstalledPart, InstalledParts, ItemVariants, PartWish, VariantId,
+    make, variant_of, InstalledPart, InstalledParts, ItemVariants, PartWish, VariantId, Ware,
 };
 use starstrata::game::defs::{combined, CraftStat, Stat, StatOverrides, PLAIN, SKILL_COUNT};
 use starstrata::game::equipment::carried::item_mass_g;
@@ -27,9 +27,10 @@ use starstrata::game::world::{
 use starstrata::game::{read, Crew, GameEngine, SiteAction};
 
 const STEEL: u16 = 4;
-const COPPER: u16 = 5;
+const COPPER: u16 = 148;
 const TITANIUM: u16 = 99;
 const FLUX: u16 = 101;
+const PLASTIC: u16 = 117;
 
 const BOARD: u16 = 140;
 const CAPACITOR: u16 = 141;
@@ -75,13 +76,22 @@ fn room() -> GameEngine {
     engine
 }
 
-/// The variant `kind` is, made of `from` by someone at `level`.
+/// The variant `kind` is, made of `from` by someone at `level`: each slot of
+/// the next, the last for any that are left.
 fn made(engine: &mut GameEngine, kind: u16, from: &[InstalledPart], level: u8) -> InstalledPart {
-    let from: Vec<Feedstock> = (from.iter())
-        .map(|part| Feedstock {
+    let slots = engine
+        .defs()
+        .fabricator
+        .makes(kind)
+        .expect("made")
+        .slots
+        .len();
+    let last = from[from.len() - 1];
+    let from = from.iter().copied().chain(std::iter::repeat(last));
+    let from: Vec<Ware> = (from.take(slots))
+        .map(|part| Ware {
             item: part.item,
             variant: part.variant,
-            count: 2,
         })
         .collect();
     let variant = make(&mut engine.ecs, kind, &from, level);
@@ -234,7 +244,13 @@ fn build(action: SiteAction, kinds: &[u16]) -> (GameEngine, Position, Vec<Instal
     }
     let mut good = Vec::new();
     for (i, &kind) in (0..).zip(kinds) {
-        let from = [plain(FLUX), plain(COPPER)];
+        // A capacitor's plates come first, the others' crystal or arms.
+        let from = match kind {
+            CAPACITOR => [plain(COPPER), plain(FLUX)],
+            BOARD => [plain(COPPER), plain(PLASTIC)],
+            SCANNER | EMITTER => [plain(FLUX), plain(COPPER)],
+            _ => [plain(TITANIUM), plain(COPPER)],
+        };
         let bad = made(&mut engine, kind, &[plain(94)], 0);
         put(&mut engine, (3 + i, 8), bad, 1);
         let best = made(&mut engine, kind, &from, 10);

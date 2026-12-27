@@ -1,8 +1,9 @@
 //! Telling a fabricator what to make, between ticks: from its window, with
 //! someone possessed or in the free camera.
 
-use super::Fabricating;
-use crate::game::defs::FabRecipeDef;
+use super::{kind_in, Fabricating, Kept, Maker, Order, Owned, Pick, Run};
+use crate::game::crafting::Ware;
+use crate::game::defs::RecipeSlot;
 use crate::game::world::{Position, TileKind};
 use crate::game::GameEngine;
 
@@ -12,21 +13,21 @@ pub const MOST_RUNS: u16 = 99;
 pub const MOST_KEPT: u16 = 200;
 
 impl Fabricating {
-    /// `more` runs of `recipe` at the end of the queue, or added to those
-    /// there already.
-    fn queue_more(&mut self, recipe: u16, more: u16) {
-        match self.queue.iter_mut().find(|(id, _)| *id == recipe) {
-            Some((_, runs)) => *runs = runs.saturating_add(more).min(MOST_RUNS),
-            None => self.queue.push((recipe, more.min(MOST_RUNS))),
+    /// `order` at the end of the queue, or added to one just like it.
+    fn queue_more(&mut self, mut order: Order) {
+        order.runs = order.runs.min(MOST_RUNS);
+        match self.queue.iter_mut().find(|o| o.is_like(&order)) {
+            Some(same) => same.runs = (same.runs + order.runs).min(MOST_RUNS),
+            None => self.queue.push(order),
         }
     }
 
-    /// A run of `recipe` is done: one less queued.
-    pub(super) fn ran(&mut self, recipe: u16) {
-        if let Some((_, runs)) = self.queue.iter_mut().find(|(id, _)| *id == recipe) {
-            *runs -= 1;
+    /// `run` is done: one less queued.
+    pub(super) fn ran(&mut self, run: &Run) {
+        if let Some(order) = self.queue.iter_mut().find(|o| o.is_for(run)) {
+            order.runs -= 1;
         }
-        self.queue.retain(|&(_, runs)| runs > 0);
+        self.queue.retain(|o| o.runs > 0);
     }
 }
 
@@ -44,51 +45,152 @@ impl GameEngine {
         kind.filter(|k| k.is_fabricator())
     }
 
-    /// Queue `runs` more of `recipe` at the fabricator at `at`.
-    pub fn queue_fabrication(&mut self, at: Position, recipe: u16, runs: u16) {
-        if runs > 0 {
-            self.tell_fabricator(at, recipe, |its| its.queue_more(recipe, runs));
+    /// Queue `order` at the fabricator at `at`; nothing for one that can't be.
+    pub fn order_fabrication(&mut self, at: Position, order: Order) {
+        if order.is_valid(self.defs()) {
+            self.tell_fabricator(at, order.recipe, |its| its.queue_more(order));
         }
     }
 
-    /// Take every run of `recipe` out of the queue at `at`. What was put in
-    /// for it comes back out on the next tick.
-    pub fn clear_fabrication(&mut self, at: Position, recipe: u16) {
-        self.tell_fabricator(at, recipe, |its| {
-            its.queue.retain(|&(id, _)| id != recipe);
+    /// Queue `runs` more of `recipe` at the fabricator at `at`, of what there
+    /// is the most of.
+    pub fn queue_fabrication(&mut self, at: Position, recipe: u16, runs: u16) {
+        if let Some(picks) = self.usual_picks(recipe) {
+            let maker = self.usual_maker(recipe);
+            let order = Order {
+                recipe,
+                runs,
+                picks,
+                maker,
+            };
+            self.order_fabrication(at, order);
+        }
+    }
+
+    /// What to put into the slots of `recipe` unless told otherwise: what
+    /// there is the most of that goes in, or the first that would.
+    pub fn usual_picks(&self, recipe: u16) -> Option<Vec<Pick>> {
+        let defs = self.defs();
+        let owned = Owned::now(&self.ecs, self.grids());
+        let usual = |slot: &RecipeSlot| {
+            if let Some(item) = slot.exact().filter(|_| !defs.slot_asks_which(slot)) {
+                return Pick::Any(item);
+            }
+            let kinds = defs.slot_kinds(slot);
+            let all = kinds.iter().flat_map(|&kind| owned.wares_of(kind));
+            let most = all.max_by_key(|&(w, n)| (n, std::cmp::Reverse(w)));
+            let first = kinds.first().copied().unwrap_or(0);
+            Pick::This(most.map_or(first.into(), |(w, _)| w))
+        };
+        let recipe = defs.fabricator.recipe(recipe)?;
+        Some(recipe.slots.iter().map(usual).collect())
+    }
+
+    /// Who makes `recipe` unless told otherwise: the best there is where it
+    /// shows, else anyone.
+    pub fn usual_maker(&self, recipe: u16) -> Maker {
+        let defs = self.defs();
+        let made = defs.fabricator.recipe(recipe).map(|r| r.output.0);
+        match made.is_some_and(|item| !defs.crafting.stats_of(item).is_empty()) {
+            true => Maker::Best,
+            false => Maker::Anyone,
+        }
+    }
+
+    /// Make `runs` the runs of line `line` of the queue at `at`; 0 takes it
+    /// out. What was put in for it comes back out on the next tick.
+    pub fn set_fabrication_runs(&mut self, at: Position, line: usize, runs: u16) {
+        self.tell_queue(at, |queue| {
+            if let Some(order) = queue.get_mut(line) {
+                order.runs = runs.min(MOST_RUNS);
+            }
+            queue.retain(|o| o.runs > 0);
         });
+    }
+
+    /// Move line `line` of the queue at `at` one up, or down.
+    pub fn move_fabrication(&mut self, at: Position, line: usize, up: bool) {
+        self.tell_queue(at, |queue| {
+            let other = if up { line.wrapping_sub(1) } else { line + 1 };
+            if line < queue.len() && other < queue.len() {
+                queue.swap(line, other);
+            }
+        });
+    }
+
+    /// Have the fabricator at `at` keep things in stock as `kept` says; with
+    /// a count of 0, no more of its recipe. Nothing for what can't be.
+    pub fn keep_in_stock(&mut self, at: Position, mut kept: Kept) {
+        if !kept.is_valid(self.defs()) {
+            return;
+        }
+        kept.count = kept.count.min(MOST_KEPT);
+        self.tell_fabricator(at, kept.recipe, |its| {
+            match its.keep.binary_search_by_key(&kept.recipe, |k| k.recipe) {
+                Ok(i) if kept.count == 0 => drop(its.keep.remove(i)),
+                Ok(i) => its.keep[i] = kept,
+                Err(_) if kept.count == 0 => {}
+                Err(i) => its.keep.insert(i, kept),
+            }
+        });
+    }
+
+    /// How to keep what `recipe` makes, of the materials of `picks` alone.
+    pub fn kept_of(&self, recipe: u16, picks: &[Pick], maker: Maker) -> Option<Kept> {
+        let (defs, variants) = (self.defs(), self.ecs.resource());
+        let list = |pick: &Pick| match *pick {
+            Pick::Any(_) => Vec::new(),
+            Pick::This(ware) => vec![kind_in(defs, variants, ware)],
+        };
+        let kept = Kept {
+            recipe,
+            count: 0,
+            lists: picks.iter().map(list).collect(),
+            maker,
+        };
+        kept.is_valid(defs).then_some(kept)
+    }
+
+    /// How many of just `ware` the player owns.
+    pub fn owned_of(&self, ware: Ware) -> u32 {
+        Owned::now(&self.ecs, self.grids()).of_ware(ware)
+    }
+
+    /// The material `ware` is named for: "Steel", or "Plain" for none.
+    pub fn ware_made_of(&self, ware: Ware) -> String {
+        let crafting = &self.defs().crafting;
+        let of = ware.material(self.defs(), self.ecs.resource());
+        let of = of.and_then(|m| crafting.material(m));
+        of.map_or("Plain".to_string(), |m| m.name.clone())
+    }
+
+    /// What `ware` is called.
+    pub fn ware_name(&self, ware: Ware) -> String {
+        ware.name(&self.ecs)
     }
 
     /// Have the fabricator at `at` keep `count` of what `recipe` makes in
-    /// stock; 0 to stop.
+    /// stock, made of what there is the most of; 0 to stop.
     pub fn keep_fabricated(&mut self, at: Position, recipe: u16, count: u16) {
-        self.tell_fabricator(at, recipe, |its| {
-            match count.min(MOST_KEPT) {
-                0 => its.keep.remove(&recipe),
-                n => its.keep.insert(recipe, n),
-            };
-        });
+        let maker = self.usual_maker(recipe);
+        let picks = self.usual_picks(recipe).unwrap_or_default();
+        if let Some(kept) = self.kept_of(recipe, &picks, maker) {
+            self.keep_in_stock(at, Kept { count, ..kept });
+        }
     }
 
-    /// Have the fabricator at `at` make `recipe` with only those of the
-    /// component `item` made of the next material there is, after the last of
-    /// them of any again.
-    pub fn choose_component(&mut self, at: Position, recipe: u16, item: u16) {
-        let takes = |r: &FabRecipeDef| r.inputs.iter().any(|i| i.0 == item);
-        if !self.defs().fabricator.recipe(recipe).is_some_and(takes) {
+    /// Change the queue of the player's fabricator at `at`.
+    fn tell_queue(&mut self, at: Position, tell: impl FnOnce(&mut Vec<Order>)) {
+        if self.players_maker(at).is_none() {
             return;
         }
-        let of = self.defs().component_materials(item);
-        self.tell_fabricator(at, recipe, |its| {
-            let next = match its.chosen.get(&(recipe, item)) {
-                None => 0,
-                Some(now) => 1 + of.iter().position(|m| m == now).unwrap_or(of.len()),
-            };
-            match of.get(next) {
-                Some(&material) => its.chosen.insert((recipe, item), material),
-                None => its.chosen.remove(&(recipe, item)),
-            };
-        });
+        let grid = self.grids_mut().get_mut(at.grid);
+        if let Some(level) = grid.and_then(|g| g.level_mut(at.z)) {
+            if let Some(its) = level.fabricators.get_mut(&at.xy()) {
+                tell(&mut its.queue);
+            }
+            level.fabricators.retain(|_, its| !its.is_idle());
+        }
     }
 
     /// Change what the player's fabricator at `at` is to make; nothing for

@@ -192,7 +192,7 @@ pub(super) fn follow(
 /// Open the console of the machine at `at`: a fabricator's, a sensor
 /// console's system map, any other's own. Returns whether it has one.
 pub(super) fn open_console(engine: &GameEngine, at: Position, ui: &mut UiState) -> bool {
-    if let Some(screen) = FabricatorScreen::open(engine, at) {
+    if let Some(screen) = FabricatorScreen::open(engine, at, &ui.last_made) {
         ui.screens.push(screen);
     } else if engine.is_players_console(at) {
         ui.screens.push(SystemMapScreen::open(engine, false));

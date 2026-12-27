@@ -34,7 +34,7 @@ use super::glue::menu_hit;
 use super::state::UiState;
 use crate::app::winit_input::WinitInputHandler;
 
-pub(super) use fabricator::FabricatorScreen;
+pub(super) use fabricator::{FabricatorScreen, LastMade};
 pub(super) use item::ItemScreen;
 pub(super) use machine::MachineScreen;
 pub(super) use orders::NO_WAY;

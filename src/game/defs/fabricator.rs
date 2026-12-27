@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{Defs, Skill, MAX_SKILL};
+use super::{Defs, RecipeSlot, Skill, MAX_SKILL};
 use crate::game::world::TileKind;
 
 /// A tab of the window: what kind of thing a recipe makes, and so which
@@ -66,8 +66,8 @@ pub struct FabRecipeDef {
     pub name: String,
     /// The tab of the window it is under.
     pub tab: FabTab,
-    /// The item kinds and how many of each one run takes.
-    pub inputs: Vec<(u16, u16)>,
+    /// What one run takes. What it makes is named for what is in the first.
+    pub slots: Vec<RecipeSlot>,
     /// The item kind and how many of it a run makes.
     pub output: (u16, u16),
     /// Ticks a run takes at a plain pace.
@@ -78,20 +78,6 @@ pub struct FabRecipeDef {
     pub min_skill: (Skill, u8),
     /// Experience in that skill for finishing a run.
     pub xp_reward: u32,
-}
-
-impl FabRecipeDef {
-    /// The item kind what it makes is mostly made of, when that is what it
-    /// goes by (`crafting.ron`); else `None`.
-    pub fn material(&self, defs: &Defs) -> Option<u16> {
-        let crafting = &defs.crafting;
-        let gear = crafting.gear(self.output.0);
-        let simple = gear.is_some_and(|g| g.body.is_none());
-        if !simple && crafting.product(self.output.0).is_none() {
-            return None;
-        }
-        super::main_input(self.inputs.iter().copied())
-    }
 }
 
 /// `fabricator.ron`.
@@ -105,25 +91,23 @@ impl FabricatorDef {
     pub fn recipe(&self, id: u16) -> Option<&FabRecipeDef> {
         self.recipes.iter().find(|r| r.id == id)
     }
+
+    /// The recipe that makes item kind `item`; the first, where several do.
+    pub fn makes(&self, item: u16) -> Option<&FabRecipeDef> {
+        self.recipes.iter().find(|r| r.output.0 == item)
+    }
 }
 
 impl Defs {
     /// `fabricator.ron`: each recipe has a number and a name, takes items
-    /// there are, each kind once and one crew can carry in one stack, and
-    /// some time.
+    /// there are in slots with names of their own, and some time.
     pub(super) fn validate_fabricator(&self) -> Result<(), String> {
         let recipes = &self.fabricator.recipes;
         for r in recipes {
-            let stack = |&(item, count): &(u16, u16)| {
-                self.item(item)
-                    .is_some_and(|i| count > 0 && count <= i.max_stack)
-            };
-            let once = |&(item, _): &(u16, u16)| {
-                r.inputs.iter().filter(|other| other.0 == item).count() == 1
-            };
+            if let Some(why) = self.slots_fault(&r.slots) {
+                return Err(format!("fabricator.ron: {}: {why}", r.name));
+            }
             let fine = !r.name.is_empty()
-                && !r.inputs.is_empty()
-                && r.inputs.iter().all(|i| stack(i) && once(i))
                 && self.item(r.output.0).is_some()
                 && r.output.1 > 0
                 && r.work_ticks > 0
@@ -131,9 +115,8 @@ impl Defs {
                 && recipes.iter().filter(|other| other.id == r.id).count() == 1;
             if !fine {
                 return Err(format!(
-                    "fabricator.ron: recipe {} needs a number of its own, a name, items \
-                     there are (each kind once, at most a stack), some time and a level \
-                     there is",
+                    "fabricator.ron: recipe {} needs a number of its own, a name, \
+                     something it makes, some time and a level there is",
                     r.id
                 ));
             }
@@ -156,9 +139,13 @@ mod tests {
     fn recipes_must_make_sense() {
         assert_eq!(check(|_| {}), Ok(()));
         assert!(check(|r| r[0].work_ticks = 0).is_err());
-        assert!(check(|r| r[0].inputs.clear()).is_err());
-        assert!(check(|r| r[0].inputs[0].1 = 21).is_err(), "over a stack");
-        assert!(check(|r| r[0].inputs.push((148, 1))).is_err(), "twice");
+        assert!(check(|r| r[0].slots.clear()).is_err());
+        assert!(check(|r| r[0].slots[0].count = 21).is_err(), "over a stack");
+        let twice = |r: &mut Vec<FabRecipeDef>| {
+            let slot = r[0].slots[0].clone();
+            r[0].slots.push(slot);
+        };
+        assert!(check(twice).is_err(), "two slots by one name");
         assert!(check(|r| r[0].output.0 = 9999).is_err());
         assert!(check(|r| r[0].min_skill.1 = MAX_SKILL + 1).is_err());
         assert!(check(|r| r[1].id = r[0].id).is_err());

@@ -2,9 +2,10 @@
 //! written out with its exact numbers, and how good a thing is, at a glance
 //! or to the last decimal. The windows that show either take it from here.
 
+use crate::game::crafting::formula::slot_of;
 use crate::game::crafting::{grade, VariantRecord};
 use crate::game::defs::{
-    CraftStat, Defs, EffectDef, FormulaInput, FormulaTerm, Host, Stat, StatFormula, MAX_SKILL,
+    CraftStat, Defs, EffectDef, FormulaInput, FormulaTerm, Host, Prop, Stat, StatFormula, MAX_SKILL,
 };
 
 /// Thousandths as a percentage, to the last decimal: "66.1%", "45%".
@@ -19,16 +20,23 @@ fn hundredths(n: u32) -> String {
     format!("{short}%")
 }
 
-/// What `formula` comes to, what counts most first: "45% Hardness + 30%
-/// (100% − Density) + 25% Craft skill".
-pub fn formula_text(formula: &StatFormula) -> String {
-    let mut terms = formula.from.clone();
+/// What `formula` of item kind `item` comes to at best, what counts most
+/// first: "60% Hardness + 27% Density + 13% (100% − Conductivity)", each with
+/// the slot it is of where there are several.
+pub fn formula_text(defs: &Defs, item: u16, formula: &StatFormula) -> String {
+    let slots = defs.fabricator.makes(item).map_or(&[][..], |r| &r.slots);
+    let mut terms: Vec<&FormulaTerm> = formula.from.iter().collect();
     terms.sort_by_key(|t| std::cmp::Reverse(t.weight));
-    let words = terms.iter().map(|t: &FormulaTerm| {
+    let words = terms.iter().map(|t| {
         let weight = hundredths(t.weight);
+        let slot = slot_of(defs, slots, t).filter(|_| slots.len() > 1);
+        let name = match slot {
+            Some(i) => format!("{}: {}", defs.slot_name(&slots[i]), t.of.name()),
+            None => t.of.name().to_string(),
+        };
         match t.less {
-            true => format!("{weight} (100% − {})", t.of.name()),
-            false => format!("{weight} {}", t.of.name()),
+            true => format!("{weight} (100% − {name})"),
+            false => format!("{weight} {name}"),
         }
     });
     words.collect::<Vec<_>>().join(" + ")
@@ -64,30 +72,21 @@ pub fn effects_text(defs: &Defs, effects: &[EffectDef], own: Option<u16>) -> Vec
     all.into_iter().map(whole).collect()
 }
 
-/// What `formulas` count that is worked out itself, and how.
-pub fn terms_text<'a>(
-    defs: &Defs,
-    formulas: impl IntoIterator<Item = &'a StatFormula>,
-) -> Vec<(&'static str, String)> {
-    let mut counted: Vec<FormulaInput> = formulas
-        .into_iter()
-        .flat_map(|f| f.from.iter().map(|t| t.of))
-        .collect();
-    counted.sort_unstable();
-    counted.dedup();
-    let how = |of: FormulaInput| {
-        let how = match of {
-            FormulaInput::ThermalMass => "Density × Specific heat".to_string(),
-            FormulaInput::CraftSkill => {
-                let floor = defs.crafting.skill_floor;
-                let (always, more) = (percent(floor), percent(1000 - floor));
-                format!("Level / {MAX_SKILL} × ({always} + {more} × Malleability)")
-            }
-            _ => return None,
-        };
-        Some((of.name(), how))
-    };
-    counted.into_iter().filter_map(how).collect()
+/// What else there is to say of how `formulas` come out: what they count
+/// that is worked out itself, and what the maker's skill does.
+pub fn terms_text(defs: &Defs, formulas: &[StatFormula]) -> Vec<(&'static str, String)> {
+    let mut out = Vec::new();
+    let mut counted = formulas.iter().flat_map(|f| f.from.iter().map(|t| t.of));
+    if counted.any(|of| of == FormulaInput::Has(Prop::ThermalMass)) {
+        let how = "Density × Specific heat".to_string();
+        out.push((Prop::ThermalMass.name(), how));
+    }
+    if !formulas.is_empty() {
+        let least = percent(defs.crafting.reach(0));
+        let how = format!("gets {least} of all that at level 0, 100% at {MAX_SKILL}");
+        out.push(("The maker's skill", how));
+    }
+    out
 }
 
 /// What a machine that parts go into is called.
@@ -196,20 +195,18 @@ mod tests {
         let chassis = defs.crafting.stats_of(146);
         let of = |stat| {
             let f = chassis.iter().find(|f| f.stat == stat).unwrap();
-            formula_text(f)
+            formula_text(defs, 146, f)
         };
-        assert_eq!(
-            of(CraftStat::Lightness),
-            "80% (100% − Density) + 20% Craft skill"
-        );
+        assert_eq!(of(CraftStat::Lightness), "100% (100% − Density)");
         assert_eq!(
             of(CraftStat::Integrity),
-            "45% Hardness + 25% Craft skill + 20% Density + 10% Melting point"
+            "60% Hardness + 27% Density + 13% Melting point"
         );
-        let terms = terms_text(defs, chassis);
-        let skill = "Level / 10 × (40% + 60% × Malleability)".to_string();
-        let mass = "Density × Specific heat".to_string();
-        assert_eq!(terms, [("Thermal mass", mass), ("Craft skill", skill)]);
+        // Of two materials it says which.
+        let bin = &defs.crafting.stats_of(145)[0];
+        assert!(formula_text(defs, 145, bin).contains("Walls: "));
+        let names: Vec<&str> = terms_text(defs, chassis).iter().map(|t| t.0).collect();
+        assert_eq!(names, ["Thermal mass", "The maker's skill"]);
         assert_eq!(
             (percent(661), percent(1000)),
             ("66.1%".into(), "100%".into())

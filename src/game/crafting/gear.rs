@@ -2,7 +2,7 @@
 //! (`gear` in `crafting.ron`).
 //!
 //! What a gun's chassis or a vest's plates do for it is worked out **once**,
-//! by [`derive`] as it is made, and kept in its variant
+//! as it is made, and kept in its variant
 //! ([`VariantRecord::sets`]) as multipliers. Shooting, being hit and
 //! carrying then look one number up ([`mult`]); one that is not made here (a
 //! raider's, a trader's) has no variant and is just what `items.ron` says.
@@ -10,69 +10,33 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use super::{formula, portion, Feedstock, ItemVariants, VariantId, VariantRecord};
+use super::{ItemVariants, VariantId, Ware};
 use crate::game::defs::{
-    combined, main_input, scaled, ArmorRating, Defs, EffectDef, GearDef, GunFeed, HandlingDef,
-    ItemDef, Stat, StatOverrides, PLAIN,
+    combined, scaled, ArmorRating, CraftStat, EffectDef, GearDef, GunFeed, HandlingDef, ItemDef,
+    Stat, StatOverrides, PLAIN,
 };
 use crate::game::world::Item;
 
 /// The most armour ever takes off a hit past its threshold, in percent.
 const MOST_PCT: u32 = 90;
 
-/// `gear`, made `from` that by someone at `level`; `None` when nothing in it
-/// says how good it is, so that it is like any other.
-pub(super) fn derive(
-    defs: &Defs,
+/// What `gear` with `fill` in it, itself as good as `stats` say, multiplies
+/// its numbers by. A part nobody can say anything of changes nothing.
+pub(super) fn effects(
     variants: &ItemVariants,
     gear: &GearDef,
-    from: &[Feedstock],
-    level: u8,
-) -> Option<VariantRecord> {
-    let record = |f: &Feedstock| f.variant.and_then(|id| variants.get(id));
-    // A component counts as what it is mostly made of.
-    let material = |f: &Feedstock| record(f).and_then(|r| r.material);
-    let as_material = |f: &Feedstock| {
-        let own = portion(defs, variants, f);
-        own.or_else(|| {
-            let (item, variant) = (material(f)?, None);
-            portion(
-                defs,
-                variants,
-                &Feedstock {
-                    item,
-                    variant,
-                    ..*f
-                },
-            )
-        })
-    };
-    let materials: Vec<_> = from.iter().filter_map(as_material).collect();
-    let mut stats = Vec::new();
-    if !materials.is_empty() {
-        let inputs = formula::Inputs::new(&defs.crafting, &materials, level);
-        stats.extend(gear.stats.iter().map(|s| (s.stat, inputs.stat(s))));
-    }
+    fill: &[Ware],
+    stats: &[(CraftStat, u16)],
+) -> StatOverrides {
     let good = |effect: &EffectDef| {
         if effect.part == gear.item {
             let own = stats.iter().find(|(stat, _)| *stat == effect.from);
             return own.map(|&(_, good)| good);
         }
-        let parts = from.iter().filter(|f| f.item == effect.part);
-        parts.filter_map(|f| record(f)?.stat(effect.from)).min()
+        let part = fill.iter().find(|f| f.item == effect.part)?;
+        variants.get(part.variant?)?.stat(effect.from)
     };
-    let sets = StatOverrides(combined(&gear.effects, good));
-    if stats.is_empty() && sets.is_empty() {
-        return None;
-    }
-    let named_for = match gear.body {
-        Some(body) => from.iter().find(|f| f.item == body).and_then(material),
-        None => main_input(formula::by_kind(from)),
-    };
-    Some(VariantRecord {
-        sets,
-        ..VariantRecord::made(gear.item, named_for, stats)
-    })
+    StatOverrides(combined(&gear.effects, good))
 }
 
 /// What `variant` multiplies `stat` by, in 1/1000.

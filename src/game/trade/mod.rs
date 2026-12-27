@@ -23,7 +23,8 @@ use crate::game::visitors::{self, Course};
 
 mod deal;
 
-pub use deal::{deal, Good, TradeRow, TradeView, Ware};
+pub use crate::game::crafting::Ware;
+pub use deal::{deal, Good, TradeRow, TradeView};
 
 /// Trading: what the player has to pay with, and who is here. Saved.
 #[derive(Resource, Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

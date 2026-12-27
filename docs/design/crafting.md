@@ -8,20 +8,23 @@ ingredients in [ingredients.md](ingredients.md).
 
 ## How it works
 
-1. **Materials** are item kinds with seven numbers from 0 to 100
-   (`MaterialProps`): density, hardness, conductivity, specific heat, melting
-   point, malleability and energy density. They compare materials with each
-   other; they are not in physical units.
+1. **Materials** are item kinds with numbers from 0 to 100 (`Props`): density,
+   hardness, conductivity, specific heat, melting point, malleability and
+   energy density. They compare materials with each other; they are not in
+   physical units. Another family of ingredients can have others.
 2. **Thermal mass** is worked out, not given: density × specific heat / 100.
    Specific heat is for a given mass, so plastic has a lot of it and still
    soaks up little.
-3. **A product** has stats, each a formula: two to four inputs with weights
-   that add up to 10000. An input can count for being low (a light chassis).
-   Several materials are mixed by count first.
-4. **Craft skill** is the level, in the recipe's skill, of the best of those
-   working at the fabricator when the run is done. How far it shows goes by
-   malleability: 40% of it in what can't be shaped, all of it at 100.
-5. **The result** is a `VariantRecord` (kind, main material, stats from 0 to
+3. **Slots.** A recipe has named slots (`recipe_slots.rs`), each filled with one
+   thing of one grade. A slot takes what has the numbers it asks for, or just
+   one item kind. An ore has to be refined first (`raw`).
+4. **A product** has stats, each a formula: numbers of what is in its slots with
+   weights that add up to 10000. One can count for being low (a light chassis).
+   A better **grade** (1 to 10) raises what that comes to: the ceiling.
+5. **The maker's level**, in the recipe's skill, of the best of those working at
+   it when the run is done, is how much of the ceiling is reached: `least_reach`
+   at level 0, all of it at 10. No luck, so the window can say what comes out.
+6. **The result** is a `VariantRecord` (kind, main material, stats from 0 to
    1000), kept once in `ItemVariants` and called by its `VariantId`.
    `Item::variant` is that number, `None` for the plain item of its kind.
 
@@ -35,9 +38,13 @@ stat afterwards is a lookup.
   other than entities must keep the variant too (`Fabricating::loaded`).
 - Variants are never taken out, so a number always means the same. Skill has
   eleven levels, so there are at most eleven for each recipe while materials
-  are the same everywhere.
-- A product has one recipe for each material it can be mostly made of, and is
-  named for it ("Titanium Chassis"). Keeping some in stock counts those only.
+  are the same everywhere, times ten for the grades.
+- A product has one recipe, and is named for what is in its first slot
+  ("Titanium Chassis"). Keeping some in stock counts all of the kind.
+- **Orders** (`src/game/fabricator/order.rs`) say what goes into each slot and who
+  makes it, and nothing else ever goes in. An order that can't be made for now
+  is passed over. What is kept in stock has a list of materials for each slot;
+  the first there is enough of is used.
 - `materials.ron` and `MaterialId` are something else: the makes of a tile.
 
 ## Parts in machines
@@ -84,18 +91,19 @@ round a capacitor, and an armour vest and helmet of plates (`gear` in
   good they are.
 - **A gun is named for its chassis**: "Titanium Rifle". Its cell or magazine
   stays the one that went in (`GunLoad::clip`).
-- **Which component goes in**: the best of the kind there is, or, clicked in
-  the fabricator's window, the best of one material (`Fabricating::chosen`).
-  Best is what the thing being made gets most from (`parts::worth`).
+- **Which component goes in** is chosen in the fabricator's window, for each.
 
 ## Where it shows
 
 All words and numbers come from `src/game/view/crafting.rs`, which reads the same
 definitions as the formulas, so what is shown is what is worked out.
 
-- **The mouse on a component or product** in the fabricator's window, or on a part
-  in the build window, says how each stat comes about and what it does there
-  (`craft_tip.rs`). A click on a name opens the item window on that kind.
+- **The fabricator's window** shows what there is for a slot with the numbers that
+  count there (`src/game/view/choices.rs`), and what would come out, before it is
+  ordered.
+- **The mouse on a component or product** there, or on a part in the build window,
+  says how each stat comes about and what it does there (`craft_tip.rs`). A
+  click on the name at the right opens the item window on that kind.
 - **The item window** gives the same with this one's numbers, and what a
   component does in each machine and gun.
 - **A machine** looked at closely tells the numbers of its parts; its console

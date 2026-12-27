@@ -419,7 +419,7 @@ impl GameEngine {
         let refining = refining.map(|status| status.label(defs));
         let growing = crate::game::farming::label(defs, level, (x, y));
         let fabricating = crate::game::fabricator::status(self.grids(), defs, at);
-        let fabricating = fabricating.map(|status| status.label(defs));
+        let fabricating = fabricating.map(|status| status.label(&self.ecs));
         let sensing = crate::game::sensors::status(&self.ecs, self.grids(), at);
         let light = level.light.light(x, y).level;
         // A tile drawn as another kind (a hole as Space) has that one's name.

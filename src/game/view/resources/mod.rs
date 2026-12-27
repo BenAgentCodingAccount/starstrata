@@ -27,7 +27,7 @@ use bevy_ecs::world::World;
 
 use crate::game::allegiance::allegiance_of;
 use crate::game::crafting::grade::grade_of;
-use crate::game::crafting::{variant_of, ItemVariants};
+use crate::game::crafting::{ItemVariants, Ware};
 use crate::game::engine::GameEngine;
 use crate::game::equipment::{carried, outside, Contents};
 use crate::game::grid::{Grids, TRANSFORM_UNITS_PER_TILE as TILE};
@@ -82,7 +82,7 @@ pub struct ResourceCategory {
 /// carrier's tile).
 pub(super) struct Stack {
     pub(super) item: Entity,
-    at: Position,
+    pub(super) at: Position,
     stockpiled: bool,
 }
 
@@ -121,30 +121,12 @@ pub(super) fn each_stack(world: &World, grids: &Grids, mut f: impl FnMut(Stack))
     }
 }
 
-/// How many of each kind of item the player owns, spoken for or not.
-/// Lookups only.
-pub fn owned_counts(world: &World, grids: &Grids) -> HashMap<u16, u32> {
-    let mut counts = HashMap::new();
+/// How many of each different thing the player owns, spoken for or not.
+pub fn owned_wares(world: &World, grids: &Grids) -> BTreeMap<Ware, u32> {
+    let mut counts = BTreeMap::new();
     each_stack(world, grids, |stack| {
         if let Some(item) = world.get::<Item>(stack.item) {
-            *counts.entry(item.item_type_id).or_default() += u32::from(item.stack_count);
-        }
-    });
-    counts
-}
-
-/// How many of each made thing the player owns, by its kind and the kind it
-/// is mostly made of ([`crate::game::crafting`]). Lookups only.
-pub fn owned_makes(world: &World, grids: &Grids) -> HashMap<(u16, u16), u32> {
-    let mut counts = HashMap::new();
-    each_stack(world, grids, |stack| {
-        let item = world.get::<Item>(stack.item);
-        let Some(item) = item.filter(|i| i.variant.is_some()) else {
-            return;
-        };
-        if let Some(material) = variant_of(world, *item).and_then(|r| r.material) {
-            let made = (item.item_type_id, material);
-            *counts.entry(made).or_default() += u32::from(item.stack_count);
+            *counts.entry(Ware::of(item)).or_default() += u32::from(item.stack_count);
         }
     });
     counts
@@ -152,9 +134,16 @@ pub fn owned_makes(world: &World, grids: &Grids) -> HashMap<(u16, u16), u32> {
 
 impl GameEngine {
     /// How many of each made thing the player owns, by its kind and what it
-    /// is mostly made of.
+    /// is named for.
     pub fn owned_by_material(&self) -> HashMap<(u16, u16), u32> {
-        owned_makes(&self.ecs, self.grids())
+        let (defs, variants) = (self.defs(), self.ecs.resource());
+        let mut counts = HashMap::new();
+        for (ware, n) in owned_wares(&self.ecs, self.grids()) {
+            if let Some(material) = ware.material(defs, variants).filter(|&m| m != ware.item) {
+                *counts.entry((ware.item, material)).or_default() += n;
+            }
+        }
+        counts
     }
 }
 
