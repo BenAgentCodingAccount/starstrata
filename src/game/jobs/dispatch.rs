@@ -3,13 +3,15 @@
 //! free crew member closest to where it starts (by steps; of equals the
 //! most skilled at the work, then the lowest `PersistId`). Whoever is still free then gets tidying
 //! ([`super::tidy`]), and then the sensor consoles nobody is at, for which
-//! skill counts before distance.
+//! skill counts before distance. Off shift ([`crate::game::clock`]) they take
+//! only what can't wait: fires, the hurt, a meal, arms.
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::board::{open_jobs, promote_ready, sensor_jobs};
 use super::{job_cost, may_start, JobAssignment, JobKind};
+use crate::game::clock::is_on_shift;
 use crate::game::engine::PossessedActor;
 use crate::game::equipment::Equipment;
 use crate::game::fast_hash::FastSet;
@@ -25,6 +27,7 @@ use crate::game::Defs;
 /// Give jobs to the free among `people` (in `PersistId` order).
 pub(crate) fn assign(world: &mut World, grids: &Grids, people: &[Entity]) {
     promote_ready(world, grids);
+    leave_consoles(world, people);
     let mut free: Vec<Entity> = people
         .iter()
         .copied()
@@ -35,6 +38,13 @@ pub(crate) fn assign(world: &mut World, grids: &Grids, people: &[Entity]) {
     super::meals::assign(world, grids, people, &mut free);
     super::arms::assign(world, grids, people, &mut free);
     super::arms::put_away(world, grids, &mut free);
+    // The rest is work, for those on shift; the others only put away what
+    // they still hold.
+    let (on, mut off): (Vec<_>, Vec<_>) = free.into_iter().partition(|&w| is_on_shift(world, w));
+    let mut free = on;
+    if !off.is_empty() {
+        super::carried::stow(world, grids, &mut off);
+    }
     super::outside::assign(world, grids, &mut free);
     // Materials in their hands go to what lacks them before anyone fetches
     // more.
@@ -78,6 +88,16 @@ pub(crate) fn assign(world: &mut World, grids: &Grids, people: &[Entity]) {
     for job in sensor_jobs(world, grids) {
         if let Some(i) = most_skilled_for(world, grids, &able, &job) {
             take(world, &mut free, able.remove(i), job);
+        }
+    }
+}
+
+/// Sitting at a console has no end, so those whose shift is over get up.
+fn leave_consoles(world: &mut World, people: &[Entity]) {
+    for &who in people {
+        let job = world.get::<JobAssignment>(who).map(|a| a.job);
+        if matches!(job, Some(JobKind::ManSensors { .. })) && !is_on_shift(world, who) {
+            super::abort(world, who);
         }
     }
 }

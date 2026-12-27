@@ -100,9 +100,6 @@ pub struct RoutineDef {
     pub medbay: Option<RoutineSpot>,
 }
 
-/// Number of ticks per shift (home or work phase).
-pub const SHIFT_TICKS: u32 = 300;
-
 /// Maximum wander radius from the current phase's spot (in tiles).
 pub const WANDER_RADIUS: u16 = 2;
 
@@ -115,7 +112,8 @@ pub const WANDER_MAX_TICKS: u32 = 80;
 /// Ticks to wait before replanning after a failed path search.
 pub const REPLAN_DELAY_TICKS: u32 = 20;
 
-/// Phase of a crew member's shift routine.
+/// Phase of a crew member's routine, by the hours they keep
+/// ([`crate::game::clock::phase`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Phase {
     /// At or heading to the home (bunk) spot.

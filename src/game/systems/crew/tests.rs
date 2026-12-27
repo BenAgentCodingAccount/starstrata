@@ -544,13 +544,13 @@ fn crew_2_reaches_storage() {
 }
 
 /// Test that crew #0 (Engineer, work at (78, 98)) reaches engineering
-/// within WANDER_RADIUS of work spot, then phase flips to Home at tick 300,
-/// and is back at bunk within radius after 580 ticks.
+/// within WANDER_RADIUS of work spot, and goes back to their bunk when their
+/// hours say so.
 #[test]
 fn crew_0_work_then_home_cycle() {
     let mut engine = GameEngine::new_demo_scene();
     crate::game::test_support::know_every_site(&mut engine);
-    // Crew 0: def_index=0, home (85, 81), work (78, 98), phase Work, 300 ticks
+    // Crew 0: def_index=0, home (85, 81), work (78, 98)
     let crew_entity = engine
         .ecs
         .query::<(Entity, &Position, &Crew, &Routine)>()
@@ -596,7 +596,7 @@ fn crew_0_work_then_home_cycle() {
         dist
     );
 
-    // Phase should still be Work (300 ticks, we used ~path_len*3+30 which should be < 300)
+    // Without hours to keep they stay at work.
     let routine = engine.ecs.get::<Routine>(crew_entity).expect("routine");
     assert_eq!(
         routine.phase,
@@ -604,19 +604,17 @@ fn crew_0_work_then_home_cycle() {
         "phase should be Work"
     );
 
-    // Now run until phase flip (300 total ticks from start)
-    // We already ran ticks_to_work, need to run 300 - ticks_to_work more
-    let remaining_to_flip = 300 - ticks_to_work;
-    for _ in 0..remaining_to_flip {
-        engine.tick();
-    }
+    // Now the hours they keep have them off.
+    let free = crate::game::clock::Schedule([crate::game::clock::Slot::Free; 24]);
+    engine.ecs.entity_mut(crew_entity).insert(free);
+    engine.tick();
 
     // Phase should now be Home
     let routine = engine.ecs.get::<Routine>(crew_entity).expect("routine");
     assert_eq!(
         routine.phase,
         crate::game::routine::Phase::Home,
-        "phase should flip to Home at tick 300"
+        "phase should be Home off shift"
     );
 
     // Path from work (78, 98) to home (85, 81)
@@ -968,7 +966,6 @@ fn an_unreachable_wander_target_waits_before_the_next_try() {
         Routine {
             def_index,
             phase: crate::game::routine::Phase::Home,
-            phase_ticks_left: 100_000,
             idle_ticks_left: 0,
             replan_ticks_left: 0,
         },

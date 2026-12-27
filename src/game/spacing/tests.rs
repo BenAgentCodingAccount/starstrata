@@ -224,15 +224,17 @@ fn an_order_to_a_taken_tile_ends_beside_it() {
 }
 
 /// The demo's crew, at their routines and jobs, hardly share a tile: only
-/// in passing.
+/// in passing. All set out for work at once here, so three may meet in a
+/// doorway for the length of a step.
 #[test]
 fn the_demo_crew_keep_apart() {
     let mut engine = GameEngine::new_demo_scene();
-    let (mut shared, mut longest, mut now) = (0, 0, 0);
+    let (mut shared, mut longest, mut now, mut crowded) = (0, 0, 0, 0);
     for _ in 0..2000 {
         engine.tick();
         let most = most(&engine);
-        assert!(most < CROWD);
+        crowded = if most >= CROWD { crowded + 1 } else { 0 };
+        assert!(crowded <= 3, "a crowd stays longer than a step");
         now = if most > 1 { now + 1 } else { 0 };
         shared += u32::from(most > 1);
         longest = longest.max(now);

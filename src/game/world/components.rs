@@ -127,10 +127,9 @@ pub struct CrewRole(pub crate::game::routine::CrewRole);
 pub struct Routine {
     /// Index into the routine table.
     pub def_index: u8,
-    /// Current phase: Home or Work.
+    /// Current phase: Home or Work, as their hours have it
+    /// ([`crate::game::clock`]).
     pub phase: crate::game::routine::Phase,
-    /// Ticks left in the current phase before flipping.
-    pub phase_ticks_left: u32,
     /// Ticks left idling at the current spot before wandering.
     pub idle_ticks_left: u32,
     /// Ticks left before replanning after a failed path search.

@@ -118,7 +118,6 @@ fn crowd(able: bool) -> GameEngine {
                 Routine {
                     def_index,
                     phase: if n % 3 == 0 { Phase::Work } else { Phase::Home },
-                    phase_ticks_left: 50 + (n * 37 % 300) as u32,
                     idle_ticks_left: 0,
                     replan_ticks_left: 0,
                 },

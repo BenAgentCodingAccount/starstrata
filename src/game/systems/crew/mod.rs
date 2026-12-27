@@ -340,10 +340,10 @@ fn remember_door(world: &mut World, entity: Entity, door: Position) {
 /// has those it engaged ([`crate::game::ai::Engaged`]); orders come
 /// before that, and the possessed are never moved.
 ///
-/// Each tick, for each crew member with a Routine and no orders (its clock
-/// stands still while they have any, as it does while they are possessed):
-/// 1. Decrement phase_ticks_left. When it reaches 0, flip phase, reset to
-///    SHIFT_TICKS, clear Path.
+/// Each tick, for each crew member with a Routine and no orders, unless they
+/// are possessed:
+/// 1. Take the phase their hours have them in ([`crate::game::clock`]). When
+///    it changes, clear Path.
 /// 2. If replan_ticks_left > 0, decrement and skip.
 /// 3. If Path is empty:
 ///    - Not at current phase's spot (and not within WANDER_RADIUS inside the
@@ -429,18 +429,14 @@ fn plan(world: &mut World, crew: &mut QueryState<CrewIds, Planned>) {
                 None => continue,
             };
 
-            // 1. Decrement phase_ticks_left. When it reaches 0, flip phase.
-            // On phase flip, clear Path immediately so they plan route to new spot this tick.
-            if routine.phase_ticks_left > 0 {
-                routine.phase_ticks_left -= 1;
-            }
-            if routine.phase_ticks_left == 0 {
-                routine.phase = match routine.phase {
-                    crate::game::routine::Phase::Home => crate::game::routine::Phase::Work,
-                    crate::game::routine::Phase::Work => crate::game::routine::Phase::Home,
-                };
-                routine.phase_ticks_left = crate::game::routine::SHIFT_TICKS;
-                // Clear Path immediately on phase flip so they plan new route this tick.
+            // 1. The hour says where they should be; the broken stay home.
+            let phase = match broken {
+                true => crate::game::routine::Phase::Home,
+                false => crate::game::clock::phase(world, entity),
+            };
+            if routine.phase != phase {
+                routine.phase = phase;
+                // Clear Path at once so they plan the new route this tick.
                 if let Some(mut p) = world.get_mut::<Path>(entity) {
                     p.0.clear();
                 }
@@ -474,7 +470,7 @@ fn plan(world: &mut World, crew: &mut QueryState<CrewIds, Planned>) {
                 .map(|p| p.0.is_empty())
                 .unwrap_or(true);
             if !path_empty {
-                // Write back routine (phase_ticks_left was decremented) and continue.
+                // Write back routine and continue.
                 if let Some(mut r) = world.get_mut::<Routine>(entity) {
                     *r = routine.clone();
                 }

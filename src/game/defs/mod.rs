@@ -34,6 +34,7 @@ mod build_menu;
 mod characters;
 mod crafting;
 mod crops;
+mod day;
 mod encumbrance;
 mod fabricator;
 mod fire;
@@ -89,6 +90,7 @@ pub use crafting::{
     GearDef, GradeDef, Host, MachineDef, ProductDef, Prop, Props, StatFormula, WHOLE_WEIGHT,
 };
 pub use crops::{CropDef, CropsDef, TrayDef};
+pub use day::{DayDef, ShiftDef, Slot, HOURS};
 pub use encumbrance::EncumbranceDef;
 pub use fabricator::{FabRecipeDef, FabTab, FabricatorDef};
 pub use fire::{
@@ -617,6 +619,8 @@ pub struct Defs {
     pub stockpiles: Vec<StockpileDef>,
     /// Starting skill levels and the rules of skilled work.
     pub skills: SkillsDef,
+    /// The ship's day and the shifts people keep (`day.ron`).
+    pub day: DayDef,
     /// How the player's people feel, and why (`mood.ron`).
     pub mood: MoodDef,
     /// What a refinery makes of each ore.
@@ -648,7 +652,7 @@ pub struct Defs {
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 39] = [
+const BUILTIN: [(&str, &str); 40] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -740,6 +744,7 @@ const BUILTIN: [(&str, &str); 39] = [
         "skills.ron",
         include_str!("../../../assets/defs/skills.ron"),
     ),
+    ("day.ron", include_str!("../../../assets/defs/day.ron")),
     ("mood.ron", include_str!("../../../assets/defs/mood.ron")),
     (
         "refining.ron",
@@ -846,6 +851,7 @@ impl Defs {
             spacewalk: one("spacewalk.ron", &text)?,
             stockpiles: one("stockpiles.ron", &text)?,
             skills: one("skills.ron", &text)?,
+            day: one("day.ron", &text)?,
             mood: one("mood.ron", &text)?,
             refining: one("refining.ron", &text)?,
             fabricator: one("fabricator.ron", &text)?,
@@ -975,6 +981,7 @@ impl Defs {
         self.validate_subfloor()?;
         self.validate_stockpiles()?;
         self.validate_skills()?;
+        self.validate_day()?;
         self.validate_mood()?;
         self.validate_outfits()?;
         self.validate_build_menu()?;

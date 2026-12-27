@@ -16,7 +16,7 @@ use crate::game::medical::{is_downed, Body, BodyPart, DamageKind};
 use crate::game::mood;
 use crate::game::people::people;
 use crate::game::rng::SimRng;
-use crate::game::routine::{CrewRole as Role, Phase, SHIFT_TICKS};
+use crate::game::routine::{CrewRole as Role, Phase};
 use crate::game::schedule::with_grids;
 use crate::game::sector::{SectorMap, SiteKind};
 use crate::game::test_room::Crew;
@@ -98,8 +98,9 @@ fn is_found(world: &World, grids: &Grids, ours: &[Position], at: Position) -> bo
     ours.iter().any(|&us| sees(defs, grids, us, at, reach))
 }
 
-/// `who` is one of the crew from now on, with the first shift there is for
-/// their trade.
+/// `who` is one of the crew from now on, with the first routine there is for
+/// their trade and the hours the fewest keep. (So is anyone else still
+/// without hours.)
 fn join(world: &mut World, who: Entity) {
     let role = world.get::<CrewRole>(who).map(|r| r.0);
     let routines = &world.resource::<Defs>().routines;
@@ -107,13 +108,13 @@ fn join(world: &mut World, who: Entity) {
     let routine = Routine {
         def_index: shift.unwrap_or(0) as u8,
         phase: Phase::Work,
-        phase_ticks_left: SHIFT_TICKS,
         idle_ticks_left: 0,
         replan_ticks_left: 0,
     };
     world
         .entity_mut(who)
         .insert((Crew, Allegiance(GridOwner::Player), routine));
+    crate::game::clock::give_schedules(world);
 }
 
 /// With nobody left waiting at the beacon at `at`, it has done its work.

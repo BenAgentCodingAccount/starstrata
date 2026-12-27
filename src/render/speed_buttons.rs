@@ -32,6 +32,11 @@ fn buttons(win_w: u32) -> [(u32, Rect); 4] {
     })
 }
 
+/// Where the row begins in a window `win_w` wide.
+pub fn left_edge(win_w: u32) -> i32 {
+    buttons(win_w)[0].1.x
+}
+
 /// The speed of the button at pixel `(x, y)` of a window `win_w` wide, if
 /// one is there; 0 is the pause button.
 pub fn speed_at(win_w: u32, (x, y): (i32, i32)) -> Option<u32> {

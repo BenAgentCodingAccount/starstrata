@@ -104,7 +104,7 @@ pub(super) fn click(
         Layer::Inventory => inventory_panel::click(input, fb, engine, backend, handler, ui),
         Layer::Log => activity_panel::click(input, engine, backend, handler, ui),
         Layer::Resources => resource_panel::click(input, engine, backend, handler, ui),
-        Layer::Speed => top_hud::click(input, backend, handler, &mut ui.time),
+        Layer::Speed => top_hud::click(input, backend, handler, ui),
         Layer::Helm => helm_panel::press(input, engine, backend, handler, ui),
         Layer::Suit => suit_panel::click(input, fb, engine, backend, ui),
     }

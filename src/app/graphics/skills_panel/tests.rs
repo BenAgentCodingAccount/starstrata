@@ -25,15 +25,15 @@ fn left(x: i32, y: i32) -> StarstrataInput {
 
 #[test]
 fn possessed_it_shows_them_and_its_tab_opens_it() {
-    let (engine, backend, handler, mut ui) = setup();
+    let (mut engine, backend, handler, mut ui) = setup();
     let view = view(&engine, &ui);
     assert_eq!(view.people.len(), 1);
     assert_eq!(view.sheet.map(|s| s.id), engine.player_id());
     let tab = skills_tab_rect((W, H));
     let at = left(tab.x + 4, tab.y + 4);
-    assert!(click(at, &engine, &backend, &handler, &mut ui));
+    assert!(click(at, &mut engine, &backend, &handler, &mut ui));
     assert!(ui.skills.open);
-    assert!(click(at, &engine, &backend, &handler, &mut ui));
+    assert!(click(at, &mut engine, &backend, &handler, &mut ui));
     assert!(!ui.skills.open, "a second click closes it");
 }
 
@@ -52,7 +52,7 @@ fn free_with_several_selected_a_name_picks_whose_sheet() {
     let tab = skills_tab_rect((W, H));
     assert!(!click(
         left(tab.x + 4, tab.y + 4),
-        &engine,
+        &mut engine,
         &backend,
         &handler,
         &mut ui
@@ -62,7 +62,7 @@ fn free_with_several_selected_a_name_picks_whose_sheet() {
     let (id, r) = names[2];
     assert!(click(
         left(r.x + 3, r.y + 3),
-        &engine,
+        &mut engine,
         &backend,
         &handler,
         &mut ui

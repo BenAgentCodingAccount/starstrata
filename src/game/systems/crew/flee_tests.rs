@@ -191,7 +191,6 @@ fn with_no_good_air_in_reach_they_wait_before_searching_again() {
     engine.ecs.entity_mut(who).insert(Routine {
         def_index: 0,
         phase: crate::game::routine::Phase::Home,
-        phase_ticks_left: 100_000,
         idle_ticks_left: 0,
         replan_ticks_left: 0,
     });

@@ -924,7 +924,6 @@ fn every_saved_component_round_trips_in_codec_order() {
         ComponentRecord::Routine(RoutineRecord {
             def_index: 0,
             phase: 1,
-            phase_ticks_left: 9,
             idle_ticks_left: 8,
             replan_ticks_left: 7,
         }),
@@ -1080,6 +1079,9 @@ fn every_saved_component_round_trips_in_codec_order() {
             crate::game::Defs::builtin(),
             &Default::default(),
             [(4, 99.into())],
+        )),
+        ComponentRecord::Schedule(crate::game::clock::Schedule(
+            [crate::game::clock::Slot::Free; 24],
         )),
     ];
     let _ = item;

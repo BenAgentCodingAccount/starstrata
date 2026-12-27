@@ -25,11 +25,10 @@ use crate::game::looting::Looting;
 use crate::game::medical::{is_downed, DamageKind, Treating};
 use crate::game::pawn_orders::{beside, path_to, GraceWait, OrderQueue};
 use crate::game::rng::SimRng;
-use crate::game::routine::{Phase, SHIFT_TICKS};
 use crate::game::schedule::TickCount;
 use crate::game::structure_damage::hit_tile;
 use crate::game::workplace::level_of;
-use crate::game::world::{Path, PersistId, Position, Routine, WorkingOn};
+use crate::game::world::{Path, PersistId, Position, WorkingOn};
 
 /// How far someone smashing things looks for them, in tiles.
 const SMASH_REACH: u16 = 12;
@@ -165,12 +164,6 @@ pub(crate) fn act(world: &mut World, grids: &mut Grids, who: Entity) -> bool {
         }
         BreakKind::Smash => smash(world, grids, who),
     };
-    if !busy {
-        if let Some(mut routine) = world.get_mut::<Routine>(who) {
-            routine.phase = Phase::Home;
-            routine.phase_ticks_left = SHIFT_TICKS;
-        }
-    }
     busy
 }
 

@@ -110,7 +110,8 @@ fn with_nothing_to_do_they_keep_their_shifts() {
     // Nothing to tidy: nowhere to put it.
     clear_stockpiles(&mut engine);
     crate::game::test_support::know_every_site(&mut engine);
-    engine.ecs.get_mut::<Routine>(who).unwrap().phase_ticks_left = 1;
+    let free = crate::game::clock::Schedule([crate::game::clock::Slot::Free; 24]);
+    engine.ecs.entity_mut(who).insert(free);
     for _ in 0..299 {
         engine.tick();
     }

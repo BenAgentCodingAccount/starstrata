@@ -203,6 +203,7 @@ fn the_mood_page_lists_every_thought_and_adds_up_what_does_not_fit() {
             },
             MoodBand::Plain,
         )),
+        schedule: None,
     };
     let texts = |view: &SkillsPanelView| -> Vec<String> {
         let all = skills_elements(view, WIN, None);
@@ -229,7 +230,50 @@ fn the_mood_page_lists_every_thought_and_adds_up_what_does_not_fit() {
     let hidden: i32 = more.split(' ').next().unwrap().parse().unwrap();
     assert!(shown.contains(&format!("{:+}", hidden * -18)));
     // The buttons over the page pick it.
-    let [skills, mood] = page_rects(&view, WIN);
+    let [skills, mood, _] = page_rects(&view, WIN);
     assert_eq!(page_at(&view, WIN, skills.1.centre()), Some(Page::Skills));
     assert_eq!(page_at(&view, WIN, mood.1.centre()), Some(Page::Mood));
+}
+
+#[test]
+fn everyones_hours_are_a_row_each_and_each_hour_can_be_clicked() {
+    use crate::game::clock::Slot;
+    use crate::game::view::ScheduleRow;
+    let row = |id: u64| ScheduleRow {
+        id,
+        name: format!("Person {id}"),
+        hours: [Slot::Work; 24],
+        shift: (id == 1).then_some(0),
+    };
+    let view = SkillsPanelView {
+        people: vec![(1, "a".into()), (2, "b".into())],
+        page: Page::Schedule,
+        schedule: Some(ScheduleView {
+            rows: (1..=12).map(row).collect(),
+            shifts: ["Day", "Evening", "Night"].map(String::from).to_vec(),
+            brush: Slot::Sleep,
+            hour: 9,
+        }),
+        ..Default::default()
+    };
+    // Twelve fit a small window.
+    let small = (1280, 720);
+    let panel = panel_rect(&view, small);
+    assert!(panel.x >= 0 && panel.bottom() <= 720, "{panel:?}");
+    let mut found = Vec::new();
+    for y in panel.y..panel.bottom() {
+        for x in panel.x..panel.right() {
+            let spot = schedule_at(&view, small, (x, y));
+            found.extend(spot.filter(|s| !found.contains(s)));
+        }
+    }
+    // Three things to paint with, and for each three shifts and 24 hours.
+    assert_eq!(found.len(), 3 + 12 * (3 + 24));
+    let texts: Vec<String> = skills_elements(&view, small, None)
+        .iter()
+        .filter_map(|e| e.text().map(str::to_string))
+        .collect();
+    for want in ["Person 12", "Night", "Sleep", "18"] {
+        assert!(texts.iter().any(|t| t == want), "{want} in {texts:?}");
+    }
 }

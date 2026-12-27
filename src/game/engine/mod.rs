@@ -17,6 +17,7 @@ mod item_orders;
 mod paint;
 mod pawn_orders;
 mod possess;
+mod schedules;
 
 pub use item_orders::ItemOrder;
 pub use paint::Brush;
@@ -187,11 +188,12 @@ impl GameEngine {
     }
 
     /// A new game: the demo scene with the given definitions, on the system
-    /// map that `map_seed` makes.
+    /// map that `map_seed` makes, with the crew on their shifts.
     pub fn new_game(defs: crate::game::defs::Defs, map_seed: u64) -> Self {
         let map = SectorMap::generate(&defs.sectors, map_seed);
         let mut engine = Self::new_demo_scene_with_defs(defs);
         engine.ecs.insert_resource(map);
+        crate::game::clock::give_schedules(&mut engine.ecs);
         engine
     }
 
