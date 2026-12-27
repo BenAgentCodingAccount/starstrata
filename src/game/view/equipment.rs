@@ -90,22 +90,30 @@ pub struct SlotView {
 impl GameEngine {
     /// The row for item entity `item`, at `at`, `depth` deep.
     fn carried_row(&self, item: Entity, at: Location, depth: u8) -> Option<CarriedRow> {
-        let it = self.ecs.get::<Item>(item)?;
         let id_of = |e: Entity| self.ecs.get::<PersistId>(e).map(|p| p.0);
+        match at {
+            Location::Worn(slot) => self.item_row(item, Some(slot), None, depth),
+            Location::In(container) => self.item_row(item, None, id_of(container), depth),
+        }
+    }
+
+    /// The row for item entity `item`, in `slot` or `inside` a container.
+    pub(super) fn item_row(
+        &self,
+        item: Entity,
+        slot: Option<EquipSlot>,
+        inside: Option<u64>,
+        depth: u8,
+    ) -> Option<CarriedRow> {
+        let it = self.ecs.get::<Item>(item)?;
         let def = self.defs().item(it.item_type_id);
         Some(CarriedRow {
-            id: id_of(item)?,
+            id: self.ecs.get::<PersistId>(item)?.0,
             kind: it.item_type_id,
             name: self.defs().item_name(it.item_type_id).to_string(),
             count: it.stack_count,
-            slot: match at {
-                Location::Worn(slot) => Some(slot),
-                Location::In(_) => None,
-            },
-            inside: match at {
-                Location::Worn(_) => None,
-                Location::In(container) => id_of(container),
-            },
+            slot,
+            inside,
             depth,
             mass_g: item_mass_g(&self.ecs, item),
             volume_ml: u64::from(def.map_or(0, |d| d.volume_ml)) * u64::from(it.stack_count),

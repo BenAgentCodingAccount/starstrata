@@ -43,6 +43,7 @@ mod glass;
 mod guns;
 mod handling;
 mod hitbox;
+mod item_text;
 mod items;
 mod layers;
 mod light_color;
@@ -97,6 +98,7 @@ pub use handling::{
     MAX_SPREAD,
 };
 pub use hitbox::{HitboxDef, PartBox};
+pub use item_text::ItemText;
 pub use items::{ItemDef, StartItem, StorageDef};
 pub use layers::{HeadingLayers, Layer, LayersDef};
 pub use light_color::LightColor;
@@ -545,10 +547,14 @@ pub struct Defs {
     /// game shows today's.
     #[serde(skip, default = "build_menu::builtin")]
     pub build_menu: Vec<BuildCategory>,
+    /// What the item window says of each kind (`item_text.ron`). Not saved
+    /// either.
+    #[serde(skip, default = "item_text::builtin")]
+    pub item_text: Vec<ItemText>,
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 37] = [
+const BUILTIN: [(&str, &str); 38] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -667,6 +673,10 @@ const BUILTIN: [(&str, &str); 37] = [
         "build_menu.ron",
         include_str!("../../../assets/defs/build_menu.ron"),
     ),
+    (
+        "item_text.ron",
+        include_str!("../../../assets/defs/item_text.ron"),
+    ),
 ];
 
 impl Defs {
@@ -747,6 +757,7 @@ impl Defs {
             crops: one("crops.ron", &text)?,
             signals: one("signals.ron", &text)?,
             build_menu: one("build_menu.ron", &text)?,
+            item_text: one("item_text.ron", &text)?,
         };
         defs.validate()?;
         Ok(defs)
@@ -866,7 +877,8 @@ impl Defs {
         self.validate_skills()?;
         self.validate_mood()?;
         self.validate_outfits()?;
-        self.validate_build_menu()
+        self.validate_build_menu()?;
+        self.validate_item_text()
     }
 
     /// The definition of `structure`.

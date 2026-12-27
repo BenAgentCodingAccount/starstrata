@@ -581,8 +581,18 @@ fn build_tab(s: &mut Shown, name: &str) {
     s.click(on, false);
 }
 
+/// The window about a new item of kind `kind`, lying at the player's feet.
+fn item_window(s: &mut Shown, kind: u16) {
+    let at = s.engine.player_position().unwrap();
+    let item = s.engine.defs().new_item(kind, 1);
+    let item = s.engine.spawn_with_id((at, item));
+    let id = s.engine.persist_id(item).unwrap();
+    let screen = super::screens::ItemScreen::open(&s.engine, id);
+    s.ui.screens.open(screen);
+}
+
 /// Every window, and how to come to it.
-const SCENES: [Scene; 91] = [
+const SCENES: [Scene; 97] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -1223,6 +1233,35 @@ const SCENES: [Scene; 91] = [
         let at = s.engine.player_position().unwrap();
         let on = s.on(at);
         s.click(on, true);
+    }),
+    // The window about an item: a gun, armour beside what is worn, food,
+    // medicine and what everything is made of.
+    ("item-gun", |s| {
+        item_window(s, 85);
+    }),
+    // Beside the pistol in hand.
+    ("item-beside", |s| {
+        use starstrata::game::world::PlayerCommand;
+        let at = s.engine.player_position().unwrap();
+        let pistol = s.engine.defs().new_item(85, 1);
+        let pistol = s.engine.spawn_with_id((at, pistol));
+        let id = s.engine.persist_id(pistol).unwrap();
+        s.engine
+            .enqueue(PlayerCommand::PickUp { item: id, count: 1 });
+        s.engine.tick();
+        item_window(s, 106);
+    }),
+    ("item-armour", |s| {
+        item_window(s, 8);
+    }),
+    ("item-food", |s| {
+        item_window(s, 128);
+    }),
+    ("item-medicine", |s| {
+        item_window(s, 34);
+    }),
+    ("item-steel", |s| {
+        item_window(s, 4);
     }),
     // Things put on a table by clicking, and what else can be done there.
     ("table", |s| {

@@ -36,6 +36,8 @@ pub enum ItemChoice {
     Unload,
     /// Read your own body with a health analyzer.
     ScanSelf,
+    /// Open the window about it.
+    Describe,
 }
 
 /// One row: its label, what it does, and the refusal that dims it.
@@ -117,6 +119,7 @@ impl ItemMenu {
                 rows.push(row("Drop some...".into(), ItemChoice::DropSome, None));
             }
         }
+        rows.push(row("What it is".into(), ItemChoice::Describe, None));
         rows.push(row("Swap hands".into(), ItemChoice::SwapHands, None));
         Some(Self {
             item,

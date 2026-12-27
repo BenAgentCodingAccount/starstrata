@@ -148,7 +148,13 @@ fn a_jumpsuit_menu_offers_its_slot_and_no_open() {
     let menu = ItemMenu::new(&view, 7, (0, 0), &rules).unwrap();
     assert_eq!(
         menu.labels(),
-        vec!["Equip: Jumpsuit", "Put in hand", "Drop", "Swap hands"]
+        vec![
+            "Equip: Jumpsuit",
+            "Put in hand",
+            "Drop",
+            "What it is",
+            "Swap hands"
+        ]
     );
     assert!(menu.rows.iter().all(|r| r.refused.is_none()));
 }
@@ -163,7 +169,7 @@ fn a_box_menu_offers_open_and_no_equip() {
     let menu = ItemMenu::new(&view, 101, (0, 0), &rules).unwrap();
     assert_eq!(
         menu.labels(),
-        vec!["Put in hand", "Open", "Drop", "Swap hands"]
+        vec!["Put in hand", "Open", "Drop", "What it is", "Swap hands"]
     );
     let menu = ItemMenu::new(&view, 100, (0, 0), &rules).unwrap();
     assert!(

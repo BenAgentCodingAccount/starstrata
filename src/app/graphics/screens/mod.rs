@@ -14,6 +14,7 @@
 
 mod fabricator;
 mod inventory;
+mod item;
 mod keyboard;
 mod machine;
 mod mouse;
@@ -33,6 +34,7 @@ use super::state::UiState;
 use crate::app::winit_input::WinitInputHandler;
 
 pub(super) use fabricator::FabricatorScreen;
+pub(super) use item::ItemScreen;
 pub(super) use machine::MachineScreen;
 pub(super) use orders::NO_WAY;
 pub(super) use ship::ShipScreen;

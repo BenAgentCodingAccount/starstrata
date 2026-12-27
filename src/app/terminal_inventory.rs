@@ -48,6 +48,7 @@ impl TerminalInventory {
             InvEffect::Close => self.0 = None,
             InvEffect::Enqueue(command) => engine.enqueue(command),
             InvEffect::ScanSelf => self.1 = scan_lines(engine),
+            InvEffect::Describe(item) => self.1 = about_lines(engine, item),
         }
     }
 
@@ -69,6 +70,17 @@ impl TerminalInventory {
             size: 0,
         });
     }
+}
+
+/// What `item` is, under its name.
+fn about_lines(engine: &GameEngine, item: u64) -> Vec<Rich> {
+    let kind = engine.item_view(item).map(|v| v.row.kind);
+    let Some(text) = kind.and_then(|k| engine.defs().item_text(k)) else {
+        return Vec::new();
+    };
+    let name = engine.defs().item_name(text.item);
+    let heading = format!("{name} ({}):", text.class);
+    vec![Rich::default(), heading.into(), (&text.about).into()]
 }
 
 /// The player's health analyzer readout, under a heading.

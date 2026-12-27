@@ -185,3 +185,23 @@ same. Anything is built, mended and taken apart from any side
 - The strip before an entry says its topic, as the strip under its tab does; the colour of its time says how good or bad it is. The text is plain but for the words that matter.
 - It follows the newest entry until scrolled back; then it stays put and offers a button back.
 - An entry is written whole, wrapped rather than cut. Only the closed bar cuts its line short.
+
+## The window about an item
+
+`src/render/ui/item_window`: a large picture, what the item is and is for, and
+its numbers in blocks under that. It is a quiet window like the inventory: no
+glow, numbers rather than bars.
+
+- **Blocks** (`facts.rs`): a block for each thing the kind can be (a gun,
+  ammunition, armour, protection, food, medicine, wound care, blood, surgery, a
+  tank, a container, fire) and what it is used for and made from. A block is
+  there only when the kind has it. Everything is read from the definitions, so a
+  new gun or food needs no work here; a new sort of thing needs a new block.
+- **Words, not names of fields.** Every line reads as plain English, and times
+  are in seconds and minutes.
+- **What it is and is for** is a line in `assets/defs/item_text.ron`. Every item
+  kind must have exactly one, or the game doesn't start. No numbers go there.
+- **Compared** (`compare.rs`) with what someone wears in its place, or the gun
+  they carry: a number given to `Block::number` says which way is better, and
+  the difference stands beside it, green or red.
+- A test checks that every item kind fits a 1280x720 window.
