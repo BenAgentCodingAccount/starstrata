@@ -14,10 +14,12 @@
 //! Saves keep the units, so loading needs neither, only [`note_kinds`].
 
 use bevy_ecs::entity::Entity;
+use bevy_ecs::system::Resource;
 use bevy_ecs::world::World;
 
 use crate::game::defs::{Defs, TileDef};
 use crate::game::equipment::{Contents, StorageUnit};
+use crate::game::fast_hash::FastMap;
 use crate::game::grid::{Grid, Grids};
 use crate::game::read;
 use crate::game::spawn_with_id;
@@ -41,13 +43,16 @@ pub fn unit_def(world: &World, unit: Entity) -> Option<&TileDef> {
 /// save or turning them.
 pub fn note_kinds(world: &mut World, grids: &Grids) {
     let defs = world.resource::<Defs>().clone();
-    let mut units = world.query::<(&Position, &mut StorageUnit)>();
-    for (at, mut unit) in units.iter_mut(world) {
+    let mut units = world.query::<(Entity, &Position, &mut StorageUnit)>();
+    let mut noted = UnitsAt::default();
+    for (entity, at, mut unit) in units.iter_mut(world) {
+        noted.0.insert(*at, entity);
         let level = grids.get(at.grid).and_then(|g| g.level(at.z));
         if let Some(stands) = level.and_then(|l| Stands::on(&l.tile_map, at)) {
             *unit = stands.unit(&defs);
         }
     }
+    world.insert_resource(noted);
 }
 
 /// Whether anyone can stand where storage unit `unit` is used from.
@@ -60,8 +65,29 @@ pub fn can_be_used(world: &World, grids: &Grids, unit: Entity) -> bool {
     level.is_some_and(|l| !it.access.stands(defs, l, at.xy()).is_empty())
 }
 
+/// Every storage unit by its tile, so that [`unit_at`] need not look through
+/// them all. A unit never moves; [`sync_tile`] notes those it makes and
+/// [`note_kinds`] those of a loaded game. Not saved.
+#[derive(Resource, Debug, Default)]
+struct UnitsAt(FastMap<Position, Entity>);
+
 /// The storage unit on tile `at`, if any.
 pub fn unit_at(world: &World, at: Position) -> Option<Entity> {
+    let Some(units) = world.get_resource::<UnitsAt>() else {
+        return look_for_unit(world, at);
+    };
+    // One may have gone with its whole grid.
+    let still = |&e: &Entity| {
+        world.get::<StorageUnit>(e).is_some() && world.get::<Position>(e) == Some(&at)
+    };
+    let unit = units.0.get(&at).copied().filter(still);
+    #[cfg(test)]
+    assert_eq!(unit, look_for_unit(world, at), "a unit nobody noted");
+    unit
+}
+
+/// [`unit_at`], found by looking through every unit.
+fn look_for_unit(world: &World, at: Position) -> Option<Entity> {
     read::with::<StorageUnit>(world)
         .find(|(e, _)| e.get::<Position>() == Some(&at))
         .map(|(e, _)| e.id())
@@ -94,7 +120,9 @@ pub fn sync_tile(world: &mut World, at: Position, now: Option<Stands>) {
     let stores = now.filter(|now| stores(world, Some(now.0)));
     match (stores, unit) {
         (Some(now), None) => {
-            spawn_with_id(world, (at, now.unit(world.resource::<Defs>())));
+            let unit = spawn_with_id(world, (at, now.unit(world.resource::<Defs>())));
+            let mut units = world.get_resource_or_insert_with(UnitsAt::default);
+            units.0.insert(at, unit);
         }
         (Some(now), Some(unit)) => {
             let now = now.unit(world.resource::<Defs>());
@@ -108,6 +136,9 @@ pub fn sync_tile(world: &mut World, at: Position, now: Option<Stands>) {
                 world.entity_mut(item).insert(at);
             }
             world.entity_mut(unit).despawn();
+            if let Some(mut units) = world.get_resource_mut::<UnitsAt>() {
+                units.0.remove(&at);
+            }
         }
         (None, None) => {}
     }

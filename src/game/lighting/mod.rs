@@ -17,7 +17,7 @@ mod compute;
 pub mod hue;
 mod system;
 
-pub use compute::{compute_levels_light, compute_light_map, LevelLight, PLAYER_LIGHT};
+pub use compute::{compute_levels_light, compute_light_map, glowing, LevelLight, PLAYER_LIGHT};
 pub use system::{light_system, LightState};
 
 use std::sync::Arc;
@@ -136,14 +136,14 @@ impl LightMap {
     fn from_levels(
         width: u16,
         height: u16,
-        levels: Vec<u8>,
+        levels: &[u8],
         sources: Vec<LightSource>,
         hues: Vec<[u8; 3]>,
     ) -> Self {
         Self {
             width,
             height,
-            lights: Arc::new(levels.into_iter().map(|level| Light { level }).collect()),
+            lights: Arc::new(levels.iter().map(|&level| Light { level }).collect()),
             sources,
             hues: Arc::new(hues),
         }

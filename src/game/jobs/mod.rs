@@ -37,6 +37,7 @@ pub mod dispatch;
 mod firefight;
 pub(crate) mod meals;
 pub mod outside;
+mod stacks;
 mod steps;
 pub mod tidy;
 

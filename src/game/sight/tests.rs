@@ -176,6 +176,7 @@ fn a_lit_room_under_a_roof_stays_dark_above_but_open_ground_lights_up() {
             player: None,
             lamps: &[],
             up: &up,
+            glows: &[],
         },
         LevelLight {
             defs: defs(),
@@ -185,6 +186,7 @@ fn a_lit_room_under_a_roof_stays_dark_above_but_open_ground_lights_up() {
             player: None,
             lamps: &[],
             up: &[],
+            glows: &[],
         },
     ]);
     let upper = &maps[1];

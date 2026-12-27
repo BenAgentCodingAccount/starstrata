@@ -14,14 +14,24 @@
 use super::{Light, LightSource};
 use crate::game::defs::LightColor;
 
+/// What [`hues`] writes in, kept so that the next time needs no new memory.
+#[derive(Debug, Default)]
+pub(super) struct Scratch {
+    /// Each tile's sources: their summed hue and count. All zero between uses.
+    seed: Vec<([u32; 3], u32)>,
+    /// The tiles lit at each level.
+    buckets: Vec<Vec<usize>>,
+}
+
 /// The hue of each tile, row-major, for a `width`-wide level with light
 /// `levels` (row-major), where `blocks(idx)` says whether a tile blocks
 /// light. Empty when every source is white: then every tile is.
-pub fn hues(
+pub(super) fn hues(
     width: usize,
     levels: &[u8],
     blocks: impl Fn(usize) -> bool,
     sources: &[LightSource],
+    scratch: &mut Scratch,
 ) -> Vec<[u8; 3]> {
     if sources.iter().all(|s| s.color == LightColor::WHITE) || width == 0 {
         return Vec::new();
@@ -29,9 +39,11 @@ pub fn hues(
     let n = levels.len();
     let height = n / width;
     // Sources that still shine at full strength on their tile.
-    let mut seed: Vec<([u32; 3], u32)> = vec![([0; 3], 0); n];
+    let Scratch { seed, buckets } = scratch;
+    seed.resize(n.max(seed.len()), ([0; 3], 0));
+    let tile = |s: &LightSource| usize::from(s.y) * width + usize::from(s.x);
     for s in sources {
-        let idx = usize::from(s.y) * width + usize::from(s.x);
+        let idx = tile(s);
         if levels.get(idx) == Some(&s.level) {
             let (sum, count) = &mut seed[idx];
             for (c, v) in sum.iter_mut().zip([s.color.0, s.color.1, s.color.2]) {
@@ -40,7 +52,8 @@ pub fn hues(
             *count += 1;
         }
     }
-    let mut buckets: Vec<Vec<usize>> = vec![Vec::new(); usize::from(Light::MAX_LIGHT) + 1];
+    buckets.resize_with(usize::from(Light::MAX_LIGHT) + 1, Vec::new);
+    buckets.iter_mut().for_each(Vec::clear);
     for (idx, &lvl) in levels.iter().enumerate() {
         if lvl > 0 {
             buckets[usize::from(lvl.min(Light::MAX_LIGHT))].push(idx);
@@ -58,6 +71,11 @@ pub fn hues(
             if count > 0 {
                 hue[idx] = sum.map(|c| (c / count) as u8);
             }
+        }
+    }
+    for s in sources {
+        if let Some(seed) = seed.get_mut(tile(s)) {
+            *seed = ([0; 3], 0);
         }
     }
     hue
@@ -109,14 +127,14 @@ mod tests {
     fn white_sources_give_no_hues() {
         let levels = [3, 2, 1];
         let s = [source(0, 0, 3, LightColor::WHITE)];
-        assert!(hues(3, &levels, |_| false, &s).is_empty());
+        assert!(hues(3, &levels, |_| false, &s, &mut Scratch::default()).is_empty());
     }
 
     #[test]
     fn a_hue_follows_its_light() {
         let levels = [3, 2, 1, 0];
         let s = [source(0, 0, 3, RED)];
-        let h = hues(4, &levels, |_| false, &s);
+        let h = hues(4, &levels, |_| false, &s, &mut Scratch::default());
         assert_eq!(h[..3], [[255, 0, 0]; 3]);
         assert_eq!(h[3], [255; 3], "unlit stays white");
     }
@@ -127,7 +145,7 @@ mod tests {
         // is lit 1 by each.
         let levels = [2, 1, 2];
         let s = [source(0, 0, 2, RED), source(2, 0, 2, BLUE)];
-        let h = hues(3, &levels, |_| false, &s);
+        let h = hues(3, &levels, |_| false, &s, &mut Scratch::default());
         assert_eq!(h[1], [127, 0, 127]);
     }
 
@@ -137,7 +155,7 @@ mod tests {
         // red side but passes nothing on.
         let levels = [5, 4, 4, 5];
         let s = [source(0, 0, 5, RED), source(3, 0, 5, LightColor::WHITE)];
-        let h = hues(4, &levels, |i| i == 1, &s);
+        let h = hues(4, &levels, |i| i == 1, &s, &mut Scratch::default());
         assert_eq!(h[2], [255; 3], "lit from the white side only");
         assert_eq!(h[1], [255, 0, 0], "the wall's face takes the red");
     }
@@ -147,7 +165,7 @@ mod tests {
         // A red source of 1 sits where a white one gives 3.
         let levels = [3, 2];
         let s = [source(0, 0, 3, LightColor::WHITE), source(1, 0, 1, RED)];
-        let h = hues(2, &levels, |_| false, &s);
+        let h = hues(2, &levels, |_| false, &s, &mut Scratch::default());
         assert_eq!(h[1], [255; 3]);
     }
 }

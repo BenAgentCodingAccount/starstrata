@@ -767,9 +767,20 @@ pub(crate) fn path_to(
     at: Position,
     out: bool,
 ) -> Option<Vec<Position>> {
-    if can_stand(defs, grids, at) {
-        find_path_out(grids, defs, from, at, out)
-    } else {
-        shortest_path(defs, grids, from, beside(at).map(|(tile, _)| tile), out)
+    shortest_path(
+        defs,
+        grids,
+        from,
+        path_ends(defs, grids, at).into_iter(),
+        out,
+    )
+}
+
+/// Where a way to `at` may end: there, or beside it when nobody can stand
+/// there.
+pub(crate) fn path_ends(defs: &Defs, grids: &Grids, at: Position) -> Vec<Position> {
+    match can_stand(defs, grids, at) {
+        true => vec![at],
+        false => beside(at).map(|(tile, _)| tile).collect(),
     }
 }

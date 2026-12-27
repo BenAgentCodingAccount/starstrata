@@ -5,8 +5,9 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use super::board::{nearest_item, SUPPLY_LOOK_TICKS};
+use super::board::SUPPLY_LOOK_TICKS;
 use super::care::{can_be_sent, give, is_caring};
+use super::stacks::nearest_item;
 use super::{abort, hurt_by_air, JobAssignment, JobKind, Load};
 use crate::game::allegiance::allegiance_of;
 use crate::game::defence::{alarm, wants_arms, UnderArms};

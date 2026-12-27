@@ -10,26 +10,22 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::outside::way_in::{gets_in, shuts_out};
+use super::stacks::FreeStacks;
 use super::{by_id, JobAssignment, JobKind, Load};
 use crate::game::blueprint::{blocks, try_promote_blueprint, unclaimed_missing, Blueprint};
 use crate::game::construction::ConstructionSite;
 use crate::game::defs::FuelDef;
-use crate::game::equipment::{Contents, StorageUnit};
 use crate::game::fabricator;
-use crate::game::fast_hash::FastMap;
 use crate::game::grid::Grids;
-use crate::game::left_alone::LeftAlone;
 use crate::game::medical::hazard::{safe_in_suit, safe_unsuited};
-use crate::game::pathfinding::{find_nearest_across, find_nearest_out, MAX_SEARCH_NODES};
 use crate::game::pawn_orders::{beside, can_stand, stands, PawnOrder};
 use crate::game::power::fuel::fuel_of;
 use crate::game::refining;
-use crate::game::reservations::ReservedFor;
 use crate::game::schedule::TickCount;
 use crate::game::spacewalk::can_stay;
 use crate::game::storage;
 use crate::game::workplace::has_site;
-use crate::game::world::{Decoration, Item, PersistId, Position, WorkingOn};
+use crate::game::world::{Decoration, PersistId, Position, WorkingOn};
 use crate::game::{read, Defs};
 
 /// Turn every blueprint on the player's grids that has all it needs into a
@@ -52,10 +48,11 @@ pub fn open_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
         .collect();
     let tick = world.get_resource::<TickCount>().map_or(0, |t| t.0);
     let looks = tick.is_multiple_of(SUPPLY_LOOK_TICKS);
+    let stacks = FreeStacks::new(world, grids);
     let mut jobs = match looks {
         true => {
-            let mut jobs = refuel_jobs(world, grids, &taken);
-            jobs.extend(stock_jobs(world, grids, &taken));
+            let mut jobs = refuel_jobs(world, grids, &taken, &stacks);
+            jobs.extend(stock_jobs(world, grids, &taken, &stacks));
             jobs.extend(farm_jobs(world, grids, &taken));
             jobs
         }
@@ -63,13 +60,18 @@ pub fn open_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
     };
     for (bp_id, bp, at) in blueprints(world, grids) {
         if let Some(target) = drop_target(world, grids, bp, at) {
-            jobs.extend(hauls(world, grids, &taken, (bp_id, bp), target, false));
+            jobs.extend(hauls(world, &stacks, &taken, (bp_id, bp), target, false));
         }
     }
     let sites = open_sites(world, grids, &taken);
     jobs.extend(sites.into_iter().filter(|j| !needs_suit(world, grids, j)));
-    jobs.extend(refine_jobs(world, grids, &taken, looks));
-    jobs.extend(fabricate_jobs(world, grids, &taken, looks));
+    jobs.extend(refine_jobs(world, grids, &taken, looks.then_some(&stacks)));
+    jobs.extend(fabricate_jobs(
+        world,
+        grids,
+        &taken,
+        looks.then_some(&stacks),
+    ));
     jobs
 }
 
@@ -78,13 +80,12 @@ pub fn open_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
 /// bring it.
 fn hauls(
     world: &World,
-    grids: &Grids,
+    stacks: &FreeStacks,
     taken: &[JobKind],
     (blueprint, bp): (u64, Entity),
     target: Position,
     out: bool,
 ) -> Vec<JobKind> {
-    let kind = |e: Entity| world.get::<Item>(e).map(|i| i.item_type_id);
     let haul = |(item_type, count): (u16, u16)| {
         let hauled = taken.iter().any(|job| {
             matches!(*job, JobKind::HaulToBlueprint { blueprint: b, item_type: t, .. }
@@ -93,8 +94,7 @@ fn hauls(
         if hauled {
             return None;
         }
-        let (source, source_item) =
-            nearest_for(world, grids, |e| kind(e) == Some(item_type), target, out)?;
+        let (source, source_item) = stacks.nearest_for(item_type, target, out)?;
         Some(JobKind::HaulToBlueprint {
             blueprint,
             item_type,
@@ -114,11 +114,12 @@ pub(super) fn suit_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
     let taken: Vec<JobKind> = read::with::<JobAssignment>(world)
         .map(|(_, a)| a.job)
         .collect();
+    let stacks = FreeStacks::new(world, grids);
     let mut jobs = open_sites(world, grids, &taken);
     jobs.retain(|job| needs_suit(world, grids, job));
     for (id, bp, at) in blueprints(world, grids) {
         if let Some(target) = outside_target(world, grids, bp, at) {
-            jobs.extend(hauls(world, grids, &taken, (id, bp), target, true));
+            jobs.extend(hauls(world, &stacks, &taken, (id, bp), target, true));
         }
     }
     jobs
@@ -185,7 +186,12 @@ const CALM_REFUELS: usize = 2;
 /// bringing fuel to: as many whole items as each has room for. The nearly
 /// out (below `warn_below`) all get some; of the others, those with the
 /// least left first, [`CALM_REFUELS`] at a time.
-fn refuel_jobs(world: &World, grids: &Grids, taken: &[JobKind]) -> Vec<JobKind> {
+fn refuel_jobs(
+    world: &World,
+    grids: &Grids,
+    taken: &[JobKind],
+    stacks: &FreeStacks,
+) -> Vec<JobKind> {
     let is_refuel = |job: &&JobKind| matches!(job, JobKind::RefuelReactor { .. });
     let mut under_way = taken.iter().filter(is_refuel).count();
     let mut low: Vec<(u32, u64, FuelDef, Position)> = read::with::<Decoration>(world)
@@ -208,7 +214,7 @@ fn refuel_jobs(world: &World, grids: &Grids, taken: &[JobKind]) -> Vec<JobKind> 
         if room == 0 || fuelling {
             continue;
         }
-        let Some((source, source_item)) = source(world, grids, def.item, at) else {
+        let Some((source, source_item)) = stacks.nearest(def.item, at) else {
             continue;
         };
         under_way += 1;
@@ -225,7 +231,12 @@ fn refuel_jobs(world: &World, grids: &Grids, taken: &[JobKind]) -> Vec<JobKind> 
 
 /// What the machines kept stocked are short of, where nobody brings them
 /// any and there is some.
-fn stock_jobs(world: &World, grids: &Grids, taken: &[JobKind]) -> Vec<JobKind> {
+fn stock_jobs(
+    world: &World,
+    grids: &Grids,
+    taken: &[JobKind],
+    stacks: &FreeStacks,
+) -> Vec<JobKind> {
     let brought =
         |to: Position| move |job: &JobKind| matches!(*job, JobKind::Stock { at, .. } if at == to);
     let short = crate::game::stocking::short(world.resource::<Defs>(), grids);
@@ -233,7 +244,7 @@ fn stock_jobs(world: &World, grids: &Grids, taken: &[JobKind]) -> Vec<JobKind> {
         .into_iter()
         .filter(|&(at, ..)| !taken.iter().any(brought(at)) && !has_site(world, at));
     open.filter_map(|(at, kind, count)| {
-        let (source, item) = source(world, grids, kind, at)?;
+        let (source, item) = stacks.nearest(kind, at)?;
         let load = Load {
             source,
             item,
@@ -262,8 +273,13 @@ fn farm_jobs(world: &World, grids: &Grids, taken: &[JobKind]) -> Vec<JobKind> {
 /// Refineries on the player's grids that run and nobody is at or has the
 /// job for, by grid, level and tile: one with ore in it to work off, an
 /// empty one to load with the first ore there is, as `refining.ron` lists
-/// them (only on a tick that `looks` for some).
-fn refine_jobs(world: &World, grids: &Grids, taken: &[JobKind], looks: bool) -> Vec<JobKind> {
+/// them (only on a tick that looks for `stacks`).
+fn refine_jobs(
+    world: &World,
+    grids: &Grids,
+    taken: &[JobKind],
+    stacks: Option<&FreeStacks>,
+) -> Vec<JobKind> {
     let mut idle: Vec<Position> = Vec::new();
     for grid in grids.iter().filter(|g| g.owner.is_player()) {
         for (z, level) in grid.levels.iter() {
@@ -284,18 +300,13 @@ fn refine_jobs(world: &World, grids: &Grids, taken: &[JobKind], looks: bool) -> 
     idle.retain(|&at| !worked.contains(&at) && !has_job(at) && !has_site(world, at));
     idle.sort_unstable_by_key(|at| (at.grid, at.z, at.y, at.x));
     let def = &world.resource::<Defs>().refining;
-    // Which ores there are at all: most of the time none, and no search.
-    let items = looks.then(|| read::with::<Item>(world).map(|(_, item)| item.item_type_id));
-    let ores = items.into_iter().flatten();
-    let kinds: Vec<u16> = ores.filter(|&kind| def.recipe(kind).is_some()).collect();
     let job = |refinery: Position| {
         if refining::is_ready(grids, refinery) {
             let load = None;
             return Some(JobKind::RefineOre { refinery, load });
         }
-        let mut there = def.recipes.iter().filter(|r| kinds.contains(&r.input.0));
-        there.find_map(|recipe| {
-            let (source, item) = source(world, grids, recipe.input.0, refinery)?;
+        def.recipes.iter().find_map(|recipe| {
+            let (source, item) = stacks?.nearest(recipe.input.0, refinery)?;
             let count = def.takes(recipe, def.load);
             let load = Load {
                 source,
@@ -313,9 +324,14 @@ fn refine_jobs(world: &World, grids: &Grids, taken: &[JobKind], looks: bool) -> 
 
 /// Fabricators on the player's grids that have power and something to make,
 /// and nobody at them or with the job for them, by grid, level and tile:
-/// the next thing one lacks (only on a tick that `looks` for some), or the
+/// the next thing one lacks (only on a tick that looks for `stacks`), or the
 /// work once it has all.
-fn fabricate_jobs(world: &World, grids: &Grids, taken: &[JobKind], looks: bool) -> Vec<JobKind> {
+fn fabricate_jobs(
+    world: &World,
+    grids: &Grids,
+    taken: &[JobKind],
+    stacks: Option<&FreeStacks>,
+) -> Vec<JobKind> {
     let defs = world.resource::<Defs>();
     let mut open: Vec<Position> = Vec::new();
     for grid in grids.iter().filter(|g| g.owner.is_player()) {
@@ -337,9 +353,8 @@ fn fabricate_jobs(world: &World, grids: &Grids, taken: &[JobKind], looks: bool) 
         let (its, recipe) = fabricator::at_work(grids, defs, at)?;
         let load = match its.missing(recipe) {
             None => None,
-            Some(_) if !looks => return None,
             Some((kind, count)) => {
-                let (source, item) = source(world, grids, kind, at)?;
+                let (source, item) = stacks?.nearest(kind, at)?;
                 Some(Load {
                     source,
                     item,
@@ -446,94 +461,4 @@ pub(super) fn drop_target(
     places
         .filter(|&p| fits(p))
         .find(|&p| safe_unsuited(defs, grids, p) || !safe_in_suit(defs, grids, p))
-}
-
-/// The unclaimed stack of `kind` to bring to `to` (where a hauler drops it
-/// for a blueprint, or a reactor): lying loose, or in a container that
-/// lies somewhere, on the player's grids only (never a derelict's, docked
-/// or not: salvage is by order), and that crew can walk to from `to`
-/// (across docks; not in a storage unit nobody can stand before; picked up from its tile, or from beside it where nobody
-/// can stand, as [`crate::game::pawn_orders::path_to`] goes). The nearest
-/// by steps, found by one search out from `to`; the lowest `PersistId` of
-/// those on the first tile reached. `(where it is, its PersistId)`; `None`
-/// when no stack is within reach, so the job is not on the board at all.
-fn source(world: &World, grids: &Grids, kind: u16, to: Position) -> Option<(Position, u64)> {
-    nearest_stack(world, grids, |k| k == kind, to)
-}
-
-/// [`source`], of any kind that is `wanted`.
-pub(super) fn nearest_stack(
-    world: &World,
-    grids: &Grids,
-    wanted: impl Fn(u16) -> bool,
-    to: Position,
-) -> Option<(Position, u64)> {
-    let kind = |e: Entity| world.get::<Item>(e).map(|i| i.item_type_id);
-    nearest_item(world, grids, |e| kind(e).is_some_and(&wanted), to)
-}
-
-/// [`source`], of any item that is `wanted`.
-pub(super) fn nearest_item(
-    world: &World,
-    grids: &Grids,
-    wanted: impl Fn(Entity) -> bool,
-    to: Position,
-) -> Option<(Position, u64)> {
-    nearest_for(world, grids, wanted, to, false)
-}
-
-/// [`nearest_item`]; with `out`, for someone in a suit, who goes through
-/// sealed airlocks and along the hull.
-fn nearest_for(
-    world: &World,
-    grids: &Grids,
-    wanted: impl Fn(Entity) -> bool,
-    to: Position,
-    out: bool,
-) -> Option<(Position, u64)> {
-    let holders: Vec<(Entity, Position)> = read::with::<Contents>(world)
-        .filter_map(|(e, _)| Some((e.id(), *e.get::<Position>()?)))
-        .filter(|&(e, _)| {
-            world.get::<StorageUnit>(e).is_none() || storage::can_be_used(world, grids, e)
-        })
-        .collect();
-    let contents = |container: Entity| world.get::<Contents>(container);
-    let place = |item: Entity| {
-        world.get::<Position>(item).copied().or_else(|| {
-            holders
-                .iter()
-                .find(|&&(c, _)| contents(c).is_some_and(|c| c.0.contains(&item)))
-                .map(|&(_, p)| p)
-        })
-    };
-    // Each tile's lowest-id stack: looked up, never iterated.
-    let mut stacks: FastMap<Position, u64> = FastMap::default();
-    let found = read::with::<Item>(world)
-        .filter(|(e, _)| !e.contains::<ReservedFor>() && !e.contains::<LeftAlone>())
-        .filter(|(e, _)| wanted(e.id()))
-        .filter_map(|(e, _)| Some((place(e.id())?, e.get::<PersistId>()?.0)));
-    for (p, id) in found.filter(|&(p, _)| is_players(grids, p)) {
-        stacks
-            .entry(p)
-            .and_modify(|b| *b = (*b).min(id))
-            .or_insert(id);
-    }
-    if stacks.is_empty() {
-        return None;
-    }
-    let defs = world.resource::<Defs>();
-    let mut nearest = None;
-    let found = |p: Position| {
-        let beside_it = beside(p)
-            .filter_map(|(q, _)| Some((q, *stacks.get(&q)?)))
-            .filter(|&(q, _)| !can_stand(defs, grids, q))
-            .min_by_key(|&(_, id)| id);
-        nearest = stacks.get(&p).map(|&id| (p, id)).or(beside_it);
-        nearest.is_some()
-    };
-    match out {
-        true => find_nearest_out(grids, defs, to, MAX_SEARCH_NODES, found)?,
-        false => find_nearest_across(grids, defs, to, MAX_SEARCH_NODES, found)?,
-    };
-    nearest
 }
