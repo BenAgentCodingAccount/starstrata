@@ -108,6 +108,7 @@ pub(crate) const CODECS: [Codec; ComponentRecord::KINDS] = [
     codec::<crate::game::mood::Mood>(),
     codec::<crate::game::spots::Spot>(),
     codec::<crate::game::left_alone::LeftAlone>(),
+    codec::<crate::game::spacewalk::drift::Drifting>(),
 ];
 
 /// Every saved component of `entity`, in [`CODECS`] order.
@@ -351,6 +352,12 @@ impl Persist for crate::game::spots::Spot {
     }
 }
 
+impl Persist for crate::game::spacewalk::drift::Drifting {
+    fn record(&self, _: &World) -> ComponentRecord {
+        ComponentRecord::Drifting(*self)
+    }
+}
+
 impl Persist for crate::game::left_alone::LeftAlone {
     fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::LeftAlone
@@ -485,8 +492,28 @@ impl Persist for StatOverrides {
 pub(crate) struct LoadContext<'a> {
     pub grids: &'a Grids,
     pub defs: &'a Defs,
+    pub sectors: &'a crate::game::sector::SectorMap,
     /// Every loaded entity by `PersistId`, for records that name others.
     pub ids: &'a BTreeMap<u64, Entity>,
+}
+
+/// What is wrong with a saved [`Drifting`], if anything: in no sector, or
+/// further out or faster than sums on it are safe for.
+///
+/// [`Drifting`]: crate::game::spacewalk::drift::Drifting
+fn drift_fault(
+    body: &crate::game::spacewalk::drift::Drifting,
+    sectors: &crate::game::sector::SectorMap,
+) -> Option<&'static str> {
+    use crate::game::grid::TRANSFORM_UNITS_PER_TILE as TILE;
+    let within = |v: i64, tiles: i64| (-tiles * TILE..=tiles * TILE).contains(&v);
+    if sectors.get(body.sector).is_none() {
+        return Some("in no sector there is");
+    }
+    if !within(body.x, 10_000_000) || !within(body.y, 10_000_000) {
+        return Some("too far out");
+    }
+    (!within(body.vx, 100) || !within(body.vy, 100)).then_some("too fast")
 }
 
 impl LoadContext<'_> {
@@ -543,7 +570,7 @@ impl LoadContext<'_> {
 
 impl ComponentRecord {
     /// How many kinds of component a save keeps: the length of `CODECS`.
-    pub const KINDS: usize = 51;
+    pub const KINDS: usize = 52;
 
     /// The variant's place in declaration order, which is its place in
     /// `CODECS` and in an entity's list of records.
@@ -600,6 +627,7 @@ impl ComponentRecord {
             Self::Mood(_) => 48,
             Self::Spot(_) => 49,
             Self::LeftAlone => 50,
+            Self::Drifting(_) => 51,
         }
     }
 
@@ -730,6 +758,15 @@ impl ComponentRecord {
             }
             Self::Spot(spot) => {
                 entity.insert(*spot);
+            }
+            Self::Drifting(body) => {
+                if let Some(why) = self::drift_fault(body, ctx.sectors) {
+                    return Err(format!("adrift {why}"));
+                }
+                if entity.contains::<Position>() {
+                    return Err("adrift, and on a grid as well".to_string());
+                }
+                entity.insert(*body);
             }
             Self::LeftAlone => {
                 entity.insert(crate::game::left_alone::LeftAlone);

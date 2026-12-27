@@ -176,6 +176,8 @@ pub enum ComponentRecord {
     Mood(crate::game::mood::Mood),
     /// Crew leave it alone. SAVE_VERSION 120+.
     LeftAlone,
+    /// `Drifting`: who is adrift in open space, and how. SAVE_VERSION 121+.
+    Drifting(crate::game::spacewalk::drift::Drifting),
 }
 
 /// Record of a character's `Equipment`.

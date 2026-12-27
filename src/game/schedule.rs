@@ -83,6 +83,8 @@ pub fn core_systems() -> Vec<SystemConfigs> {
         one(crate::game::raid::raid_system),
         one(crate::game::trade::trade_system),
         one(crate::game::sector::transit_system),
+        // Those adrift, past every grid where it ends the tick.
+        one(crate::game::spacewalk::drift::drift_system),
         // New sites turn up on the system map.
         one(crate::game::sector::turn_up_system),
         // Whoever waited at a beacon and is found joins.

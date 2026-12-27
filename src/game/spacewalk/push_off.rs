@@ -1,0 +1,111 @@
+//! Letting go of a hull: a push from where one holds on into open space.
+
+use bevy_ecs::entity::Entity;
+use bevy_ecs::world::World;
+
+use super::catching::motion;
+use super::drift::Drifting;
+use super::{covered_tile, holds, is_outside};
+use crate::game::defs::Defs;
+use crate::game::grid::{Grids, TRANSFORM_UNITS_PER_TILE as TILE};
+use crate::game::medical::{Lying, Treating};
+use crate::game::pull::Pulling;
+use crate::game::trig::rotate;
+use crate::game::world::{Path, Piloting, Position, TileKind, WorkingOn};
+
+/// The fastest a hull throws whoever lets go of it, in 1/65536 tiles a
+/// tick. More than this is no motion but a jump, as docking makes.
+const MOST_THROW: i64 = 4 * TILE;
+
+/// Whether `here` is a hold to push off from towards `(dx, dy)` (each -1, 0
+/// or 1): open space is there, on the map or off its edge.
+pub fn can_push_off(grids: &Grids, defs: &Defs, here: Position, (dx, dy): (i8, i8)) -> bool {
+    if (dx, dy) == (0, 0) || !is_outside(grids, here) {
+        return false;
+    }
+    let Some(level) = grids.get(here.grid).and_then(|g| g.level(here.z)) else {
+        return false;
+    };
+    let map = &level.tile_map;
+    let (x, y) = (
+        i64::from(here.x) + i64::from(dx.signum()),
+        i64::from(here.y) + i64::from(dy.signum()),
+    );
+    let on_map = u16::try_from(x).ok().zip(u16::try_from(y).ok());
+    let empty = on_map.is_none_or(|(x, y)| {
+        map.tile(x, y).is_none_or(|k| k == TileKind::Space) && !level.blocked_by_object(x, y)
+    });
+    holds(defs, map, here.x, here.y)
+        && empty
+        && !covered_tile(grids, defs, here.grid, here.z, (x, y))
+}
+
+/// `who` pushes off towards `(dx, dy)` of their grid. They keep the motion
+/// the hull had under them. Returns whether they did
+/// ([`can_push_off`]).
+pub(super) fn push_off(world: &mut World, grids: &Grids, who: Entity, way: (i8, i8)) -> bool {
+    let Some(here) = world.get::<Position>(who).copied() else {
+        return false;
+    };
+    let defs = world.resource::<Defs>();
+    let Some(grid) = grids.get(here.grid) else {
+        return false;
+    };
+    if !can_push_off(grids, defs, here, way) {
+        return false;
+    }
+    let def = &defs.spacewalk;
+    let middle = |v: u16| i64::from(v) * TILE + TILE / 2;
+    let middle = (middle(here.x), middle(here.y));
+    let (x, y) = grid.transform.to_parent(middle.0, middle.1);
+    // The tile's own motion, not `Grid::velocity`: a docked ship has none
+    // of that, and the far end of a turning one moves faster.
+    let (mut vx, mut vy) = motion(grid, middle);
+    if vx.abs().max(vy.abs()) > MOST_THROW {
+        (vx, vy) = (grid.velocity.x, grid.velocity.y);
+    }
+    let (px, py) = both_ways(way.0, way.1, def.push_off_speed);
+    let (px, py) = rotate(px, py, grid.transform.angle);
+    // Up stays the up they had, which is their dock tree's.
+    let up = grids.get(grids.docks.root(here.grid)).unwrap_or(grid);
+    let up = up.transform.angle;
+    let turns = grids.docks.turns_to_root(here.grid);
+    let body = Drifting {
+        sector: grid.sector,
+        x,
+        y,
+        vx: vx + px,
+        vy: vy + py,
+        z: grid.transform.level.saturating_add(here.z),
+        heading_angle: up,
+        ang_vel: 0,
+        camera_angle: up,
+        rcs_armed: false,
+        left_grid: Some((here.grid, def.regrab_cooldown_ticks)),
+        left_cleared: false,
+    };
+    if let Some(mut path) = world.get_mut::<Path>(who) {
+        // Emptied, not removed: crew without one never walk again.
+        path.0.clear();
+    }
+    if let Some(mut facing) = world.get_mut::<crate::game::heading::Heading>(who) {
+        *facing = facing.turned(turns);
+    }
+    world
+        .entity_mut(who)
+        .remove::<(Position, WorkingOn, Piloting, Pulling, Treating, Lying)>()
+        .insert(body);
+    true
+}
+
+/// `speed` along `(dx, dy)`, by their signs: no faster both ways at once.
+pub(super) fn both_ways(dx: i8, dy: i8, speed: i64) -> (i64, i64) {
+    let speed = match dx != 0 && dy != 0 {
+        true => speed * 181 / 256,
+        false => speed,
+    };
+    (
+        i64::from(dx.signum()) * speed,
+        i64::from(dy.signum()) * speed,
+    )
+}

@@ -9,21 +9,21 @@ use crate::game::test_support::*;
 use crate::game::world::{Heading, PlayerCommand, StepCooldown, TileState};
 use crate::game::GridId;
 
-const SHIP: GridId = GridId(1);
+pub(super) const SHIP: GridId = GridId(1);
 
 /// The station's own airlock, at the corridor's west end, and the door
 /// into the corridor behind it.
-const LOCK: (u16, u16) = (STATION_MIN_X, 90);
+pub(super) const LOCK: (u16, u16) = (STATION_MIN_X, 90);
 const INNER_DOOR: (u16, u16) = (STATION_MIN_X + 6, 90);
 
-fn put(engine: &mut GameEngine, at: Position, facing: Heading) -> Entity {
+pub(super) fn put(engine: &mut GameEngine, at: Position, facing: Heading) -> Entity {
     let player = engine.player().unwrap();
     engine.ecs.entity_mut(player).insert((at, facing));
     player
 }
 
 /// Do `command` once the wait after the last step is over.
-fn act(engine: &mut GameEngine, command: PlayerCommand) -> Position {
+pub(super) fn act(engine: &mut GameEngine, command: PlayerCommand) -> Position {
     let player = engine.player().unwrap();
     while engine
         .ecs
@@ -42,7 +42,7 @@ fn go(engine: &mut GameEngine, intent: MoveIntent) -> Position {
 }
 
 /// The demo with the shuttle undocked, its port unsealed.
-fn undocked() -> GameEngine {
+pub(super) fn undocked() -> GameEngine {
     let mut engine = GameEngine::new_demo_scene();
     undock(engine.grids_mut(), SHIP, |_| false).unwrap();
     let ship = engine.grids_mut().get_mut(SHIP).unwrap();
@@ -68,7 +68,7 @@ fn wear(engine: &mut GameEngine, who: Entity, slot: EquipSlot, kind: u16, count:
 }
 
 /// Put an EVA suit and helmet, a mask and a full tank on `who`.
-fn suit_up(engine: &mut GameEngine, who: Entity) {
+pub(super) fn suit_up(engine: &mut GameEngine, who: Entity) {
     wear(engine, who, EquipSlot::OuterSuit, 27, 1);
     wear(engine, who, EquipSlot::Head, 28, 1);
     wear(engine, who, EquipSlot::Mask, 12, 1);
@@ -189,6 +189,35 @@ fn the_stations_airlock_lets_someone_out_and_keeps_the_corridors_air() {
     }
     assert!(engine.base_level().atmos.mix(lx + 1, ly).pressure_pa() < before * 6 / 10);
     assert!(corridor(&engine) > before * 9 / 10, "the door holds it in");
+}
+
+#[test]
+fn unsuited_they_cycle_the_sealed_airlock_out_and_back_in() {
+    let mut engine = GameEngine::new_demo_scene();
+    let (lx, ly) = LOCK;
+    let sealed = Some(TileState::Airlock { sealed: true });
+    let who = put(&mut engine, Position::primary(lx + 1, ly), Heading::W);
+    assert!(!is_suited(&engine.ecs, who));
+    let chamber = |e: &GameEngine| e.base_level().atmos.mix(lx + 1, ly).pressure_pa();
+    let before = chamber(&engine);
+    for (way, x) in [
+        (MoveIntent::left(), lx),
+        (MoveIntent::left(), lx - 1),
+        (MoveIntent::right(), lx),
+        (MoveIntent::right(), lx + 1),
+    ] {
+        assert_eq!(go(&mut engine, way), Position::primary(x, ly));
+        assert_eq!(engine.tile_map().state(lx, ly), sealed);
+    }
+    assert!(chamber(&engine) > before * 95 / 100, "no air got out");
+    // Nobody in control of them, they don't without a suit.
+    engine.release_player();
+    engine.enqueue_for(who, PlayerCommand::Move(MoveIntent::left()));
+    engine.tick();
+    assert_ne!(
+        engine.ecs.get::<Position>(who),
+        Some(&Position::primary(lx, ly))
+    );
 }
 
 #[test]

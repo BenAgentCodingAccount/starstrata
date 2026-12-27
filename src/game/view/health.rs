@@ -49,6 +49,10 @@ pub enum HealthStatus {
     Hot,
     /// Breathing from a tank.
     Internals,
+    /// Drifting free in space.
+    Adrift,
+    /// Adrift with the suit's thrusters switched on.
+    Thrusters,
     /// Eyes failed.
     Blind,
     /// Eyes hurt past half.
@@ -137,12 +141,17 @@ fn statuses(engine: &GameEngine, who: Entity, body: &Body) -> Vec<HealthStatus> 
     }
     let grids = engine.ecs.resource::<Grids>();
     let now = exposure(&engine.ecs, grids, who, body);
+    let adrift = engine
+        .ecs
+        .get::<crate::game::spacewalk::drift::Drifting>(who);
     let flags = [
         (!now.breath_ok, HealthStatus::NoBreath),
         (now.vacuum, HealthStatus::Vacuum),
         (now.cold && now.burn_per_tick > 0, HealthStatus::Cold),
         (now.hot && now.burn_per_tick > 0, HealthStatus::Hot),
         (body.internals, HealthStatus::Internals),
+        (adrift.is_some_and(|d| !d.rcs_armed), HealthStatus::Adrift),
+        (adrift.is_some_and(|d| d.rcs_armed), HealthStatus::Thrusters),
         (body.failed(def, Organ::Eyes), HealthStatus::Blind),
     ];
     out.extend(flags.into_iter().filter(|(on, _)| *on).map(|(_, s)| s));

@@ -154,11 +154,13 @@ pub fn layers_back_to_front<'a>(
     out
 }
 
-/// Every other grid's pose, sprite "up" and [`stack_views`], in id order.
+/// Every other grid's pose, sprite "up" and [`stack_views`], in id order,
+/// then those adrift.
 pub fn other_stacks(top: &RenderSnapshot) -> Vec<OtherStack<'_>> {
     top.grids
         .others
         .iter()
+        .chain(&top.grids.adrift)
         .map(|l: &GridLayer| OtherStack {
             pose: Pose::from_transform(&l.pose),
             up: Uprights::layer(l),

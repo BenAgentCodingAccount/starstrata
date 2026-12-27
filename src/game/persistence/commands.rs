@@ -59,22 +59,28 @@ pub(super) fn load_queues(
 }
 
 /// The command a loaded record holds, if the game could have queued it:
-/// a `Helm` whose `forward`, `strafe` and `turn` are each -1, 0 or 1. Any
+/// a `Helm`, `PushOff` or `SteerDrift` whose numbers are each -1, 0 or 1. Any
 /// other value fails, and the loader refuses the save.
 fn check_command(record: &PlayerCommand) -> Result<PlayerCommand, LoadError> {
+    let steps = |all: &[i8]| all.iter().all(|v| (-1..=1).contains(v));
     match *record {
         PlayerCommand::Helm {
             forward,
             strafe,
             turn,
-        } if [forward, strafe, turn]
-            .iter()
-            .any(|v| !(-1..=1).contains(v)) =>
-        {
-            Err(bad(format!(
-                "queued command {record:?}: helm controls are -1, 0 or 1"
-            )))
+        } if !steps(&[forward, strafe, turn]) => Err(bad(format!(
+            "queued command {record:?}: helm controls are -1, 0 or 1"
+        ))),
+        PlayerCommand::PushOff { dx, dy } if !steps(&[dx, dy]) || (dx, dy) == (0, 0) => {
+            Err(bad(format!("queued command {record:?}: no way to push")))
         }
+        PlayerCommand::SteerDrift {
+            thrust,
+            strafe,
+            turn,
+        } if !steps(&[thrust, strafe, turn]) => Err(bad(format!(
+            "queued command {record:?}: drift controls are -1, 0 or 1"
+        ))),
         command => Ok(command),
     }
 }
@@ -162,6 +168,13 @@ mod tests {
             PlayerCommand::UseTile { dx: 1, dy: 1 },
             PlayerCommand::Climb { up: true },
             PlayerCommand::Climb { up: false },
+            PlayerCommand::PushOff { dx: 0, dy: -1 },
+            PlayerCommand::ToggleSuitRcs { on: true },
+            PlayerCommand::SteerDrift {
+                thrust: 1,
+                strafe: -1,
+                turn: 0,
+            },
         ];
         for command in commands {
             let text = ron::ser::to_string(&command).expect("ron serialize");
@@ -197,6 +210,9 @@ mod tests {
             ("Helm(forward: 2, strafe: 0, turn: 0)", "forward past 1"),
             ("Helm(forward: 0, strafe: -2, turn: 0)", "strafe past -1"),
             ("Helm(forward: 0, strafe: 0, turn: 127)", "turn past 1"),
+            ("PushOff(dx: 0, dy: 0)", "a push nowhere"),
+            ("PushOff(dx: 2, dy: 0)", "a push past 1"),
+            ("SteerDrift(thrust: 0, strafe: 0, turn: -2)", "turn past -1"),
         ] {
             assert!(load(text).is_err(), "{text} loads, but {why}");
         }

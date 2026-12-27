@@ -58,6 +58,7 @@ pub(crate) const BINDINGS: &[(KeyCode, StarstrataInput)] = {
         (K::F6, I::ToggleLighting),
         (K::F7, I::DebugBoardNextGrid),
         (K::KeyT, I::ToggleInternals),
+        (K::KeyY, I::ToggleSuitRcs),
         (K::F8, I::DebugHurt),
         (K::F9, I::DebugHeal),
         (K::F10, I::DebugSpawnRaiders),
@@ -172,6 +173,10 @@ fn describe(input: StarstrataInput) -> Option<(Group, &'static str)> {
         I::ToggleLighting => (Group::Debug, "Lighting"),
         I::DebugBoardNextGrid => (Group::Debug, "Board the next grid"),
         I::ToggleInternals => (Group::Actions, "Internals (breathe from your tank)"),
+        I::ToggleSuitRcs => (
+            Group::Moving,
+            "Suit thrusters, adrift (WASD and the arrows then steer)",
+        ),
         I::DebugHurt => (Group::Debug, "Hurt yourself"),
         I::DebugHeal => (Group::Debug, "Heal yourself"),
         I::DebugSpawnRaiders => (Group::Debug, "Bring in armed raiders"),
@@ -298,8 +303,8 @@ mod tests {
         assert!(lines.contains(&"Inventory at a slot\t0-9".to_string()));
         assert!(lines.contains(&"Close a screen, else the escape menu\tEsc".to_string()));
         assert!(
-            !lines.iter().any(|line| line.contains("\tY")),
-            "Y is not bound"
+            !lines.iter().any(|line| line.ends_with("\tP")),
+            "P is not bound"
         );
     }
 }

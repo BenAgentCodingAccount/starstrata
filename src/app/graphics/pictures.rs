@@ -69,6 +69,58 @@ fn plant(s: &mut Shown) {
     cam.set_position(80.0, 96.0);
 }
 
+/// Push the player off the station's hull in a suit, turning for `turns`
+/// ticks.
+fn push_off(s: &mut Shown, turns: usize) {
+    use starstrata::game::equipment::{EquipSlot, Equipment, ItemPlace};
+    use starstrata::game::world::{PersistId, PlayerCommand as C};
+    let who = s.engine.player().unwrap();
+    for (slot, kind) in [
+        (EquipSlot::OuterSuit, 27),
+        (EquipSlot::Head, 28),
+        (EquipSlot::Back, 22),
+    ] {
+        let item = s.engine.defs().new_item(kind, 1);
+        let item = s.engine.spawn_with_id(item);
+        let id = |s: &Shown, e| s.engine.ecs.get::<PersistId>(e).unwrap().0;
+        let here = s.engine.player_position().unwrap();
+        s.engine.ecs.entity_mut(item).insert(here);
+        let old = s.engine.ecs.get::<Equipment>(who).unwrap().get(slot);
+        let (item, count) = (id(s, item), 1);
+        let to = ItemPlace::Slot(slot);
+        let off = old.map(|old| C::Drop {
+            item: id(s, old),
+            count,
+        });
+        let on = [C::PickUp { item, count }, C::MoveItem { item, count, to }];
+        for command in off.into_iter().chain(on) {
+            s.engine.enqueue(command);
+            s.engine.tick();
+        }
+    }
+    let west = starstrata::game::demo_scene::STATION_MIN_X - 1;
+    s.engine
+        .ecs
+        .entity_mut(who)
+        .insert(Position::primary(west, 88));
+    let steer = C::SteerDrift {
+        thrust: 0,
+        strafe: 0,
+        turn: 1,
+    };
+    let start = [C::ToggleInternals, C::PushOff { dx: -1, dy: 0 }];
+    let arm = [C::ToggleSuitRcs { on: true }];
+    let all = start.into_iter().chain(arm);
+    for command in all.chain(std::iter::repeat_n(steer, turns)) {
+        s.engine.enqueue(command);
+        s.engine.tick();
+    }
+    for _ in 0..12 {
+        s.engine.tick();
+    }
+    glue::settle_camera(&mut s.backend, &s.engine);
+}
+
 /// Open the console of what [`plant`] put at `x`.
 fn open_console(s: &mut Shown, x: u16) {
     let at = Position::primary(x, 94);
@@ -592,7 +644,7 @@ fn item_window(s: &mut Shown, kind: u16) {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 100] = [
+const SCENES: [Scene; 102] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -730,6 +782,10 @@ const SCENES: [Scene; 100] = [
         cam.set_zoom(48.0);
         cam.set_position(64.0, 92.0);
     }),
+    // Off the station's west side, its up still the screen's.
+    ("adrift", |s| push_off(s, 0)),
+    // Turned with the suit's thrusters.
+    ("adrift-turned", |s| push_off(s, 5)),
     // Robbers after what is worth most.
     ("robbers", |s| {
         s.free();

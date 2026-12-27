@@ -1069,6 +1069,8 @@ fn every_saved_component_round_trips_in_codec_order() {
         ComponentRecord::Contents(Vec::new()).kind(),
         16,
         ComponentRecord::StorageUnit.kind(),
+        // `Drifting`, never with a `Position`: `spacewalk::drift_tests`.
+        51,
     ];
     assert_eq!(
         kinds,

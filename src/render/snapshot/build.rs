@@ -65,6 +65,29 @@ pub(super) fn pose_grids(snapshot: &mut RenderSnapshot, engine: &GameEngine, t: 
         layer.sprite_up = sprite_up(layer.id);
         layer.tile_up = layer.sprite_up;
     }
+    let mut adrift = engine.adrift_in_view().into_iter();
+    layers.adrift.retain_mut(|layer| {
+        let Some(them) = adrift.next() else {
+            return false;
+        };
+        layer.pose = them.body.pose(t).relative_to(&view_transform);
+        layer.sprite_up = layer.pose.angle;
+        layer.tile_up = layer.pose.angle;
+        true
+    });
+    layers.afloat = afloat(engine, t);
+}
+
+/// The possessed person's view while they drift, `t` of the way through
+/// the tick.
+pub fn afloat(engine: &GameEngine, t: u32) -> Option<Afloat> {
+    const HALF: i64 = crate::game::TRANSFORM_UNITS_PER_TILE / 2;
+    let body = engine.player_adrift()?;
+    let view = engine.view_grid().drawn_transform(t);
+    Some(Afloat {
+        middle: body.pose(t).relative_to(&view).to_parent(HALF, HALF),
+        turn: view.angle.wrapping_sub(body.camera_angle),
+    })
 }
 
 /// The snapshot with no grid posed yet ([`pose_grids`]): all that stays as
@@ -105,6 +128,19 @@ pub(super) fn build_unposed(engine: &GameEngine, kept: &mut GroundCache) -> Rend
     snapshot.grids = GridLayers {
         others: layers.collect(),
         id: view,
+        adrift: engine
+            .adrift_in_view()
+            .into_iter()
+            .map(|them| GridLayer {
+                pose: GridTransform::IDENTITY,
+                snapshot: RenderSnapshot::open_space(render_things(engine, vec![them.thing]))
+                    .into(),
+                sprite_up: 0,
+                id: GridId(0),
+                tile_up: 0,
+                tile_fade: None,
+            })
+            .collect(),
         ..GridLayers::default()
     };
 
@@ -145,8 +181,11 @@ pub(super) fn build_unposed(engine: &GameEngine, kept: &mut GroundCache) -> Rend
 }
 
 /// The pressure of oxygen, then of carbon dioxide, where the player stands,
-/// 0 on a tile that holds no air. `None` with no player.
+/// 0 on a tile that holds no air, and adrift. `None` with no player.
 fn breath_of_player(engine: &GameEngine) -> Option<(u32, u32)> {
+    if engine.player_adrift().is_some() {
+        return Some((0, 0));
+    }
     let at = engine.player_position()?;
     let level = engine.view_level();
     let kind = level.tile_map.tile(at.x, at.y)?;
@@ -285,7 +324,7 @@ fn space_layer(mut layer: RenderSnapshot) -> RenderSnapshot {
 
 /// The light level a roof is drawn at with nothing else to light it: the
 /// stars are enough to see a hull by.
-const STARLIGHT: u8 = 9;
+pub(super) const STARLIGHT: u8 = 9;
 
 /// The light a window needs behind it to be seen shining from outside.
 const SHINES_OUT: u8 = 4;

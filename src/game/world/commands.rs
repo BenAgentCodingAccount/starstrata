@@ -199,6 +199,16 @@ pub enum PlayerCommand {
     /// Only the possessed do. Consumed by `mood_system`
     /// (`crate::game::mood::talk`).
     TalkDown { who: u64 },
+    /// Push off the hull they hold on to outside, towards `(dx, dy)` of its
+    /// grid (each -1, 0 or 1), and drift free. Consumed by `drift_system`
+    /// (`crate::game::spacewalk`), as are the next two.
+    PushOff { dx: i8, dy: i8 },
+    /// Switch the suit's emergency thrusters on or off, adrift.
+    ToggleSuitRcs { on: bool },
+    /// Steer while adrift, each -1, 0 or 1: `thrust` towards where they
+    /// head, `strafe` to their right, `turn` clockwise. One burn; nothing
+    /// without a drive that works.
+    SteerDrift { thrust: i8, strafe: i8, turn: i8 },
 }
 
 /// Queued request to move the player one tile, resolved on the next tick.

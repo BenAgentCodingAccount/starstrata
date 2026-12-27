@@ -82,9 +82,17 @@ pub const FIXTURE_GLYPH: char = 'l';
 /// carry their sprite layers (body and gear, [`SpriteLayers`]).
 pub fn render_entities_on(engine: &GameEngine, grid: GridId, z: i16) -> Vec<RenderEntity> {
     let sprites = SpriteRegistry::new(engine.defs());
-    let orders = LayerOrders::new(engine.defs());
     let mut entities = fixture_entities(engine, &sprites, grid, z);
-    entities.extend(engine.things_on(grid, z).into_iter().filter_map(
+    entities.extend(render_things(engine, engine.things_on(grid, z)));
+    entities.sort_by_key(|e| e.layer);
+    entities
+}
+
+/// `things` as render data, in order; none for what has no sprite.
+pub(super) fn render_things(engine: &GameEngine, things: Vec<Thing>) -> Vec<RenderEntity> {
+    let sprites = SpriteRegistry::new(engine.defs());
+    let orders = LayerOrders::new(engine.defs());
+    let drawn = things.into_iter().filter_map(
         |Thing {
              kind,
              position,
@@ -121,9 +129,8 @@ pub fn render_entities_on(engine: &GameEngine, grid: GridId, z: i16) -> Vec<Rend
                 },
             })
         },
-    ));
-    entities.sort_by_key(|e| e.layer);
-    entities
+    );
+    drawn.collect()
 }
 
 /// Entities on the view level ([`GameEngine::view_grid`] at

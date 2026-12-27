@@ -97,6 +97,8 @@ pub fn allowed_lying(command: &PlayerCommand) -> bool {
         | C::LoadAmmo { .. }
         | C::Unload { .. }
         | C::Reload
+        | C::ToggleSuitRcs { .. }
+        | C::SteerDrift { .. }
         | C::DebugHurt { .. }
         | C::DebugHeal => true,
         C::Treat { patient, .. } => patient.is_none(),

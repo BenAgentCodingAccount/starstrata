@@ -47,8 +47,9 @@ pub(super) fn compose_frame(
     // The screen's up is the player's dock tree's up (as it swings, aboard).
     if let Some(cam) = camera(backend) {
         cam.set_turn(snapshot.grids.view_turn());
+        super::camera_mode::glide(cam, snapshot.grids.afloat);
         if ui.screens.iter().any(|s| s.beside_them()) {
-            super::camera_mode::make_room(cam, engine);
+            super::camera_mode::make_room(cam, engine, snapshot.grids.afloat);
         }
         // Only the free camera selects: the rings and orders wait while
         // someone is possessed.

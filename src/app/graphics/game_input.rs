@@ -47,8 +47,10 @@ pub(super) fn handle_game_input(
         return;
     }
     // At a helm, WASD and the arrows fly the ship (read from the held keys
-    // each frame): they neither walk nor turn the player.
+    // each frame): they neither walk nor turn the player. Adrift, they steer
+    // the drifter the same way.
     let piloting = engine.piloting().is_some();
+    let steers = piloting || engine.player_adrift().is_some();
     // Paused, orders queue up to run once time goes on, but at most one step
     // or turn: pressing keys at a still picture must not become a walk.
     let walks = matches!(
@@ -102,7 +104,7 @@ pub(super) fn handle_game_input(
         | I::Down
         | I::Left
         | I::Right
-            if piloting => {}
+            if steers => {}
         I::FaceUp | I::FaceDown | I::FaceLeft | I::FaceRight => {
             if let Some((dx, dy)) = starstrata::render::input::face_direction(input) {
                 // Keys are screen directions: the screen's up is the dock
@@ -182,6 +184,10 @@ pub(super) fn handle_game_input(
         }
         // The view is the possessed person's own grid.
         I::LookAtGrid { .. } => {}
+        I::ToggleSuitRcs => {
+            let command = engine.suit_rcs_toggle();
+            engine.enqueue(command);
+        }
         I::ToggleInternals | I::DebugHurt | I::DebugHeal => {
             if let Some(command) = starstrata::render::input::medical_command(input) {
                 engine.enqueue(command);

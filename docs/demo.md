@@ -160,12 +160,20 @@ Crew put what they are holding to use. Steel from a wall they took down goes to 
 
 ### Going outside
 
-Someone you possess can walk along the outside of a hull, and build there.
+Someone you possess can walk along the outside of a hull, build there, and push off into open space.
 
 1. In Storage, put on an EVA suit and helmet, a gas mask and an oxygen tank, and turn internals on.
 2. Go through the door at the corridor's west end and close it behind you: opening the airlock empties the chamber.
-3. Unseal the airlock at (62, 90), step out, and walk along the hull. You can't step away from it.
-4. Come back the same way: seal the airlock before you open the door.
+3. Walk into the sealed airlock at (62, 90) and on out of it. It stays sealed. Then walk along the hull.
+4. Come back the same way.
+
+Nothing stops you going out without a suit, but space hurts at once. Crew nobody controls only go out in one.
+
+**Pushing off.** Hold a direction towards open space for half a second. You let go of the hull and drift that way, 1.5 tiles a second and as fast as the hull moved under you, until another hull is within reach, or the same one after you were clear of it. You take hold of it by yourself.
+
+**Suit thrusters.** In a sealed suit with gas in the tank, `Y` switches them on while you drift. Then W and S push you the way your head points and back, A and D sideways, and the left and right arrows turn you. A second of it takes a minute of the air you breathe, so use them for emergencies: a full tank is 20 seconds. Without them you can't steer at all. They are off again after every push.
+
+Nobody can come for you yet: someone who drifts off with no gas is lost, and stops at the edge of the sector, 500 tiles out.
 
 The shuttle has a chamber behind its port too: undock it first, since docked, its port leads into the station. Outside, you move with the ship.
 
