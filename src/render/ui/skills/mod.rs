@@ -2,7 +2,8 @@
 //! camera: one row per skill (its name, `level / 10`, a bar of ten
 //! segments, the next one filling with experience, what the level does for
 //! them now, and an arrow while they are learning), for one person. With several
-//! selected, a row of their names along the top picks whose sheet shows.
+//! selected, a row of their names along the top picks whose sheet shows. Its
+//! Schedule page has everyone's hours ([`ScheduleView`]).
 //! Opened by its tab beside the inventory's (possessed), the free camera
 //! bar's Skills button, or K.
 
@@ -16,7 +17,9 @@ use crate::game::view::{MoodBand, MoodSheet, SkillRow, SkillSheet};
 use crate::render::health_hud::top_edge;
 
 mod mood;
+mod schedule;
 pub use mood::{heading_text, mood_color};
+pub use schedule::{ScheduleSpot, ScheduleView};
 
 /// The panel's width.
 pub const PANEL_W: u32 = 460;
@@ -39,6 +42,8 @@ pub enum Page {
     #[default]
     Skills,
     Mood,
+    /// Everyone's hours, whoever is selected.
+    Schedule,
 }
 
 /// What the panel shows: whose sheets it can show (`PersistId`, name), in
@@ -50,12 +55,15 @@ pub struct SkillsPanelView {
     pub page: Page,
     /// The mood of whose sheet it is, once they have one.
     pub mood: Option<(MoodSheet, MoodBand)>,
+    /// Everyone's hours, on that page.
+    pub schedule: Option<ScheduleView>,
 }
 
 impl SkillsPanelView {
-    /// Whether the row of names shows: more than one to choose from.
+    /// Whether the row of names shows: more than one to choose from, on a
+    /// page about one of them.
     pub fn chooses(&self) -> bool {
-        self.people.len() > 1
+        self.people.len() > 1 && self.schedule.is_none()
     }
 }
 
@@ -68,15 +76,47 @@ const LOG_BAR: i32 = 46;
 /// window, clear of the log's bar and the health doll.
 pub fn panel_rect(view: &SkillsPanelView, (win_w, win_h): (u32, u32)) -> Rect {
     let rows = view.sheet.as_ref().map_or(1, |s| s.rows.len()) as i32;
-    let h = TOP + chooser_height(view) + PAGES_H + rows * ROW_H + PAD - 6;
+    let page = match &view.schedule {
+        Some(s) => schedule::height(s.rows.len()),
+        None => rows * ROW_H - 6,
+    };
+    let h = TOP + chooser_height(view) + PAGES_H + page + PAD;
+    let w = panel_width(view);
     Rect {
-        x: win_w as i32 - PANEL_W as i32 - theme::SCREEN_MARGIN,
+        x: win_w as i32 - w as i32 - theme::SCREEN_MARGIN,
         y: ((win_h as i32 - h) / 2)
             .min(top_edge((win_w, win_h)) - LOG_BAR - h)
             .max(HIGHEST),
-        w: PANEL_W,
+        w,
         h: h as u32,
     }
+}
+
+/// How wide the panel is.
+fn panel_width(view: &SkillsPanelView) -> u32 {
+    match view.schedule {
+        Some(_) => schedule::WIDE,
+        None => PANEL_W,
+    }
+}
+
+/// The page under the page buttons.
+fn page_rect(view: &SkillsPanelView, win: (u32, u32)) -> Rect {
+    let r = panel_rect(view, win);
+    let top = r.y + TOP + chooser_height(view) + PAGES_H;
+    let wide = r.w as i32 - 2 * PAD;
+    Rect::new(r.x + PAD, top, wide, r.bottom() - PAD - top)
+}
+
+/// What on the Schedule page is at framebuffer pixel `at`.
+pub fn schedule_at(
+    view: &SkillsPanelView,
+    win: (u32, u32),
+    (x, y): (i32, i32),
+) -> Option<ScheduleSpot> {
+    let page = page_rect(view, win);
+    let mut spots = schedule::spots(view.schedule.as_ref()?, page).into_iter();
+    spots.find(|(_, r)| r.contains(x, y)).map(|(spot, _)| spot)
 }
 
 /// Where each name goes, from the names' top-left corner, with several to
@@ -127,12 +167,16 @@ pub fn chooser_at(view: &SkillsPanelView, win: (u32, u32), (x, y): (i32, i32)) -
 }
 
 /// Where the button of each page is, under the names.
-pub fn page_rects(view: &SkillsPanelView, win: (u32, u32)) -> [(Page, Rect); 2] {
+pub fn page_rects(view: &SkillsPanelView, win: (u32, u32)) -> [(Page, Rect); 3] {
     let panel = panel_rect(view, win);
     let (x, y) = (panel.x + PAD, panel.y + TOP + chooser_height(view));
-    let w = (PANEL_W as i32 - 2 * PAD - theme::GAP) / 2;
+    let w = (panel.w as i32 - 2 * PAD - 2 * theme::GAP) / 3;
     let at = |i: i32| Rect::new(x + i * (w + theme::GAP), y, w, theme::BUTTON_H);
-    [(Page::Skills, at(0)), (Page::Mood, at(1))]
+    [
+        (Page::Skills, at(0)),
+        (Page::Mood, at(1)),
+        (Page::Schedule, at(2)),
+    ]
 }
 
 /// The page whose button is at framebuffer pixel `at`.
@@ -163,8 +207,8 @@ pub fn skills_elements(
 ) -> Vec<UiElement> {
     let r = panel_rect(view, win);
     let title = match &view.sheet {
-        Some(sheet) => format!("{:?}: {}", view.page, sheet.name),
-        None => format!("{:?}", view.page),
+        Some(sheet) if view.schedule.is_none() => format!("{:?}: {}", view.page, sheet.name),
+        _ => format!("{:?}", view.page),
     };
     let mut out = titled_window(r, &title, cursor);
     let shown = view.sheet.as_ref().map(|s| s.id);
@@ -179,7 +223,11 @@ pub fn skills_elements(
         let look = Look::on(page == view.page);
         out.extend(button(at, &format!("{page:?}"), look, on));
     }
-    let top = r.y + TOP + chooser_height(view) + PAGES_H;
+    if let Some(hours) = &view.schedule {
+        out.extend(schedule::schedule_page(hours, page_rect(view, win), cursor));
+        return out;
+    }
+    let top = page_rect(view, win).y;
     let inside = r.inset(PAD, 0);
     let row = |i: i32| Rect::new(inside.x, top + i * ROW_H, inside.w as i32, ROW_H - 6);
     let Some(sheet) = &view.sheet else {

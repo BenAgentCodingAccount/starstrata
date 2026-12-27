@@ -1,0 +1,22 @@
+// The ship's day (docs/design/mood.md, step 2): how long it is, and the
+// hours people keep.
+//
+//   hour_ticks:  ticks in an hour; ten are a second at normal speed, and a
+//                day has 24 hours.
+//   starts_at:   the hour a new game starts at.
+//   shifts:      the schedules to give in one click: a name, and the hour they
+//                get up at.
+//   pattern:     what every shift does from getting up, and for how many
+//                hours; 24 in all. Work: they take jobs. Free: they look after
+//                themselves. Sleep: they keep to their quarters. Orders,
+//                fires, the hurt and the alarm come before all of it.
+(
+    hour_ticks: 600,
+    starts_at: 7,
+    shifts: [
+        (name: "Day", wakes: 6),
+        (name: "Evening", wakes: 14),
+        (name: "Night", wakes: 22),
+    ],
+    pattern: [(Free, 1), (Work, 11), (Free, 4), (Sleep, 8)],
+)

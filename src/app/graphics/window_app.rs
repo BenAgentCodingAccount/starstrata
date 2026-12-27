@@ -92,6 +92,7 @@ impl GraphicsApp {
             return UpdateResult::Quit;
         }
         selection::follow(&self.engine, &mut self.backend, &self.handler, &mut self.ui);
+        super::skills_panel::paint(&mut self.engine, &self.backend, &self.handler, &mut self.ui);
         super::build_mode::follow(
             &mut self.engine,
             &mut self.backend,

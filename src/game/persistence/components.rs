@@ -115,6 +115,7 @@ pub(crate) const CODECS: [Codec; ComponentRecord::KINDS] = [
     codec::<InstalledParts>(),
     codec::<VisorOpen>(),
     codec::<MadeOf>(),
+    codec::<crate::game::clock::Schedule>(),
 ];
 
 /// Every saved component of `entity`, in [`CODECS`] order.
@@ -239,7 +240,6 @@ impl Persist for Routine {
                 Phase::Home => 0,
                 Phase::Work => 1,
             },
-            phase_ticks_left: self.phase_ticks_left,
             idle_ticks_left: self.idle_ticks_left,
             replan_ticks_left: self.replan_ticks_left,
         })
@@ -405,6 +405,12 @@ impl Persist for crate::game::jobs::JobAssignment {
 impl Persist for crate::game::blueprint::Blueprint {
     fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::Blueprint(self.clone())
+    }
+}
+
+impl Persist for crate::game::clock::Schedule {
+    fn record(&self, _: &World) -> ComponentRecord {
+        ComponentRecord::Schedule(*self)
     }
 }
 
@@ -599,7 +605,7 @@ impl LoadContext<'_> {
 
 impl ComponentRecord {
     /// How many kinds of component a save keeps: the length of `CODECS`.
-    pub const KINDS: usize = 55;
+    pub const KINDS: usize = 56;
 
     /// The variant's place in declaration order, which is its place in
     /// `CODECS` and in an entity's list of records.
@@ -660,6 +666,7 @@ impl ComponentRecord {
             Self::InstalledParts(_) => 52,
             Self::VisorOpen => 53,
             Self::MadeOf(_) => 54,
+            Self::Schedule(_) => 55,
         }
     }
 
@@ -734,7 +741,6 @@ impl ComponentRecord {
                 entity.insert(Routine {
                     def_index: r.def_index,
                     phase,
-                    phase_ticks_left: r.phase_ticks_left,
                     idle_ticks_left: r.idle_ticks_left,
                     replan_ticks_left: r.replan_ticks_left,
                 });
@@ -820,6 +826,9 @@ impl ComponentRecord {
             }
             Self::Practice(practice) => {
                 entity.insert(*practice);
+            }
+            Self::Schedule(schedule) => {
+                entity.insert(*schedule);
             }
             Self::Mood(mood) => {
                 entity.insert(mood.clone());

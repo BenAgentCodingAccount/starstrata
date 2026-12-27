@@ -185,6 +185,8 @@ pub enum ComponentRecord {
     VisorOpen,
     /// `MadeOf`: what an object or a site is made of. SAVE_VERSION 130+.
     MadeOf(crate::game::building::MadeOf),
+    /// `Schedule`: the hours a person keeps. SAVE_VERSION 132+.
+    Schedule(crate::game::clock::Schedule),
 }
 
 /// Record of a character's `Equipment`.
@@ -216,8 +218,6 @@ pub struct RoutineRecord {
     pub def_index: u8,
     /// Current phase: 0 = Home, 1 = Work.
     pub phase: u8,
-    /// Ticks left in the current phase before flipping.
-    pub phase_ticks_left: u32,
     /// Ticks left idling at the current spot before wandering.
     pub idle_ticks_left: u32,
     /// Ticks left before replanning after a failed path search.

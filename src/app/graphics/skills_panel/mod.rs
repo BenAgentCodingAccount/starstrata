@@ -9,10 +9,11 @@
 //! whose (the pick is kept while they stay selected, else the first).
 //! Clicks on it are its own.
 
+use starstrata::game::clock::Slot;
 use starstrata::game::GameEngine;
 use starstrata::render::ui::{
-    chooser_at, page_at, panel_rect, skills_elements, skills_tab_elements, skills_tab_rect, Page,
-    Rect, SkillsPanelView, UiElement,
+    chooser_at, page_at, panel_rect, schedule_at, skills_elements, skills_tab_elements,
+    skills_tab_rect, Page, Rect, ScheduleSpot, ScheduleView, SkillsPanelView, UiElement,
 };
 use starstrata::render::{RenderBackend, StarstrataInput};
 
@@ -21,18 +22,40 @@ use super::state::UiState;
 use crate::app::winit_input::WinitInputHandler;
 
 /// The panel's state between frames.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(super) struct SkillsPanel {
     pub open: bool,
     /// Whose sheet was picked from the row of names.
     pick: Option<u64>,
     page: Page,
+    /// What a click on an hour of the Schedule page makes it.
+    brush: Slot,
+    /// The left button went down on an hour and is still held.
+    painting: bool,
+}
+
+impl Default for SkillsPanel {
+    fn default() -> Self {
+        Self {
+            open: false,
+            pick: None,
+            page: Page::default(),
+            brush: Slot::Sleep,
+            painting: false,
+        }
+    }
 }
 
 impl SkillsPanel {
     /// Open it, or close it when open.
     pub fn toggle(&mut self) {
         self.open = !self.open;
+    }
+
+    /// Open it at everyone's hours, or close it when open there.
+    pub fn toggle_schedule(&mut self) {
+        self.open = !(self.open && self.page == Page::Schedule);
+        self.page = Page::Schedule;
     }
 
     /// Open it at the mood of whoever is selected.
@@ -62,7 +85,39 @@ pub(super) fn view(engine: &GameEngine, ui: &UiState) -> SkillsPanelView {
             let band = engine.mood_band(mood.points);
             Some((mood, band))
         }),
+        schedule: (ui.skills.page == Page::Schedule).then(|| schedule(engine, ui)),
         people,
+    }
+}
+
+/// Everyone's hours.
+fn schedule(engine: &GameEngine, ui: &UiState) -> ScheduleView {
+    let shifts = engine.defs().day.shifts.iter();
+    ScheduleView {
+        rows: engine.schedules(),
+        shifts: shifts.map(|s| s.name.clone()).collect(),
+        brush: ui.skills.brush,
+        hour: engine.ship_time().hour,
+    }
+}
+
+/// While the left button is held after a click on an hour, every hour the
+/// cursor comes over is painted too. Once a frame.
+pub(super) fn paint(
+    engine: &mut GameEngine,
+    backend: &RenderBackend,
+    handler: &WinitInputHandler,
+    ui: &mut UiState,
+) {
+    ui.skills.painting &= handler.left_down && ui.skills.open;
+    let (true, Some((x, y))) = (ui.skills.painting, handler.cursor) else {
+        return;
+    };
+    let (fx, fy) = window_to_fb(handler, backend, x as i32, y as i32);
+    let at = (fx as i32, fy as i32);
+    let spot = schedule_at(&view(engine, ui), win(backend), at);
+    if let Some(ScheduleSpot::Hour(id, hour)) = spot {
+        engine.set_hour(id, hour, ui.skills.brush);
     }
 }
 
@@ -125,7 +180,7 @@ pub(super) fn covers(
 /// Returns whether it was taken.
 pub(super) fn click(
     input: StarstrataInput,
-    engine: &GameEngine,
+    engine: &mut GameEngine,
     backend: &RenderBackend,
     handler: &WinitInputHandler,
     ui: &mut UiState,
@@ -149,6 +204,17 @@ pub(super) fn click(
         ui.skills.pick = Some(id);
     } else if let Some(page) = page_at(&view(engine, ui), w, (px, py)) {
         ui.skills.page = page;
+    } else if let Some(spot) = schedule_at(&view(engine, ui), w, (px, py)) {
+        match spot {
+            ScheduleSpot::Brush(slot) => ui.skills.brush = slot,
+            ScheduleSpot::Shift(id, shift) => {
+                engine.set_shift(id, shift);
+            }
+            ScheduleSpot::Hour(id, hour) => {
+                engine.set_hour(id, hour, ui.skills.brush);
+                ui.skills.painting = true;
+            }
+        }
     }
     true
 }

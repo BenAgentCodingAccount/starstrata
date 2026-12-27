@@ -876,6 +876,7 @@ fn sample_defs() -> starstrata::game::Defs {
         },
         stockpiles: starstrata::game::Defs::builtin().stockpiles.clone(),
         skills: starstrata::game::Defs::builtin().skills.clone(),
+        day: starstrata::game::Defs::builtin().day.clone(),
         mood: starstrata::game::Defs::builtin().mood.clone(),
         sectors: starstrata::game::Defs::builtin().sectors.clone(),
         refining: starstrata::game::Defs::builtin().refining.clone(),
@@ -1310,7 +1311,6 @@ fn sample_components() -> Vec<ComponentRecord> {
         ComponentRecord::Routine(RoutineRecord {
             def_index: 0,
             phase: 0,
-            phase_ticks_left: 5,
             idle_ticks_left: 2,
             replan_ticks_left: 1,
         }),
@@ -1464,6 +1464,9 @@ fn sample_components() -> Vec<ComponentRecord> {
             xp: [1, 20, 300, 0, 5],
             grew: [None, Some(7), Some(900), None, None],
         }),
+        ComponentRecord::Schedule(starstrata::game::clock::Schedule(
+            [starstrata::game::clock::Slot::Sleep; 24],
+        )),
         ComponentRecord::Mood(starstrata::game::mood::Mood {
             level: 4200,
             memories: vec![(starstrata::game::mood::Cause::Raided, 7)],
@@ -1882,6 +1885,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // `PawnOrder::Fit`), the plan an order or a run is for (`Order::plan`,
     // `Run::plan`).
     (131, 0xf63505f33dc1c8f4),
+    // 132: the hours people keep (`ComponentRecord::Schedule`, `day.ron`) in
+    // place of `RoutineRecord::phase_ticks_left`.
+    (132, 0x7778e9ac70f47e15),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

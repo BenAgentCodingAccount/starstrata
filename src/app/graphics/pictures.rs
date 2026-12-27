@@ -809,7 +809,7 @@ fn refinery_with_a_part(s: &mut Shown) -> Position {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 123] = [
+const SCENES: [Scene; 124] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -1483,6 +1483,15 @@ const SCENES: [Scene; 123] = [
         (near.level, near.low) = (1200, 30);
         s.ui.selection.click(Some(crew[0].id), false);
         s.ui.skills.show_mood();
+    }),
+    // Everyone's hours, from the clock.
+    ("schedule", |s| {
+        s.free();
+        starstrata::game::clock::give_schedules(&mut s.engine.ecs);
+        let first = s.engine.roster()[0].id;
+        s.engine
+            .set_hour(first, 12, starstrata::game::clock::Slot::Free);
+        s.ui.skills.toggle_schedule();
     }),
     ("mood-possessed", |s| {
         for _ in 0..10 {

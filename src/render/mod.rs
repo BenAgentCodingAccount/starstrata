@@ -20,6 +20,7 @@
 pub mod atmos_colors;
 #[cfg(feature = "graphics")]
 pub mod build_preview;
+pub mod clock;
 #[cfg(feature = "graphics")]
 pub mod drilling;
 #[cfg(feature = "graphics")]
