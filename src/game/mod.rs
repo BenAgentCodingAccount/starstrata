@@ -79,6 +79,7 @@ pub mod shipyard;
 pub mod sight;
 pub mod signals;
 pub mod skills;
+pub mod sleep;
 pub mod spacewalk;
 pub mod spacing;
 pub mod spots;

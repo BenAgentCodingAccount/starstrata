@@ -4,10 +4,12 @@
 
 use super::super::widgets::{bar, label};
 use super::super::{theme, Align, Rect, UiElement};
-use crate::game::view::{MoodBand, MoodSheet, MoodState, ThoughtRow};
+use crate::game::view::{MoodBand, MoodSheet, MoodState, RestView, ThoughtRow};
 
 /// From the page's top to its first thought.
 const HEAD: i32 = 84;
+/// How much further down they are with a need's bar over them.
+const NEED: i32 = 26;
 /// How far apart the thoughts are.
 const LINE: i32 = 22;
 
@@ -59,6 +61,29 @@ fn left_text(left: u32) -> String {
     }
 }
 
+/// What there is to say about someone's rest.
+fn rest_text(rest: &RestView) -> String {
+    match (rest.asleep, rest.has_bunk) {
+        (true, _) => format!("{}%, asleep", rest.pct),
+        (false, true) => format!("{}%", rest.pct),
+        (false, false) => format!("{}%, no bunk", rest.pct),
+    }
+}
+
+/// A need's line in `r`: its name, a bar filled `pct` percent, `low` or not,
+/// and `words`.
+fn need(r: Rect, name: &'static str, pct: u8, low: bool, words: String) -> Vec<UiElement> {
+    let (dim, small) = (theme::TEXT_DIM, theme::SMALL);
+    let color = if low { theme::BAD } else { theme::TEXT_HEADING };
+    let track = Rect::new(r.x + 56, r.y + 5, r.w as i32 - 56 - 110, 10);
+    let mut out = vec![
+        label(r, Align::Left, small, dim, name),
+        label(r, Align::Right, small, dim, words),
+    ];
+    out.extend(bar(track, (u64::from(pct), 100), color));
+    out
+}
+
 /// The page drawn in `r`.
 pub(super) fn mood_page(sheet: &MoodSheet, band: MoodBand, r: Rect) -> Vec<UiElement> {
     let line = |y: i32, h: i32| Rect::new(r.x, r.y + y, r.w as i32, h);
@@ -84,6 +109,17 @@ pub(super) fn mood_page(sheet: &MoodSheet, band: MoodBand, r: Rect) -> Vec<UiEle
     }
     let done = (u64::from(sheet.points), 100);
     out.extend(bar(line(26, 12), done, mood_color(band)));
+    let mut head = HEAD;
+    if let Some(rest) = &sheet.rest {
+        out.extend(need(
+            line(head, 20),
+            "Rest",
+            rest.pct,
+            rest.tired,
+            rest_text(rest),
+        ));
+        head += NEED;
+    }
     let mut rows = vec![ThoughtRow {
         words: "Plain mood".to_string(),
         points: i32::from(sheet.base),
@@ -91,7 +127,7 @@ pub(super) fn mood_page(sheet: &MoodSheet, band: MoodBand, r: Rect) -> Vec<UiEle
     }];
     rows.extend(sheet.thoughts.iter().cloned());
     // More than fit: the last line adds up the rest.
-    let fit = ((r.h as i32 - HEAD) / LINE).max(2) as usize;
+    let fit = ((r.h as i32 - head) / LINE).max(2) as usize;
     if rows.len() > fit {
         let rest = rows.split_off(fit - 1);
         rows.push(ThoughtRow {
@@ -101,7 +137,7 @@ pub(super) fn mood_page(sheet: &MoodSheet, band: MoodBand, r: Rect) -> Vec<UiEle
         });
     }
     for (i, row) in rows.iter().enumerate() {
-        let at = line(HEAD + i as i32 * LINE, LINE);
+        let at = line(head + i as i32 * LINE, LINE);
         let number = Rect::new(at.x, at.y, 44, LINE);
         let color = match row.points {
             n if n < 0 => theme::BAD,

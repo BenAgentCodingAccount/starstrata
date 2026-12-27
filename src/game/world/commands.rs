@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::game::heading::Heading;
+use crate::game::world::Position;
 
 /// Player commands queued for execution on subsequent ticks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -214,6 +215,9 @@ pub enum PlayerCommand {
     /// Only the possessed do. Consumed by `mood_system`
     /// (`crate::game::mood::talk`).
     TalkDown { who: u64 },
+    /// Have the bunk at `at`, within reach, for their own. Consumed by
+    /// `sleep_system` (`crate::game::sleep`).
+    TakeBunk { at: Position },
     /// Push off the hull they hold on to outside, towards `(dx, dy)` of its
     /// grid (each -1, 0 or 1), and drift free. Consumed by `drift_system`
     /// (`crate::game::spacewalk`), as are the next two.

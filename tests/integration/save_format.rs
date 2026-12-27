@@ -264,6 +264,9 @@ fn sample_commands() -> Vec<PlayerCommand> {
         },
         PlayerCommand::Spray { dx: 2, dy: -1 },
         PlayerCommand::TalkDown { who: 3 },
+        PlayerCommand::TakeBunk {
+            at: starstrata::game::world::Position::primary(2, 3),
+        },
         PlayerCommand::PushOff { dx: 1, dy: 0 },
         PlayerCommand::ToggleSuitRcs { on: true },
         PlayerCommand::SteerDrift {
@@ -1467,6 +1470,11 @@ fn sample_components() -> Vec<ComponentRecord> {
         ComponentRecord::Schedule(starstrata::game::clock::Schedule(
             [starstrata::game::clock::Slot::Sleep; 24],
         )),
+        ComponentRecord::Rest(starstrata::game::sleep::Rest {
+            level: 5,
+            asleep: true,
+            bunk: Some(starstrata::game::world::Position::primary(2, 3)),
+        }),
         ComponentRecord::Mood(starstrata::game::mood::Mood {
             level: 4200,
             memories: vec![(starstrata::game::mood::Cause::Raided, 7)],
@@ -1888,6 +1896,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 132: the hours people keep (`ComponentRecord::Schedule`, `day.ron`) in
     // place of `RoutineRecord::phase_ticks_left`.
     (132, 0x7778e9ac70f47e15),
+    // 133: tiredness, sleep and bunks (`ComponentRecord::Rest`, `day.ron`
+    // `rest`, three thoughts more, the `TakeBunk` command).
+    (133, 0x8bfc0eaa3b735e88),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

@@ -28,6 +28,21 @@ pub struct ShiftDef {
     pub wakes: u8,
 }
 
+/// How people tire and rest: see `day.ron`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RestDef {
+    pub every: u32,
+    pub tire: u32,
+    pub sleep: u32,
+    pub floor_pct: u32,
+    pub possessed_pct: u32,
+    pub bed_below: u8,
+    pub up_from: u8,
+    pub tired_below: u8,
+    pub worn_below: u8,
+    pub spent_below: u8,
+}
+
 /// The day's rules: see `day.ron`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DayDef {
@@ -35,6 +50,7 @@ pub struct DayDef {
     pub starts_at: u8,
     pub shifts: Vec<ShiftDef>,
     pub pattern: Vec<(Slot, u8)>,
+    pub rest: RestDef,
 }
 
 impl DayDef {
@@ -62,7 +78,8 @@ impl Defs {
             && long == HOURS
             && hour(d.starts_at)
             && !d.shifts.is_empty()
-            && d.shifts.iter().all(|s| hour(s.wakes));
+            && d.shifts.iter().all(|s| hour(s.wakes))
+            && d.rest.every > 0;
         match sound {
             true => Ok(()),
             false => Err("day.ron: a day needs 24 hours and a shift".to_string()),

@@ -192,6 +192,12 @@ fn the_mood_page_lists_every_thought_and_adds_up_what_does_not_fit() {
                 heading: 32,
                 base: 55,
                 work_pct: 85,
+                rest: Some(crate::game::view::RestView {
+                    pct: 64,
+                    asleep: false,
+                    has_bunk: false,
+                    tired: false,
+                }),
                 state: MoodState::Near {
                     wait: 0,
                     pct_a_minute: 26,
@@ -219,6 +225,7 @@ fn the_mood_page_lists_every_thought_and_adds_up_what_does_not_fit() {
         "-5",
         "-18",
         "17 min",
+        "64%, no bunk",
     ] {
         assert!(shown.iter().any(|t| t == want), "{want} in {shown:?}");
     }

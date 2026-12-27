@@ -40,6 +40,7 @@ pub enum MoodMark {
     Unhappy,
     /// Near breaking down, or broken.
     Breaking,
+    Asleep,
 }
 
 /// One person's mood.
@@ -56,6 +57,8 @@ pub struct MoodSheet {
     /// What is so now first, then what they remember.
     pub thoughts: Vec<ThoughtRow>,
     pub state: MoodState,
+    /// How rested they are, for those who tire.
+    pub rest: Option<super::RestView>,
 }
 
 /// How someone's mood is, at a glance.
@@ -80,6 +83,7 @@ impl GameEngine {
             heading: mood::heading_for(&self.ecs, &thoughts),
             base: def.base,
             work_pct: mood::pace_pct(&self.ecs, who),
+            rest: self.rest_of(who),
             state: self.mood_state(self.ecs.get::<Mood>(who)?),
             thoughts: thoughts
                 .into_iter()
@@ -110,7 +114,7 @@ impl GameEngine {
         }
     }
 
-    /// Everyone unhappy in view, by where the middle of their tile is
+    /// Everyone unhappy or asleep in view, by where the middle of their tile is
     /// ([`crate::game::view::PersonInView::middle`]).
     pub fn unhappy_in_view(&self) -> Vec<((i64, i64), MoodMark)> {
         let mark = |p: crate::game::view::PersonInView| {
@@ -118,6 +122,7 @@ impl GameEngine {
             let dead = self.ecs.get::<crate::game::medical::Body>(p.who)?.dead;
             let mark = match mood.broken.is_some() || mood.low > 0 {
                 true => MoodMark::Breaking,
+                false if crate::game::sleep::is_asleep(&self.ecs, p.who) => MoodMark::Asleep,
                 false if self.mood_band(mood.points()) == MoodBand::Bad => MoodMark::Unhappy,
                 false => return None,
             };

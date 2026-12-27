@@ -90,7 +90,7 @@ pub use crafting::{
     GearDef, GradeDef, Host, MachineDef, ProductDef, Prop, Props, StatFormula, WHOLE_WEIGHT,
 };
 pub use crops::{CropDef, CropsDef, TrayDef};
-pub use day::{DayDef, ShiftDef, Slot, HOURS};
+pub use day::{DayDef, RestDef, ShiftDef, Slot, HOURS};
 pub use encumbrance::EncumbranceDef;
 pub use fabricator::{FabRecipeDef, FabTab, FabricatorDef};
 pub use fire::{

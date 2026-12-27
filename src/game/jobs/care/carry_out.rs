@@ -24,14 +24,14 @@ use crate::game::world::{Path, Position};
 
 /// How getting somewhere goes.
 #[derive(PartialEq, Eq)]
-enum Walk {
+pub(crate) enum Walk {
     There,
     Going,
     NoWay,
 }
 
 /// Have `who` walk to the nearest of `goals`.
-fn walk(world: &mut World, grids: &Grids, who: Entity, goals: &[Position]) -> Walk {
+pub(crate) fn walk(world: &mut World, grids: &Grids, who: Entity, goals: &[Position]) -> Walk {
     let Some(&here) = world.get::<Position>(who) else {
         return Walk::NoWay;
     };

@@ -53,6 +53,8 @@ pub enum OrderChoice {
     Parts,
     /// Switch the machine there on or off, at once.
     Switch(bool),
+    /// The bunk there is this person's (`PersistId`) from now on, at once.
+    GiveBunk(u64),
     /// Take back the orders of everyone selected.
     CancelOrders,
 }
@@ -227,6 +229,26 @@ impl OrderMenu {
 }
 
 impl Rows<'_> {
+    /// Whose bunk it is, and a page to give it to somebody else.
+    fn bunk_rows(&self, tile: &OrderTile, pages: &mut Vec<Page>) {
+        let Some(owner) = self.engine.bunk_owner(tile.at) else {
+            return;
+        };
+        let roster = self.engine.roster();
+        let name = roster.iter().find(|r| Some(r.id) == owner).map(|r| &r.name);
+        let title = match name {
+            Some(name) => format!("{name}'s bunk: give it to"),
+            None => "Nobody's bunk: give it to".to_string(),
+        };
+        let others = roster.iter().filter(|r| Some(r.id) != owner);
+        let rows = others.map(|r| OrderRow {
+            label: r.name.clone(),
+            able: true,
+            choice: OrderChoice::GiveBunk(r.id),
+        });
+        add_page(pages, title, rows.collect());
+    }
+
     fn pages(&self, tile: &OrderTile) -> Vec<Page> {
         let mut pages = vec![Page {
             title: tile.name.clone(),
@@ -247,6 +269,7 @@ impl Rows<'_> {
                 choice: OrderChoice::Switch(!on),
             });
         }
+        self.bunk_rows(tile, &mut pages);
         self.refine_row(tile, &mut pages);
         self.fabricator_rows(tile, &mut pages);
         self.sensors_row(tile, &mut pages);

@@ -1,5 +1,5 @@
-//! A mark beside the head of anyone unhappy: amber in a bad mood, red near
-//! breaking or broken down. Screen-sized, and none where the possessed person
+//! A mark beside the head of anyone unhappy or asleep: amber in a bad mood,
+//! red near breaking or broken down, a blue "z" for the sleeping. Screen-sized, and none where the possessed person
 //! can't see.
 
 use crate::game::view::MoodMark;
@@ -35,9 +35,10 @@ fn mark(at: (i64, i64), mark: MoodMark, camera: &Camera) -> Vec<UiElement> {
     if left < 0 || top < 0 || left + SIZE > win_w as i32 || top + SIZE > win_h as i32 {
         return Vec::new();
     }
-    let fill = match mark {
-        MoodMark::Unhappy => theme::WARN,
-        MoodMark::Breaking => theme::BAD,
+    let (fill, sign) = match mark {
+        MoodMark::Unhappy => (theme::WARN, "!"),
+        MoodMark::Breaking => (theme::BAD, "!"),
+        MoodMark::Asleep => (theme::PERSON, "z"),
     };
     let r = Rect::new(left, top, SIZE, SIZE);
     vec![
@@ -48,6 +49,6 @@ fn mark(at: (i64, i64), mark: MoodMark, camera: &Camera) -> Vec<UiElement> {
             cut: SIZE as u32 / 2,
             raised: false,
         },
-        label(r, Align::Centre, theme::SMALL, theme::WINDOW, "!"),
+        label(r, Align::Centre, theme::SMALL, theme::WINDOW, sign),
     ]
 }

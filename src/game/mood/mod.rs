@@ -29,6 +29,7 @@ use crate::game::people::people;
 use crate::game::read;
 use crate::game::schedule::{with_grids, TickCount};
 use crate::game::sight::in_sight;
+use crate::game::sleep::{is_asleep, Rest};
 use crate::game::world::{PersistId, Position, TileKind};
 
 pub mod breakdown;
@@ -144,6 +145,13 @@ fn felt_now(world: &World, grids: &Grids, who: Entity, sights: &Sights) -> Vec<C
         Stage::Hurt => out.push(Cause::Pain),
         _ => out.push(Cause::BadPain),
     }
+    if let Some(rest) = world.get::<Rest>(who).map(Rest::pct) {
+        match &defs.day.rest {
+            d if rest < d.worn_below => out.push(Cause::WornOut),
+            d if rest < d.tired_below => out.push(Cause::Tired),
+            _ => {}
+        }
+    }
     let Some(&at) = world.get::<Position>(who) else {
         return out;
     };
@@ -155,7 +163,8 @@ fn felt_now(world: &World, grids: &Grids, who: Entity, sights: &Sights) -> Vec<C
         level.tile_map.tile(at.x, at.y),
         None | Some(TileKind::Space)
     );
-    if !outside && level.light.light(at.x, at.y).is_dark() {
+    let lit = outside || !level.light.light(at.x, at.y).is_dark();
+    if !lit && !is_asleep(world, who) {
         out.push(Cause::Dark);
     }
     let breath = exposure(world, grids, who, body);

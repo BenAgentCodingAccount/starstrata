@@ -809,7 +809,7 @@ fn refinery_with_a_part(s: &mut Shown) -> Position {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 124] = [
+const SCENES: [Scene; 126] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -1492,6 +1492,33 @@ const SCENES: [Scene; 124] = [
         s.engine
             .set_hour(first, 12, starstrata::game::clock::Slot::Free);
         s.ui.skills.toggle_schedule();
+    }),
+    // The night shift's sleepers, and how rested one of them is.
+    ("asleep", |s| {
+        s.free();
+        starstrata::game::clock::give_schedules(&mut s.engine.ecs);
+        for _ in 0..600 {
+            s.engine.tick();
+        }
+        let crew = s.engine.roster();
+        let abed = |r: &&starstrata::game::view::RosterEntry| {
+            s.engine.rest_of(r.who).is_some_and(|rest| rest.asleep)
+        };
+        let id = crew.iter().find(abed).expect("someone sleeps").id;
+        s.ui.selection.click(Some(id), false);
+        s.ui.skills.show_mood();
+    }),
+    ("bunk-menu", |s| {
+        s.free();
+        starstrata::game::clock::give_schedules(&mut s.engine.ecs);
+        for _ in 0..100 {
+            s.engine.tick();
+        }
+        let who = s.engine.roster()[0].who;
+        let rest = s.engine.ecs.get::<starstrata::game::sleep::Rest>(who);
+        let at = rest.and_then(|r| r.bunk).expect("they have a bunk");
+        let menu = starstrata::render::mouse::OrderMenu::open(&s.engine, &[], at, (400, 200), None);
+        s.ui.screens.push(menu.expect("a bunk can be given away"));
     }),
     ("mood-possessed", |s| {
         for _ in 0..10 {
