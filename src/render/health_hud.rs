@@ -66,6 +66,8 @@ pub fn status_word(status: HealthStatus, view: &HealthView) -> String {
             Some(p) => format!("INTERNALS {}%", p / 10),
             None => "INTERNALS".into(),
         },
+        HealthStatus::Adrift => "ADRIFT".into(),
+        HealthStatus::Thrusters => "ADRIFT, THRUSTERS ON".into(),
         HealthStatus::Blind => "BLIND".into(),
         HealthStatus::Blurred => "BLURRED".into(),
         HealthStatus::Hungry => "HUNGRY".into(),
@@ -93,10 +95,11 @@ pub fn status_ink(status: HealthStatus) -> Ink {
         | HealthStatus::Blind
         | HealthStatus::Hungry
         | HealthStatus::Weak
-        | HealthStatus::Blurred => Ink::Warn,
+        | HealthStatus::Blurred
+        | HealthStatus::Adrift => Ink::Warn,
         HealthStatus::Cold => Ink::Cold,
         HealthStatus::Hot => Ink::Hot,
-        HealthStatus::Internals => Ink::Air,
+        HealthStatus::Internals | HealthStatus::Thrusters => Ink::Air,
         HealthStatus::Energetic | HealthStatus::Mending | HealthStatus::Steady => Ink::Good,
     }
 }

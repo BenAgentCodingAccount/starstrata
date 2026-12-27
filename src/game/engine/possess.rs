@@ -10,6 +10,7 @@ use crate::game::medical::{Body, Lying, Stage};
 use crate::game::pawn_orders::OrderQueue;
 use crate::game::people::people;
 use crate::game::pull::Pulling;
+use crate::game::spacewalk::drift::{seen_from, Drifting};
 use crate::game::test_room::Player;
 use crate::game::world::{Heading, Path, PersistId, Piloting, PlayerCommand, Position, Routine};
 
@@ -68,7 +69,7 @@ impl GameEngine {
         let Some(old) = self.player() else {
             return;
         };
-        self.view = self.player_position().map(|p| (p.grid, p.z));
+        self.view = self.looking_at();
         self.ecs.insert_resource(PossessedActor(None));
         if self.ecs.get_entity(old).is_none() {
             return;
@@ -95,11 +96,15 @@ impl GameEngine {
         }
     }
 
-    /// The grid and level looked at: the possessed person's, else where the
+    /// The grid and level looked at: the possessed person's (adrift, the
+    /// one they are seen from), else where the
     /// view was left. `None` before anyone was possessed.
     pub(super) fn looking_at(&self) -> Option<(GridId, i16)> {
         match self.player() {
-            Some(_) => self.player_position().map(|p| (p.grid, p.z)),
+            Some(who) => match self.ecs.get::<Drifting>(who) {
+                Some(body) => seen_from(self.grids(), body),
+                None => self.player_position().map(|p| (p.grid, p.z)),
+            },
             None => self.view,
         }
     }

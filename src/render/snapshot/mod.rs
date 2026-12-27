@@ -29,8 +29,8 @@ mod text;
 
 pub use crate::game::view::{CrewDebug, GroundItemRow};
 pub use build::{
-    build_snapshot, build_snapshot_blended, drop_row, faced_site_menu, faced_tile, inventory_rows,
-    see_depths, tick_blend,
+    afloat, build_snapshot, build_snapshot_blended, drop_row, faced_site_menu, faced_tile,
+    inventory_rows, see_depths, tick_blend,
 };
 pub use cache::SnapshotCache;
 pub use cells::{Cells, Shared};
@@ -232,7 +232,7 @@ impl InventoryRow {
 ///
 /// Owns its tile data so renderers can borrow it freely for the duration of
 /// a draw call without holding engine borrows across ticks.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct RenderSnapshot {
     /// Tile grid, row-major, `width * height` cells.
     pub tiles: Cells<TileKind>,
@@ -406,6 +406,30 @@ pub struct GridLayers {
     /// `None` shows everything. Presentation state only, set by the window
     /// each frame ([`crate::render::sight`]).
     pub sight: Option<crate::render::sight::SightField>,
+    /// Those adrift in space, by `PersistId`: each drawn as a grid of the
+    /// one tile they fill, with nothing on it but them. (`id` means nothing
+    /// for these.)
+    pub adrift: Vec<GridLayer>,
+    /// While the possessed person drifts: where they are, and the up they
+    /// see by.
+    pub afloat: Option<Afloat>,
+}
+
+/// The view of someone adrift, in the tiles of the grid in view.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Afloat {
+    /// The middle of their body, in 1/65536 tiles.
+    pub middle: (i64, i64),
+    /// The camera's turn that keeps their up at the top of the screen.
+    pub turn: u16,
+}
+
+impl Afloat {
+    /// Where the camera goes to have them in the middle.
+    pub fn camera(&self) -> (f32, f32) {
+        let tiles = |v: i64| (v as f64 / crate::game::TRANSFORM_UNITS_PER_TILE as f64) as f32;
+        (tiles(self.middle.0), tiles(self.middle.1))
+    }
 }
 
 /// A grid's tiles as they stood before its "up" changed, fading out over
@@ -421,9 +445,12 @@ pub struct TileFade {
 impl GridLayers {
     /// The camera's turn (binary angle, clockwise on screen) that puts the
     /// player's dock tree's "up" at the top of the screen: 0 on a root
-    /// grid, a quarter-turn multiple on a docked one.
+    /// grid, a quarter-turn multiple on a docked one, any angle adrift.
     pub fn view_turn(&self) -> u16 {
-        self.sprite_up.wrapping_neg()
+        match self.afloat {
+            Some(afloat) => afloat.turn,
+            None => self.sprite_up.wrapping_neg(),
+        }
     }
 }
 
@@ -507,6 +534,20 @@ pub struct PowerView {
 }
 
 impl RenderSnapshot {
+    /// One tile of open space with `entities` on it, lit by the stars.
+    fn open_space(entities: Vec<RenderEntity>) -> Self {
+        RenderSnapshot {
+            tiles: vec![TileKind::Space].into(),
+            width: 1,
+            height: 1,
+            tile_states: vec![None].into(),
+            light: vec![build::STARLIGHT].into(),
+            entities: entities.into(),
+            lighting_enabled: true,
+            ..RenderSnapshot::default()
+        }
+    }
+
     /// The heading tile `(x, y)` is drawn at: its own for a kind drawn per
     /// heading, `Heading::S` for anything else or out of range.
     pub fn heading_at(&self, x: u32, y: u32) -> Heading {

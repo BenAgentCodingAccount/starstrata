@@ -4,8 +4,9 @@
 //! person may still step onto a Space tile where they can hold on to the
 //! hull: one that touches the grid's structure, corners included
 //! ([`holds`]). They stay on that grid, so a ship that flies takes them
-//! along. Nobody steps to where another grid's structure is, and there is
-//! no letting go of one grid to reach another: that takes a dock.
+//! along. Nobody steps to where another grid's structure is. Letting go is a
+//! push into open space ([`push_off`]): they are on no grid then, and drift
+//! ([`drift`]) until a hull is within reach.
 //!
 //! Someone whose hold went (the hull beside them was taken down) may drift
 //! one tile at a time until they have one again, so nobody is ever stuck.
@@ -13,17 +14,23 @@
 //! What being out there does to them is the air's business: a Space tile
 //! holds none ([`crate::game::medical::exposure`]).
 //!
-//! The possessed go out and in by walking. Crew plan a way out only dressed
+//! The possessed go out and in by walking, dressed for it or not. Crew plan a way out only dressed
 //! for it ([`is_suited`]), when ordered or for work out there
 //! ([`crate::game::jobs::outside`]); those outside may always plan one along
 //! the hull and back in ([`crate::game::pathfinding`]). They go through a
 //! sealed airlock without unsealing it ([`through_lock`]).
 
+pub mod drift;
+pub mod drive;
+pub mod push_off;
+
+mod catching;
+
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use crate::game::defs::Defs;
-use crate::game::grid::{Grids, TRANSFORM_UNITS_PER_TILE as TILE};
+use crate::game::grid::{GridId, Grids, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::game::medical::exposure::dressed;
 use crate::game::world::{Position, TileKind, TileMap, TileState};
 
@@ -87,7 +94,7 @@ pub fn can_stay(grids: &Grids, defs: &Defs, at: Position) -> bool {
 
 /// Whether `at` is a sealed airlock someone can go through by cycling it:
 /// it takes them in on one side and lets them out on the other, and stays
-/// sealed. Only for the suited, and those out in space already. A
+/// sealed. Only for the possessed, the suited, and those out in space already. A
 /// docked port's is unsealed instead ([`crate::game::airlock`]), but for one
 /// that would let the air out.
 pub fn through_lock(grids: &Grids, defs: &Defs, at: Position) -> bool {
@@ -113,13 +120,19 @@ pub fn is_suited(world: &World, who: Entity) -> bool {
 
 /// Whether another grid's structure is where the middle of `at` is.
 pub fn covered(grids: &Grids, defs: &Defs, at: Position) -> bool {
-    let Some(grid) = grids.get(at.grid) else {
+    let tile = (i64::from(at.x), i64::from(at.y));
+    covered_tile(grids, defs, at.grid, at.z, tile)
+}
+
+/// [`covered`], for a tile that may be off the map of level `z` of `id`.
+fn covered_tile(grids: &Grids, defs: &Defs, id: GridId, z: i16, (x, y): (i64, i64)) -> bool {
+    let Some(grid) = grids.get(id) else {
         return false;
     };
-    let middle = |v: u16| i64::from(v) * TILE + TILE / 2;
-    let (x, y) = grid.transform.to_parent(middle(at.x), middle(at.y));
-    let world_level = i32::from(grid.transform.level) + i32::from(at.z);
-    let mut others = grids.in_sector(grid.sector).filter(|g| g.id != at.grid);
+    let middle = |v: i64| v * TILE + TILE / 2;
+    let (x, y) = grid.transform.to_parent(middle(x), middle(y));
+    let world_level = i32::from(grid.transform.level) + i32::from(z);
+    let mut others = grids.in_sector(grid.sector).filter(|g| g.id != id);
     others.any(|other| {
         let z = i16::try_from(world_level - i32::from(other.transform.level));
         let Some(level) = z.ok().and_then(|z| other.level(z)) else {
@@ -139,5 +152,7 @@ fn map_of(grids: &Grids, at: Position) -> Option<&TileMap> {
     Some(&grids.get(at.grid)?.level(at.z)?.tile_map)
 }
 
+#[cfg(test)]
+mod drift_tests;
 #[cfg(test)]
 mod tests;

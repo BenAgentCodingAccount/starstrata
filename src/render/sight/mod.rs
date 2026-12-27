@@ -65,12 +65,23 @@ impl SightField {
 /// (they fly by its instruments, not by what is out of the window), or the
 /// lighting is off (the debug view).
 pub fn look_around(engine: &GameEngine, snapshot: &RenderSnapshot) -> Option<SightField> {
-    let at = engine.player_position()?;
+    let at = engine.player_tile_in_view()?;
     if engine.piloting().is_some() || !snapshot.lighting_enabled {
         return None;
     }
-    let origin = (i32::from(at.x) - SIGHT_TILES, i32::from(at.y) - SIGHT_TILES);
+    let origin = (at.0 - SIGHT_TILES, at.1 - SIGHT_TILES);
     let side = 2 * SIGHT_TILES + 1;
+    if engine
+        .player_adrift()
+        .is_some_and(|body| body.sector != engine.view_grid().sector)
+    {
+        // Alone in their sector: the grid in view is not there to be seen.
+        return Some(SightField {
+            origin,
+            side,
+            hidden: vec![255; (side * side) as usize],
+        });
+    }
     let decks = decks(engine, snapshot);
     let cells: Vec<Cell> = (0..side * side)
         .map(|i| cell_at(engine, &decks, origin.0 + i % side, origin.1 + i / side))

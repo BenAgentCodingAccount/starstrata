@@ -4,6 +4,7 @@
 use starstrata::game::grid::TRANSFORM_UNITS_PER_TILE;
 use starstrata::game::GameEngine;
 use starstrata::render::graphics::camera::Camera;
+use starstrata::render::snapshot::{afloat, Afloat};
 
 /// Fewest tiles the zoom shows along the window's longer side.
 const CLOSEST_TILES: f32 = 9.0;
@@ -54,6 +55,9 @@ pub(super) fn settle(cam: &mut Camera, engine: &GameEngine) {
             if let Some(pos) = engine.player_position() {
                 // Tile centre, matching the tilemap and sprite renderers.
                 cam.set_position(f32::from(pos.x) + 0.5, f32::from(pos.y) + 0.5);
+            } else if let Some(afloat) = afloat(engine, 65536) {
+                let (x, y) = afloat.camera();
+                cam.set_position(x, y);
             }
         }
         CameraMode::GodPan => {
@@ -65,11 +69,20 @@ pub(super) fn settle(cam: &mut Camera, engine: &GameEngine) {
 }
 
 /// Follow the possessed person from further left, so that they stand at the
-/// right of the window, clear of a menu on its left.
-pub(super) fn make_room(cam: &mut Camera, engine: &GameEngine) {
+/// right of the window, clear of a menu on its left. Adrift they are where
+/// `afloat` has them this frame.
+pub(super) fn make_room(cam: &mut Camera, engine: &GameEngine, afloat: Option<Afloat>) {
     settle(cam, engine);
+    glide(cam, afloat);
     let across = cam.viewport().0 as f32 / cam.zoom();
     cam.pan_screen(-across * 0.3, 0.0);
+}
+
+/// Keep someone adrift in the middle as they glide between ticks.
+pub(super) fn glide(cam: &mut Camera, afloat: Option<Afloat>) {
+    if let Some((x, y)) = afloat.map(|a| a.camera()) {
+        cam.set_position(x, y);
+    }
 }
 
 /// Start the camera for a game just begun or loaded: on the possessed

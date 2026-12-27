@@ -11,6 +11,7 @@ use crate::game::read::with;
 use crate::game::routine::{CrewRole, Phase};
 use crate::game::world::{Heading, Item, Path, PersistId, Position};
 
+mod adrift;
 mod alerts;
 mod ammo;
 mod blueprints;
@@ -46,6 +47,7 @@ mod system_map;
 mod tile_things;
 mod turrets;
 mod under_floor;
+pub use adrift::AdriftBody;
 pub use alerts::{Alert, AlertKind};
 pub use ammo::{AmmoView, StanceView};
 pub use blueprints::BlueprintView;
@@ -171,35 +173,9 @@ impl GameEngine {
             let heading = entity.get::<Heading>().copied().unwrap_or_default();
             Some((tile_of(pos), heading))
         };
-        let gear = |entity: &EntityRef| {
-            let stance = entity.get::<crate::game::guns::Stance>();
-            let wielded = stance.is_some_and(|s| s.wielded);
-            entity
-                .get::<crate::game::equipment::Equipment>()
-                .map_or(Gear::NONE, |e| Gear::of(&self.ecs, e, wielded))
-        };
         for entity in crate::game::people::people(&self.ecs) {
             if let Some((position, heading)) = on_here(&entity) {
-                // Possessed or not, crew look like crew; another side's
-                // people look like theirs.
-                let side = crate::game::allegiance::allegiance_of(&self.ecs, entity.id());
-                let kind = if !side.is_player() {
-                    ThingKind::Hostile
-                } else if entity.contains::<crate::game::test_room::Crew>() {
-                    let role = entity.get::<crate::game::world::CrewRole>();
-                    ThingKind::Crew(role.map(|r| r.0))
-                } else {
-                    ThingKind::Player
-                };
-                things.push(Thing {
-                    kind,
-                    position,
-                    heading,
-                    gear: gear(&entity),
-                    possessed: self.player() == Some(entity.id()),
-                    lying: crate::game::medical::is_lying(&self.ecs, entity.id()),
-                    spot: Default::default(),
-                });
+                things.push(self.person_thing(&entity, position, heading));
             }
         }
         for (entity, decoration) in with::<crate::game::world::Decoration>(&self.ecs) {
@@ -231,6 +207,34 @@ impl GameEngine {
             }
         }
         things
+    }
+
+    /// How the person `entity` looks at `position`, facing `heading`.
+    fn person_thing(&self, entity: &EntityRef, position: (u32, u32), heading: Heading) -> Thing {
+        // Possessed or not, crew look like crew; another side's people look
+        // like theirs.
+        let side = crate::game::allegiance::allegiance_of(&self.ecs, entity.id());
+        let kind = if !side.is_player() {
+            ThingKind::Hostile
+        } else if entity.contains::<crate::game::test_room::Crew>() {
+            let role = entity.get::<crate::game::world::CrewRole>();
+            ThingKind::Crew(role.map(|r| r.0))
+        } else {
+            ThingKind::Player
+        };
+        let stance = entity.get::<crate::game::guns::Stance>();
+        let wielded = stance.is_some_and(|s| s.wielded);
+        Thing {
+            kind,
+            position,
+            heading,
+            gear: entity
+                .get::<crate::game::equipment::Equipment>()
+                .map_or(Gear::NONE, |e| Gear::of(&self.ecs, e, wielded)),
+            possessed: self.player() == Some(entity.id()),
+            lying: crate::game::medical::is_lying(&self.ecs, entity.id()),
+            spot: Default::default(),
+        }
     }
 
     /// Every tile something burns on, tiles' own fires first, by `PersistId`.

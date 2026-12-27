@@ -30,6 +30,7 @@ pub(super) fn apply_held_keys(
 ) -> bool {
     let dt = elapsed.min(LONGEST_STEP).as_secs_f32();
     send_helm_controls(engine, handler, ui);
+    steer_adrift(engine, handler, ui);
     let dragged = std::mem::take(&mut handler.dragged);
     let mut moving = false;
     // A press nothing walks for is forgotten.
@@ -88,7 +89,28 @@ fn send_helm_controls(engine: &mut GameEngine, handler: &WinitInputHandler, ui: 
     }
 }
 
-/// WASD walks ([`super::walk`]). Nothing walks at a helm.
+/// Adrift, the same keys steer with what drives them: a burn a tick while
+/// any is held. None held, or a screen open, ends a turn under way.
+fn steer_adrift(engine: &mut GameEngine, handler: &WinitInputHandler, ui: &UiState) {
+    let Some(body) = engine.player_adrift().copied() else {
+        return;
+    };
+    let (thrust, strafe, turn) = if ui.screens.any_open() || ui.speed() == SimSpeed::Paused {
+        (0, 0, 0)
+    } else {
+        starstrata::render::ui::helm_controls(&handler.helm_keys(), handler.modifiers.shift_key())
+    };
+    let idle = (thrust, strafe, turn) == (0, 0, 0) && (body.ang_vel == 0 || !body.rcs_armed);
+    if !idle && engine.queued_intents() == 0 {
+        engine.enqueue(PlayerCommand::SteerDrift {
+            thrust,
+            strafe,
+            turn,
+        });
+    }
+}
+
+/// WASD walks ([`super::walk`]). Nothing walks at a helm, or adrift.
 fn held_movement(
     engine: &mut GameEngine,
     handler: &mut WinitInputHandler,
@@ -96,7 +118,7 @@ fn held_movement(
     tapped: Option<StarstrataInput>,
     elapsed: Duration,
 ) {
-    if engine.piloting().is_some() {
+    if engine.piloting().is_some() || engine.player_adrift().is_some() {
         return;
     }
     let held = handler.take_held_movement().pop();

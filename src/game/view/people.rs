@@ -45,14 +45,14 @@ pub struct PersonInView {
     /// The middle of their tile in the view grid's tile space, in 1/65536
     /// tiles.
     pub middle: (i64, i64),
-    /// Where they stand, on their own grid.
+    /// Where they stand, on their own grid; adrift, on one of a single tile.
     at: Position,
     /// Where their grid sits in the view grid's tile space.
     pose: GridTransform,
 }
 
 impl GameEngine {
-    /// Everyone standing at the world level in view, on any grid, by
+    /// Everyone at the world level in view, on any grid or adrift, by
     /// `PersistId`.
     pub fn people_in_view(&self) -> Vec<PersonInView> {
         let (view, sector) = (self.view_grid().transform, self.view_grid().sector);
@@ -76,6 +76,17 @@ impl GameEngine {
                 })
             })
             .collect();
+        let view_z = self.view_z();
+        found.extend(self.adrift_in_view().into_iter().map(|b| {
+            let pose = b.body.pose(65536).relative_to(&view);
+            PersonInView {
+                id: b.id,
+                who: b.who,
+                middle: pose.to_parent(TILE / 2, TILE / 2),
+                at: Position::new(self.view_grid().id, 0, 0, view_z),
+                pose,
+            }
+        }));
         found.sort_by_key(|p| p.id);
         found
     }

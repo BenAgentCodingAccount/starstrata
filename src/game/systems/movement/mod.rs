@@ -5,6 +5,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use crate::game::defs::Defs;
+use crate::game::engine::PossessedActor;
 use crate::game::grid::Grids;
 use crate::game::level::Level;
 use crate::game::orders::{take_commands, ActorCommand, TickCommands};
@@ -57,8 +58,8 @@ fn face(world: &mut World, actor: Entity, (dx, dy): (i8, i8)) {
 ///
 /// A move's target must be in bounds and not a blocking tile; otherwise the
 /// intent is silently dropped. If the target is a closed Door, it opens
-/// instead of moving. If the target is a sealed Airlock, nothing happens. In
-/// all cases, the player's `Heading` is updated to the move direction.
+/// instead of moving. The possessed go into a sealed Airlock and out of its
+/// other side ([`spacewalk::through_lock`]); it stays sealed. In all cases, the player's `Heading` is updated to the move direction.
 /// Space blocks too, but for a tile beside the hull ([`spacewalk`]).
 ///
 /// A move uphill off stairs goes up them to the level above
@@ -176,11 +177,16 @@ fn step(world: &mut World, grids: &mut Grids, actor: Entity, command: MoveIntent
         return;
     }
 
-    // Out of the hull, or along it, holding on.
-    let out = grids
-        .docks
-        .neighbour(here, dir.offset())
-        .filter(|&to| spacewalk::can_step(grids, world.resource::<Defs>(), here, to));
+    // Out of the hull, or along it, holding on; or through a sealed airlock,
+    // which the possessed cycle dressed for space or not.
+    let defs = world.resource::<Defs>();
+    let cycles = is_possessed(world, actor)
+        || spacewalk::is_outside(grids, here)
+        || spacewalk::is_suited(world, actor);
+    let out = grids.docks.neighbour(here, dir.offset()).filter(|&to| {
+        spacewalk::can_step(grids, defs, here, to)
+            || (cycles && spacewalk::through_lock(grids, defs, to))
+    });
     if let Some(out) = out {
         world.entity_mut(actor).insert(out);
         return;
@@ -194,6 +200,12 @@ fn step(world: &mut World, grids: &mut Grids, actor: Entity, command: MoveIntent
         return;
     };
     apply_movement(level, &mut pos, command);
+}
+
+/// Whether the player is in control of `who`.
+fn is_possessed(world: &World, who: Entity) -> bool {
+    let possessed = world.get_resource::<PossessedActor>();
+    possessed.is_some_and(|p| p.0 == Some(who))
 }
 
 /// Climb the ladder the player stands on, up or down; nothing when it

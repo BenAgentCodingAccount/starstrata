@@ -7,6 +7,7 @@ use crate::game::activity::other::docked;
 use crate::game::grid::{GridId, Grids};
 use crate::game::orders::take_commands;
 use crate::game::schedule::with_grids;
+use crate::game::spacewalk::drift::Drifting;
 use crate::game::systems::{nearest_walkable, notify, person_at, push_items_off, TAKE_THE_HELM};
 use crate::game::world::{Path, Piloting, PlayerCommand, Position, TileMap, WorkingOn};
 
@@ -21,12 +22,15 @@ pub fn board_system(world: &mut World) {
 /// Put `player` on the next grid with somewhere to stand (an asteroid has
 /// nowhere).
 fn board(world: &mut World, grids: &Grids, player: Entity) {
-    let Some(here) = world.get::<Position>(player).copied() else {
+    let adrift = world.get::<Drifting>(player);
+    let left = adrift.and_then(|d| d.left_grid).map(|(id, _)| id);
+    let here = world.get::<Position>(player).map(|p| p.grid);
+    let Some(here) = here.or(left) else {
         return;
     };
     // The grids after this one, then round from the first.
-    let after = grids.iter().filter(|g| g.id > here.grid);
-    let before = grids.iter().filter(|g| g.id < here.grid);
+    let after = grids.iter().filter(|g| g.id > here);
+    let before = grids.iter().filter(|g| g.id < here);
     let Some((target, z, arrival)) = after.chain(before).find_map(|g| {
         let z = g.levels.base_z();
         Some((g.id, z, arrival_tile(&g.level(z)?.tile_map)?))
@@ -35,7 +39,7 @@ fn board(world: &mut World, grids: &Grids, player: Entity) {
     };
     let mut entity = world.entity_mut(player);
     entity.insert(Position::new(target, arrival.0, arrival.1, z));
-    let _ = entity.remove::<WorkingOn>();
+    let _ = entity.remove::<(WorkingOn, Drifting)>();
     let _ = entity.remove::<Path>();
     let _ = entity.remove::<Piloting>();
 }

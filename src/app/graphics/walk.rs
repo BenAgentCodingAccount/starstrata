@@ -5,9 +5,12 @@
 //! - A step is only sent when they can take it on the next tick. It never
 //!   waits in their queue while they finish the last one: it would still
 //!   come after the key was let go.
+//! - Outside, a key held towards open space for a moment
+//!   (`push_off_hold_ticks`) lets go of the hull with a push that way.
 
 use std::time::Duration;
 
+use starstrata::game::world::PlayerCommand;
 use starstrata::game::{GameEngine, MoveIntent};
 use starstrata::render::{held_move_to_enqueue, StarstrataInput};
 
@@ -16,6 +19,9 @@ use starstrata::render::{held_move_to_enqueue, StarstrataInput};
 /// after the first step.
 const REPEAT_AFTER: Duration = Duration::from_millis(200);
 
+/// A tick of `push_off_hold_ticks`, in real time at any speed of the game.
+const HOLD_TICK: Duration = Duration::from_millis(100);
+
 /// The WASD walk between updates.
 #[derive(Debug, Default)]
 pub(super) struct Walk {
@@ -23,6 +29,8 @@ pub(super) struct Walk {
     tapped: Option<StarstrataInput>,
     /// How long ago the latest press was.
     since_press: Duration,
+    /// The key held to push off the hull, and for how long.
+    pushing: Option<(StarstrataInput, Duration)>,
 }
 
 impl Walk {
@@ -47,10 +55,36 @@ impl Walk {
         if paused && engine.queued_intents() > 0 {
             self.tapped = None;
         }
+        let elapsed = if paused { Duration::ZERO } else { elapsed };
+        if let Some(push) = self.push(engine, held, elapsed) {
+            self.tapped = None;
+            engine.enqueue(push);
+            return;
+        }
         if let Some(step) = self.next_step(engine, held) {
             self.tapped = None;
             engine.enqueue_tree_move(step);
         }
+    }
+
+    /// The push off the hull, once `held` was held towards open space long
+    /// enough. Letting go, another key or a hull that way starts it afresh.
+    fn push(
+        &mut self,
+        engine: &GameEngine,
+        held: Option<StarstrataInput>,
+        elapsed: Duration,
+    ) -> Option<PlayerCommand> {
+        let was = self.pushing.take();
+        let key = held?;
+        let push = engine.push_off_towards(held_move_to_enqueue(0, held)?)?;
+        let before = was.filter(|(k, _)| *k == key).map(|(_, long)| long);
+        let long = before.map_or(Duration::ZERO, |long| long + elapsed);
+        if long >= HOLD_TICK * u32::from(engine.defs().spacewalk.push_off_hold_ticks) {
+            return Some(push);
+        }
+        self.pushing = Some((key, long));
+        None
     }
 
     /// The step to send now: the press still to be sent, else the held key's.
@@ -165,6 +199,32 @@ mod tests {
         assert_eq!(walked, 4, "no pause after the first step");
         let after = tiles_walked(&mut corridor(true), 50, &[(0, 1000, I::Left)], 3000);
         assert_eq!(after, walked, "nothing left over once let go");
+    }
+
+    #[test]
+    fn outside_a_key_held_towards_open_space_pushes_off_and_a_tap_does_not() {
+        use starstrata::game::world::Position;
+        let hold = |ms: u64, way: I| {
+            let mut engine = GameEngine::new_demo_scene();
+            let who = engine.player().unwrap();
+            let west = starstrata::game::demo_scene::STATION_MIN_X - 1;
+            let at = Position::primary(west, 80);
+            engine.ecs.entity_mut(who).insert(at);
+            let mut walk = Walk::default();
+            for now in (0..900).step_by(50) {
+                let held = (now < ms).then_some(way);
+                let tapped = if now == 0 { held } else { None };
+                walk.update(&mut engine, tapped, held, false, TICK / 2);
+                if now % 100 == 50 {
+                    engine.tick();
+                }
+            }
+            engine.player_adrift().is_some()
+        };
+        assert!(hold(700, I::Left));
+        assert!(!hold(300, I::Left), "let go too soon");
+        assert!(!hold(900, I::Up), "along the hull is a walk");
+        assert!(!hold(900, I::Right), "the hull is there");
     }
 
     #[test]

@@ -186,6 +186,7 @@ impl GameEngine {
         let ctx = components::LoadContext {
             grids: &grids,
             defs: &state.defs,
+            sectors: &state.system_map,
             ids: &ids,
         };
         for record in &state.entities {

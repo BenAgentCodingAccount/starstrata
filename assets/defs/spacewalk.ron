@@ -8,6 +8,19 @@
 //   set_out_percent:    they only take a tank at least this full
 //   turn_back_percent:  and come in when no more than this is left
 //   look_ticks:         how often they look for work
+//
+// Drifting free (docs/demo.md, "Going outside"). Speeds are in 1/65536 tiles
+// a tick, turns in 1/65536 of a turn a tick; a tick is 0.1 s.
+//
+//   push_off_hold_ticks:   how long a direction is held to push off a hull
+//   push_off_speed:        how fast that sends them: 1.5 tiles a second
+//   regrab_cooldown_ticks: until the hull they left may catch them again,
+//                          if they never got clear of it
+//   rcs_impulse:           speed a tick of the suit's thrusters adds
+//   rcs_turn_rate:         how fast they turn: 50 degrees a second
+//   rcs_gas_cost:          tank gas a tick of them takes: 6 seconds of
+//                          breathing, so a full tank is 20 seconds of thrust
+//   sector_edge_tiles:     how far from a sector's middle anyone drifts
 (
     suit: 27,
     helmet: 28,
@@ -17,4 +30,11 @@
     set_out_percent: 50,
     turn_back_percent: 15,
     look_ticks: 20,
+    push_off_hold_ticks: 5,
+    push_off_speed: 9830,
+    regrab_cooldown_ticks: 18,
+    rcs_impulse: 1000,
+    rcs_turn_rate: 910,
+    rcs_gas_cost: 600,
+    sector_edge_tiles: 500,
 )

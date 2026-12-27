@@ -272,7 +272,7 @@ Each phase is one or more pull requests with the full gate green.
 5. **Collisions (done)** and the tile-damage framework. See *Collisions as
    built* below.
 
-Later: inertia, letting go of the hull (jetpacks), player-built ships, grid splitting, light through ports,
+Later: inertia, jetpacks, rescue of those adrift, player-built ships, grid splitting, light through ports,
 data cables through ports.
 
 ### Spacewalks as built
@@ -282,9 +282,27 @@ data cables through ports.
 - **Holding on.** A person can step onto a Space tile of their grid that
   touches its structure, corners included, and along the hull from there.
   They stay on the grid, so a flying ship takes them along.
-- **Not** away from the hull, into another grid's structure, or from one grid
-  to another. Someone whose hold is taken down drifts a tile at a time until
+- **Not** a step away from the hull, into another grid's structure, or from one
+  grid to another. Someone whose hold is taken down drifts a tile at a time until
   they have one again.
+- **Drifting** (`drift.rs`). A push off the hull (`PushOff`, `push_off.rs`)
+  takes someone off every grid: `Drifting` replaces their `Position`, with
+  their place and speed in the sector in the grids' fixed point, so nothing
+  that works by tiles still finds them where they were. Exactly one of the two
+  is on a person. They leave with the motion their tile had, turning and docked
+  ships included.
+- **Being caught** (`catching.rs`). `drift_system`, after flight and transit,
+  follows each one's way as every grid saw it this tick, in half tiles, so no
+  speed takes them through a hull. The grid they left waits until they were
+  clear of it or `regrab_cooldown_ticks` are over; any other waits half of that,
+  or two hulls side by side would pass them back and forth.
+- **Steering** (`drive.rs`). `active_drive` says what drives them: the suit's
+  thrusters, or later a jetpack (`DriveKind::Jetpack`, which no item gives yet).
+- **The sector's edge** stops them (`on_sector_edge`, a stub: later a rescue
+  grid of their own on the `SectorMap`).
+- **Seeing them.** The view stays on the grid they left while it is there, with
+  the camera on them and their old up at the top. Each is drawn as a layer of
+  one tile (`GridLayers::adrift`); there is no grid for them in the simulation.
 - **Room outside.** A grid's map must have Space tiles round its hull. The
   station's has; the shuttle's has two all round (`SHUTTLE_MARGIN`). The
   outpost's and the derelict's maps end at their hulls, so nobody can walk

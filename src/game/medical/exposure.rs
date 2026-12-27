@@ -10,6 +10,7 @@ use super::{Body, Organ};
 use crate::game::atmosphere::{Gas, GasMix};
 use crate::game::defs::{Defs, MedicalDef};
 use crate::game::grid::Grids;
+use crate::game::spacewalk::drift::Drifting;
 use crate::game::world::Position;
 
 /// Standard air pressure, in pascals: what a tank's regulator gives.
@@ -78,6 +79,9 @@ pub fn internals_tank(world: &World, gear: &Worn) -> Option<Entity> {
 /// hurtful temperature), so a body in good air costs little.
 pub fn exposure(world: &World, grids: &Grids, who: Entity, body: &Body) -> Exposure {
     let Some(at) = world.get::<Position>(who).copied() else {
+        if world.get::<Drifting>(who).is_some() {
+            return exposure_in(world, who, body, GasMix::empty());
+        }
         return Exposure::default();
     };
     Exposure {
@@ -95,8 +99,12 @@ pub fn exposure_at(
     body: &Body,
     at: Position,
 ) -> Exposure {
+    exposure_in(world, who, body, air_at(grids, at))
+}
+
+/// What `air` round `who` would do to `body`, dressed as they are.
+fn exposure_in(world: &World, who: Entity, body: &Body, air: GasMix) -> Exposure {
     let def = &world.resource::<Defs>().medical;
-    let air = air_at(grids, at);
     let dressed = gear_matters(def, &air, body).then(|| dressed(world, who));
     exposure_dressed(def, &air, body, &dressed.unwrap_or_default())
 }

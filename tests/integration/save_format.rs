@@ -253,6 +253,13 @@ fn sample_commands() -> Vec<PlayerCommand> {
         },
         PlayerCommand::Spray { dx: 2, dy: -1 },
         PlayerCommand::TalkDown { who: 3 },
+        PlayerCommand::PushOff { dx: 1, dy: 0 },
+        PlayerCommand::ToggleSuitRcs { on: true },
+        PlayerCommand::SteerDrift {
+            thrust: 1,
+            strafe: 0,
+            turn: -1,
+        },
     ]
 }
 
@@ -1296,6 +1303,20 @@ fn sample_components() -> Vec<ComponentRecord> {
         }),
         ComponentRecord::Spot(starstrata::game::spots::Spot { x: -3, y: 9 }),
         ComponentRecord::LeftAlone,
+        ComponentRecord::Drifting(starstrata::game::spacewalk::drift::Drifting {
+            sector: starstrata::game::sector::SectorId(1),
+            x: 70_000,
+            y: -5,
+            vx: 9830,
+            vy: -3,
+            z: 1,
+            heading_angle: 40_000,
+            ang_vel: -910,
+            camera_angle: 16_384,
+            rcs_armed: true,
+            left_grid: Some((starstrata::game::GridId(1), 7)),
+            left_cleared: true,
+        }),
         ComponentRecord::Looting(starstrata::game::looting::Looting {
             from: 2,
             wanted: vec![3],
@@ -1694,6 +1715,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 120: things crew leave alone (`LeftAlone`), the `Bring` and `Use`
     // orders, and how many `Place` puts down.
     (120, 0x243d1c32a66e9e8f),
+    // 121: people adrift (`Drifting`), pushing off, suit thrusters and
+    // steering (`PushOff`, `ToggleSuitRcs`, `SteerDrift`, `spacewalk.ron`).
+    (121, 0x22e1263dd65e6ad9),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

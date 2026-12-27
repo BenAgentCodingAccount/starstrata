@@ -2,14 +2,18 @@
 //! again until something they see by changes.
 
 use super::{look_around, SightField};
-use crate::game::world::{Position, TileKind, TileState};
-use crate::game::{GameEngine, GridTransform};
+use crate::game::sector::SectorId;
+use crate::game::world::{TileKind, TileState};
+use crate::game::{GameEngine, GridId, GridTransform};
 use crate::render::snapshot::{Cells, RenderSnapshot, TileCoat};
+
+/// Where sight was from: the sector, the level in view and the tile.
+type From = (SectorId, GridId, i16, (i32, i32));
 
 /// The sight of the last frame, and what it was worked out from.
 #[derive(Debug, Default)]
 pub struct SightCache {
-    kept: Option<(Position, Vec<DeckSeen>, SightField)>,
+    kept: Option<(From, Vec<DeckSeen>, SightField)>,
 }
 
 /// One grid's level as sight read it. Lists still shared with the snapshot
@@ -62,11 +66,14 @@ impl SightCache {
         engine: &GameEngine,
         snapshot: &RenderSnapshot,
     ) -> Option<SightField> {
-        let at = engine.player_position()?;
+        let tile = engine.player_tile_in_view()?;
+        let grid = engine.view_grid();
+        let sector = engine.player_adrift().map_or(grid.sector, |b| b.sector);
+        let at = (sector, grid.id, engine.view_z(), tile);
         if engine.piloting().is_some() || !snapshot.lighting_enabled {
             return None;
         }
-        let same = |(from, decks, _): &&(Position, Vec<DeckSeen>, SightField)| {
+        let same = |(from, decks, _): &&(From, Vec<DeckSeen>, SightField)| {
             *from == at
                 && decks.len() == seen(snapshot).count()
                 && decks.iter().zip(seen(snapshot)).all(|(d, s)| d.same(s))
