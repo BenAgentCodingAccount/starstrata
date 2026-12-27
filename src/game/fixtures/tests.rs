@@ -2,6 +2,7 @@
 //! lighting, switching and saving them in a running game.
 
 use super::*;
+use crate::game::building::{plain, MadeOf};
 use crate::game::test_support::*;
 use crate::game::world::{Decoration, PlayerCommand, WorkingOn};
 
@@ -65,13 +66,13 @@ fn the_wall_offers_a_light_on_the_builders_side_then_its_removal() {
     // The far side is off the map; a floor tile has no wall to hang on.
     assert!(options(defs(), &map, 2, 0, Heading::N).is_empty());
     assert!(options(defs(), &map, 2, 2, Heading::S).is_empty());
-    assert!(finish(defs(), &mut map, 2, 0, mount).is_empty());
+    assert!(finish(defs(), &mut map, 2, 0, mount, &MadeOf::default()).is_empty());
     assert_eq!(map.fixture((2, 1, Heading::N)), Some(LIGHT));
     let unmount = SiteAction::Unmount { side: Heading::S };
     assert_eq!(options(defs(), &map, 2, 0, Heading::S), vec![unmount]);
     assert_eq!(
-        finish(defs(), &mut map, 2, 0, unmount),
-        vec![(4, 1), (5, 1)]
+        finish(defs(), &mut map, 2, 0, unmount, &MadeOf::default()),
+        plain(&[(4, 1), (5, 1)])
     );
     assert!(map.fixtures().is_empty());
 }
@@ -84,7 +85,10 @@ fn a_mount_that_no_longer_fits_refunds_its_cost() {
         side: Heading::S,
     };
     map.set_tile(2, 0, TileKind::Floor).unwrap();
-    assert_eq!(finish(defs(), &mut map, 2, 0, mount), vec![(4, 1), (5, 1)]);
+    assert_eq!(
+        finish(defs(), &mut map, 2, 0, mount, &MadeOf::default()),
+        plain(&[(4, 1), (5, 1)])
+    );
     assert!(map.fixtures().is_empty());
 }
 
@@ -97,11 +101,17 @@ fn losing_the_wall_or_the_floor_in_front_takes_a_light_down() {
     assert!(prune_around(defs(), &mut map, 2, 0).is_empty());
     // The wall at (2, 0) goes.
     map.set_tile(2, 0, TileKind::Floor).unwrap();
-    assert_eq!(prune_around(defs(), &mut map, 2, 0), vec![(4, 1), (5, 1)]);
+    assert_eq!(
+        prune_around(defs(), &mut map, 2, 0),
+        plain(&[(4, 1), (5, 1)])
+    );
     assert_eq!(map.fixture((2, 1, Heading::N)), None);
     // A wall is built in front of the other.
     map.set_tile(3, 1, TileKind::Wall).unwrap();
-    assert_eq!(prune_around(defs(), &mut map, 3, 1), vec![(4, 1), (5, 1)]);
+    assert_eq!(
+        prune_around(defs(), &mut map, 3, 1),
+        plain(&[(4, 1), (5, 1)])
+    );
     assert!(map.fixtures().is_empty());
 }
 

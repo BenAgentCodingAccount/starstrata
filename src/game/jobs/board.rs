@@ -12,10 +12,9 @@ use bevy_ecs::world::World;
 use super::outside::way_in::{gets_in, shuts_out};
 use super::stacks::{best_item, FreeStacks};
 use super::{by_id, JobAssignment, JobKind, Load};
-use crate::game::blueprint::{blocks, try_promote_blueprint, unclaimed_missing, Blueprint};
+use crate::game::blueprint::{blocks, try_promote_blueprint, unclaimed_missing, Blueprint, Need};
 use crate::game::construction::ConstructionSite;
-use crate::game::crafting::parts::{machine_built, worth};
-use crate::game::crafting::{ItemVariants, Ware};
+use crate::game::crafting::Ware;
 use crate::game::defs::FuelDef;
 use crate::game::fabricator;
 use crate::game::grid::Grids;
@@ -62,15 +61,7 @@ pub fn open_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
     };
     for (bp_id, bp, at) in blueprints(world, grids) {
         if let Some(target) = drop_target(world, grids, bp, at) {
-            jobs.extend(hauls(
-                world,
-                grids,
-                &stacks,
-                &taken,
-                (bp_id, bp),
-                target,
-                false,
-            ));
+            jobs.extend(hauls(world, &stacks, &taken, (bp_id, bp), target, false));
         }
     }
     let sites = open_sites(world, grids, &taken);
@@ -90,29 +81,28 @@ pub fn open_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
 /// bring it.
 fn hauls(
     world: &World,
-    grids: &Grids,
     stacks: &FreeStacks,
     taken: &[JobKind],
     (blueprint, bp): (u64, Entity),
     target: Position,
     out: bool,
 ) -> Vec<JobKind> {
-    let haul = |(item_type, count): (u16, u16)| {
+    // Mending comes before what is set aside for building.
+    let mends = (world.get::<Blueprint>(bp)).is_some_and(|b| b.auto);
+    let haul = |need: Need| {
+        let item_type = need.pick.item();
         let hauled = taken.iter().any(|job| {
             matches!(*job, JobKind::HaulToBlueprint { blueprint: b, item_type: t, .. }
                 if (b, t) == (blueprint, item_type))
         });
-        if hauled {
+        if hauled || need.coming {
             return None;
         }
-        let (source, source_item) = match part_rank(world, bp, item_type) {
-            Some(rank) => best_item(world, grids, rank, target, out)?,
-            None => stacks.nearest_for(item_type, target, out)?,
-        };
+        let (source, source_item) = stacks.nearest_of(need.pick, target, out, mends)?;
         Some(JobKind::HaulToBlueprint {
             blueprint,
             item_type,
-            count,
+            count: need.count,
             source,
             source_item,
             target,
@@ -120,19 +110,6 @@ fn hauls(
     };
     let missing = unclaimed_missing(world, bp).into_iter();
     missing.filter_map(haul).collect()
-}
-
-/// How good each item is as the component of kind `part` asked to be built
-/// into what `bp` builds; `None` for a kind that isn't one.
-fn part_rank(world: &World, bp: Entity, part: u16) -> Option<impl Fn(&Item) -> Option<i64> + '_> {
-    let blueprint = world.get::<Blueprint>(bp)?;
-    let &(_, wish) = blueprint.parts.iter().find(|p| p.0 == part)?;
-    let effects = &machine_built(world.resource(), blueprint.action)?.effects;
-    let variants: &ItemVariants = world.resource();
-    Some(move |item: &Item| {
-        let suits = item.item_type_id == part && wish.suits(variants, item.variant);
-        suits.then(|| worth(variants, effects, part, item.variant))
-    })
 }
 
 /// The jobs nobody has taken that take a space suit ([`super::outside`]):
@@ -146,7 +123,7 @@ pub(super) fn suit_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
     jobs.retain(|job| needs_suit(world, grids, job));
     for (id, bp, at) in blueprints(world, grids) {
         if let Some(target) = outside_target(world, grids, bp, at) {
-            jobs.extend(hauls(world, grids, &stacks, &taken, (id, bp), target, true));
+            jobs.extend(hauls(world, &stacks, &taken, (id, bp), target, true));
         }
     }
     jobs

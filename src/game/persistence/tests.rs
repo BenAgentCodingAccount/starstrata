@@ -1007,8 +1007,13 @@ fn every_saved_component_round_trips_in_codec_order() {
         }),
         ComponentRecord::Blueprint(crate::game::blueprint::Blueprint {
             action: SiteAction::Deconstruct,
-            required: vec![(4, 2)],
-            parts: Vec::new(),
+            needs: vec![crate::game::blueprint::Need {
+                of: 4,
+                pick: crate::game::fabricator::Pick::This(99.into()),
+                count: 2,
+                part: false,
+                coming: false,
+            }],
             auto: false,
         }),
         ComponentRecord::JobAssignment(crate::game::jobs::JobAssignment::new(
@@ -1071,6 +1076,11 @@ fn every_saved_component_round_trips_in_codec_order() {
             },
         ])),
         ComponentRecord::VisorOpen,
+        ComponentRecord::MadeOf(crate::game::building::MadeOf::new(
+            crate::game::Defs::builtin(),
+            &Default::default(),
+            [(4, 99.into())],
+        )),
     ];
     let _ = item;
     // `Contents` and `Equipment` name other entities and can't sit on one

@@ -20,9 +20,12 @@
 //!
 //! Pure simulation: no rendering.
 
+use crate::game::building::{paid, Layer, MadeOf, Wares};
 use crate::game::construction::SiteAction;
 use crate::game::defs::Defs;
-use crate::game::world::{wall_of, Fixture, FixtureAt, FixtureKind, Heading, Position, TileMap};
+use crate::game::world::{
+    wall_of, Fixture, FixtureAt, FixtureKind, Heading, MadeAt, Position, TileMap,
+};
 
 /// Whether a fixture of `kind` can hang at `at` on `map`: its wall is a
 /// kind it `mounts_on`, and the tile in front is walkable.
@@ -71,14 +74,16 @@ pub fn finish(
     wx: u16,
     wy: u16,
     action: SiteAction,
-) -> Vec<(u16, u16)> {
+    made: &MadeOf,
+) -> Wares {
     match action {
         SiteAction::Mount { kind, side } => match on_side(wx, wy, side) {
             Some(at) if map.fixture(at).is_none() && can_hang(defs, map, kind, at) => {
                 let _ = map.set_fixture(at, Some(Fixture::new(kind)));
+                let _ = map.set_made(layer(at), made.clone());
                 Vec::new()
             }
-            _ => defs.fixture(kind).cost.clone(),
+            _ => made.wares(&defs.fixture(kind).cost),
         },
         SiteAction::Unmount { side } => {
             let Some(at) = on_side(wx, wy, side) else {
@@ -86,8 +91,9 @@ pub fn finish(
             };
             match map.fixture(at) {
                 Some(f) => {
+                    let back = paid_for(defs, map, at, f);
                     let _ = map.set_fixture(at, None);
-                    defs.fixture(f.kind).cost.clone()
+                    back
                 }
                 None => Vec::new(),
             }
@@ -99,7 +105,7 @@ pub fn finish(
 /// Take down every fixture that a change of tile `(x, y)` left without its
 /// wall or its walkable tile in front: those hanging over `(x, y)` and
 /// those hanging on it. Returns their costs, to refund.
-pub fn prune_around(defs: &Defs, map: &mut TileMap, x: u16, y: u16) -> Vec<(u16, u16)> {
+pub fn prune_around(defs: &Defs, map: &mut TileMap, x: u16, y: u16) -> Wares {
     let mut touched: Vec<FixtureAt> = Heading::ALL.into_iter().map(|w| (x, y, w)).collect();
     touched.extend(
         Heading::ALL
@@ -110,11 +116,28 @@ pub fn prune_around(defs: &Defs, map: &mut TileMap, x: u16, y: u16) -> Vec<(u16,
     for at in touched {
         let Some(f) = map.fixture(at) else { continue };
         if !can_hang(defs, map, f.kind, at) {
+            refund.extend(paid_for(defs, map, at, f));
             let _ = map.set_fixture(at, None);
-            refund.extend_from_slice(&defs.fixture(f.kind).cost);
         }
     }
     refund
+}
+
+/// Where what the fixture at `at` is made of is kept.
+fn layer((x, y, wall): FixtureAt) -> MadeAt {
+    (x, y, Layer::On(wall))
+}
+
+/// What the fixture `f` at `at` was built from.
+fn paid_for(defs: &Defs, map: &TileMap, at: FixtureAt, f: Fixture) -> Wares {
+    let (x, y, layer) = layer(at);
+    paid(map.made(x, y, layer), &defs.fixture(f.kind).cost)
+}
+
+/// What taking down the fixture at `at` gives back.
+pub fn refund_at(defs: &Defs, map: &TileMap, at: FixtureAt) -> Wares {
+    map.fixture(at)
+        .map_or(Vec::new(), |f| paid_for(defs, map, at, f))
 }
 
 /// The fixture someone at `user` switches by using tile `target`: on a

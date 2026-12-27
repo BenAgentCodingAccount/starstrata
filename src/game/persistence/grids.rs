@@ -71,6 +71,7 @@ fn level_record(level: &Level) -> LevelRecord {
         wired: level.wired.clone(),
         tile_damage: map.damaged().clone(),
         tile_materials: map.materials().clone(),
+        tile_made: map.all_made().clone(),
         tile_paint: map.painted().clone(),
         tile_wrecks: map.wrecks().clone(),
         fixtures: map.fixtures().clone(),
@@ -261,6 +262,10 @@ fn level_from_record(record: &LevelRecord, defs: &Defs) -> Result<Level, LoadErr
         tile_map
             .set_material(x, y, Some(material))
             .map_err(set_failed)?;
+    }
+    for (&at, made) in &record.tile_made {
+        on_map(at.0, at.1, "what something is made of")?;
+        tile_map.set_made(at, made.clone()).map_err(set_failed)?;
     }
     for (&(x, y), &paint) in &record.tile_paint {
         on_map(x, y, "paint")?;

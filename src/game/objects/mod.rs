@@ -22,6 +22,7 @@ pub mod build;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
+use crate::game::building::{paid, Wares};
 use crate::game::construction::{site_options, SiteAction};
 use crate::game::defs::Defs;
 use crate::game::grid::Grids;
@@ -125,24 +126,30 @@ pub fn site_tiles(world: &World, at: Position) -> Vec<Position> {
     }
 }
 
-/// What deconstructing at `at` gives back: the covering object's `cost`,
-/// or the tile's refund.
-pub fn deconstruct_refund_at(world: &World, map: &TileMap, at: Position) -> Vec<(u16, u16)> {
+/// What `object` was built from.
+pub fn paid_for(world: &World, object: ObjectAt) -> Wares {
+    let cost = defs_of(world).decoration(object.kind).map(|d| &d.cost);
+    cost.map_or(Vec::new(), |cost| paid(world.get(object.entity), cost))
+}
+
+/// What deconstructing at `at` gives back: what the covering object was
+/// built from, or the tile's refund.
+pub fn deconstruct_refund_at(world: &World, map: &TileMap, at: Position) -> Wares {
     let defs = defs_of(world);
-    match object_at(world, at) {
-        Some(o) => defs
-            .decoration(o.kind)
-            .map_or(Vec::new(), |d| d.cost.clone()),
-        None => map.tile(at.x, at.y).map_or(Vec::new(), |top| {
-            let cost = defs.tile_cost_of(top, map.material(at.x, at.y));
-            let mut refund = [cost, defs.salvage_at(map, at.x, at.y)].concat();
-            // A bare subfloor takes what lies on it along.
-            if top == crate::game::TileKind::Subfloor {
-                refund.extend(crate::game::subfloor::laid_cost(defs, map, at.x, at.y));
-            }
-            refund
-        }),
+    if let Some(object) = object_at(world, at) {
+        return paid_for(world, object);
     }
+    let Some(top) = map.tile(at.x, at.y) else {
+        return Vec::new();
+    };
+    let made = map.made_top(at.x, at.y);
+    let mut refund = paid(made, defs.tile_cost_of(top, map.material(at.x, at.y)));
+    refund.extend(paid(made, defs.salvage_at(map, at.x, at.y)));
+    // A bare subfloor takes what lies on it along.
+    if top == crate::game::TileKind::Subfloor {
+        refund.extend(crate::game::subfloor::laid_cost(defs, map, at.x, at.y));
+    }
+    refund
 }
 
 /// The world's definitions, or the built-in ones in a bare test world.

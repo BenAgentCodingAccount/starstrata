@@ -15,6 +15,8 @@ use crate::game::view::owned_wares;
 pub struct Owned {
     wares: BTreeMap<Ware, u32>,
     kinds: HashMap<u16, u32>,
+    /// What of it is for building with.
+    building: BTreeMap<Ware, u32>,
 }
 
 impl Owned {
@@ -24,7 +26,12 @@ impl Owned {
         for (ware, n) in &wares {
             *kinds.entry(ware.item).or_default() += n;
         }
-        Self { wares, kinds }
+        let building = crate::game::blueprint::spoken_for(world);
+        Self {
+            wares,
+            kinds,
+            building,
+        }
     }
 
     /// How many of item kind `item` there are.
@@ -47,6 +54,20 @@ impl Owned {
         let all = self.wares.range(Ware::from(item)..);
         all.take_while(move |(w, _)| w.item == item)
             .map(|(&w, &n)| (w, n))
+    }
+
+    /// [`Self::wares_of`], less what is set aside for building with.
+    pub fn free_of(&self, item: u16) -> impl Iterator<Item = (Ware, u32)> + '_ {
+        let left = |(w, n): (Ware, u32)| {
+            let kept = self.building.get(&w).copied().unwrap_or(0);
+            (w, n.saturating_sub(kept))
+        };
+        self.wares_of(item).map(left)
+    }
+
+    /// What is for building with.
+    pub fn building(&self) -> &BTreeMap<Ware, u32> {
+        &self.building
     }
 
     /// With `count` of `ware` more, that is in something already.

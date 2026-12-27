@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use std::borrow::Cow;
 
+use crate::game::building::{paid, Wares};
 use crate::game::defs::{Defs, MaterialId};
 use crate::game::repair::Repair;
 use crate::game::world::{FixtureKind, Heading, SubfloorKind, TileKind, TileMap, Underlay};
@@ -318,7 +319,7 @@ pub const WORK_PER_TICK: u16 = 100;
 pub struct DeconstructResult {
     /// Refund: the full cost of the structure removed (Floor and Subfloor
     /// are structures too), from the definitions.
-    pub refund: Vec<(u16, u16)>,
+    pub refund: Wares,
     /// The tile kind the tile becomes.
     pub kind: TileKind,
 }
@@ -406,8 +407,10 @@ pub fn deconstruct(
             }
         }
     };
-    let mut refund = defs.tile_cost_of(top, tile_map.material(x, y)).to_vec();
-    refund.extend_from_slice(defs.salvage_at(tile_map, x, y));
+    let made = tile_map.made_top(x, y);
+    let cost = defs.tile_cost_of(top, tile_map.material(x, y));
+    let mut refund = paid(made, cost);
+    refund.extend(paid(made, defs.salvage_at(tile_map, x, y)));
     let (kind, bared) = take_down(defs, tile_map, x, y, below);
     refund.extend(bared);
     DeconstructResult { refund, kind }
@@ -424,13 +427,14 @@ pub fn break_tile(
     x: u16,
     y: u16,
     below: Option<TileKind>,
-) -> Vec<(u16, u16)> {
+) -> Wares {
     let Some(top) = tile_map.tile(x, y) else {
         return Vec::new();
     };
+    let made = tile_map.made_top(x, y);
     let mut left = defs
         .toughness_of(top, tile_map.material(x, y))
-        .map_or(Vec::new(), |t| t.debris.clone());
+        .map_or(Vec::new(), |t| paid(made, &t.debris));
     match defs.tile(top).wreck {
         Some(wreck) => {
             let _ = tile_map.wreck_tile(x, y, wreck);
@@ -449,7 +453,7 @@ fn take_down(
     x: u16,
     y: u16,
     below: Option<TileKind>,
-) -> (TileKind, Vec<(u16, u16)>) {
+) -> (TileKind, Wares) {
     let top = tile_map.tile(x, y).unwrap_or(TileKind::Floor);
     let bare = bare_tile(tile_map.underlay(), below);
     let kind = deconstruct_result_kind(defs, top, tile_map.has_subfloor(x, y), bare);
@@ -524,6 +528,7 @@ pub fn site_options(defs: &Defs, tile_map: &TileMap, x: u16, y: u16) -> Vec<Site
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::building::plain;
 
     /// The built-in cost of `structure`.
     fn structure_cost(structure: Structure) -> &'static [(u16, u16)] {
@@ -741,7 +746,7 @@ mod tests {
             spent.extend_from_slice(&defs.subfloor(SubfloorKind::Cable).cost);
             back.sort_unstable();
             spent.sort_unstable();
-            assert_eq!(back, spent, "{structure:?}");
+            assert_eq!(back, plain(&spent), "{structure:?}");
             assert_eq!(map.tile(1, 1), Some(TileKind::Space), "{structure:?}");
         }
     }
@@ -755,7 +760,7 @@ mod tests {
         let _ = map.lay(1, 1, SubfloorKind::Cable);
         let result = deconstruct(defs, &mut map, 1, 1, None);
         assert_eq!(result.kind, TileKind::Subfloor);
-        assert_eq!(result.refund, vec![(4, 1)], "the plate only");
+        assert_eq!(result.refund, plain(&[(4, 1)]), "the plate only");
         assert!(map.laid(1, 1).contains(SubfloorKind::Cable));
     }
 
@@ -769,7 +774,7 @@ mod tests {
         let _ = map.lay(1, 1, SubfloorKind::Cable);
         let result = deconstruct(defs, &mut map, 1, 1, None);
         assert_eq!(result.kind, TileKind::Ground);
-        assert_eq!(result.refund, vec![(4, 1), (5, 1)]);
+        assert_eq!(result.refund, plain(&[(4, 1), (5, 1)]));
         assert!(map.laid(1, 1).is_empty());
     }
 
@@ -811,7 +816,7 @@ mod tests {
         assert_eq!(map.tile(1, 1), Some(TileKind::Window));
         assert_eq!(map.material(1, 1), Some(id));
         let result = deconstruct(defs, &mut map, 1, 1, None);
-        assert_eq!(result.refund, action.cost(defs).to_vec());
+        assert_eq!(result.refund, plain(&action.cost(defs)));
         assert_eq!(result.kind, TileKind::Floor);
         assert_eq!(map.material(1, 1), None);
     }
@@ -849,7 +854,7 @@ mod tests {
         // Deconstructing it yields Floor and refunds Steel Sheet + Cable Coil.
         let result = deconstruct(crate::game::defs::Defs::builtin(), &mut map, 1, 1, None);
         assert_eq!(result.kind, TileKind::Floor);
-        assert_eq!(result.refund, &[(4, 1), (5, 1)]);
+        assert_eq!(result.refund, plain(&[(4, 1), (5, 1)]));
         assert_eq!(map.tile(1, 1), Some(TileKind::Floor));
     }
 

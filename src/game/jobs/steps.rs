@@ -11,8 +11,9 @@ use super::{
 };
 use crate::game::activity::build;
 use crate::game::activity::other::supplied;
-use crate::game::blueprint::{is_in_staging_range, unclaimed_missing};
+use crate::game::blueprint::{is_in_staging_range, wants};
 use crate::game::construction::ConstructionSite;
+use crate::game::crafting::Ware;
 use crate::game::equipment::{carried, rules};
 use crate::game::fabricator;
 use crate::game::grid::Grids;
@@ -270,14 +271,14 @@ fn wanted(world: &World, grids: &Grids, job: &JobKind) -> u16 {
     match *job {
         JobKind::HaulToBlueprint {
             blueprint,
-            item_type,
+            source_item,
             ..
-        } => blueprint_by_id(world, blueprint).map_or(0, |(bp, _)| {
-            unclaimed_missing(world, bp)
-                .into_iter()
-                .find(|&(kind, _)| kind == item_type)
-                .map_or(0, |(_, n)| n)
-        }),
+        } => {
+            let bp = blueprint_by_id(world, blueprint).map(|(bp, _)| bp);
+            let item = by_id(world, source_item).and_then(|i| world.get::<Item>(i));
+            let both = bp.zip(item);
+            both.map_or(0, |(bp, item)| wants(world, bp, Ware::of(item)))
+        }
         JobKind::RefuelReactor { reactor, .. } => by_id(world, reactor)
             .and_then(|r| fuel_of(world, r))
             .map_or(0, |(left, def)| {

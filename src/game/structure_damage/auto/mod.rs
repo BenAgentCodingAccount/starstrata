@@ -14,9 +14,11 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::TileHit;
-use crate::game::blueprint::{cancel_blueprint, place_blueprint, Blueprint};
+use crate::game::blueprint::{cancel_blueprint, choose, place_blueprint, Blueprint};
+use crate::game::building::MadeOf;
 use crate::game::construction::{ConstructionSite, SiteAction};
 use crate::game::defs::{Defs, MaterialId};
+use crate::game::fabricator::Pick;
 use crate::game::grid::{GridId, Grids};
 use crate::game::medical::Body;
 use crate::game::objects::site_tiles;
@@ -25,14 +27,14 @@ use crate::game::read;
 use crate::game::repair::Repair;
 use crate::game::world::Position;
 
-/// `hit` happened to the tile at `at`, which was of `material` before it:
-/// plan its mending.
+/// `hit` happened to the tile at `at`, which was of `material` and `made`
+/// before it: plan its mending. What is built again takes the same metal.
 pub(super) fn plan_mending(
     world: &mut World,
     grids: &Grids,
     at: Position,
     hit: TileHit,
-    material: Option<MaterialId>,
+    (material, made): (Option<MaterialId>, Option<MadeOf>),
 ) {
     if !matches!(hit, TileHit::Damaged { .. } | TileHit::Broken { .. }) {
         return;
@@ -64,7 +66,13 @@ pub(super) fn plan_mending(
         }
         cancel_blueprint(world, bp);
     }
-    place_blueprint(world, grids, at, action, true);
+    let planned = place_blueprint(world, grids, at, action, true);
+    if let Some((bp, made)) = planned.zip(made).filter(|_| action.is_build()) {
+        let needs = world.get::<Blueprint>(bp).map_or(&[][..], |b| &b.needs);
+        let of = needs.iter().map(|n| Pick::Any(made.ware(n.of).item));
+        let picks: Vec<Pick> = of.collect();
+        choose(world, bp, &picks);
+    }
 }
 
 /// Whether anyone alive is on `grid` to see what happens to it.

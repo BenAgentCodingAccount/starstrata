@@ -62,7 +62,7 @@ fn let_go_of_they_haul_build_refine_and_tidy() {
     let (mut engine, who) = alone();
     let spot = Position::primary(94, 90);
     let wall = SiteAction::Build(Structure::Wall);
-    assert_eq!(engine.place_line(spot, spot, wall, None), 1);
+    assert_eq!(engine.place_line(spot, spot, wall, None, &[]), 1);
     let ore = engine.defs().new_item(96, 3);
     engine.spawn_with_id((Position::primary(95, 101), ore));
     let seen = jobs(&mut engine, who, 2500);

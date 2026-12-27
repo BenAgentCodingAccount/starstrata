@@ -11,7 +11,10 @@ use std::collections::BTreeMap;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::{EntityRef, World};
 
+use crate::game::blueprint::set_aside;
+use crate::game::crafting::Ware;
 use crate::game::equipment::{Contents, StorageUnit};
+use crate::game::fabricator::Pick;
 use crate::game::fast_hash::FastMap;
 use crate::game::grid::Grids;
 use crate::game::left_alone::LeftAlone;
@@ -24,12 +27,21 @@ use crate::game::{read, storage, Defs};
 /// A stack: where it is, or the container it is in, and its `PersistId`.
 type Place = (Position, u64);
 
+/// The stacks of one thing: how many of it there are, and where.
+#[derive(Default)]
+struct Found {
+    count: u32,
+    places: Vec<Place>,
+}
+
 /// Every unclaimed stack on the player's grids by kind, gone through when
 /// one is first asked for. Good for as long as nothing in the world changes.
 pub(super) struct FreeStacks<'a> {
     world: &'a World,
     grids: &'a Grids,
-    by_kind: OnceCell<FastMap<u16, Vec<Place>>>,
+    by_kind: OnceCell<FastMap<u16, BTreeMap<Ware, Found>>>,
+    /// What is set aside for building with.
+    set_aside: OnceCell<BTreeMap<Ware, u32>>,
 }
 
 impl<'a> FreeStacks<'a> {
@@ -38,30 +50,52 @@ impl<'a> FreeStacks<'a> {
             world,
             grids,
             by_kind: OnceCell::new(),
+            set_aside: OnceCell::new(),
         }
     }
 
-    /// The nearest stack of `kind` to bring to `to` ([`nearest_item`]).
+    /// The nearest stack of `kind` to bring to `to` ([`nearest_item`]), not
+    /// of what is all set aside for building with.
     pub fn nearest(&self, kind: u16, to: Position) -> Option<Place> {
-        self.nearest_for(kind, to, false)
+        self.nearest_of(Pick::Any(kind), to, false, false)
     }
 
-    /// [`Self::nearest`]; with `out`, for someone in a suit, who goes through
-    /// sealed airlocks and along the hull.
-    pub fn nearest_for(&self, kind: u16, to: Position, out: bool) -> Option<Place> {
-        let by_kind = self.by_kind.get_or_init(|| {
-            let mut by_kind: FastMap<u16, Vec<Place>> = FastMap::default();
+    /// The nearest stack of what `pick` takes; with `out`, for someone in a
+    /// suit, who goes through sealed airlocks and along the hull. Of any of a
+    /// kind, not what is all set aside, unless it is `urgent`.
+    pub fn nearest_of(&self, pick: Pick, to: Position, out: bool, urgent: bool) -> Option<Place> {
+        let all = self.by_kind().get(&pick.item())?;
+        let free = |(ware, found): &(&Ware, &Found)| match pick {
+            Pick::This(only) => only == **ware,
+            Pick::Any(_) => {
+                urgent || found.count > self.set_aside().get(ware).copied().unwrap_or(0)
+            }
+        };
+        let places = all.iter().filter(free).flat_map(|(_, f)| &f.places);
+        let places: Vec<Place> = places.copied().collect();
+        nearest_of(self.world, self.grids, &places, to, out)
+    }
+
+    fn by_kind(&self) -> &FastMap<u16, BTreeMap<Ware, Found>> {
+        self.by_kind.get_or_init(|| {
+            let mut by_kind: FastMap<u16, BTreeMap<Ware, Found>> = FastMap::default();
             each_free(
                 self.world,
                 self.grids,
                 |_| true,
                 |item, place| {
-                    by_kind.entry(item.item_type_id).or_default().push(place);
+                    let kind = by_kind.entry(item.item_type_id).or_default();
+                    let found = kind.entry(Ware::of(item)).or_default();
+                    found.count += u32::from(item.stack_count);
+                    found.places.push(place);
                 },
             );
             by_kind
-        });
-        nearest_of(self.world, self.grids, by_kind.get(&kind)?, to, out)
+        })
+    }
+
+    fn set_aside(&self) -> &BTreeMap<Ware, u32> {
+        self.set_aside.get_or_init(|| set_aside(self.world))
     }
 }
 

@@ -137,8 +137,8 @@ impl GameEngine {
     }
 
     /// How many of each thing is to go into something already.
-    fn spoken(&self) -> BTreeMap<Ware, u32> {
-        let mut all: BTreeMap<Ware, u32> = BTreeMap::new();
+    fn spoken(&self, owned: &Owned) -> BTreeMap<Ware, u32> {
+        let mut all: BTreeMap<Ware, u32> = owned.building().clone();
         let levels = self.grids().iter().filter(|g| g.owner.is_player());
         let levels = levels.flat_map(|g| g.levels.iter());
         for its in levels.flat_map(|(_, l)| l.fabricators.values()) {
@@ -153,7 +153,7 @@ impl GameEngine {
     pub fn slot_choices(&self, at: Position, slot: &RecipeSlot, columns: Vec<Column>) -> Choices {
         let (defs, variants) = (self.defs(), self.ecs.resource::<ItemVariants>());
         let owned = Owned::now(&self.ecs, self.grids());
-        let (spoken, near) = (self.spoken(), self.distances(at));
+        let (spoken, near) = (self.spoken(&owned), self.distances(at));
         let row = |ware: Ware, have: u32, refused: Option<String>| Choice {
             ware,
             name: defs.made_name(

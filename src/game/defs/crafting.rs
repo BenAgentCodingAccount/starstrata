@@ -91,6 +91,14 @@ pub struct CraftMaterialDef {
     /// Default: yes.
     #[serde(default = "yes")]
     pub graded: bool,
+    /// The colour what is built of it is drawn in: the picture's own times
+    /// this. Default: white, no change.
+    #[serde(default = "white")]
+    pub color: (u8, u8, u8),
+}
+
+fn white() -> (u8, u8, u8) {
+    (255, 255, 255)
 }
 
 fn yes() -> bool {
@@ -258,6 +266,18 @@ pub fn combined(
     all.into_iter().map(|(s, m)| (s, i64::from(m))).collect()
 }
 
+/// What building goes by where a cost names plating.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BuildingDef {
+    /// The item kind that stands for it in a cost, and is used where nobody
+    /// chose.
+    pub plate: u16,
+    /// What it is called.
+    pub name: String,
+    /// What a material has to be to do for it.
+    pub takes: Vec<super::Bound>,
+}
+
 /// `crafting.ron`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CraftingDef {
@@ -267,6 +287,7 @@ pub struct CraftingDef {
     /// What each grade does, the worst first.
     pub grades: Vec<GradeDef>,
     pub materials: Vec<CraftMaterialDef>,
+    pub building: BuildingDef,
     pub products: Vec<ProductDef>,
     pub gear: Vec<GearDef>,
     pub machines: Vec<MachineDef>,
@@ -373,6 +394,10 @@ impl Defs {
                     m.item
                 ));
             }
+        }
+        let plate = def.building.plate;
+        if !self.is_plating(plate) || def.building.name.is_empty() {
+            return Err("crafting.ron: building needs a name and a plate that does for it".into());
         }
         let mut seen = BTreeSet::new();
         for p in &def.products {

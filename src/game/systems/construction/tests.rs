@@ -1229,7 +1229,7 @@ fn a_refund_past_max_stack_is_split_into_stacks() {
     // 45 Steel Sheets (max_stack 20) to a stripped player: 20 and 20 in
     // the hands, 5 left on the ground.
     strip(&mut engine, player);
-    refund_items(&mut engine.ecs, player, pos, &[(4, 45)]);
+    refund_items(&mut engine.ecs, player, pos, &[(4.into(), 45)]);
     let mut in_hands: Vec<u16> = crate::game::equipment::carried(&engine.ecs, player)
         .iter()
         .filter_map(|c| engine.ecs.get::<Item>(c.item))
@@ -1241,7 +1241,7 @@ fn a_refund_past_max_stack_is_split_into_stacks() {
     // With no room at all, the ground gets three stacks more.
     fill_hands(&mut engine, player);
     let before = ground_stacks(&mut engine, pos, 4);
-    refund_items(&mut engine.ecs, player, pos, &[(4, 45)]);
+    refund_items(&mut engine.ecs, player, pos, &[(4.into(), 45)]);
     let after = ground_stacks(&mut engine, pos, 4);
     assert_eq!((before.len(), after.len()), (1, 4));
     let mut new: Vec<u16> = after;
@@ -1258,7 +1258,7 @@ fn a_refund_to_a_player_without_equipment_lands_on_its_tile() {
         .ecs
         .entity_mut(player)
         .remove::<crate::game::equipment::Equipment>();
-    refund_items(&mut engine.ecs, player, pos, &[(4, 2), (6, 1)]);
+    refund_items(&mut engine.ecs, player, pos, &[(4.into(), 2), (6.into(), 1)]);
     assert_eq!(ground_stacks(&mut engine, pos, 4), vec![2]);
     assert_eq!(ground_stacks(&mut engine, pos, 6), vec![1]);
 }

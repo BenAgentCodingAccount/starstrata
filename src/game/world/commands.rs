@@ -56,6 +56,14 @@ pub enum PlayerCommand {
         action: crate::game::construction::SiteAction,
         facing: crate::game::heading::Heading,
     },
+    /// [`Self::PlaceSite`] of `picks`, one for each thing it asks for
+    /// ([`crate::game::defs::Defs::build_asks`]). Lacking some, it is planned
+    /// instead. Consumed by `place_site_system`.
+    PlaceMade {
+        action: crate::game::construction::SiteAction,
+        facing: Option<crate::game::heading::Heading>,
+        picks: crate::game::building::Picks,
+    },
     /// Cancel the construction site on the faced tile. Consumed by
     /// `cancel_site_system`.
     CancelSite,

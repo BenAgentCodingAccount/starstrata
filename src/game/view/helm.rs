@@ -117,7 +117,7 @@ impl GameEngine {
             turning: ship.velocity.angle.signum() as i8,
             speed_permille: pace.round().min(1000.0) as u16,
             course: (pace >= 1.0).then(|| way(vx, vy)),
-            push: push(grids, &self.defs().flight, ship.id),
+            push: push(grids, self.defs(), ship.id),
             fuel: drive_tank(&self.ecs, grids, ship.id),
             power: (net.demand, net.supply),
             stored: (net.stored, net.storage),

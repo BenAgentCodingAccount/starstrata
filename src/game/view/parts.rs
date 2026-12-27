@@ -2,18 +2,14 @@
 //! console and the menus; and sending someone to fit it
 //! ([`crate::game::crafting::parts`]).
 
-use std::cmp::Reverse;
-
 use bevy_ecs::entity::Entity;
 
 use super::crafting::{told, Seen};
 use super::resources::each_stack;
-use crate::game::construction::SiteAction;
 use crate::game::crafting::parts::{
-    as_part, effects_of, machine_at, machine_built, parts_of, takes, worth, InstalledPart,
-    InstalledParts, PartWish,
+    as_part, effects_of, machine_at, parts_of, takes, InstalledPart, InstalledParts,
 };
-use crate::game::crafting::{name_of, variant_of, ItemVariants, VariantRecord};
+use crate::game::crafting::{name_of, variant_of, VariantRecord};
 use crate::game::defs::{Stat, PLAIN};
 use crate::game::engine::GameEngine;
 use crate::game::equipment::carried::{carried, find_by_id};
@@ -115,25 +111,6 @@ impl GameEngine {
             sockets: sockets.collect(),
             changes: changes.collect(),
         })
-    }
-
-    /// The best component `who` has on them, of kind `part` and as `wish`
-    /// says, for the machine `action` builds: its `PersistId`.
-    pub fn carried_part(
-        &self,
-        who: Entity,
-        action: SiteAction,
-        (part, wish): (u16, PartWish),
-    ) -> Option<u64> {
-        let effects = &machine_built(self.defs(), action)?.effects;
-        let variants: &ItemVariants = self.ecs.resource();
-        let all = carried(&self.ecs, who).into_iter().filter_map(|held| {
-            let item = self.ecs.get::<Item>(held.item)?;
-            let suits = item.item_type_id == part && wish.suits(variants, item.variant);
-            let id = self.ecs.get::<PersistId>(held.item)?.0;
-            suits.then(|| (worth(variants, effects, part, item.variant), Reverse(id)))
-        });
-        all.max().map(|(_, Reverse(id))| id)
     }
 
     /// The parts that could go into the machine at `at`: what `who` have on

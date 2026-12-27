@@ -71,12 +71,17 @@ fn fits(world: &World, map: &TileMap, kind: u16, at: Position) -> bool {
 }
 
 /// Put up the object of `kind` anchored at `at`, if it still fits there:
-/// whether it did. What lay on its tiles is moved to the nearest place
+/// the object, or `None` where it doesn't. What lay on its tiles is moved to the nearest place
 /// someone can stand.
-pub(crate) fn put_up(world: &mut World, grids: &mut Grids, kind: u16, at: Position) -> bool {
+pub(crate) fn put_up(
+    world: &mut World,
+    grids: &mut Grids,
+    kind: u16,
+    at: Position,
+) -> Option<Entity> {
     let level = grids.get(at.grid).and_then(|g| g.level(at.z));
     if !level.is_some_and(|l| fits(world, &l.tile_map, kind, at)) {
-        return false;
+        return None;
     }
     let object = crate::game::spawn_with_id(world, (at, Decoration { kind }));
     if fuel_def(defs_of(world), kind).is_some() {
@@ -84,7 +89,7 @@ pub(crate) fn put_up(world: &mut World, grids: &mut Grids, kind: u16, at: Positi
     }
     rebuild_blocked(world, grids);
     move_items_off(world, grids, at);
-    true
+    Some(object)
 }
 
 /// Move what lies on the tiles of the object at `at` that block walking.

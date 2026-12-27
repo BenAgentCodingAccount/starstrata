@@ -83,7 +83,7 @@ impl Screen for UnderFloorScreen {
             UnderHit::Panel => {}
             UnderHit::TakeUp(kind) => {
                 let action = SiteAction::TakeUp(kind);
-                let planned = cx.engine.place_line(self.at, self.at, action, None);
+                let planned = cx.engine.place_line(self.at, self.at, action, None, &[]);
                 cx.ui.say(match planned {
                     0 => "Something is planned there already",
                     _ => "Planned: the crew will take it up",

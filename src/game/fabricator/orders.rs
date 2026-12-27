@@ -169,6 +169,13 @@ impl GameEngine {
         ware.name(&self.ecs)
     }
 
+    /// `wares` as `"2 Titanium 6 + 1 Machine Parts"`.
+    pub fn wares_string(&self, wares: &[(Ware, u16)]) -> String {
+        let each = wares.iter();
+        let each = each.map(|&(ware, n)| format!("{n} {}", self.ware_name(ware)));
+        each.collect::<Vec<_>>().join(" + ")
+    }
+
     /// Have the fabricator at `at` keep `count` of what `recipe` makes in
     /// stock, made of what there is the most of; 0 to stop.
     pub fn keep_fabricated(&mut self, at: Position, recipe: u16, count: u16) {

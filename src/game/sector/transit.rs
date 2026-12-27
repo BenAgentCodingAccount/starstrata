@@ -103,7 +103,7 @@ pub fn transit_check(
     if !is_clear(grids, &tree, defs.sectors.drive_gap) {
         return Err(TOO_CLOSE);
     }
-    if push(grids, &defs.flight, ship).thrust == 0 {
+    if push(grids, defs, ship).thrust == 0 {
         return Err(NO_ENGINE);
     }
     let cost = map.fuel(&defs.sectors, grid.sector, to);

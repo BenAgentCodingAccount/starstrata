@@ -12,7 +12,7 @@ use crate::game::power::fuel::ReactorFuel;
 use crate::game::read;
 use crate::game::structure_damage::hit_tile;
 use crate::game::test_support::*;
-use crate::game::world::{Decoration, SubfloorKind};
+use crate::game::world::{Decoration, Item, PersistId, SubfloorKind};
 use crate::game::GameEngine;
 
 const BOARD: u16 = 140;
@@ -327,10 +327,11 @@ fn what_the_possessed_carries_goes_in_as_they_begin_building() {
     for part in parts {
         stock::give_made(&mut engine.ecs, who, here, (part.item, part.variant), 1);
     }
-    let pick = |wish| engine.carried_part(who, build, (MANIPULATOR, wish));
-    let item = pick(PartWish::Best).expect("carried");
-    assert_eq!(pick(PartWish::Of(4)), Some(item));
-    assert_eq!(pick(PartWish::Of(99)), None);
+    let best = |i: &Item| (i.item_type_id, i.variant) == (parts[1].item, parts[1].variant);
+    let item = (read::with::<Item>(&engine.ecs))
+        .find(|(_, i)| best(i))
+        .and_then(|(e, _)| Some(e.get::<PersistId>()?.0))
+        .expect("carried");
     engine.spawn_with_id((
         at(),
         ConstructionSite {

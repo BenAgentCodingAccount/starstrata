@@ -33,6 +33,7 @@ use bevy_ecs::system::Resource;
 use bevy_ecs::world::World;
 
 use crate::game::blueprint::cancel_blueprint;
+use crate::game::building::Wares;
 use crate::game::construction::{deconstruct, is_built};
 use crate::game::crafting::parts::{self, InstalledPart};
 use crate::game::defs::Defs;
@@ -101,7 +102,7 @@ fn touching(at: Position) -> impl Iterator<Item = Position> {
 struct Fallen {
     from: Position,
     /// What it was built from.
-    parts: Vec<(u16, u16)>,
+    parts: Wares,
     /// What was fitted into it.
     fitted: Vec<InstalledPart>,
     /// What lay on it, lifted off the map.
@@ -129,8 +130,8 @@ fn collapse(world: &mut World, grids: &mut Grids, falls: &[Position]) {
             }
         }
         if let Some(to) = lands.or_else(|| free_near(grid, tile.from)) {
-            for (item, count) in tile.parts {
-                stock::put_down(world, to, item, count);
+            for (ware, count) in tile.parts {
+                stock::put_down_made(world, to, ware, count);
             }
             parts::put_down(world, to, tile.fitted);
         }
@@ -151,8 +152,7 @@ fn take_apart(world: &mut World, grids: &mut Grids, at: Position) -> Fallen {
     let (mut parts, mut fitted) = clear_site(world, at);
     if let Some(object) = object_at(world, at) {
         fitted.extend(parts::lift(world, object.entity).0);
-        let cost = world.resource::<Defs>().decoration(object.kind);
-        parts.extend(cost.map_or(Vec::new(), |d| d.cost.clone()));
+        parts.extend(crate::game::objects::paid_for(world, object));
         world.despawn(object.entity);
         rebuild_blocked(world, grids);
     }

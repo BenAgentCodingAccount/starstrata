@@ -72,7 +72,7 @@ fn checks(world: &World, grids: &Grids, ship: &Grid, whole: bool) -> Vec<Check> 
         .filter(|(e, _)| e.get::<Position>().is_some_and(|at| at.grid == ship.id))
         .filter(|(_, d)| defs.decoration(d.kind).is_some_and(|d| d.power_output > 0))
         .count();
-    let push = push(grids, &defs.flight, ship.id);
+    let push = push(grids, defs, ship.id);
     let engines = match (push.fitted, push.working) {
         (0, _) => "None".to_string(),
         (_, 0) => "No power".to_string(),

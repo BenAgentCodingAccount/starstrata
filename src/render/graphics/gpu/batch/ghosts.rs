@@ -133,7 +133,7 @@ mod tests {
         engine.tile_map_mut().lay(3, 2, Cable2).unwrap();
         let (from, to) = (Position::primary(3, 3), Position::primary(3, 4));
         assert_eq!(
-            engine.place_line(from, to, SiteAction::Lay(Cable2), None),
+            engine.place_line(from, to, SiteAction::Lay(Cable2), None, &[]),
             2
         );
         let layer = crate::render::build_snapshot(&engine);

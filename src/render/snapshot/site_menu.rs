@@ -46,7 +46,7 @@ pub fn site_menu_at(engine: &GameEngine, x: u16, y: u16) -> Vec<SiteMenuRow> {
                 let cost = crate::game::objects::deconstruct_refund_at(&engine.ecs, tile_map, here);
                 SiteMenuRow {
                     label: "Deconstruct".to_string(),
-                    cost: defs.cost_string(&cost),
+                    cost: engine.wares_string(&cost),
                     affordable: true,
                     command: PlayerCommand::PlaceSite {
                         action: SiteAction::Deconstruct,

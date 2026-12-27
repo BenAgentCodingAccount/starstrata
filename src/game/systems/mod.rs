@@ -30,6 +30,7 @@ pub use power::{power_system, PowerState};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
+use crate::game::building::Wares;
 use crate::game::engine::PossessedActor;
 
 /// A short message for the player about what their last command did ("Docked",
@@ -59,7 +60,7 @@ pub(crate) fn put_down_near(
     world: &mut bevy_ecs::world::World,
     map: &TileMap,
     at: Position,
-    items: Vec<(u16, u16)>,
+    items: Wares,
 ) {
     let ground = if map.is_blocked(at.x, at.y) {
         nearest_walkable(map, at.x, at.y).map(|(x, y)| at.with_xy(x, y))
@@ -68,7 +69,7 @@ pub(crate) fn put_down_near(
     };
     if let Some(ground) = ground {
         for (item, count) in items {
-            crate::game::equipment::stock::put_down(world, ground, item, count);
+            crate::game::equipment::stock::put_down_made(world, ground, item, count);
         }
     }
 }
@@ -134,7 +135,7 @@ pub(crate) fn settle_changed_tile(
     world: &mut World,
     tile_map: &mut TileMap,
     at: Position,
-) -> Vec<(u16, u16)> {
+) -> Wares {
     let defs = world.resource::<crate::game::defs::Defs>();
     let refund = crate::game::fixtures::prune_around(defs, tile_map, at.x, at.y);
     crate::game::storage::sync_tile(world, at, crate::game::storage::Stands::on(tile_map, &at));

@@ -395,7 +395,10 @@ fn it_is_built_on_floor_or_outside_against_a_hull() {
         map.set_tile(x, y, TileKind::LaserTurret).unwrap();
         let left = deconstruct(defs, &mut map, x, y, None);
         assert_eq!(left.kind, under);
-        assert_eq!(left.refund, defs.structure_cost(Structure::LaserTurret));
+        assert_eq!(
+            left.refund,
+            crate::game::building::plain(defs.structure_cost(Structure::LaserTurret))
+        );
     }
 }
 
@@ -437,7 +440,11 @@ fn a_broken_one_is_planned_again_with_its_whole_recipe() {
         .next()
         .unwrap();
     let recipe = engine.defs().structure_cost(Structure::LaserTurret);
-    assert_eq!(plan.required, recipe);
+    let needs = |part| plan.needs.iter().filter(move |n| n.part == part);
+    assert!(needs(false)
+        .map(|n| (n.of, n.count))
+        .eq(recipe.iter().copied()));
+    assert_eq!(needs(true).count(), 3, "and its components");
     assert!(recipe.iter().any(|&(kind, _)| kind == 100));
 }
 

@@ -40,7 +40,8 @@ pub fn burns(defs: &Defs, level: &Level, at: (u16, u16)) -> Option<BurnDef> {
     let def = defs.tile(kind).burns?;
     let bare = kind == TileKind::Hydroponics
         && crate::game::farming::tray(level, at).is_none_or(|t| t.plant.is_none());
-    (!bare).then_some(def)
+    let make = defs.make(level.tile_map.made_top(at.0, at.1));
+    (!bare).then(|| make.burns(def))
 }
 
 /// The fire on the tile `at`, if there is one.
