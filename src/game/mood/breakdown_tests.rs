@@ -176,12 +176,12 @@ fn a_possessed_person_talks_them_down_or_has_to_wait() {
         // Too far off, nothing comes of it.
         let far = at.with_xy(at.x.saturating_sub(5), at.y);
         engine.ecs.entity_mut(me).insert(far);
-        engine.enqueue(command.clone());
+        engine.enqueue(command);
         engine.tick();
         assert_eq!(engine.ecs.get::<Mood>(me).unwrap().talk, None);
         let beside = at.with_xy(at.x - 1, at.y);
         engine.ecs.entity_mut(me).insert((beside, Heading::E));
-        assert_eq!(engine.talk_ahead(), Some(command.clone()));
+        assert_eq!(engine.talk_ahead(), Some(command));
         engine.enqueue(command);
         seconds(&mut engine, 9);
         assert!(is_broken(&engine.ecs, who), "it takes ten seconds");
