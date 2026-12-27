@@ -118,6 +118,7 @@ pub fn rate_by(world: &World, who: Entity, work: Work, skill: Skill) -> u32 {
         Appetite::Fed | Appetite::Hungry => rate,
         _ => rate * hunger.weak_work_pct / 100,
     };
+    let rate = rate * crate::game::mood::work_pct(world, who, work) / 100;
     let body = world.get::<Body>(who).filter(|b| !b.dead);
     match body.and_then(|b| b.boost) {
         Some((Boost::Energy, _)) if work != Work::Shooting => rate * hunger.energy_work_pct / 100,

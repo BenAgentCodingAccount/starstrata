@@ -1044,6 +1044,11 @@ fn every_saved_component_round_trips_in_codec_order() {
             at: Position::primary(1, 1),
             from_at: Position::primary(1, 1),
         }),
+        ComponentRecord::Mood(crate::game::mood::Mood {
+            level: 4200,
+            memories: vec![(crate::game::mood::Cause::Raided, 7)],
+            mourned: false,
+        }),
     ];
     let _ = item;
     // `Contents` and `Equipment` name other entities and can't sit on one

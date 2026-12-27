@@ -11,7 +11,8 @@
 //! - Trade (J) opens the trade window, with a trader docked.
 //! - Launch ship opens the ship window, with a ship being built in view.
 //! - A crew chip selects its person (Shift adds or takes them off); two
-//!   quick clicks possess them.
+//!   quick clicks possess them. The mood along its bottom selects them too, and
+//!   opens the skills and mood panel at what is on their mind.
 //! - A grid tab points the view at that grid ([`GameEngine::look_at_grid`]).
 //! - An alert pill points the view at where it is.
 
@@ -19,7 +20,7 @@ use std::time::Instant;
 
 use starstrata::game::GameEngine;
 use starstrata::render::rts_bar::{
-    bar_elements, bar_rects, bar_top, button_at, BarButton, BarModel, BarTool,
+    bar_elements, bar_rects, bar_top, button_at, BarButton, BarModel, BarTool, CrewChip,
 };
 use starstrata::render::ui::UiElement;
 use starstrata::render::{RenderBackend, StarstrataInput};
@@ -54,7 +55,13 @@ pub(super) fn model(engine: &GameEngine, ui: &UiState) -> BarModel {
     let selected = ui.selection.ids();
     let crew = engine.roster().into_iter().map(|r| {
         let on = selected.contains(&r.id);
-        (r.id, r.name, r.condition, on)
+        CrewChip {
+            mood: r.mood.map(|points| (points, engine.mood_band(points))),
+            id: r.id,
+            name: r.name,
+            condition: r.condition,
+            selected: on,
+        }
     });
     let view = engine.view_grid();
     let ids = engine.grids_to_look_at().into_iter();
@@ -202,6 +209,10 @@ fn press(
             if let Some(who) = engine.body_by_id(id).filter(|_| double) {
                 super::possession::possess(who, engine, ui);
             }
+        }
+        BarButton::Mood(id) => {
+            ui.selection.click(Some(id), false);
+            ui.skills.show_mood();
         }
         BarButton::Grid(grid) => {
             if engine.look_at_grid(grid) {

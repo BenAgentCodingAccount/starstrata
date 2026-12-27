@@ -3,12 +3,31 @@
 
 use super::*;
 
+fn chip(id: u64, name: &str, condition: Condition, selected: bool) -> CrewChip {
+    CrewChip {
+        id,
+        name: name.to_string(),
+        condition,
+        selected,
+        mood: Some((40, MoodBand::Plain)),
+    }
+}
+
+#[test]
+fn the_bottom_of_a_chip_is_its_mood() {
+    let m = model();
+    let r = button_rect(&m, 1200, 800, BarButton::Crew(4)).unwrap();
+    let at = |y| button_at(&m, 1200, 800, (r.x + 20, y));
+    assert_eq!(at(r.y + 5), Some(BarButton::Crew(4)));
+    assert_eq!(at(r.bottom() - 4), Some(BarButton::Mood(4)));
+}
+
 fn model() -> BarModel {
     BarModel {
         tool: Some(BarTool::Cancel),
         crew: vec![
-            (3, "Engineer".to_string(), Condition::Well, true),
-            (4, "Medic".to_string(), Condition::Down, false),
+            chip(3, "Engineer", Condition::Well, true),
+            chip(4, "Medic", Condition::Down, false),
         ],
         grids: vec![
             (GridId(0), "Station".to_string(), true),

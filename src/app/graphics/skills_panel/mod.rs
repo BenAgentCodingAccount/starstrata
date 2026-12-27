@@ -11,8 +11,8 @@
 
 use starstrata::game::GameEngine;
 use starstrata::render::ui::{
-    chooser_at, panel_rect, skills_elements, skills_tab_elements, skills_tab_rect, Rect,
-    SkillsPanelView, UiElement,
+    chooser_at, page_at, panel_rect, skills_elements, skills_tab_elements, skills_tab_rect, Page,
+    Rect, SkillsPanelView, UiElement,
 };
 use starstrata::render::{RenderBackend, StarstrataInput};
 
@@ -26,12 +26,19 @@ pub(super) struct SkillsPanel {
     pub open: bool,
     /// Whose sheet was picked from the row of names.
     pick: Option<u64>,
+    page: Page,
 }
 
 impl SkillsPanel {
     /// Open it, or close it when open.
     pub fn toggle(&mut self) {
         self.open = !self.open;
+    }
+
+    /// Open it at the mood of whoever is selected.
+    pub fn show_mood(&mut self) {
+        self.open = true;
+        self.page = Page::Mood;
     }
 }
 
@@ -49,6 +56,12 @@ pub(super) fn view(engine: &GameEngine, ui: &UiState) -> SkillsPanelView {
     let shown = picked.or(people.first().map(|p| p.0));
     SkillsPanelView {
         sheet: shown.and_then(|id| engine.skill_sheet(id)),
+        page: ui.skills.page,
+        mood: shown.and_then(|id| {
+            let mood = engine.mood_sheet(id)?;
+            let band = engine.mood_band(mood.points);
+            Some((mood, band))
+        }),
         people,
     }
 }
@@ -134,6 +147,8 @@ pub(super) fn click(
         ui.skills.toggle();
     } else if let Some(id) = chooser_at(&view(engine, ui), w, (px, py)) {
         ui.skills.pick = Some(id);
+    } else if let Some(page) = page_at(&view(engine, ui), w, (px, py)) {
+        ui.skills.page = page;
     }
     true
 }

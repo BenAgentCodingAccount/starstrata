@@ -1,4 +1,4 @@
-//! The skills panel, the same with someone possessed and in the free
+//! The skills and mood panel, the same with someone possessed and in the free
 //! camera: one row per skill (its name, `level / 10`, a bar of ten
 //! segments, the next one filling with experience, what the level does for
 //! them now, and an arrow while they are learning), for one person. With several
@@ -12,19 +12,34 @@ use super::widgets::{
 };
 use super::{filled, theme, Align, Rect, UiElement};
 use crate::game::defs::Work;
-use crate::game::view::{SkillRow, SkillSheet};
+use crate::game::view::{MoodBand, MoodSheet, SkillRow, SkillSheet};
 use crate::render::health_hud::top_edge;
+
+mod mood;
+pub use mood::{heading_text, mood_color};
 
 /// The panel's width.
 pub const PANEL_W: u32 = 460;
 const PAD: i32 = theme::PAD;
 /// From the panel's top to what is in it.
 const TOP: i32 = theme::TITLE_H + 12;
-const ROW_H: i32 = 68;
+const ROW_H: i32 = 66;
 /// The mark beside a skill they learn at just now.
 pub const GROWING: &str = "▲";
 /// The tab's width.
-const SKILLS_TAB_W: u32 = 130;
+const SKILLS_TAB_W: u32 = 170;
+/// What the tab and the free camera bar's button are called.
+pub const SKILLS_TAB: &str = "Skills, mood";
+/// The page buttons over the rows, and a gap.
+const PAGES_H: i32 = theme::BUTTON_H + 10;
+
+/// What the panel shows of someone.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Page {
+    #[default]
+    Skills,
+    Mood,
+}
 
 /// What the panel shows: whose sheets it can show (`PersistId`, name), in
 /// order, and the one it shows.
@@ -32,6 +47,9 @@ const SKILLS_TAB_W: u32 = 130;
 pub struct SkillsPanelView {
     pub people: Vec<(u64, String)>,
     pub sheet: Option<SkillSheet>,
+    pub page: Page,
+    /// The mood of whose sheet it is, once they have one.
+    pub mood: Option<(MoodSheet, MoodBand)>,
 }
 
 impl SkillsPanelView {
@@ -50,7 +68,7 @@ const LOG_BAR: i32 = 46;
 /// window, clear of the log's bar and the health doll.
 pub fn panel_rect(view: &SkillsPanelView, (win_w, win_h): (u32, u32)) -> Rect {
     let rows = view.sheet.as_ref().map_or(1, |s| s.rows.len()) as i32;
-    let h = TOP + chooser_height(view) + rows * ROW_H + PAD - 6;
+    let h = TOP + chooser_height(view) + PAGES_H + rows * ROW_H + PAD - 6;
     Rect {
         x: win_w as i32 - PANEL_W as i32 - theme::SCREEN_MARGIN,
         y: ((win_h as i32 - h) / 2)
@@ -108,6 +126,21 @@ pub fn chooser_at(view: &SkillsPanelView, win: (u32, u32), (x, y): (i32, i32)) -
         .map(|(id, _)| id)
 }
 
+/// Where the button of each page is, under the names.
+pub fn page_rects(view: &SkillsPanelView, win: (u32, u32)) -> [(Page, Rect); 2] {
+    let panel = panel_rect(view, win);
+    let (x, y) = (panel.x + PAD, panel.y + TOP + chooser_height(view));
+    let w = (PANEL_W as i32 - 2 * PAD - theme::GAP) / 2;
+    let at = |i: i32| Rect::new(x + i * (w + theme::GAP), y, w, theme::BUTTON_H);
+    [(Page::Skills, at(0)), (Page::Mood, at(1))]
+}
+
+/// The page whose button is at framebuffer pixel `at`.
+pub fn page_at(view: &SkillsPanelView, win: (u32, u32), (x, y): (i32, i32)) -> Option<Page> {
+    let mut pages = page_rects(view, win).into_iter();
+    pages.find(|(_, r)| r.contains(x, y)).map(|(page, _)| page)
+}
+
 /// What a row's skill does for them now, in a few words.
 pub fn effect_text(row: &SkillRow) -> String {
     let better = i64::from(row.rate_pct) - 100;
@@ -130,8 +163,8 @@ pub fn skills_elements(
 ) -> Vec<UiElement> {
     let r = panel_rect(view, win);
     let title = match &view.sheet {
-        Some(sheet) => format!("Skills: {}", sheet.name),
-        None => "Skills".to_string(),
+        Some(sheet) => format!("{:?}: {}", view.page, sheet.name),
+        None => format!("{:?}", view.page),
     };
     let mut out = titled_window(r, &title, cursor);
     let shown = view.sheet.as_ref().map(|s| s.id);
@@ -141,15 +174,28 @@ pub fn skills_elements(
         let name = name.map_or("", |p| &p.1);
         out.extend(button(chip, name, Look::on(Some(id) == shown), on));
     }
-    let top = r.y + TOP + chooser_height(view);
+    for (page, at) in page_rects(view, win) {
+        let on = cursor.is_some_and(|(x, y)| at.contains(x, y));
+        let look = Look::on(page == view.page);
+        out.extend(button(at, &format!("{page:?}"), look, on));
+    }
+    let top = r.y + TOP + chooser_height(view) + PAGES_H;
     let inside = r.inset(PAD, 0);
     let row = |i: i32| Rect::new(inside.x, top + i * ROW_H, inside.w as i32, ROW_H - 6);
     let Some(sheet) = &view.sheet else {
-        let hint = "Select someone to see their skills";
+        let hint = "Select someone to see their skills and mood";
         let color = theme::TEXT_DIM;
         out.push(label(row(0), Align::Centre, theme::BODY, color, hint));
         return out;
     };
+    if view.page == Page::Mood {
+        let tall = r.bottom() - PAD - top;
+        if let Some((mood, band)) = &view.mood {
+            let page = Rect::new(inside.x, top, inside.w as i32, tall);
+            out.extend(mood::mood_page(mood, *band, page));
+        }
+        return out;
+    }
     for (i, skill) in sheet.rows.iter().enumerate() {
         out.extend(row_elements(skill, row(i as i32)));
     }
@@ -203,7 +249,13 @@ pub fn skills_tab_rect(win: (u32, u32)) -> Rect {
 
 /// The tab's look: lit while the panel is open, brighter under the mouse.
 pub fn skills_tab_elements(win: (u32, u32), open: bool, hovered: bool) -> Vec<UiElement> {
-    widgets::key_button(skills_tab_rect(win), "Skills", "K", Look::on(open), hovered)
+    widgets::key_button(
+        skills_tab_rect(win),
+        SKILLS_TAB,
+        "K",
+        Look::on(open),
+        hovered,
+    )
 }
 
 #[cfg(test)]

@@ -1,6 +1,9 @@
 # Mood, sleep, rooms, dirt and relationships
 
-**Status: planned, not built.** Decided with the user on 2026-12-26. Entries
+**Status: step 1 is begun.** Built: mood, its causes, what it does to work
+speed, the crew list's bars and the Mood page (`src/game/mood/`). Not yet:
+breakdowns, their alert and the icon over the head, talking someone down.
+Steps 2 to 5 are planned. Decided with the user on 2026-12-26. Entries
 marked *(default)* were filled in when this was written; the user has not been
 asked about them.
 

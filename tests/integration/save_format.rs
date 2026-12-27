@@ -846,6 +846,7 @@ fn sample_defs() -> starstrata::game::Defs {
         },
         stockpiles: starstrata::game::Defs::builtin().stockpiles.clone(),
         skills: starstrata::game::Defs::builtin().skills.clone(),
+        mood: starstrata::game::Defs::builtin().mood.clone(),
         sectors: starstrata::game::Defs::builtin().sectors.clone(),
         refining: starstrata::game::Defs::builtin().refining.clone(),
         fabricator: starstrata::game::Defs::builtin().fabricator.clone(),
@@ -1299,6 +1300,11 @@ fn sample_components() -> Vec<ComponentRecord> {
             xp: [1, 20, 300, 0, 5],
             grew: [None, Some(7), Some(900), None, None],
         }),
+        ComponentRecord::Mood(starstrata::game::mood::Mood {
+            level: 4200,
+            memories: vec![(starstrata::game::mood::Cause::Raided, 7)],
+            mourned: false,
+        }),
     ]
 }
 
@@ -1642,6 +1648,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 116: taking things off the fallen (`Looting`, the `Loot` command and
     // order, `strip_ticks` on slots).
     (116, 0x32ad21892ae78dc9),
+    // 117: mood (`ComponentRecord::Mood`, `mood.ron`).
+    (117, 0xbb08c2a16ad5ce33),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

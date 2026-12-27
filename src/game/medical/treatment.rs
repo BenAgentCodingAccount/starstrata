@@ -237,6 +237,7 @@ fn finish(
         if let Some(mut body) = world.get_mut::<Body>(patient) {
             body.eat(&def, &food);
         }
+        crate::game::mood::ate(world, patient, &food);
         ate(world, who, patient, &name);
         return Ok(());
     }

@@ -105,6 +105,7 @@ pub(crate) const CODECS: [Codec; ComponentRecord::KINDS] = [
     codec::<crate::game::defence::UnderArms>(),
     codec::<crate::game::jobs::outside::Outing>(),
     codec::<crate::game::looting::Looting>(),
+    codec::<crate::game::mood::Mood>(),
 ];
 
 /// Every saved component of `entity`, in [`CODECS`] order.
@@ -360,6 +361,12 @@ impl Persist for crate::game::blueprint::Blueprint {
     }
 }
 
+impl Persist for crate::game::mood::Mood {
+    fn record(&self, _: &World) -> ComponentRecord {
+        ComponentRecord::Mood(self.clone())
+    }
+}
+
 impl Persist for crate::game::skills::Skills {
     fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::Skills(*self)
@@ -522,7 +529,7 @@ impl LoadContext<'_> {
 
 impl ComponentRecord {
     /// How many kinds of component a save keeps: the length of `CODECS`.
-    pub const KINDS: usize = 48;
+    pub const KINDS: usize = 49;
 
     /// The variant's place in declaration order, which is its place in
     /// `CODECS` and in an entity's list of records.
@@ -576,6 +583,7 @@ impl ComponentRecord {
             Self::UnderArms(_) => 45,
             Self::Outing(_) => 46,
             Self::Looting(_) => 47,
+            Self::Mood(_) => 48,
         }
     }
 
@@ -718,6 +726,9 @@ impl ComponentRecord {
             }
             Self::Practice(practice) => {
                 entity.insert(*practice);
+            }
+            Self::Mood(mood) => {
+                entity.insert(mood.clone());
             }
             Self::Skills(skills) => {
                 if skills.0.iter().any(|&l| l > crate::game::skills::MAX_SKILL) {
