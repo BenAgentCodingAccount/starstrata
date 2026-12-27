@@ -95,6 +95,7 @@ impl GameEngine {
             draw: 0,
             powered: true,
             network: None,
+            parts: None,
         })
     }
 }

@@ -238,9 +238,10 @@ pub fn cancel_in(world: &mut World, grids: &Grids, a: Position, b: Position) -> 
     }
     let sites = sites_in(world, a, b);
     for &(_, at) in &sites {
-        let cost = crate::game::systems::clear_site(world, at);
+        let (cost, fitted) = crate::game::systems::clear_site(world, at);
         if let Some(level) = grids.get(at.grid).and_then(|g| g.level(at.z)) {
             crate::game::systems::put_down_near(world, &level.tile_map, at, cost);
+            crate::game::crafting::parts::put_near_on(world, &level.tile_map, at, fitted);
         }
     }
     blueprints.len() + sites.len()

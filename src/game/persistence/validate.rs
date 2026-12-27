@@ -68,7 +68,7 @@ pub(super) fn check_entities(state: &SimState) -> Result<(), LoadError> {
 }
 
 /// Checks the variants, and that every item that says it is one, loose or
-/// in a fabricator, is a kind that can be.
+/// in a fabricator, is a kind that can be, and so with fitted parts.
 pub(super) fn check_variants(state: &SimState) -> Result<(), LoadError> {
     let variants = &state.item_variants;
     if !variants.is_valid(&state.defs) {
@@ -84,11 +84,22 @@ pub(super) fn check_variants(state: &SimState) -> Result<(), LoadError> {
         .flat_map(|l| l.fabricators.values())
         .flat_map(|f| &f.loaded)
         .map(|f| (f.item, f.variant));
-    match items
-        .chain(loaded)
-        .find(|&(item, v)| !variants.fits(item, v))
+    let mut items = items.chain(loaded);
+    if let Some((item, v)) = items.find(|&(item, v)| !variants.fits(item, v)) {
+        return Err(bad(format!("an item of type {item} can't be {v:?}")));
+    }
+    let parts = state.entities.iter().flat_map(|e| &e.components);
+    let on_things = parts.filter_map(|c| match c {
+        ComponentRecord::InstalledParts(p) => Some(p),
+        _ => None,
+    });
+    let levels = state.grids.iter().flat_map(|g| &g.levels);
+    let on_tiles = levels.flat_map(|l| l.installed_parts.values());
+    match on_things
+        .chain(on_tiles)
+        .all(|p| p.is_valid(&state.defs, variants))
     {
-        Some((item, v)) => Err(bad(format!("an item of type {item} can't be {v:?}"))),
-        None => Ok(()),
+        true => Ok(()),
+        false => Err(bad("a machine has parts that can't be")),
     }
 }

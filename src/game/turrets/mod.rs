@@ -26,7 +26,7 @@ use bevy_ecs::world::World;
 
 use crate::game::ai::foes::{everyone, everyone_adrift, Fighter};
 use crate::game::ai::line_of_fire::{offset_to, risk_towards, Line, Risk};
-use crate::game::defs::Defs;
+use crate::game::defs::{Defs, Stat, StatOverrides, PLAIN};
 use crate::game::grid::{GridOwner, Grids, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::game::guns::fire::{leaving, let_fly, stray};
 use crate::game::guns::flight::first_struck;
@@ -37,6 +37,7 @@ use crate::game::medical::is_downed;
 use crate::game::schedule::with_grids;
 use crate::game::sight::in_sight_of;
 use crate::game::trig::{cos_q30, ONE_Q30};
+use crate::game::workplace::level_of;
 use crate::game::world::{Position, TileKind, TileMap};
 
 /// The ticks each turret still waits before its next shot, by `(x, y)`. One
@@ -162,6 +163,17 @@ fn marks(world: &World, grids: &Grids, all: &[Fighter], at: Position) -> Vec<Mar
     standing.chain(adrift).collect()
 }
 
+/// The stats the turret at `at` has of its own.
+fn own_of(grids: &Grids, at: Position) -> Option<&StatOverrides> {
+    level_of(grids, at)?.tile_override(at.x, at.y)
+}
+
+/// How far the turret at `at` looks for enemies.
+pub(crate) fn range_of(defs: &Defs, grids: &Grids, at: Position) -> i64 {
+    let reach = StatOverrides::mult(own_of(grids, at), Stat::Range);
+    i64::from(defs.turret().range_tiles) * TILE * i64::from(reach) / i64::from(PLAIN)
+}
+
 /// The first of its [`targets`] the turret at `at` can hit; `None` with
 /// nobody to shoot. It saves its fire rather than shoot someone who is down
 /// while an enemy who is up is about.
@@ -216,7 +228,7 @@ fn can_hit(
         side,
         from: at,
         to: foe.tile.unwrap_or(at),
-        spread: defs.turret().spread,
+        spread: StatOverrides::scaled(own_of(grids, at), Stat::SpreadMult, defs.turret().spread),
     };
     if risk_towards(world, grids, all, &line, way) != Risk::Clear {
         return false;
@@ -236,7 +248,7 @@ fn targets(
     side: GridOwner,
 ) -> Vec<Mark> {
     let def = world.resource::<Defs>().turret();
-    let range = i64::from(def.range_tiles) * TILE;
+    let range = range_of(world.resource(), grids, at);
     let map = grids.get(at.grid).and_then(|g| g.level(at.z));
     let Some(facing) = map.map(|l| l.tile_map.heading(at.x, at.y)) else {
         return Vec::new();
@@ -274,6 +286,9 @@ fn in_arc(facing: Heading, arc: u16, (x, y): Point) -> bool {
 fn shot_at(defs: &Defs, grids: &Grids, at: Position, foe: &Mark, turn: u16) -> Option<Projectile> {
     let off = offset_to(grids, at, foe.at)?;
     let mut shot = leaving(defs, grids, (Weapon::LaserTurret, NOBODY), at, off, turn)?;
+    let its = own_of(grids, at);
+    shot.damage = StatOverrides::mult(its, Stat::Damage);
+    shot.range = StatOverrides::mult(its, Stat::Range);
     shot.aimed = foe.tile;
     // On a tile, it is meant for whoever is there.
     shot.meant = foe.tile.is_none().then_some(foe.id);
@@ -285,6 +300,7 @@ fn shot_at(defs: &Defs, grids: &Grids, at: Position, foe: &Mark, turn: u16) -> O
 fn shoot(world: &mut World, grids: &mut Grids, at: Position, foe: &Mark) {
     let def = world.resource::<Defs>().turret();
     let (wait, spread) = (def.fire_cooldown_ticks, def.spread);
+    let spread = StatOverrides::scaled(own_of(grids, at), Stat::SpreadMult, spread);
     let turn = stray(world, spread);
     if let Some(shot) = shot_at(world.resource::<Defs>(), grids, at, foe, turn) {
         let_fly(world, grids, shot);

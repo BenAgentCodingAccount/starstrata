@@ -24,7 +24,7 @@ use super::trace::{self, ShotEnd, ShotTrace};
 use super::weapon::Weapon;
 use crate::game::activity::combat::{self as log, Miss};
 use crate::game::allegiance::are_hostile;
-use crate::game::defs::{Defs, ShotDef};
+use crate::game::defs::{scaled, Defs, ShotDef, PLAIN};
 use crate::game::dock::pose_under_root;
 use crate::game::equipment::stock;
 use crate::game::fire::spread::scorch;
@@ -68,6 +68,10 @@ pub struct Projectile {
     /// The `PersistId` of whoever stood there: whom it is meant for. Only
     /// the activity log reads it. SAVE_VERSION 73+.
     pub meant: Option<u64>,
+    /// What it does and how far it flies, in 1/1000 of its weapon's `shot`.
+    /// SAVE_VERSION 124+.
+    pub damage: u32,
+    pub range: u32,
 }
 
 /// What can stop a shot besides tiles, gathered for each one: the shot
@@ -278,7 +282,7 @@ pub(super) fn fly(world: &mut World, grids: &mut Grids, entity: Entity, still: b
         world.despawn(entity);
         return;
     };
-    let range = i64::from(def.range) * TILE;
+    let range = i64::from(def.range) * TILE * i64::from(shot.range) / i64::from(PLAIN);
     let pace = shot.pace().max(1);
     let go = pace.min(range - shot.flown).max(0);
     let part = |v: i64| (i128::from(v) * i128::from(go) / i128::from(pace)) as i64;
@@ -289,7 +293,8 @@ pub(super) fn fly(world: &mut World, grids: &mut Grids, entity: Entity, still: b
         start.1 + part(shot.step.1) + drift.1,
     );
     let stop = first_met(world, grids, &shot, (start, end), still);
-    let (def, spent) = (def.clone(), shot.flown + go >= range);
+    let (mut def, spent) = (def.clone(), shot.flown + go >= range);
+    def.damage = scaled(def.damage, shot.damage);
     let t = stop.map_or(END, |(t, _)| t);
     let on = |a: i64, b: i64| a + (i128::from(b - a) * i128::from(t) / i128::from(END)) as i64;
     let flew = ShotTrace {

@@ -79,7 +79,21 @@ pub fn use_one(world: &mut World, who: Entity, item: Entity) -> Result<(), Refus
 /// hands or worn storage; what does not fit, or would carry them past the
 /// hard mass limit, stays there.
 pub fn give(world: &mut World, who: Entity, at: Position, kind: u16, count: u16) {
+    give_made(world, who, at, (kind, None), count);
+}
+
+/// [`give`], of `count` of `kind` that are `variant`.
+pub fn give_made(
+    world: &mut World,
+    who: Entity,
+    at: Position,
+    (kind, variant): (u16, Option<VariantId>),
+    count: u16,
+) {
     for entity in put_down(world, at, kind, count) {
+        if let Some(mut item) = world.get_mut::<Item>(entity) {
+            item.variant = variant;
+        }
         let _ = pick_up(world, who, entity, u16::MAX);
     }
 }

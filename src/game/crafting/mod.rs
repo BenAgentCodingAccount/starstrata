@@ -14,9 +14,11 @@ use bevy_ecs::world::World;
 use serde::{Deserialize, Serialize};
 
 pub mod formula;
+pub mod parts;
 pub mod variants;
 
 pub use formula::describe_formula;
+pub use parts::{InstalledPart, InstalledParts};
 pub use variants::{ItemVariants, VariantId, VariantRecord};
 
 use crate::game::defs::{main_input, Defs, MaterialProps};

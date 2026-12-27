@@ -169,6 +169,10 @@ fn give(
             engine.switch_machine(at, on);
             None
         }
+        OrderChoice::Fit(item) => Some(match engine.order_fit(selected, at, item, append) {
+            Ok(who) => format!("{}: fit the {}", engine.person_name(who), row.label),
+            Err(why) => why.to_string(),
+        }),
         OrderChoice::Page(_)
         | OrderChoice::Look(_)
         | OrderChoice::Fabricator
@@ -190,6 +194,7 @@ fn refusal(order: PawnOrder) -> &'static str {
         PawnOrder::PickUp { .. } => "Nobody selected has room for it",
         PawnOrder::Drop { .. } | PawnOrder::Bring { .. } => "No room for it there",
         PawnOrder::Refuel { .. } | PawnOrder::Stock { .. } => "It takes no more of that",
+        PawnOrder::Fit { .. } => "It is no use there now",
         PawnOrder::Refine { .. } => "It is off, or has no ore",
         PawnOrder::Fabricate { .. } => "It takes more skill than they have",
         PawnOrder::Attack { .. } => NO_GUN,

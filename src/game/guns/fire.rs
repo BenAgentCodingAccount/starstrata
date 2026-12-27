@@ -13,7 +13,7 @@ use super::path::Point;
 use super::stance::{self, Stance};
 use super::trace::{self, ShotEnd, ShotTrace};
 use super::weapon::Weapon;
-use crate::game::defs::{Defs, ShotDef, MAX_SPREAD};
+use crate::game::defs::{Defs, ShotDef, MAX_SPREAD, PLAIN};
 use crate::game::equipment::stock;
 use crate::game::grid::{Grids, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::game::rng::SimRng;
@@ -160,6 +160,8 @@ pub(crate) fn leaving(
         from,
         aimed: None,
         meant: None,
+        damage: PLAIN,
+        range: PLAIN,
     })
 }
 

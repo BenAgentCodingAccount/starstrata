@@ -4,7 +4,7 @@
 //! Read-only: looking never changes the simulation.
 
 use crate::game::crafting::name_of;
-use crate::game::defs::{Stat, StatOverrides, Use};
+use crate::game::defs::{StatOverrides, Use};
 use crate::game::engine::GameEngine;
 use crate::game::front::Access;
 use crate::game::grid::GridId;
@@ -214,6 +214,9 @@ pub struct TileLook {
     pub fabricating: Option<String>,
     /// What a hull sensor or a sensor console there is doing, in words.
     pub sensing: Option<String>,
+    /// What is fitted into the machine there, or the one going up, for one
+    /// with sockets.
+    pub parts: Option<crate::game::view::PartsView>,
     /// The decoration on the tile, if any.
     pub decoration: Option<LookDecoration>,
     /// Item stacks on the tile, by ascending id.
@@ -359,11 +362,7 @@ impl GameEngine {
                         .is_some(),
                     name: def.map_or("Object", |d| d.name.as_str()).to_string(),
                     default_use: def.map_or(Use::Nothing, |d| d.default_use),
-                    power_output: StatOverrides::u32_or(
-                        o,
-                        Stat::PowerOutput,
-                        defs.power_output(found.kind),
-                    ),
+                    power_output: crate::game::power::output_of(o, defs.power_output(found.kind)),
                 }
             })
         };
@@ -387,14 +386,13 @@ impl GameEngine {
         // Named and described as it is shown: a hole onto Space as Space.
         let tile = crate::game::sight::shown_kind(self.grids().get(grid_id)?, x, y, z)?;
         let def = defs.tile(tile);
-        let power_draw =
-            StatOverrides::u32_or(level.tile_override(x, y), Stat::PowerDraw, def.power_draw);
+        let power_draw = crate::game::power::draw_of(level.tile_override(x, y), def.power_draw);
         let has_air = crate::game::atmosphere::holds_air(tile_map, x, y);
         let mix = level.atmos.mix(x, y);
         let network = network_at(level, x, y);
         let battery = (tile == TileKind::Battery).then(|| LookBattery {
             charge: level.batteries.get(&(x, y)).copied().unwrap_or(0),
-            capacity: defs.battery().capacity,
+            capacity: crate::game::power::battery::of_tile(level, defs.battery(), (x, y)).capacity,
             flow: network.map_or(0, |n| level.power.networks[n.index].flow),
         });
         let state = tile_map.state(x, y);
@@ -474,6 +472,7 @@ impl GameEngine {
             growing: growing.filter(|_| !roof),
             fabricating: fabricating.filter(|_| !roof),
             sensing: sensing.filter(|_| !roof),
+            parts: self.parts_view(at).filter(|_| !roof),
             decoration,
             items,
             storage,

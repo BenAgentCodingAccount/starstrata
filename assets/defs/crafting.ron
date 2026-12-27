@@ -27,6 +27,15 @@
 //             `of` is one of the seven above, ThermalMass or CraftSkill
 //             (the level in the recipe's skill of whoever made it, 10 at
 //             most). Name only what plainly matters to a stat, two to four.
+//   machines:    the machines parts can be fitted into, one of each kind.
+//                Without one, or with a plain one, a machine is just what
+//                tiles.ron or decorations.ron says
+//     host:    Tile(kind of tile) or Object(kind of decoration)
+//     parts:   the products that go in
+//     effects: what each does to a stat of the machine (Stat in
+//              src/game/defs/mod.rs), in 1/1000 of what it is: from `low`
+//              where the part has 0 of the stat `from`, evenly to `high` at
+//              1000. Several on one stat multiply.
 (
     skill_floor: 400,
     materials: [
@@ -88,6 +97,34 @@
             (stat: Integrity, from: [(of: Hardness, weight: 4500), (of: Density, weight: 2000), (of: MeltingPoint, weight: 1000), (of: CraftSkill, weight: 2500)]),
             (stat: Lightness, from: [(of: Density, weight: 8000, less: true), (of: CraftSkill, weight: 2000)]),
             (stat: HeatTolerance, from: [(of: MeltingPoint, weight: 5000), (of: ThermalMass, weight: 3500), (of: CraftSkill, weight: 1500)]),
+        ]),
+    ],
+    machines: [
+        // A quicker, thriftier, cleaner refinery
+        (host: Tile(Refinery), parts: [142, 140, 145], effects: [
+            (stat: SpeedMult, part: 142, from: Speed, low: 800, high: 1700),
+            (stat: PowerDrawMult, part: 140, from: Efficiency, low: 1200, high: 600),
+            (stat: WasteOutputMult, part: 145, from: HeatTolerance, low: 1200, high: 400),
+        ]),
+        (host: Tile(Battery), parts: [141], effects: [
+            (stat: BatteryCapacity, part: 141, from: Capacity, low: 700, high: 2200),
+            (stat: BatteryChargeRate, part: 141, from: ChargeRate, low: 700, high: 2200),
+            (stat: BatteryDischargeRate, part: 141, from: ChargeRate, low: 700, high: 2200),
+        ]),
+        (host: Tile(LaserTurret), parts: [144, 143, 140], effects: [
+            (stat: Damage, part: 144, from: Power, low: 750, high: 1700),
+            (stat: SpreadMult, part: 144, from: Focus, low: 1300, high: 500),
+            (stat: Range, part: 143, from: Sensitivity, low: 850, high: 1500),
+            (stat: PowerDrawMult, part: 140, from: Efficiency, low: 1200, high: 600),
+        ]),
+        // The reactor: its capacitor passes the power on, its board meters
+        // the fuel, and its chassis takes the heat (melting point and
+        // thermal mass)
+        (host: Object(1), parts: [141, 140, 146], effects: [
+            (stat: PowerOutputMult, part: 141, from: ChargeRate, low: 850, high: 1500),
+            (stat: FuelBurnMult, part: 140, from: Efficiency, low: 1200, high: 600),
+            (stat: FaultChanceMult, part: 146, from: HeatTolerance, low: 1500, high: 300),
+            (stat: WasteOutputMult, part: 146, from: HeatTolerance, low: 1300, high: 400),
         ]),
     ],
 )

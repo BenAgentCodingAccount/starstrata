@@ -17,6 +17,7 @@ fn machine(is: MachineIs, switch: Option<bool>) -> MachineView {
         draw: 6,
         powered: true,
         network: None,
+        parts: None,
     }
 }
 

@@ -340,6 +340,7 @@ fn share_across_pools_joined_networks_along_a_chain_of_grids() {
     ];
     let none = Banks {
         def: BatteryDef::default(),
+        own: &[],
         charges: &[],
     };
     let out = share_across(&[&g0, &g1, &g2], &joins, &none).statuses;

@@ -25,7 +25,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::game::activity::other;
 use crate::game::atmosphere::{holds_air, Gas};
-use crate::game::defs::{Defs, RecipeDef, Work};
+use crate::game::defs::{scaled, Defs, RecipeDef, Stat, StatOverrides, Work};
 use crate::game::equipment::{carried, stock};
 use crate::game::grid::Grids;
 use crate::game::level::Level;
@@ -192,9 +192,17 @@ fn refine(world: &mut World, grids: &mut Grids, at: Position, mut load: Refining
     if workers.is_empty() {
         return;
     }
-    foul(level, at, &recipe);
+    let its = level.tile_override(at.x, at.y).cloned();
+    let its = its.as_ref();
+    foul(
+        level,
+        at,
+        &recipe,
+        StatOverrides::mult(its, Stat::WasteOutputMult),
+    );
     for &who in &workers {
-        load.done += skills::rate(world, who, Work::Refine);
+        let pace = skills::rate(world, who, Work::Refine);
+        load.done += StatOverrides::scaled(its, Stat::SpeedMult, pace);
         skills::practise(world, who, Work::Refine, skills::Amount::Tick);
     }
     if load.done < load.work(&recipe) {
@@ -213,13 +221,14 @@ fn refine(world: &mut World, grids: &mut Grids, at: Position, mut load: Refining
 }
 
 /// What a tick of `recipe` does to the air: its gas and heat are shared by
-/// the tiles beside the refinery at `at` that hold air.
-fn foul(level: &mut Level, at: Position, recipe: &RecipeDef) {
+/// the tiles beside the refinery at `at` that hold air. It gives off `waste`
+/// thousandths of it.
+fn foul(level: &mut Level, at: Position, recipe: &RecipeDef, waste: u32) {
     let tiles: Vec<(u16, u16)> = beside(at)
         .map(|(p, _)| p.xy())
         .filter(|&(x, y)| holds_air(&level.tile_map, x, y))
         .collect();
-    let share = |all: u32| all / (tiles.len().max(1) as u32);
+    let share = |all: u32| scaled(all, waste) / (tiles.len().max(1) as u32);
     for &(x, y) in &tiles {
         level
             .atmos

@@ -6,6 +6,7 @@ use crate::game::atmosphere::{Atmosphere, GAS_COUNT};
 use crate::game::defs::Defs;
 use crate::game::grid::{Grid, GridId, GridTransform, GridVelocity};
 use crate::game::level::{Level, Levels};
+use crate::game::power::battery;
 use crate::game::sector::SectorMap;
 use crate::game::state::{GridRecord, LevelRecord, TileStateRecord};
 use crate::game::world::{
@@ -64,6 +65,7 @@ fn level_record(level: &Level) -> LevelRecord {
         melters: level.melters.clone(),
         trays: level.trays.clone(),
         fabricators: level.fabricators.clone(),
+        installed_parts: level.installed_parts.clone(),
         radars: level.radars.clone(),
         fittings: level.fittings.clone(),
         wired: level.wired.clone(),
@@ -284,9 +286,13 @@ fn level_from_record(record: &LevelRecord, defs: &Defs) -> Result<Level, LoadErr
         on_map(x, y, "a stockpile tile")?;
     }
     level.stockpiles.clone_from(&record.stockpiles);
-    let most = defs.battery().capacity;
+    for &(x, y) in record.installed_parts.keys() {
+        on_map(x, y, "a machine's part")?;
+    }
+    level.installed_parts.clone_from(&record.installed_parts);
     for (&(x, y), &charge) in &record.batteries {
         on_map(x, y, "a battery's charge")?;
+        let most = battery::of_tile(&level, defs.battery(), (x, y)).capacity;
         if level.tile_map.tile(x, y) != Some(TileKind::Battery) || charge > most {
             return Err(bad(format!(
                 "the tile at ({x}, {y}) is no battery holding {charge}"

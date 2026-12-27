@@ -15,7 +15,7 @@ use bevy_ecs::world::World;
 use serde::{Deserialize, Serialize};
 
 use super::{network_at, NetworkPower};
-use crate::game::defs::{Defs, FuelDef};
+use crate::game::defs::{Defs, FuelDef, Stat, StatOverrides};
 use crate::game::equipment::{carried, stock};
 use crate::game::grid::Grids;
 use crate::game::objects::object_at;
@@ -59,12 +59,21 @@ pub fn burn_permille(grids: &Grids, at: Position, def: &FuelDef) -> u32 {
     u32::from(strain).max(u32::from(def.idle_pct) * 10)
 }
 
-/// What burns in the tick numbered `tick` (from 1) at `permille` of
+/// How long `left` lasts in an object with `its` own stats that burns at
+/// `permille` of its rate, in ticks; `None` when it burns none.
+pub fn lasts(left: u32, def: &FuelDef, permille: u32, its: Option<&StatOverrides>) -> Option<u32> {
+    let thrift = StatOverrides::mult(its, Stat::FuelBurnMult);
+    let rate = u64::from(def.burn_per_tick) * u64::from(permille) * u64::from(thrift);
+    let ticks = (u64::from(left) * 1_000_000).checked_div(rate)?;
+    Some(u32::try_from(ticks).unwrap_or(u32::MAX))
+}
+
+/// What burns in the tick numbered `tick` (from 1) at `millionths` of
 /// `per_tick`: whole units, spread so that they add up to the rate. It goes
 /// by the tick count alone, so nothing is left over to save.
-fn burnt(tick: u64, per_tick: u32, permille: u32) -> u32 {
-    let rate = u64::from(per_tick) * u64::from(permille);
-    let by = |tick: u64| tick.wrapping_mul(rate) / 1000;
+fn burnt(tick: u64, per_tick: u32, millionths: u32) -> u32 {
+    let rate = u64::from(per_tick) * u64::from(millionths);
+    let by = |tick: u64| tick.wrapping_mul(rate) / 1_000_000;
     u32::try_from(by(tick).saturating_sub(by(tick - 1))).unwrap_or(0)
 }
 
@@ -78,7 +87,9 @@ pub fn burn(world: &mut World, grids: &Grids) {
         .filter_map(|(e, d)| {
             let def = fuel_def(defs, d.kind)?;
             let at = *e.get::<Position>()?;
-            let gone = burnt(tick, def.burn_per_tick, burn_permille(grids, at, &def));
+            let thrift = StatOverrides::mult(e.get(), Stat::FuelBurnMult);
+            let millionths = burn_permille(grids, at, &def).saturating_mul(thrift);
+            let gone = burnt(tick, def.burn_per_tick, millionths);
             Some((e.id(), def, e.get::<ReactorFuel>().map(|f| f.0), gone))
         })
         .collect();

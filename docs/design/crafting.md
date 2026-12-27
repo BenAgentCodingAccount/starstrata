@@ -37,11 +37,30 @@ stat afterwards is a lookup.
   named for it ("Titanium Chassis"). Keeping some in stock counts those only.
 - `materials.ron` and `MaterialId` are something else: the makes of a tile.
 
+## Parts in machines
+
+A refinery, battery bank, laser turret and reactor have sockets for better
+parts (`machines` in `crafting.ron`; `src/game/crafting/parts.rs`). A machine
+is built as before, of plain sheets, and is plain: parts are an upgrade.
+
+- **Fitting.** One is fitted into the machine, or into its building site before
+  it is done: right-click it, "Fit a part...", and someone fetches it; or by
+  hand, facing it, as someone possessed. What was in the socket comes out.
+- **What a part does** is an effect of one of its stats: `low` thousandths of
+  the machine's own number at 0, `high` at 1000. A poor part can make a machine
+  worse. A plain part (one with no stats) does nothing.
+- **Worked out once.** `recompute_machine_stats` works all of it out into the
+  machine's `StatOverrides` when a part goes in or out and when it is built;
+  the systems only read that. A save keeps both the parts and what they do.
+- **None is lost.** Taken down or fallen, a machine leaves the very parts that
+  were in it. A wreck keeps them until it is mended or cleared.
+
+To add a machine: a line in `machines`, and its system reading the `Stat`
+through `StatOverrides::scaled`.
+
 ## What is not there yet
 
-- **Nothing takes components**, and no stat does anything: they are what
-  modular machines and guns are to be made of. Such a thing works out its own
-  numbers when it is made or a part is swapped, and keeps them.
+- **Guns and gear** are not made of components yet.
 - **Minerals that differ by site.** `VariantRecord::mineral` gives a material
   numbers of its own, which `crafting::props_of` reads before its kind's, and a
   fabricator takes and gives back. Before mining makes any, a refinery has to

@@ -189,6 +189,8 @@ fn a_shot_hits_only_what_is_in_its_sector() {
             from: Position::new(SHIP, 7, 9, 0),
             aimed: None,
             meant: None,
+            damage: 1000,
+            range: 1000,
         };
         let shot = crate::game::spawn_with_id(&mut engine.ecs, shot);
         engine.tick();

@@ -44,15 +44,28 @@ fn set_fuel(engine: &mut GameEngine, reactor: Entity, fuel: u32) {
     engine.ecs.entity_mut(reactor).insert(ReactorFuel(fuel));
 }
 
+/// Plain banks holding `charges`.
+fn banks(charges: &[u32]) -> Vec<(BatteryDef, u32)> {
+    charges.iter().map(|&c| (DEF, c)).collect()
+}
+
 #[test]
 fn banks_fill_and_empty_by_their_rates_first_come_first_served() {
-    assert_eq!(settle(DEF, &[0, 0], 25, 10, 10), [10, 5]);
-    assert_eq!(settle(DEF, &[95, 0], 25, 10, 10), [100, 10], "up to full");
-    assert_eq!(settle(DEF, &[50, 50], 0, 30, 30), [30, 40]);
-    assert_eq!(settle(DEF, &[5, 50], 0, 25, 25), [0, 30], "down to empty");
-    assert_eq!(settle(DEF, &[50], 20, 20, 20), [50], "even");
+    assert_eq!(settle(&banks(&[0, 0]), 25, 10, 10), [10, 5]);
+    assert_eq!(
+        settle(&banks(&[95, 0]), 25, 10, 10),
+        [100, 10],
+        "up to full"
+    );
+    assert_eq!(settle(&banks(&[50, 50]), 0, 30, 30), [30, 40]);
+    assert_eq!(
+        settle(&banks(&[5, 50]), 0, 25, 25),
+        [0, 30],
+        "down to empty"
+    );
+    assert_eq!(settle(&banks(&[50]), 20, 20, 20), [50], "even");
     // 4 over, but only because the next consumer in line needs 8.
-    assert_eq!(settle(DEF, &[0], 20, 24, 16), [0]);
+    assert_eq!(settle(&banks(&[0]), 20, 24, 16), [0]);
 }
 
 #[test]

@@ -28,6 +28,7 @@ use bevy_ecs::component::Component;
 use serde::{Deserialize, Serialize};
 
 use crate::game::construction::SiteAction;
+use crate::game::crafting::InstalledPart;
 use crate::game::world::Position;
 
 pub(crate) use attack::target_of;
@@ -72,6 +73,13 @@ pub enum PawnOrder {
     /// Put the carried `item` into the machine at `at` that is kept stocked
     /// with it ([`crate::game::stocking`]).
     Stock { item: u64, at: Position },
+    /// Fit one of the `item` fetched, a `part`, into the machine at `at` or
+    /// the site of one, from beside it ([`crate::game::crafting::parts`]).
+    Fit {
+        item: u64,
+        part: InstalledPart,
+        at: Position,
+    },
     /// Work at the sensor console there.
     ManSensors(Position),
     /// See to the crops in the tray there.
@@ -126,6 +134,7 @@ impl PawnOrder {
             | Self::Refuel { at, .. }
             | Self::Refine { at, .. }
             | Self::Stock { at, .. }
+            | Self::Fit { at, .. }
             | Self::Fabricate { at, .. } => at,
         }
     }

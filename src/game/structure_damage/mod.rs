@@ -111,9 +111,11 @@ fn harm_tile(world: &mut World, grids: &mut Grids, at: Position, attack: Attack)
     }
     let mut left_behind = crate::game::construction::break_tile(defs, map, at.x, at.y, below);
     left_behind.extend(crate::game::systems::settle_changed_tile(world, map, at));
-    left_behind.extend(crate::game::systems::clear_site(world, at));
+    let (cost, fitted) = crate::game::systems::clear_site(world, at);
+    left_behind.extend(cost);
     // Ground under the broken tile: it may now block (taken down to Space).
     crate::game::systems::put_down_near(world, map, at, left_behind);
+    crate::game::crafting::parts::put_near_on(world, map, at, fitted);
     TileHit::Broken { was: kind }
 }
 
