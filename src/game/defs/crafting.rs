@@ -153,6 +153,22 @@ pub struct ProductDef {
     pub stats: Vec<StatFormula>,
 }
 
+/// A gun, armour or cell that comes out as good as its parts and its maker
+/// ([`crate::game::crafting::gear`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GearDef {
+    /// The kind (`items.ron` id).
+    pub item: u16,
+    /// The component it is named for. Default: none, it is made of plain
+    /// materials.
+    #[serde(default)]
+    pub body: Option<u16>,
+    /// How good it is itself.
+    pub stats: Vec<StatFormula>,
+    /// What that, and each component in it, does.
+    pub effects: Vec<EffectDef>,
+}
+
 /// What parts can be fitted into.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Host {
@@ -219,6 +235,7 @@ pub struct CraftingDef {
     pub skill_floor: u32,
     pub materials: Vec<CraftMaterialDef>,
     pub products: Vec<ProductDef>,
+    pub gear: Vec<GearDef>,
     pub machines: Vec<MachineDef>,
 }
 
@@ -231,6 +248,19 @@ impl CraftingDef {
     /// How item kind `item` comes out, if that depends on what it is made of.
     pub fn product(&self, item: u16) -> Option<&ProductDef> {
         self.products.iter().find(|p| p.item == item)
+    }
+
+    /// How item kind `item` comes out, if it is a gun or gear that depends on
+    /// its parts.
+    pub fn gear(&self, item: u16) -> Option<&GearDef> {
+        self.gear.iter().find(|g| g.item == item)
+    }
+
+    /// How each of the stats of item kind `item` comes about, if it has any.
+    pub fn stats_of(&self, item: u16) -> &[StatFormula] {
+        let gear = || self.gear(item).map(|g| &g.stats);
+        let own = self.product(item).map(|p| &p.stats).or_else(gear);
+        own.map_or(&[], |s| s)
     }
 
     /// What can be fitted into `host`, if anything.
@@ -259,6 +289,17 @@ impl Defs {
         }
     }
 
+    /// What component `item` can be mostly made of, as its recipes go; none
+    /// for what is no component.
+    pub fn component_materials(&self, item: u16) -> Vec<u16> {
+        if self.crafting.product(item).is_none() {
+            return Vec::new();
+        }
+        let recipes = self.fabricator.recipes.iter();
+        let its = recipes.filter(|r| r.output.0 == item);
+        its.filter_map(|r| r.material(self)).collect()
+    }
+
     /// `crafting.ron`: see its header.
     pub(super) fn validate_crafting(&self) -> Result<(), String> {
         let def = &self.crafting;
@@ -282,14 +323,21 @@ impl Defs {
             if self.item(p.item).is_none() || !seen.insert(p.item) || p.stats.is_empty() {
                 return Err(format!("{what} is unknown, given twice or has no stats"));
             }
-            let stats: BTreeSet<_> = p.stats.iter().map(|s| s.stat).collect();
-            if stats.len() != p.stats.len() {
-                return Err(format!("{what} has a stat twice"));
+            check_stats(&p.stats)
+                .and_then(|()| self.check_makes(p.item))
+                .map_err(|why| format!("{what}: {why}"))?;
+        }
+        for g in &def.gear {
+            let what = format!("crafting.ron: {}", self.item_name(g.item));
+            if self.item(g.item).is_none() || !seen.insert(g.item) || g.effects.is_empty() {
+                return Err(format!("{what} is unknown, given twice or has no effects"));
             }
-            for s in &p.stats {
-                check_formula(s).map_err(|why| format!("{what}, {:?}: {why}", s.stat))?;
-            }
-            self.check_makes(p.item)
+            check_stats(&g.stats)
+                .and_then(|()| self.check_effects(&g.effects))
+                .and_then(|()| match g.body {
+                    Some(body) => self.check_assembly(g, body),
+                    None => self.check_makes(g.item),
+                })
                 .map_err(|why| format!("{what}: {why}"))?;
         }
         for (i, m) in def.machines.iter().enumerate() {
@@ -320,8 +368,8 @@ impl Defs {
     /// something.
     fn check_effects(&self, effects: &[EffectDef]) -> Result<(), String> {
         let bad = effects.iter().find(|e| {
-            let product = self.crafting.product(e.part);
-            let has = product.is_some_and(|p| p.stats.iter().any(|s| s.stat == e.from));
+            let stats = self.crafting.stats_of(e.part);
+            let has = stats.iter().any(|s| s.stat == e.from);
             let sane = [e.low, e.high].iter().all(|m| (1..=10_000).contains(m));
             !has || !sane || !e.stat.is_multiplier()
         });
@@ -332,6 +380,23 @@ impl Defs {
                 self.item_name(e.part)
             )),
             None => Ok(()),
+        }
+    }
+
+    /// `gear` made round a `body`: a recipe takes that and all its effects go
+    /// by, all of them components.
+    fn check_assembly(&self, gear: &GearDef, body: u16) -> Result<(), String> {
+        let others = gear.effects.iter().map(|e| e.part);
+        let needs: Vec<u16> = others.filter(|&p| p != gear.item).chain([body]).collect();
+        let recipes = self.fabricator.recipes.iter();
+        let mut recipes = recipes.filter(|r| r.output.0 == gear.item);
+        let takes_all = recipes.any(|r| {
+            let takes = |part: &u16| r.inputs.iter().any(|i| i.0 == *part);
+            needs.iter().all(takes)
+        });
+        match takes_all && needs.iter().all(|&p| self.crafting.product(p).is_some()) {
+            true => Ok(()),
+            false => Err(format!("no recipe takes all of the components {needs:?}")),
         }
     }
 
@@ -361,6 +426,18 @@ impl Defs {
             false => Ok(()),
         }
     }
+}
+
+/// Whether each of `stats` is there once and comes about somehow.
+fn check_stats(stats: &[StatFormula]) -> Result<(), String> {
+    let kinds: BTreeSet<_> = stats.iter().map(|s| s.stat).collect();
+    if kinds.len() != stats.len() {
+        return Err("a stat is there twice".into());
+    }
+    for s in stats {
+        check_formula(s).map_err(|why| format!("{:?}: {why}", s.stat))?;
+    }
+    Ok(())
 }
 
 /// Whether `formula` is one: something counts, each thing once, and all of it

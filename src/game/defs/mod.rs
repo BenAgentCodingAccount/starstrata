@@ -85,7 +85,7 @@ pub use build_menu::{BuildCategory, BuildGroup, BuildThing, Buildable};
 pub use characters::{CharacterDef, Who};
 pub use crafting::{
     combined, main_input, CraftMaterialDef, CraftStat, CraftingDef, EffectDef, FormulaInput,
-    FormulaTerm, Host, MachineDef, MaterialProps, ProductDef, StatFormula, WHOLE_WEIGHT,
+    FormulaTerm, GearDef, Host, MachineDef, MaterialProps, ProductDef, StatFormula, WHOLE_WEIGHT,
 };
 pub use crops::{CropDef, CropsDef, TrayDef};
 pub use encumbrance::EncumbranceDef;
@@ -508,7 +508,16 @@ pub fn scaled(base: u32, permille: u32) -> u32 {
 /// The stats one instance has that differ from its definition. Empty for
 /// almost everything, and then costs nothing.
 #[derive(
-    Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, bevy_ecs::component::Component,
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Default,
+    Serialize,
+    Deserialize,
+    bevy_ecs::component::Component,
 )]
 pub struct StatOverrides(pub BTreeMap<Stat, i64>);
 

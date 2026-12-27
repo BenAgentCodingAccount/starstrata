@@ -15,7 +15,9 @@ pub enum FabTab {
     Circuits,
     /// Components that move and hold things, the same.
     Fittings,
-    Ammunition,
+    Ammo,
+    /// Guns and cells made of components.
+    Weapons,
     Dressings,
     Medicines,
     Suits,
@@ -28,11 +30,12 @@ pub enum FabTab {
 
 impl FabTab {
     /// Every tab, in the order the window shows them.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Parts,
         Self::Circuits,
         Self::Fittings,
-        Self::Ammunition,
+        Self::Ammo,
+        Self::Weapons,
         Self::Dressings,
         Self::Medicines,
         Self::Suits,
@@ -81,7 +84,12 @@ impl FabRecipeDef {
     /// The item kind what it makes is mostly made of, when that is what it
     /// goes by (`crafting.ron`); else `None`.
     pub fn material(&self, defs: &Defs) -> Option<u16> {
-        defs.crafting.product(self.output.0)?;
+        let crafting = &defs.crafting;
+        let gear = crafting.gear(self.output.0);
+        let simple = gear.is_some_and(|g| g.body.is_none());
+        if !simple && crafting.product(self.output.0).is_none() {
+            return None;
+        }
         super::main_input(self.inputs.iter().copied())
     }
 }

@@ -8,7 +8,8 @@ use bevy_ecs::world::World;
 
 use super::{Body, BodyPart, DamageKind};
 use crate::game::attack::Attack;
-use crate::game::defs::Defs;
+use crate::game::crafting::gear;
+use crate::game::defs::{Defs, Stat};
 use crate::game::equipment::{EquipSlot, Equipment};
 use crate::game::world::Item;
 
@@ -54,6 +55,7 @@ pub fn past_armor(world: &World, who: Entity, part: BodyPart, attack: &Attack) -
         let Some(rating) = armor.and_then(|a| a.rating(part, attack.kind)) else {
             continue;
         };
+        let rating = gear::armour(rating, gear::mult(world, item, Stat::Integrity));
         let before = landed.through;
         let within = before <= rating.threshold.saturating_mul(PER_POINT);
         let kept = u64::from(before) * u64::from(100 - rating.pct.min(100)) / 100;

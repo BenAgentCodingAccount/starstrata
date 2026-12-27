@@ -361,7 +361,7 @@ fn level_from_record(record: &LevelRecord, defs: &Defs) -> Result<Level, LoadErr
     for (&(x, y), its) in &record.fabricators {
         on_map(x, y, "a fabricator's queue")?;
         // Its tile may have been broken this tick: it is emptied the next.
-        if !its.is_valid(&defs.fabricator) {
+        if !its.is_valid(defs) {
             return Err(bad(format!(
                 "the fabricator at ({x}, {y}) can't be at {its:?}"
             )));

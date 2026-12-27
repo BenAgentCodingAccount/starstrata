@@ -932,6 +932,7 @@ fn sample_variant() -> starstrata::game::crafting::VariantRecord {
         base_item: 146,
         material: Some(4),
         stats: stats.map(|s| (s, 500)).to_vec(),
+        sets: sample_overrides(),
         props: Some(crafting.material(4).unwrap().props),
     }
 }
@@ -1085,6 +1086,7 @@ fn sample_state() -> SimState {
                     starstrata::game::fabricator::Fabricating {
                         queue: vec![(1, 2)],
                         keep: [(2, 5)].into_iter().collect(),
+                        chosen: [((80, 146), 99)].into_iter().collect(),
                         making: Some(1),
                         loaded: vec![starstrata::game::crafting::Feedstock {
                             item: 4,
@@ -1307,6 +1309,7 @@ fn sample_components() -> Vec<ComponentRecord> {
         ComponentRecord::GunLoad(starstrata::game::guns::GunLoad {
             fed: Some(5),
             chambered: true,
+            clip: Some(starstrata::game::crafting::VariantId(0)),
         }),
         ComponentRecord::Stance(starstrata::game::guns::Stance {
             gun: 3,

@@ -67,6 +67,7 @@ fn it_charges_the_cell_in_a_taser() {
     let load = |fed| GunLoad {
         fed,
         chambered: false,
+        clip: None,
     };
     engine.ecs.entity_mut(taser).insert(load(Some(0)));
     let beat = beat(&engine);

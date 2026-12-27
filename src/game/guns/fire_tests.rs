@@ -169,6 +169,7 @@ fn an_empty_gun_and_the_shooters_own_tile_fire_nothing() {
     let empty = super::GunLoad {
         fed: Some(0),
         chambered: false,
+        clip: None,
     };
     engine.ecs.entity_mut(gun).insert(empty);
     fire_at(&mut engine, 1000, 1050);

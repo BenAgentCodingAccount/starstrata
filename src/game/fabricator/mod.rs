@@ -28,7 +28,7 @@ use bevy_ecs::world::World;
 use serde::{Deserialize, Serialize};
 
 use crate::game::activity::other;
-use crate::game::crafting::{self, Feedstock};
+use crate::game::crafting::{self, Feedstock, ItemVariants, VariantId};
 use crate::game::defs::{Defs, FabRecipeDef, FabricatorDef, Work};
 use crate::game::equipment::{carried, stock};
 use crate::game::grid::Grids;
@@ -59,6 +59,10 @@ pub struct Fabricating {
     pub queue: Vec<(u16, u16)>,
     /// How many of what a recipe makes to keep in stock, by recipe.
     pub keep: BTreeMap<u16, u16>,
+    /// The one thing the components a recipe takes are to be made of, by
+    /// `(recipe, component)`; of anything where there is none.
+    /// SAVE_VERSION 125+.
+    pub chosen: BTreeMap<(u16, u16), u16>,
     /// The recipe it makes next, or is making.
     pub making: Option<u16>,
     /// What of it is in already, each thing once.
@@ -85,13 +89,40 @@ impl Fabricating {
         of.fold(0, |all, f| all.saturating_add(f.count))
     }
 
+    /// Whether `variant` of `item` is what `recipe` is to be made with.
+    pub fn suits(
+        &self,
+        variants: &ItemVariants,
+        recipe: u16,
+        (item, variant): (u16, Option<VariantId>),
+    ) -> bool {
+        self.chosen.get(&(recipe, item)).is_none_or(|&material| {
+            let record = variant.and_then(|id| variants.get(id));
+            record.and_then(|r| r.material) == Some(material)
+        })
+    }
+
+    /// Whether something in it is not what was chosen since.
+    fn has_unsuited(&self, variants: &ItemVariants) -> bool {
+        self.making.is_some_and(|id| {
+            let mut loaded = self.loaded.iter();
+            loaded.any(|f| !self.suits(variants, id, (f.item, f.variant)))
+        })
+    }
+
     /// Whether recipe `id` is asked for.
     fn wants(&self, id: u16) -> bool {
         self.keep.contains_key(&id) || self.queue.iter().any(|&(q, _)| q == id)
     }
 
     /// Whether a fabricator can be at this at all, for loading a save.
-    pub(crate) fn is_valid(&self, def: &FabricatorDef) -> bool {
+    pub(crate) fn is_valid(&self, defs: &Defs) -> bool {
+        let def: &FabricatorDef = &defs.fabricator;
+        let chosen = |(&(id, item), of): (&(u16, u16), &u16)| {
+            let recipe = def.recipe(id);
+            recipe.is_some_and(|r| r.inputs.iter().any(|i| i.0 == item))
+                && defs.component_materials(item).contains(of)
+        };
         let known = |id: u16| def.recipe(id).is_some();
         let queued = |&(id, runs): &(u16, u16)| {
             let once = self.queue.iter().filter(|q| q.0 == id).count() == 1;
@@ -115,7 +146,10 @@ impl Fabricating {
                     && (self.done == 0 || all_in)
             }
         };
-        self.queue.iter().all(queued) && self.keep.iter().all(kept) && begun
+        self.chosen.iter().all(chosen)
+            && self.queue.iter().all(queued)
+            && self.keep.iter().all(kept)
+            && begun
     }
 
     /// Whether nothing is asked of it and nothing is in it.
@@ -162,6 +196,10 @@ pub fn takes(world: &World, grids: &Grids, at: Position, item: Entity) -> u16 {
     let Some((its, recipe)) = at_work(grids, world.resource::<Defs>(), at) else {
         return 0;
     };
+    let what = (stack.item_type_id, stack.variant);
+    if !its.suits(world.resource(), recipe.id, what) {
+        return 0;
+    }
     let mut inputs = recipe.inputs.iter();
     let wanted = inputs.find(|&&(kind, _)| kind == stack.item_type_id);
     wanted.map_or(0, |&(kind, count)| {
@@ -288,7 +326,8 @@ fn fabricate(world: &mut World, grids: &mut Grids, at: Position, owned: Option<&
         give_back(world, at, &mut its);
         return;
     }
-    if its.making.is_some_and(|id| !its.wants(id)) {
+    let told_otherwise = its.making.is_some_and(|id| !its.wants(id));
+    if told_otherwise || its.has_unsuited(world.resource()) {
         let ahead = front(level, at);
         give_back(world, ahead, &mut its);
         its.making = None;
@@ -324,6 +363,15 @@ impl Owned {
         self.kinds.get(&item).copied().unwrap_or(0)
     }
 
+    /// How many of `item` there are that recipe `id` may be made with, as
+    /// `its` orders have it.
+    pub(crate) fn for_recipe(&self, its: &Fabricating, id: u16, item: u16) -> u32 {
+        match its.chosen.get(&(id, item)) {
+            Some(&of) => self.makes.get(&(item, of)).copied().unwrap_or(0),
+            None => self.of(item),
+        }
+    }
+
     /// How many of what `recipe` makes there are: of a thing as good as
     /// what it is made of, those made mostly of the same.
     pub(crate) fn made_by(&self, defs: &Defs, recipe: &FabRecipeDef) -> u32 {
@@ -350,7 +398,10 @@ fn plan(defs: &Defs, its: &Fabricating, owned: &Owned) -> Option<u16> {
     }
     let can = |id: &&u16| {
         let recipe = defs.fabricator.recipe(**id);
-        recipe.is_some_and(|r| r.inputs.iter().all(|&(i, n)| owned.of(i) >= u32::from(n)))
+        recipe.is_some_and(|r| {
+            let has = |&(i, n): &(u16, u16)| owned.for_recipe(its, r.id, i) >= u32::from(n);
+            r.inputs.iter().all(has)
+        })
     };
     asked.iter().find(can).or(asked.first()).copied()
 }

@@ -8,7 +8,7 @@ use bevy_ecs::system::Resource;
 use serde::{Deserialize, Serialize};
 
 use super::formula::FULL;
-use crate::game::defs::{CraftStat, Defs, MaterialProps};
+use crate::game::defs::{CraftStat, Defs, MaterialProps, Stat, StatOverrides};
 
 /// The number of a [`VariantRecord`]: its place in [`ItemVariants`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -24,6 +24,9 @@ pub struct VariantRecord {
     pub material: Option<u16>,
     /// How good it is at what, each out of 1000, in the stats' order.
     pub stats: Vec<(CraftStat, u16)>,
+    /// For a gun or gear: what that and its parts come to, as multipliers of
+    /// what its kind does ([`super::gear`]).
+    pub sets: StatOverrides,
     /// For a material: what it is like, in place of what its kind is
     /// (`crafting.ron`). For what one site's rock holds; nothing makes any
     /// yet.
@@ -38,6 +41,7 @@ impl VariantRecord {
             base_item,
             material,
             stats,
+            sets: StatOverrides::default(),
             props: None,
         }
     }
@@ -61,7 +65,10 @@ impl VariantRecord {
         let known = |item: u16| defs.item(item).is_some();
         let in_order = self.stats.windows(2).all(|s| s[0].0 < s[1].0);
         let full = |&(_, n): &(CraftStat, u16)| u32::from(n) <= FULL;
-        known(self.base_item)
+        let mut sets = self.sets.0.iter();
+        let sane = |(stat, by): (&Stat, &i64)| stat.is_multiplier() && (1..=1_000_000).contains(by);
+        sets.all(sane)
+            && known(self.base_item)
             && self.material.is_none_or(known)
             && in_order
             && self.stats.iter().all(full)
@@ -71,7 +78,8 @@ impl VariantRecord {
 
 /// Every variant there has been in this game. None is ever taken out, so a
 /// number always means the same; there are at most as many as recipes times
-/// levels of skill, for each material.
+/// levels of skill, for each material, and for a gun each mix of parts it was
+/// ever made of.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Resource, Serialize, Deserialize)]
 #[serde(from = "Vec<VariantRecord>", into = "Vec<VariantRecord>")]
 pub struct ItemVariants {

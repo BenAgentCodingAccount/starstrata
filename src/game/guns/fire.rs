@@ -13,7 +13,8 @@ use super::path::Point;
 use super::stance::{self, Stance};
 use super::trace::{self, ShotEnd, ShotTrace};
 use super::weapon::Weapon;
-use crate::game::defs::{Defs, ShotDef, MAX_SPREAD, PLAIN};
+use crate::game::crafting::gear;
+use crate::game::defs::{scaled, Defs, ShotDef, Stat, MAX_SPREAD, PLAIN};
 use crate::game::equipment::stock;
 use crate::game::grid::{Grids, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::game::rng::SimRng;
@@ -55,6 +56,8 @@ pub fn fire(
     let def = ammo::gun_def(world, gun)
         .cloned()
         .ok_or(FireRefusal::NoGun)?;
+    let own = |stat| gear::mult(world, gun, stat);
+    let (damage, range) = (own(Stat::Damage), own(Stat::Range));
     let grid = grids.get(from.grid).ok_or(FireRefusal::NoGun)?;
     let (pose, sector) = (grid.transform, grid.sector);
 
@@ -92,8 +95,10 @@ pub fn fire(
             meant: ids[1],
             from,
         };
+        let mut hit = def.shot.clone();
+        hit.damage = scaled(hit.damage, damage);
         for _ in 0..def.pellets {
-            strike(world, &told, person.entity, part, &def.shot);
+            strike(world, &told, person.entity, part, &hit);
         }
         let flew = ShotTrace {
             weapon: Weapon::Gun(kind),
@@ -127,7 +132,13 @@ pub fn fire(
         .map(|turn| leaving(defs, grids, by, from, off, turn))
         .collect();
     for shot in shots.ok_or(FireRefusal::NoGun)? {
-        let_fly(world, grids, Projectile { aimed, ..shot });
+        let shot = Projectile {
+            aimed,
+            damage,
+            range,
+            ..shot
+        };
+        let_fly(world, grids, shot);
     }
     Ok(())
 }

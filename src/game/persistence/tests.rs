@@ -968,6 +968,7 @@ fn every_saved_component_round_trips_in_codec_order() {
         ComponentRecord::GunLoad(crate::game::guns::GunLoad {
             fed: Some(3),
             chambered: false,
+            clip: None,
         }),
         ComponentRecord::Stance(crate::game::guns::Stance {
             gun: 1,
