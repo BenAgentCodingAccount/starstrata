@@ -261,11 +261,13 @@ Its numbers are in `assets/defs/refining.ron`.
 
 ### Making parts
 
-A **fabricator** makes parts, ammunition, dressings, medicines, suits and tools, so the station can go on after the starting stock is gone. The station has one in engineering, at (76, 97). To build another: 6 steel sheets, 4 cable coils and 2 machine parts (build palette, Doors & Power).
+A **fabricator** makes parts, components, ammunition, dressings, medicines, suits and tools, so the station can go on after the starting stock is gone. The station has one in engineering, at (76, 97). To build another: 6 steel sheets, 4 cable coils and 2 machine parts (build palette, Doors & Power).
 
 | Tab | Makes | From |
 |---|---|---|
 | **Parts** | cable coils, machine parts, plastic sheets, batteries | steel; a fuel canister for 5 plastic sheets; refined alloy for batteries |
+| **Circuits** | circuit boards, capacitors, scanning modules, laser emitters | copper (cable coils), refined alloy or cut flux crystals, with a little of something else |
+| **Fittings** | micro-manipulators, matter bins, chassis | steel, refined titanium, refined alloy or plastic |
 | **Ammunition** | pistol and rifle rounds, shotgun shells, loaded magazines, weapon cells | steel and the rounds; a cut flux crystal and a battery for a cell |
 | **Dressings** | gauze, sutures, bruise packs, ointment, burn mesh | plastic, some with ice, steel or refined titanium |
 | **Medicines** | pills, epinephrine medipens, saline-glucose, peridaxon | ice and plastic; a cut flux crystal for peridaxon |
@@ -275,11 +277,12 @@ A **fabricator** makes parts, ammunition, dressings, medicines, suits and tools,
 - **Tabs:** click one, or step through them with the left and right arrow keys. A dot marks a tab with something queued or kept.
 - **Say what to make:** click it, from the free camera or with someone possessed (or face it and press **E**). Each recipe shows what a run takes and how much of that you have, what is short in amber. **+1** and **+5** queue runs, **Clear** takes them off again; **Keep** with − and + has it made whenever you own fewer than that.
 - **Crew do the rest.** They bring exactly what a run takes, one kind at a time, and one of them works at its front until it is made and lies there, to be tidied away. Anyone brings things; working at it takes the skill. The queue goes in order, but what there are no materials for waits.
+- **Components** (Circuits and Fittings) come out as good as what they are made of and the skill of whoever makes them: a titanium chassis is light, an alloy one stands heat. *What it is* in the inventory's item menu shows the numbers and what counts towards each; on a material it shows what that is like. Only those exactly alike go on one stack, and **Keep** counts only those of the same material. Nothing takes components yet.
 - **Cleared** with things in it, it puts them back out in front.
 - **Skill:** parts, ammunition and suits go by Engineering, dressings and medicines by Medicine, tools by Construction; the finer things take a higher level.
 - **Power:** it draws 2 with nothing to make, and 12 to 30 by what it makes. Without power it waits, and keeps what is in it.
 
-Its recipes are in `assets/defs/fabricator.ron`.
+Its recipes are in `assets/defs/fabricator.ron`; materials and what counts towards a component in `assets/defs/crafting.ron` (see `docs/design/crafting.md`).
 
 ### Cooking
 

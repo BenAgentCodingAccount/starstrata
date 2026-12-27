@@ -660,7 +660,7 @@ fn item_window(s: &mut Shown, kind: u16) {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 105] = [
+const SCENES: [Scene; 108] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -1032,8 +1032,19 @@ const SCENES: [Scene; 105] = [
         let player = s.engine.player().unwrap();
         let mut person = s.engine.ecs.entity_mut(player);
         person.insert((front, Heading::N));
-        s.send(&[I::Interact, I::Right, I::Right, I::Right]);
+        // Two tabs of components come after the parts.
+        s.send(&[I::Interact]);
+        s.send(&[I::Right; 5]);
         assert!(s.ui.screens.any_open(), "E opens it");
+    }),
+    ("fabricator-components", |s| {
+        use super::screens::FabricatorScreen;
+        use starstrata::game::defs::FabTab;
+        use starstrata::game::demo_scene::STATION_FABRICATOR as AT;
+        let at = Position::primary(AT.0, AT.1);
+        let mut screen = FabricatorScreen::open(&s.engine, at).unwrap();
+        screen.show(FabTab::Fittings, &s.engine);
+        s.ui.screens.open(Some(screen));
     }),
     ("reactor", |s| {
         s.console(starstrata::game::demo_scene::STATION_REACTOR, |_, _| {});
@@ -1365,6 +1376,26 @@ const SCENES: [Scene; 105] = [
     }),
     ("item-steel", |s| {
         item_window(s, 4);
+    }),
+    ("item-titanium", |s| {
+        item_window(s, 99);
+    }),
+    // A chassis somebody made.
+    ("item-chassis", |s| {
+        use starstrata::game::crafting::{make, Feedstock};
+        let from = [Feedstock {
+            item: 99,
+            variant: None,
+            count: 4,
+        }];
+        let variant = make(&mut s.engine.ecs, 146, &from, 5);
+        let mut item = s.engine.defs().new_item(146, 1);
+        item.variant = variant;
+        let at = s.engine.player_position().unwrap();
+        let item = s.engine.spawn_with_id((at, item));
+        let id = s.engine.persist_id(item).unwrap();
+        s.ui.screens
+            .open(super::screens::ItemScreen::open(&s.engine, id, None));
     }),
     // A clicked storage unit, with things lying on it and in it.
     ("things", |s| {

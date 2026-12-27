@@ -1,10 +1,9 @@
 //! A fabricator or stove for its window: what it can make, what there is to make it
 //! from, and what it was told.
 
-use super::owned_counts;
 use crate::game::defs::{Boost, Defs, FabTab, Skill};
 use crate::game::engine::GameEngine;
-use crate::game::fabricator::{status, Status};
+use crate::game::fabricator::{status, Owned, Status};
 use crate::game::workplace::level_of;
 use crate::game::world::{Position, TileKind};
 
@@ -63,12 +62,12 @@ impl GameEngine {
         let status = status(self.grids(), defs, at)?;
         let its = level_of(self.grids(), at)?.fabricators.get(&at.xy());
         let its = its.cloned().unwrap_or_default();
-        let owned = owned_counts(&self.ecs, self.grids());
+        let owned = Owned::now(&self.ecs, self.grids());
         let item = |&(item, count): &(u16, u16)| FabItem {
             item,
             name: defs.item_name(item).to_string(),
             count,
-            have: owned.get(&item).copied().unwrap_or(0),
+            have: owned.of(item),
         };
         let own = defs.fabricator.recipes.iter();
         let own = own.filter(|r| r.tab.maker() == kind);
@@ -79,7 +78,11 @@ impl GameEngine {
                 name: r.name.clone(),
                 tab: r.tab,
                 inputs: r.inputs.iter().map(item).collect(),
-                output: item(&r.output),
+                output: FabItem {
+                    name: defs.made_name(r.output.0, r.material(defs)),
+                    have: owned.made_by(defs, r),
+                    ..item(&r.output)
+                },
                 skill: r.min_skill,
                 boost: defs.item(r.output.0).and_then(|i| i.food.as_ref()?.boost),
                 queued: queued.map_or(0, |q| q.1),

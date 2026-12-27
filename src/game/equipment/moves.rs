@@ -89,8 +89,8 @@ fn remove_from(world: &mut World, who: Entity, at: Location, item: Entity) {
 }
 
 /// Put the lifted `part` at `target` of `who`: into an empty slot, onto
-/// the slot's stack of the same kind, or into a container after topping up
-/// its stacks of the same kind in stored order. A part merged away whole
+/// the slot's stack of the same thing, or into a container after topping up
+/// its stacks of the same thing in stored order. A part merged away whole
 /// is despawned.
 pub(crate) fn put(world: &mut World, who: Entity, part: Entity, target: Target) {
     match target {
@@ -125,12 +125,12 @@ pub(crate) fn put(world: &mut World, who: Entity, part: Entity, target: Target) 
 }
 
 /// Move as many of `part`'s items as fit onto `stack` when both are the
-/// same kind. Despawns `part` and returns false when none are left.
+/// same thing. Despawns `part` and returns false when none are left.
 fn merge_into(world: &mut World, part: Entity, stack: Entity) -> bool {
     let (Some(&from), Some(&onto)) = (world.get::<Item>(part), world.get::<Item>(stack)) else {
         return true;
     };
-    if from.item_type_id != onto.item_type_id || stack == part {
+    if !from.is_same(&onto) || stack == part {
         return true;
     }
     let n = from.stack_count.min(onto.space_remaining());

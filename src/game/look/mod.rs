@@ -3,6 +3,7 @@
 //!
 //! Read-only: looking never changes the simulation.
 
+use crate::game::crafting::name_of;
 use crate::game::defs::{Stat, StatOverrides, Use};
 use crate::game::engine::GameEngine;
 use crate::game::front::Access;
@@ -333,7 +334,7 @@ impl GameEngine {
                     let def = defs.item(item.item_type_id);
                     LookItem {
                         id: id.0,
-                        name: format!("{}{burnt}", defs.item_name(item.item_type_id)),
+                        name: format!("{}{burnt}", name_of(&self.ecs, *item)),
                         count: item.stack_count,
                         default_use: def.map_or(Use::PickUp, |d| d.default_use),
                         container: def.is_some_and(|d| d.storage.is_some()),

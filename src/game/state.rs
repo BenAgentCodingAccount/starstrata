@@ -198,6 +198,8 @@ pub struct ItemRecord {
     pub stack_count: u16,
     /// Maximum stack size.
     pub max_stack: u16,
+    /// Its number in [`SimState::item_variants`]. SAVE_VERSION 123+.
+    pub variant: Option<crate::game::crafting::VariantId>,
 }
 
 /// Record of a crew member's routine state.
@@ -376,6 +378,8 @@ pub struct SimState {
     pub raids: crate::game::raid::Raids,
     /// The player's credits, and the trader here. SAVE_VERSION 111+.
     pub trade: crate::game::trade::Trade,
+    /// What made things differ in. SAVE_VERSION 123+.
+    pub item_variants: crate::game::crafting::ItemVariants,
     /// Whether the alarm is on. SAVE_VERSION 104+.
     pub alarm: bool,
 }
@@ -467,6 +471,7 @@ mod tests {
                             item_type_id: 1,
                             stack_count: 5,
                             max_stack: 10,
+                            variant: None,
                         }),
                     ],
                 },
@@ -483,6 +488,7 @@ mod tests {
             first_free_grid: Default::default(),
             raids: Default::default(),
             trade: Default::default(),
+            item_variants: Default::default(),
             alarm: false,
             system_map: Default::default(),
         };

@@ -8,6 +8,8 @@
 //     tab:         the tab of the window it is under
 //     inputs:      [(item id, count)] one run takes, each kind once
 //     output:      (item id, count) it makes, put down in front
+//                  What crafting.ron lists as a product comes out as good as
+//                  its inputs and its maker
 //     work_ticks:  how long a run takes someone working at a plain pace
 //                  (skills.ron, Fabricate); 10 ticks are a second
 //     power_draw:  what the fabricator draws from when the recipe is next
@@ -23,6 +25,23 @@
         (id: 3, name: "Plastic Sheet", tab: Parts, inputs: [(95, 1)], output: (117, 5), work_ticks: 150, power_draw: 20, min_skill: (Engineering, 1), xp_reward: 40),
         (id: 4, name: "Battery", tab: Parts, inputs: [(4, 1), (5, 1), (100, 1)], output: (3, 2), work_ticks: 150, power_draw: 20, min_skill: (Engineering, 2), xp_reward: 60),
         (id: 5, name: "Fire Extinguisher", tab: Parts, inputs: [(4, 2), (116, 1)], output: (135, 1), work_ticks: 150, power_draw: 16, min_skill: (Engineering, 1), xp_reward: 50),
+        // Components (crafting.ron): one recipe for each thing they can be
+        // mostly made of. Circuits
+        (id: 60, name: "Copper Circuit Board", tab: Circuits, inputs: [(5, 3), (117, 1)], output: (140, 1), work_ticks: 150, power_draw: 20, min_skill: (Engineering, 1), xp_reward: 60),
+        (id: 61, name: "Alloy Circuit Board", tab: Circuits, inputs: [(100, 2), (117, 1)], output: (140, 1), work_ticks: 200, power_draw: 24, min_skill: (Engineering, 2), xp_reward: 90),
+        (id: 62, name: "Alloy Capacitor", tab: Circuits, inputs: [(100, 2), (101, 1)], output: (141, 1), work_ticks: 200, power_draw: 24, min_skill: (Engineering, 2), xp_reward: 90),
+        (id: 63, name: "Flux Capacitor", tab: Circuits, inputs: [(101, 2), (100, 1)], output: (141, 1), work_ticks: 250, power_draw: 30, min_skill: (Engineering, 3), xp_reward: 120),
+        (id: 64, name: "Flux Scanning Module", tab: Circuits, inputs: [(101, 2), (5, 1)], output: (143, 1), work_ticks: 250, power_draw: 24, min_skill: (Engineering, 3), xp_reward: 120),
+        (id: 65, name: "Alloy Laser Emitter", tab: Circuits, inputs: [(100, 2), (101, 1)], output: (144, 1), work_ticks: 250, power_draw: 30, min_skill: (Engineering, 3), xp_reward: 120),
+        (id: 66, name: "Flux Laser Emitter", tab: Circuits, inputs: [(101, 2), (99, 1)], output: (144, 1), work_ticks: 300, power_draw: 30, min_skill: (Engineering, 3), xp_reward: 140),
+        // Fittings
+        (id: 70, name: "Steel Micro-Manipulator", tab: Fittings, inputs: [(4, 2), (5, 1)], output: (142, 1), work_ticks: 200, power_draw: 24, min_skill: (Engineering, 2), xp_reward: 80),
+        (id: 71, name: "Titanium Micro-Manipulator", tab: Fittings, inputs: [(99, 2), (5, 1)], output: (142, 1), work_ticks: 250, power_draw: 24, min_skill: (Engineering, 3), xp_reward: 110),
+        (id: 72, name: "Steel Matter Bin", tab: Fittings, inputs: [(4, 3), (117, 1)], output: (145, 1), work_ticks: 150, power_draw: 20, min_skill: (Construction, 1), xp_reward: 60),
+        (id: 73, name: "Plastic Matter Bin", tab: Fittings, inputs: [(117, 3), (4, 1)], output: (145, 1), work_ticks: 120, power_draw: 16, min_skill: (Construction, 1), xp_reward: 50),
+        (id: 74, name: "Steel Chassis", tab: Fittings, inputs: [(4, 4)], output: (146, 1), work_ticks: 200, power_draw: 24, min_skill: (Construction, 1), xp_reward: 70),
+        (id: 75, name: "Titanium Chassis", tab: Fittings, inputs: [(99, 4)], output: (146, 1), work_ticks: 250, power_draw: 30, min_skill: (Construction, 2), xp_reward: 110),
+        (id: 76, name: "Alloy Chassis", tab: Fittings, inputs: [(100, 4)], output: (146, 1), work_ticks: 300, power_draw: 30, min_skill: (Construction, 3), xp_reward: 130),
         // Ammunition
         (id: 10, name: "Pistol Round", tab: Ammunition, inputs: [(4, 1)], output: (90, 24), work_ticks: 100, power_draw: 16, min_skill: (Engineering, 1), xp_reward: 40),
         (id: 11, name: "Rifle Round", tab: Ammunition, inputs: [(4, 2)], output: (114, 20), work_ticks: 120, power_draw: 16, min_skill: (Engineering, 1), xp_reward: 50),

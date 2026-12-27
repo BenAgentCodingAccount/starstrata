@@ -3,6 +3,7 @@
 use bevy_ecs::entity::Entity;
 
 use super::CarriedRow;
+use crate::game::crafting::{variant_of, VariantRecord};
 use crate::game::engine::GameEngine;
 use crate::game::equipment::{carried, EquipSlot, Equipment};
 use crate::game::medical::gear::tank_gas;
@@ -17,6 +18,9 @@ pub struct ItemView {
     pub inside: Vec<CarriedRow>,
     /// For a gas tank: the gas in it and a full one's.
     pub gas: Option<(u64, u64)>,
+    /// What it is made of and how good it is, if it is not just any of its
+    /// kind.
+    pub made: Option<VariantRecord>,
 }
 
 impl GameEngine {
@@ -37,7 +41,14 @@ impl GameEngine {
             inside: inside.collect(),
             row,
             gas,
+            made: self.made_of(item),
         })
+    }
+
+    /// How `item` differs from any of its kind, if it does.
+    fn made_of(&self, item: Entity) -> Option<VariantRecord> {
+        let item = self.ecs.get::<Item>(item)?;
+        variant_of(&self.ecs, *item).cloned()
     }
 
     /// What `who` has now in place of an item of kind `kind`: what they

@@ -32,6 +32,7 @@ mod armor;
 mod blood_bag;
 mod build_menu;
 mod characters;
+mod crafting;
 mod crops;
 mod encumbrance;
 mod fabricator;
@@ -82,6 +83,10 @@ pub use armor::{ArmorDef, ArmorRating};
 pub use blood_bag::BloodBagDef;
 pub use build_menu::{BuildCategory, BuildGroup, BuildThing, Buildable};
 pub use characters::{CharacterDef, Who};
+pub use crafting::{
+    main_input, CraftMaterialDef, CraftStat, CraftingDef, FormulaInput, FormulaTerm, MaterialProps,
+    ProductDef, StatFormula, WHOLE_WEIGHT,
+};
 pub use crops::{CropDef, CropsDef, TrayDef};
 pub use encumbrance::EncumbranceDef;
 pub use fabricator::{FabRecipeDef, FabTab, FabricatorDef};
@@ -532,6 +537,9 @@ pub struct Defs {
     pub refining: RefiningDef,
     /// What a fabricator makes.
     pub fabricator: FabricatorDef,
+    /// What materials are like, and how what is made of them comes out
+    /// (`crafting.ron`).
+    pub crafting: CraftingDef,
     /// The sectors and the rules of transit between them.
     pub sectors: SectorsDef,
     /// What each hull sensor picks up.
@@ -554,7 +562,7 @@ pub struct Defs {
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 38] = [
+const BUILTIN: [(&str, &str); 39] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -656,6 +664,10 @@ const BUILTIN: [(&str, &str); 38] = [
         include_str!("../../../assets/defs/fabricator.ron"),
     ),
     (
+        "crafting.ron",
+        include_str!("../../../assets/defs/crafting.ron"),
+    ),
+    (
         "sectors.ron",
         include_str!("../../../assets/defs/sectors.ron"),
     ),
@@ -701,7 +713,7 @@ impl Defs {
     /// `slots.ron`, `layers.ron`, `encumbrance.ron`, `repair.ron`, `outfits.ron`, `medical.ron`, `reagents.ron`,
     /// `subfloor.ron`, `surgery.ron`, `sizes.ron`, `handling.ron`,
     /// `hitbox.ron`, `fire.ron`, `threats.ron`, `trade.ron`, `flight.ron`, `spacewalk.ron`, `stockpiles.ron`, `skills.ron`,
-    /// `refining.ron`, `fabricator.ron`, `sectors.ron`, `sensors.ron`, `pipes.ron`, `crops.ron`).
+    /// `refining.ron`, `fabricator.ron`, `crafting.ron`, `sectors.ron`, `sensors.ron`, `pipes.ron`, `crops.ron`).
     /// The error names the file and what is wrong.
     pub fn load_dir(dir: &Path) -> Result<Defs, String> {
         Defs::parse(|name| {
@@ -751,6 +763,7 @@ impl Defs {
             mood: one("mood.ron", &text)?,
             refining: one("refining.ron", &text)?,
             fabricator: one("fabricator.ron", &text)?,
+            crafting: one("crafting.ron", &text)?,
             sectors: one("sectors.ron", &text)?,
             sensors: one("sensors.ron", &text)?,
             pipes: one("pipes.ron", &text)?,
@@ -844,6 +857,7 @@ impl Defs {
         self.validate_signals()?;
         self.validate_refining()?;
         self.validate_fabricator()?;
+        self.validate_crafting()?;
         self.validate_fixtures()?;
         self.validate_characters()?;
         self.validate_slots()?;

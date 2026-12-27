@@ -310,3 +310,89 @@ def plastic_sheet(c):
     for dy in (3, 6):
         c.flat(line(6, 18 + dy, 23, 18 + dy, .25), WHITE[6], only=True)
     text(c, 18, 15.5, WHITE[2], 4)
+
+
+def capacitor(c):
+    c.add(line(13, 24, 13, 29, .7), STEEL, 4, round=.6).add(line(19, 24, 19, 27.6, .7), STEEL, 4, round=.6)
+    c.add(box(9, 6, 23, 25, 2), BLUE, 3, round=3)
+    c.add(ellipse(16, 7, 7, 2.6), STEEL, 4, round=1)
+    c.flat(line(12.4, 7, 19.6, 7, .3), STEEL[2]).flat(line(16, 5.2, 16, 8.8, .3), STEEL[2])
+    c.add(box(9, 22.4, 23, 25.6, 1), GUN, 3, round=1.4)
+    c.flat(box(19, 10.4, 21.6, 22.2), WHITE[5], only=True)
+    for y in (12, 15.4, 18.8):
+        c.rect(19.5, y, 1.5, .5, BLUE[1])
+    c.rect(10.5, 11, .5, 10, BLUE[6]).rect(11.5, 11, .5, 6, BLUE[5])
+    text(c, 12.6, 12, BLUE[6], 5, 3.5, 4.5)
+    c.flat(poly((15, 16), (12.6, 19.4), (14.4, 19.4), (13.6, 21.8), (16.8, 18.2), (15, 18.2)), YELLOW[5])
+
+
+def micro_manipulator(c):
+    c.add(box(6, 21, 18, 28, 1.4), GUN, 3, round=1.6)
+    c.add(line(12, 22, 12, 15, 2.2), ORANGE, 3, round=2)
+    c.add(line(12, 14.6, 19.4, 8.6, 1.9), ORANGE, 4, round=1.8)
+    c.add(circle(12, 14.6, 2.8), STEEL, 4, round=1.6)
+    c.add(circle(19.6, 8.6, 2.3), STEEL, 4, round=1.4)
+    for hand in ((22.6, 10.4), (21, 12.4)):
+        c.add(line(20.4, 9.4, *hand, .8), STEEL, 4, round=.7)
+    c.add(line(22.6, 10.4, 24.2, 15.4, .7), STEEL, 5, round=.6)
+    c.add(line(21, 12.4, 22.6, 16, .7), STEEL, 3, round=.6)
+    c.flat(circle(12, 14.6, 1), GUN[1]).flat(circle(19.6, 8.6, .8), GUN[1])
+    c.flat(line(12.8, 12.6, 17.6, 8.6, .3), ORANGE[6], only=True).rect(10.5, 17.5, .5, 3, ORANGE[5])
+    screws(c, GUN, (7.5, 22.5), (15.5, 22.5), (7.5, 25.5), (15.5, 25.5))
+    c.rect(10, 25, 4, 1, TEAL[4]).pin(TEAL[6], (10, 25))
+    c.add(circle(24, 19, 1.1), YELLOW, 4, round=.8)
+
+
+def scanning_module(c):
+    c.add(box(6, 9, 26, 25, 1.6), GUN, 3, round=2)
+    c.add(circle(14.4, 17, 6.6), STEEL, 4, round=1.6)
+    c.add(circle(14.4, 17, 5), TEAL, 2, round=3)
+    c.flat(ring(14.4, 17, 3.4, .5), TEAL[4]).flat(circle(14.4, 17, 1.5), TEAL[5])
+    c.flat(arc(14.4, 17, 4.2, .6, 190, 270), TEAL[6], only=True)
+    c.pin(WHITE[6], (13.5, 16), (14, 16), (13.5, 16.5))
+    c.rect(22.5, 12, 1.5, 1.5, GREEN[5]).rect(22.5, 15, 1.5, 1.5, YELLOW[4])
+    ribs(c, 21.5, 18.5, 3, 4, GUN, 3)
+    screws(c, GUN, (7, 10), (24, 10), (7, 23), (24, 23))
+    for x in range(9, 24, 3):
+        c.add(box(x, 25, x + 1.4, 27.6), YELLOW, 4, round=.5)
+
+
+def laser_emitter(c):
+    c.add(line(9, 24.6, 17.6, 14.6, 4.2), GUN, 3, round=3)
+    for i in range(4):
+        x, y = 9.4 + i * 2.1, 24 - i * 2.4
+        c.flat(line(x - 2.8, y - 2.4, x + 2.8, y + 2.4, .45), GUN[1], only=True)
+        c.flat(line(x - 2.2, y - 2.9, x + 3.4, y + 1.9, .25), GUN[5], only=True)
+    c.add(line(17.8, 14.4, 21.4, 10.2, 3.4), STEEL, 4, round=2.4)
+    c.add(line(21.6, 10, 23.4, 7.9, 2.5), RED, 3, round=2)
+    c.flat(circle(23.8, 7.5, 1.6), RED[5]).flat(circle(24, 7.2, .8), WHITE[6])
+    c.flat(line(17, 12.4, 20, 8.9, .3), STEEL[6], only=True)
+    c.add(curve((8, 26), (5, 28.4), (4.6, 24.6), .8), YELLOW, 4, round=.7)
+    screws(c, STEEL, (17.5, 15), (20.5, 11.5))
+
+
+def matter_bin(c):
+    c.add(poly((6, 11), (26, 11), (24, 28), (8, 28)), STEEL, 3, round=2)
+    c.add(poly((8, 5.6), (24, 5.6), (27, 11.6), (5, 11.6)), STEEL, 4, round=1)
+    c.flat(poly((9.6, 7), (22.4, 7), (24.2, 10.4), (7.8, 10.4)), GUN[1])
+    c.flat(poly((9.8, 8.6), (22.4, 8.6), (23.4, 10.4), (8.6, 10.4)), ORANGE[3])
+    specks(c, poly((9.8, 8.6), (22.4, 8.6), (23.4, 10.4), (8.6, 10.4)), 12, ORANGE[5], ORANGE[1])
+    for x in (11, 15.4, 19.8):
+        c.add(box(x - .9, 13.4, x + 1.9, 22, .4), STEEL, 2, round=.8)
+    c.add(box(11, 23.4, 21, 26.6, .5), YELLOW, 4, round=.8)
+    for x in range(12, 20, 3):
+        c.flat(poly((x, 26.4), (x + 1.4, 23.6), (x + 2.8, 23.6), (x + 1.4, 26.4)), GUN[1], only=True)
+    screws(c, STEEL, (7.5, 13), (23.5, 13), (9, 25.5), (22, 25.5))
+
+
+def chassis(c):
+    outer = poly((8, 6), (24, 6), (28, 25), (4, 25))
+    c.add(cut(outer, poly((10.6, 9), (15, 9), (15, 21.6), (7.8, 21.6)), poly((17, 9), (21.4, 9), (24.2, 21.6), (17, 21.6))),
+          STEEL, 4, round=1.4)
+    c.add(line(10, 9.6, 14.6, 21, .7), GUN, 4, round=.6).add(line(22, 9.6, 17.4, 21, .7), GUN, 4, round=.6)
+    c.add(box(4, 24, 28, 27.6, .8), STEEL, 3, round=1.2)
+    c.add(circle(16, 15, 2.6), ORANGE, 3, round=1.4)
+    c.flat(circle(16, 15, 1), GUN[1])
+    screws(c, STEEL, (8.5, 7), (22.5, 7), (15.5, 7), (5, 22.5), (26, 22.5), (15.5, 22.5))
+    ribs(c, 8, 25.5, 16, 1, STEEL, 3)
+    text(c, 18.5, 25.5, STEEL[1], 4)

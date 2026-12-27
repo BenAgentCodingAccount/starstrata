@@ -74,17 +74,27 @@ fn panel(view: &FabricatorView, tab: FabTab, (w, h): (u32, u32)) -> (Rect, Rows)
     (panel, rows)
 }
 
-/// The buttons of the tabs.
+/// The word on `tab`, with a dot when it is `busy`.
+fn tab_word(tab: FabTab, busy: bool) -> String {
+    format!("{tab:?}{}", if busy { " •" } else { "" })
+}
+
+/// The buttons of the tabs, over the whole width: each as wide as its word
+/// and dot need, and as much more as the others.
 fn tabs(view: &FabricatorView, panel: Rect) -> Vec<(FabTab, Rect)> {
+    let needs = |tab| widgets::text_width(&tab_word(tab, true), theme::BODY);
     let count = FabTab::of(view.kind).count() as i32;
-    let each = (panel.w as i32 - 2 * theme::PAD + theme::GAP) / count;
+    let gaps = (count - 1) * theme::GAP;
+    let room = panel.w as i32 - 2 * theme::PAD - gaps;
+    let spare = room - FabTab::of(view.kind).map(needs).sum::<i32>();
     let y = panel.y + theme::TITLE_H + STATUS_H;
-    let first = panel.x + theme::PAD;
-    let place = |(i, tab)| {
-        let x = first + i * each;
-        (tab, Rect::new(x, y, each - theme::GAP, TAB_H))
+    let mut x = panel.x + theme::PAD;
+    let place = |tab| {
+        let r = Rect::new(x, y, needs(tab) + spare / count, TAB_H);
+        x = r.right() + theme::GAP;
+        (tab, r)
     };
-    (0..).zip(FabTab::of(view.kind)).map(place).collect()
+    FabTab::of(view.kind).map(place).collect()
 }
 
 /// The buttons of `recipe` in `row`: where, their word, what they do and
@@ -194,7 +204,7 @@ pub fn fabricator_elements(
     out.push(label(top, Align::Left, theme::BODY, theme::TEXT_DIM, says));
     for (of, r) in tabs(view, panel) {
         let busy = recipes_in(view, of).any(|r| r.queued > 0 || r.keep > 0);
-        let word = format!("{of:?}{}", if busy { " •" } else { "" });
+        let word = tab_word(of, busy);
         let hovered = cursor.is_some_and(|(x, y)| r.contains(x, y));
         out.extend(button(r, &word, Look::on(of == tab), hovered));
     }
@@ -322,6 +332,9 @@ mod tests {
             assert!(panel.y >= 0 && panel.bottom() <= win.1 as i32, "{panel:?}");
             assert!(panel.w as i32 >= Rows::width(columns, W));
             for (tab, r) in tabs(&seen, panel) {
+                let word = widgets::text_width(&tab_word(tab, true), theme::BODY);
+                assert!(word + 12 <= r.w as i32, "{tab:?}");
+                assert!(r.right() <= panel.right() - theme::PAD, "{tab:?}");
                 let (_, rows) = super::panel(&seen, tab, win);
                 let hit = |at| fabricator_hit(&seen, tab, win, at);
                 assert_eq!(hit(r.centre()), FabHit::Tab(tab));

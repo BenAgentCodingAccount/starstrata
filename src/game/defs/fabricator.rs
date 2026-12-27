@@ -10,6 +10,11 @@ use crate::game::world::TileKind;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FabTab {
     Parts,
+    /// Components of circuits and beams, as good as what they are made of
+    /// ([`crate::game::crafting`]).
+    Circuits,
+    /// Components that move and hold things, the same.
+    Fittings,
     Ammunition,
     Dressings,
     Medicines,
@@ -23,8 +28,10 @@ pub enum FabTab {
 
 impl FabTab {
     /// Every tab, in the order the window shows them.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 10] = [
         Self::Parts,
+        Self::Circuits,
+        Self::Fittings,
         Self::Ammunition,
         Self::Dressings,
         Self::Medicines,
@@ -68,6 +75,15 @@ pub struct FabRecipeDef {
     pub min_skill: (Skill, u8),
     /// Experience in that skill for finishing a run.
     pub xp_reward: u32,
+}
+
+impl FabRecipeDef {
+    /// The item kind what it makes is mostly made of, when that is what it
+    /// goes by (`crafting.ron`); else `None`.
+    pub fn material(&self, defs: &Defs) -> Option<u16> {
+        defs.crafting.product(self.output.0)?;
+        super::main_input(self.inputs.iter().copied())
+    }
 }
 
 /// `fabricator.ron`.

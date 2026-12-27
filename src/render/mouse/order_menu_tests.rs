@@ -172,7 +172,11 @@ fn a_fabricator_offers_what_it_makes_and_the_work_when_all_is_in() {
     let run = fabricator::Fabricating {
         queue: vec![(1, 1)],
         making: Some(1),
-        loaded: vec![(4, 1)],
+        loaded: vec![crate::game::crafting::Feedstock {
+            item: 4,
+            variant: None,
+            count: 1,
+        }],
         ..Default::default()
     };
     let level = engine.base_level_mut();

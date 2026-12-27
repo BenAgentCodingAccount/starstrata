@@ -5,6 +5,7 @@ use bevy_ecs::world::World;
 
 use super::build::{a, capital};
 use super::{did, happened, tell, Known, News, Tone, Topic, FROM, PLACE};
+use crate::game::crafting;
 use crate::game::defs::Defs;
 use crate::game::grid::{GridId, Grids};
 use crate::game::medical::surgery::SurgeryStep;
@@ -14,9 +15,8 @@ use crate::game::world::{Item, Position};
 
 /// "5 Steel Sheet", of item `stack`.
 fn stack_name(world: &World, stack: Entity) -> String {
-    let defs = world.resource::<Defs>();
-    world.get::<Item>(stack).map_or("something".into(), |i| {
-        format!("{} {}", i.stack_count, defs.item_name(i.item_type_id))
+    world.get::<Item>(stack).map_or("something".into(), |&i| {
+        format!("{} {}", i.stack_count, crafting::name_of(world, i))
     })
 }
 
@@ -92,9 +92,9 @@ pub fn harvested(world: &mut World, who: Entity, kind: u16, count: u16) {
 }
 
 /// `who` finished making `count` of `kind` at a fabricator.
-pub fn fabricated(world: &mut World, who: Entity, kind: u16, count: u16) {
+pub fn fabricated(world: &mut World, who: Entity, made: Item, count: u16) {
     let name = full_name(world, who);
-    let made = world.resource::<Defs>().item_name(kind);
+    let made = crafting::name_of(world, made);
     let text = format!("{name} made {count} {made}{PLACE}");
     did(world, who, Topic::Other, text);
 }

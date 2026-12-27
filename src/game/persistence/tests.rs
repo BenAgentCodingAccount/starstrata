@@ -748,6 +748,7 @@ fn a_malformed_save_is_refused_not_a_panic() {
                     item_type_id: 1,
                     stack_count: 0,
                     max_stack: 0,
+                    variant: None,
                 }),
             );
         }),
@@ -908,6 +909,7 @@ fn every_saved_component_round_trips_in_codec_order() {
         item_type_id: 1,
         stack_count: 2,
         max_stack: 10,
+        variant: None,
     };
     let every = vec![
         ComponentRecord::Position(at),
@@ -1155,6 +1157,7 @@ fn an_overfull_saved_stack_loads_at_its_size() {
         item_type_id: 1,
         stack_count: 9,
         max_stack: 5,
+        variant: None,
     };
     // A ground item and a carried one.
     let item_of = |e: &crate::game::state::EntityRecord| {

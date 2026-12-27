@@ -277,4 +277,14 @@
     (id: 137, name: "Combat Boots", sprite: "entities/items/combat_boots", worn_sprite: "entities/worn/combat_boots", held_sprite: "entities/held/combat_boots", max_stack: 1, mass_g: 1300, volume_ml: 2500, value: 20, slots: [Shoes], tags: ["clothing"]),
     (id: 138, name: "Red Bandana", sprite: "entities/items/red_bandana", worn_sprite: "entities/worn/red_bandana", held_sprite: "entities/held/red_bandana", max_stack: 1, mass_g: 50, volume_ml: 100, value: 5, slots: [Mask], tags: ["clothing"], burns: Some((ignite_temp: 60000, burn_ticks: 80, heat: 800, oxygen: 250))),
     (id: 139, name: "Spiked Harness", sprite: "entities/items/spiked_harness", worn_sprite: "entities/worn/spiked_harness", held_sprite: "entities/held/spiked_harness", max_stack: 1, mass_g: 1200, volume_ml: 3000, value: 15, slots: [OuterSuit], tags: ["clothing"]),
+    // Components: made of one material or another at a fabricator, and as good
+    // as that and their maker (crafting.ron). What they weigh and are worth is
+    // the same for each.
+    (id: 140, name: "Circuit Board", sprite: "entities/items/circuit_board", held_sprite: "entities/held/circuit_board", max_stack: 5, mass_g: 150, volume_ml: 120, value: 18, tags: ["material", "component"]),
+    (id: 141, name: "Capacitor", sprite: "entities/items/capacitor", held_sprite: "entities/held/capacitor", max_stack: 5, mass_g: 400, volume_ml: 150, value: 35, tags: ["material", "component"]),
+    (id: 142, name: "Micro-Manipulator", sprite: "entities/items/micro_manipulator", held_sprite: "entities/held/micro_manipulator", max_stack: 5, mass_g: 600, volume_ml: 250, value: 28, tags: ["material", "component"]),
+    (id: 143, name: "Scanning Module", sprite: "entities/items/scanning_module", held_sprite: "entities/held/scanning_module", max_stack: 5, mass_g: 300, volume_ml: 200, value: 40, tags: ["material", "component"]),
+    (id: 144, name: "Laser Emitter", sprite: "entities/items/laser_emitter", held_sprite: "entities/held/laser_emitter", max_stack: 5, mass_g: 500, volume_ml: 220, value: 45, tags: ["material", "component"]),
+    (id: 145, name: "Matter Bin", sprite: "entities/items/matter_bin", held_sprite: "entities/held/matter_bin", max_stack: 5, mass_g: 1500, volume_ml: 1500, value: 16, tags: ["material", "component"]),
+    (id: 146, name: "Chassis", sprite: "entities/items/chassis", held_sprite: "entities/held/chassis", max_stack: 5, mass_g: 3000, volume_ml: 2500, value: 22, tags: ["material", "component"]),
 ]

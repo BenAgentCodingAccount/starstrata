@@ -139,6 +139,7 @@ fn default_encodings() -> Vec<(&'static [u8], u8)> {
     // variant or a field changes its text. `ron::Value` drops variant
     // names, so the structure fingerprint can't see them.
     push_ron_texts(&mut table, "command", &sample_commands());
+    push_ron_texts(&mut table, "variant", &[sample_variant()]);
     push_ron_texts(&mut table, "tile_state", &sample_tile_states());
 
     // Every `underlay` meaning, read from `sim_state().underlay`.
@@ -868,6 +869,7 @@ fn sample_defs() -> starstrata::game::Defs {
         sectors: starstrata::game::Defs::builtin().sectors.clone(),
         refining: starstrata::game::Defs::builtin().refining.clone(),
         fabricator: starstrata::game::Defs::builtin().fabricator.clone(),
+        crafting: starstrata::game::Defs::builtin().crafting.clone(),
         sensors: starstrata::game::Defs::builtin().sensors.clone(),
     }
 }
@@ -878,6 +880,31 @@ fn sample_overrides() -> starstrata::game::StatOverrides {
     o.set(starstrata::game::Stat::PowerOutput, 30);
     o.set(starstrata::game::Stat::PowerDraw, 4);
     o
+}
+
+/// A made thing with every stat there is and a mineral's numbers.
+fn sample_variant() -> starstrata::game::crafting::VariantRecord {
+    use starstrata::game::defs::CraftStat as S;
+    let stats = [
+        S::Integrity,
+        S::HeatTolerance,
+        S::Lightness,
+        S::Capacity,
+        S::Precision,
+        S::Speed,
+        S::Efficiency,
+        S::ChargeRate,
+        S::Sensitivity,
+        S::Power,
+        S::Focus,
+    ];
+    let crafting = &starstrata::game::Defs::builtin().crafting;
+    starstrata::game::crafting::VariantRecord {
+        base_item: 146,
+        material: Some(4),
+        stats: stats.map(|s| (s, 500)).to_vec(),
+        props: Some(crafting.material(4).unwrap().props),
+    }
 }
 
 /// A trader docked.
@@ -1030,7 +1057,11 @@ fn sample_state() -> SimState {
                         queue: vec![(1, 2)],
                         keep: [(2, 5)].into_iter().collect(),
                         making: Some(1),
-                        loaded: vec![(4, 1)],
+                        loaded: vec![starstrata::game::crafting::Feedstock {
+                            item: 4,
+                            variant: Some(starstrata::game::crafting::VariantId(0)),
+                            count: 1,
+                        }],
                         done: 100,
                     },
                 )]
@@ -1154,6 +1185,7 @@ fn sample_state() -> SimState {
         first_free_grid: starstrata::game::GridId(4),
         raids: sample_raids(),
         trade: sample_trade(),
+        item_variants: vec![sample_variant()].into(),
         alarm: true,
         activity: sample_log(),
         system_map: starstrata::game::sector::SectorMap::generate(
@@ -1178,6 +1210,7 @@ fn sample_components() -> Vec<ComponentRecord> {
             item_type_id: 1,
             stack_count: 2,
             max_stack: 10,
+            variant: Some(starstrata::game::crafting::VariantId(0)),
         }),
         ComponentRecord::Contents(vec![2, 3]),
         ComponentRecord::Heading(starstrata::game::heading::Heading::E),
@@ -1724,6 +1757,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 122: raiders who drift over in suits (`Raid::mode`, two stages,
     // `eva_board_percent` and `eva_standoff_tiles` in `threats.ron`).
     (122, 0x4bd09a79f84c1e11),
+    // 123: things as good as what they are made of (`Item::variant`,
+    // `SimState::item_variants`, `Fabricating::loaded` with variants,
+    // `crafting.ron`).
+    (123, 0x1dc618d2ed39880d),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

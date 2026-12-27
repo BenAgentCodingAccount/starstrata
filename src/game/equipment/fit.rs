@@ -81,12 +81,12 @@ fn slot_room(
     }
 }
 
-/// Room left on the stack `held` for more of `it`'s kind, if it is the
-/// same kind and not full.
+/// Room left on the stack `held` for more of `it`, if it is the same thing
+/// and not full.
 fn stack_room(world: &World, held: Entity, it: Item) -> Option<u16> {
     let held = world.get::<Item>(held)?;
     let room = held.space_remaining();
-    (held.item_type_id == it.item_type_id && room > 0).then_some(room)
+    (held.is_same(&it) && room > 0).then_some(room)
 }
 
 /// [`room`] in a container (an item, or a storage unit): it is one, it is

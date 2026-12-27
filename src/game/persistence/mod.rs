@@ -6,6 +6,7 @@
 use bevy_ecs::world::World;
 pub use commands::CommandRecord;
 
+use crate::game::crafting::ItemVariants;
 use crate::game::engine::{GameEngine, NextPersistId, PossessedActor};
 use crate::game::grid::Grids;
 use crate::game::lighting::LightState;
@@ -102,6 +103,7 @@ impl GameEngine {
             activity: self.activity().clone(),
             system_map: self.sector_map().clone(),
             alarm: self.alarm(),
+            item_variants: self.ecs.resource::<ItemVariants>().clone(),
             trade: self.ecs.resource::<crate::game::trade::Trade>().clone(),
             first_free_grid: self.grids().first_free,
             raids: self
@@ -158,6 +160,7 @@ impl GameEngine {
         }
         crate::game::dock::drop_broken_links(&mut grids);
         validate::check_entities(state)?;
+        validate::check_variants(state)?;
         carried::check_carried(state)?;
 
         let schedule = default_schedule();
@@ -168,6 +171,7 @@ impl GameEngine {
         ecs.insert_resource(crate::game::defence::Alarm(state.alarm));
         ecs.insert_resource(state.raids.clone());
         ecs.insert_resource(state.trade.clone());
+        ecs.insert_resource(state.item_variants.clone());
         ecs.insert_resource(NextPersistId(state.next_persist_id));
         ecs.insert_resource(SimRng::new(state.rng_state));
 
