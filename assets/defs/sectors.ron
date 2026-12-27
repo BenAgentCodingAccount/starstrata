@@ -21,6 +21,10 @@
 //                  and radar echo; then how new ones turn up during a
 //                  game: the chance each minute, in thousandths, and how
 //                  many may be unexplored before no more do
+//   veins:         how good ore is (its grade, 1 to 10): `grade` near home, one
+//                  more for every so many map units away, up to `spread` more
+//                  or less from one asteroid and ore to the next, and `rich`
+//                  more in a rare ore vein
 //   richness:      ore veins in each asteroid of a field, (least, most)
 //   derelict:      what a derelict holds: the chance of an armed raider,
 //                  how many stacks, and what they may be, by weight
@@ -45,6 +49,7 @@
         richness: 3,
     ),
     richness: (1, 6),
+    veins: (grade: 4, one_more_every: 25, spread: 3, rich: 1),
     kinds: [
         (
             kind: AsteroidField,

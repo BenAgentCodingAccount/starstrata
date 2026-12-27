@@ -3,6 +3,7 @@
 
 use super::facts::Block;
 use crate::game::crafting::formula::thermal_mass;
+use crate::game::crafting::grade;
 use crate::game::defs::{Defs, FormulaInput, ItemDef, StatOverrides};
 use crate::game::view::crafting::formula_text;
 use crate::game::view::crafting::{effects_text, percent, terms_text, used_in};
@@ -63,9 +64,17 @@ pub fn goes_into(defs: &Defs, def: &ItemDef) -> Option<Block> {
 
 /// What it is like as a material, each number out of 100.
 pub fn material(defs: &Defs, def: &ItemDef, view: Option<&ItemView>) -> Option<Block> {
-    let own = view.and_then(|v| v.made.as_ref()?.props);
-    let props = own.or_else(|| Some(defs.crafting.material(def.id)?.props))?;
+    let material = defs.crafting.material(def.id)?;
+    let props = material.props;
     let mut out = Block::new("As a material, out of 100");
+    if let Some(view) = view.filter(|_| material.graded) {
+        let grade = view.made.as_ref().and_then(|m| m.grade);
+        let grade = grade.unwrap_or(grade::NORMAL);
+        out.fact(
+            "Grade, out of 10",
+            format!("{grade}, {}", grade::word(grade)),
+        );
+    }
     for (name, n) in props.named() {
         out.fact(name, n.to_string());
     }

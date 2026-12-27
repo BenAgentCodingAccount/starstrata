@@ -84,7 +84,12 @@ pub(super) fn check_variants(state: &SimState) -> Result<(), LoadError> {
         .flat_map(|l| l.fabricators.values())
         .flat_map(|f| &f.loaded)
         .map(|f| (f.item, f.variant));
-    let mut items = items.chain(loaded);
+    let levels = state.grids.iter().flat_map(|g| &g.levels);
+    let refining = levels.flat_map(|l| l.refining.values());
+    let refining = refining.map(|r| (r.ore, r.variant));
+    let here = state.trade.here.iter().flat_map(|t| &t.goods);
+    let goods = here.map(|g| (g.ware.item, g.ware.variant));
+    let mut items = items.chain(loaded).chain(refining).chain(goods);
     if let Some((item, v)) = items.find(|&(item, v)| !variants.fits(item, v)) {
         return Err(bad(format!("an item of type {item} can't be {v:?}")));
     }

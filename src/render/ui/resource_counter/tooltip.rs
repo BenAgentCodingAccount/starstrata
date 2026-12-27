@@ -3,6 +3,7 @@
 
 use super::{amount_text, readout_hit, readout_rect, ItemShown};
 use super::{ReadoutHit, ReadoutRow, ResourcePrefs, LEFT, WIDTH};
+use crate::game::crafting::grade;
 use crate::game::view::{ResourceCategory, ResourceRow};
 use crate::render::ui::widgets::{Ink, Rich, Tooltip};
 use crate::render::ui::{ItemIcons, UiElement};
@@ -28,7 +29,9 @@ pub fn readout_tooltip(
             .map(|c| of_category(c, prefs, icons)),
         ReadoutRow::Item(id) => {
             let mut kinds = all.iter().flat_map(|c| &c.rows);
-            kinds.find(|r| r.item == id).map(|r| of_kind(r, icons))
+            kinds
+                .find(|r| r.item == id)
+                .map(|r| of_kind(r, prefs, icons))
         }
         ReadoutRow::More(_) | ReadoutRow::Empty => None,
     };
@@ -63,21 +66,30 @@ fn of_category(category: &ResourceCategory, prefs: &ResourcePrefs, icons: &ItemI
     }
 }
 
-/// Where one kind stands.
-fn of_kind(kind: &ResourceRow, icons: &ItemIcons) -> Tooltip {
+/// Where one kind stands, and how good what there is of it is.
+fn of_kind(kind: &ResourceRow, prefs: &ResourcePrefs, icons: &ItemIcons) -> Tooltip {
     let row = |name: &str, n: Rich| (Rich::from(name), n);
     let count = |n: u32| Rich::from(n.to_string());
     let held = match kind.owned.reserved {
         0 => count(0),
         n => Rich::inked(n.to_string(), Ink::Warn),
     };
+    let mut rows = vec![
+        row("In stockpiles", count(kind.stockpiled.total)),
+        row("Owned in all", count(kind.owned.total)),
+        row("Spoken for", held),
+    ];
+    // The best first, of what the readout counts.
+    for &(grade, stockpiled, owned) in kind.grades.iter().rev() {
+        let amount = if prefs.count_owned { owned } else { stockpiled };
+        if amount.total > 0 {
+            let name = format!("Grade {grade}, {}", grade::word(grade));
+            rows.push(row(&name, amount_text(amount)));
+        }
+    }
     Tooltip {
         title: icons.named(kind.item, &kind.name),
-        rows: vec![
-            row("In stockpiles", count(kind.stockpiled.total)),
-            row("Owned in all", count(kind.owned.total)),
-            row("Spoken for", held),
-        ],
+        rows,
         note: "Click: show the nearest".to_string(),
     }
 }

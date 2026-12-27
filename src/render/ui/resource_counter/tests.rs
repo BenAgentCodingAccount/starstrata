@@ -19,6 +19,7 @@ fn row(item: u16, name: &str, stockpiled: (u32, u32), owned: (u32, u32)) -> Reso
         name: name.to_string(),
         stockpiled: amount(stockpiled),
         owned: amount(owned),
+        grades: Vec::new(),
     }
 }
 

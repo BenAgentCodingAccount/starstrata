@@ -11,7 +11,10 @@ fn docked() -> GameEngine {
     until(&mut engine, 2000, |e| e.trader_docked());
     let mut trade = engine.ecs.resource_mut::<Trade>();
     let trader = trade.here.as_mut().unwrap();
-    trader.goods = vec![Good { item: 4, count: 20 }];
+    trader.goods = vec![Good {
+        ware: 4.into(),
+        count: 20,
+    }];
     trader.credits = 300;
     engine
 }
@@ -28,7 +31,10 @@ fn until(engine: &mut GameEngine, most: u32, there: impl Fn(&GameEngine) -> bool
 
 fn row(engine: &GameEngine, item: u16) -> TradeRow {
     let view = engine.trade_view().unwrap();
-    view.rows.into_iter().find(|r| r.item == item).unwrap()
+    view.rows
+        .into_iter()
+        .find(|r| r.ware == item.into())
+        .unwrap()
 }
 
 #[test]
@@ -65,7 +71,7 @@ fn goods_and_credits_go_in_one_deal() {
     let (steel, parts) = (row(&engine, 4), row(&engine, 6));
     assert!(parts.ours >= 3, "the demo has some in its stockpiles");
     let credits = engine.trade_view().unwrap().ours;
-    let deal = BTreeMap::from([(4, 10), (6, -3)]);
+    let deal = BTreeMap::from([(4.into(), 10), (6.into(), -3)]);
     engine.trade(&deal).unwrap();
     let view = engine.trade_view().unwrap();
     let balance = 3 * i64::from(parts.pays) - 10 * i64::from(steel.asks);
@@ -87,16 +93,16 @@ fn no_deal_leaves_everything_as_it_was() {
     let mut engine = docked();
     let before = engine.canonical_hash();
     for bad in [
-        BTreeMap::from([(4, 21)]),
-        BTreeMap::from([(4, -60_000)]),
-        BTreeMap::from([(110, 1)]),
+        BTreeMap::from([(4.into(), 21)]),
+        BTreeMap::from([(4.into(), -60_000)]),
+        BTreeMap::from([(110.into(), 1)]),
         BTreeMap::new(),
     ] {
         assert!(engine.trade(&bad).is_err(), "{bad:?}");
     }
     engine.ecs.resource_mut::<Trade>().credits = 0;
     assert_eq!(
-        engine.trade(&BTreeMap::from([(4, 1)])),
+        engine.trade(&BTreeMap::from([(4.into(), 1)])),
         Err("You can't pay for that")
     );
     engine.ecs.resource_mut::<Trade>().credits = engine.defs().trade.start_credits;
@@ -112,4 +118,31 @@ fn a_visit_goes_on_the_same_after_a_load() {
         loaded.tick();
     }
     assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
+}
+
+#[test]
+fn each_grade_is_a_ware_of_its_own_and_a_better_one_costs_more() {
+    use crate::game::crafting::grade::graded;
+    let mut engine = docked();
+    let of = |e: &mut GameEngine, grade| Ware {
+        item: 148,
+        variant: graded(&mut e.ecs, 148, grade),
+    };
+    let (poor, fine) = (of(&mut engine, 2), of(&mut engine, 9));
+    let mut trade = engine.ecs.resource_mut::<Trade>();
+    trade.credits = 5000;
+    let goods = &mut trade.here.as_mut().unwrap().goods;
+    *goods = [fine, poor].map(|ware| Good { ware, count: 5 }).into();
+    goods.sort_by_key(|g| g.ware);
+    let rows = engine.trade_view().unwrap().rows;
+    let at = |ware| rows.iter().position(|r| r.ware == ware).unwrap();
+    assert!(at(poor) < at(fine));
+    assert!(rows[at(poor)].asks < rows[at(fine)].asks);
+    assert_eq!(rows[at(fine)].name, "Refined Copper 9");
+    engine.trade(&BTreeMap::from([(fine, 5)])).unwrap();
+    let inside = entry::inner(&trader(&engine.ecs).unwrap().link.parent);
+    let bought = crate::game::read::with::<Item>(&engine.ecs)
+        .any(|(e, i)| i.variant == fine.variant && e.get::<Position>() == Some(&inside));
+    assert!(bought && fine.variant.is_some());
+    assert!(GameEngine::from_sim_state(&engine.sim_state()).is_ok());
 }

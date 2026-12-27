@@ -14,6 +14,7 @@ use crate::game::GameEngine;
 
 const STEEL: u16 = 4;
 const CABLE: u16 = 5;
+const COPPER: u16 = 148;
 const PARTS: u16 = 6;
 /// Recipes in `fabricator.ron`.
 const COIL: u16 = 1;
@@ -112,7 +113,8 @@ fn claims(engine: &GameEngine) -> usize {
 fn crew_make_both_recipes_and_leave_them_in_front() {
     let mut engine = room(2);
     let who = worker(&mut engine, (2, 9), 5);
-    put(&mut engine, (9, 9), STEEL, 10);
+    put(&mut engine, (9, 9), STEEL, 9);
+    put(&mut engine, (9, 8), COPPER, 1);
     put(&mut engine, (3, 8), CABLE, 5);
     engine.queue_fabrication(at(), COIL, 1);
     until(&mut engine, 600, |e| in_front(e, CABLE) == 5);
@@ -138,12 +140,12 @@ fn crew_make_both_recipes_and_leave_them_in_front() {
 fn without_power_it_takes_nothing_and_makes_nothing() {
     let mut engine = room(0);
     worker(&mut engine, (6, 8), 5);
-    put(&mut engine, (4, 8), STEEL, 5);
+    put(&mut engine, (4, 8), COPPER, 5);
     engine.queue_fabrication(at(), COIL, 1);
     for _ in 0..300 {
         engine.tick();
     }
-    assert_eq!(count(&engine, STEEL), 5);
+    assert_eq!(count(&engine, COPPER), 5);
     assert_eq!(its(&mut engine).loaded, []);
     let said = status(engine.grids(), engine.defs(), at());
     assert_eq!(said, Some(Status::NoPower { recipe: COIL }));
@@ -153,7 +155,7 @@ fn without_power_it_takes_nothing_and_makes_nothing() {
 fn power_lost_half_way_pauses_the_run() {
     let mut engine = room(1);
     worker(&mut engine, (6, 5), 5);
-    put(&mut engine, (6, 6), STEEL, 1);
+    put(&mut engine, (6, 6), COPPER, 1);
     engine.queue_fabrication(at(), COIL, 1);
     let begun = |e: &GameEngine| {
         let level = level_of(e.grids(), at()).unwrap();
@@ -179,6 +181,7 @@ fn it_draws_the_recipes_power_while_it_makes_it() {
     // A reactor puts out 20: enough to idle, and for coils, not for parts.
     let mut engine = room(1);
     put(&mut engine, (2, 8), STEEL, 9);
+    put(&mut engine, (4, 8), COPPER, 9);
     put(&mut engine, (3, 8), CABLE, 9);
     let demand = |e: &GameEngine| e.power_status().networks[0].demand;
     assert_eq!(demand(&engine), 2);
@@ -205,7 +208,7 @@ fn it_draws_the_recipes_power_while_it_makes_it() {
 fn clearing_lets_go_of_what_is_on_its_way() {
     let mut engine = room(2);
     let who = worker(&mut engine, (10, 10), 5);
-    put(&mut engine, (10, 9), STEEL, 5);
+    put(&mut engine, (10, 9), COPPER, 5);
     engine.queue_fabrication(at(), COIL, 5);
     until(&mut engine, 100, |e| claims(e) == 1);
     engine.clear_fabrication(at(), COIL);
@@ -213,7 +216,7 @@ fn clearing_lets_go_of_what_is_on_its_way() {
     engine.tick();
     assert_eq!(claims(&engine), 0);
     assert!(engine.ecs.get::<JobAssignment>(who).is_none());
-    assert_eq!(count(&engine, STEEL), 5);
+    assert_eq!(count(&engine, COPPER), 5);
 }
 
 #[test]
@@ -241,14 +244,14 @@ fn clearing_gives_back_what_is_in_it() {
 fn a_kept_stock_is_made_up_and_no_more() {
     let mut engine = room(2);
     worker(&mut engine, (6, 6), 5);
-    put(&mut engine, (4, 6), STEEL, 10);
+    put(&mut engine, (4, 6), COPPER, 10);
     put(&mut engine, (3, 6), CABLE, 3);
     engine.keep_fabricated(at(), COIL, 12);
     until(&mut engine, 800, |e| count(e, CABLE) == 13);
     for _ in 0..300 {
         engine.tick();
     }
-    assert_eq!((count(&engine, CABLE), count(&engine, STEEL)), (13, 8));
+    assert_eq!((count(&engine, CABLE), count(&engine, COPPER)), (13, 8));
     // Some used up: it starts again.
     let cable = read::with::<Item>(&engine.ecs)
         .find(|(_, i)| i.item_type_id == CABLE && i.stack_count == 3)
@@ -263,7 +266,7 @@ fn a_kept_stock_is_made_up_and_no_more() {
 fn what_there_are_materials_for_goes_first() {
     let mut engine = room(2);
     worker(&mut engine, (6, 6), 5);
-    put(&mut engine, (4, 6), STEEL, 1);
+    put(&mut engine, (4, 6), COPPER, 1);
     engine.queue_fabrication(at(), MACHINE_PARTS, 1);
     engine.queue_fabrication(at(), COIL, 1);
     until(&mut engine, 400, |e| in_front(e, CABLE) == 5);
@@ -274,7 +277,7 @@ fn what_there_are_materials_for_goes_first() {
 fn the_unskilled_bring_things_and_leave_the_work() {
     let mut engine = room(2);
     let who = worker(&mut engine, (6, 6), 0);
-    put(&mut engine, (4, 6), STEEL, 3);
+    put(&mut engine, (4, 6), COPPER, 3);
     engine.queue_fabrication(at(), COIL, 1);
     until(&mut engine, 200, |e| is_ready(e.grids(), e.defs(), at()));
     for _ in 0..100 {
@@ -335,7 +338,8 @@ fn orders_are_held_to_what_there_is() {
 fn saves_keep_the_queue_and_the_run() {
     let mut engine = room(2);
     worker(&mut engine, (6, 6), 5);
-    put(&mut engine, (4, 6), STEEL, 9);
+    put(&mut engine, (4, 6), COPPER, 9);
+    put(&mut engine, (3, 6), STEEL, 9);
     engine.queue_fabrication(at(), COIL, 3);
     engine.keep_fabricated(at(), MACHINE_PARTS, 2);
     let before = engine.canonical_hash();

@@ -30,11 +30,25 @@ pub struct SectorsDef {
     pub first_field: FirstFieldDef,
     /// Ore veins in each asteroid of a field.
     pub richness: Span,
+    pub veins: VeinsDef,
     /// What else there is, in the order it is put on the map.
     pub kinds: Vec<SiteKindDef>,
     pub derelict: DerelictDef,
     /// Who waits at a distress beacon.
     pub survivors: SurvivorsDef,
+}
+
+/// How good ore is ([`crate::game::mining::vein_grade`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VeinsDef {
+    /// The middling grade near home.
+    pub grade: u8,
+    /// One more for every so many map units away.
+    pub one_more_every: u16,
+    /// The most one is above or below that.
+    pub spread: u8,
+    /// How much better a rare ore vein is.
+    pub rich: u8,
 }
 
 /// The people at a distress beacon ([`crate::game::survivors`]).
@@ -141,6 +155,9 @@ impl SectorsDef {
         }
         if self.home.reach == 0 || self.away.reach == 0 {
             return Some("arrivals need a reach above 0".into());
+        }
+        if self.veins.one_more_every == 0 || self.veins.grade == 0 {
+            return Some("veins need a grade and a distance above 0".into());
         }
         let span = |(least, most): Span| least <= most;
         let seen = |s: Span| span(s) && s.1 <= 1000;

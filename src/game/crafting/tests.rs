@@ -51,16 +51,14 @@ fn each_material_is_good_for_something() {
 }
 
 #[test]
-fn a_mineral_of_its_own_carries_into_what_is_made_of_it() {
+fn a_grade_carries_into_what_is_made_of_it() {
     let mut engine = GameEngine::new_with_test_room();
     let world = &mut engine.ecs;
     let plain = make(world, CHASSIS, &[of(STEEL, 4)], 3);
-    let mut props = Defs::builtin().crafting.material(STEEL).unwrap().props;
-    props.hardness = 95;
-    let hard = VariantRecord::mineral(STEEL, props);
-    let hard = world.resource_mut::<ItemVariants>().intern(hard);
+    assert_eq!(grade::graded(world, STEEL, grade::NORMAL), None);
+    assert_eq!(grade::graded(world, 117, 9), None, "plastic has none");
     let from = Feedstock {
-        variant: Some(hard),
+        variant: grade::graded(world, STEEL, 9),
         ..of(STEEL, 4)
     };
     let better = make(world, CHASSIS, &[from], 3);

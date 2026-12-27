@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use super::console::{frame, open_over};
 use super::widgets::{self, boxed, button, label, Look, Rich, Rows};
 use super::{theme, Align, ItemIcons, Rect, UiElement};
-use crate::game::trade::{TradeRow, TradeView};
+use crate::game::trade::{TradeRow, TradeView, Ware};
 use crate::game::view::ResourceGroup;
 
 /// How wide a line is.
@@ -28,8 +28,8 @@ const DEAL_W: i32 = 150;
 const CLEAR_W: i32 = 90;
 const PAGE_W: i32 = 90;
 
-/// What is bought (above 0) or sold (below), by item kind.
-pub type Amounts = BTreeMap<u16, i32>;
+/// What is bought (above 0) or sold (below).
+pub type Amounts = BTreeMap<Ware, i32>;
 
 /// Which goods show: a group's, and which page of them.
 pub type Shown = (ResourceGroup, usize);
@@ -44,8 +44,8 @@ pub enum TradeHit {
     Tab(ResourceGroup),
     /// The next page of the tab, round to the first again.
     NextPage,
-    /// Make this the amount of an item kind.
-    Set(u16, i32),
+    /// Make this the amount of a ware.
+    Set(Ware, i32),
     /// Trade nothing after all.
     Clear,
     Deal,
@@ -211,10 +211,10 @@ pub fn trade_hit(
     let mut all = rows_shown(view, shown, win.0).enumerate();
     let rows = lines(view, shown, panel, win.0);
     let found = all.find_map(|(i, of)| {
-        let now = amounts.get(&of.item).copied().unwrap_or(0);
+        let now = amounts.get(&of.ware).copied().unwrap_or(0);
         let mut on = steps(rows.at(i), of, now).into_iter();
         let (_, _, to, _) = on.find(|(r, _, _, live)| *live && r.contains(x, y))?;
-        Some(TradeHit::Set(of.item, to))
+        Some(TradeHit::Set(of.ware, to))
     });
     found.unwrap_or(TradeHit::Panel)
 }
@@ -260,7 +260,7 @@ pub fn trade_elements(
     out.push(label(top, Align::Right, theme::BODY, dim, leaves));
     for (group, r) in tabs(view, panel) {
         let of = view.rows.iter().filter(|r| r.group == group);
-        let chosen = |r: &TradeRow| amounts.get(&r.item).is_some_and(|&n| n != 0);
+        let chosen = |r: &TradeRow| amounts.get(&r.ware).is_some_and(|&n| n != 0);
         let mark = if of.clone().any(chosen) { " •" } else { "" };
         let word = format!("{}{mark}", tab_word(group));
         out.extend(button(r, &word, Look::on(group == shown.0), over(r)));
@@ -292,7 +292,7 @@ pub fn trade_elements(
     }
     for (i, of) in rows_shown(view, shown, win.0).enumerate() {
         let r = rows.at(i);
-        let now = amounts.get(&of.item).copied().unwrap_or(0);
+        let now = amounts.get(&of.ware).copied().unwrap_or(0);
         let edge = if now == 0 {
             theme::EDGE
         } else {
@@ -312,7 +312,7 @@ pub fn trade_elements(
             }
         };
         let texts: [(Rich, theme::Rgba); 6] = [
-            (icons.named(of.item, &of.name), theme::TEXT),
+            (icons.named(of.ware.item, &of.name), theme::TEXT),
             (some(of.ours).into(), theme::TEXT),
             (of.pays.to_string().into(), dim),
             (amount.into(), color),
@@ -355,8 +355,8 @@ mod tests {
     const SHOWN: Shown = (ResourceGroup::Materials, 0);
 
     fn view() -> TradeView {
-        let row = |item, ours, theirs| TradeRow {
-            item,
+        let row = |item: u16, ours, theirs| TradeRow {
+            ware: item.into(),
             name: format!("Thing {item}"),
             group: ResourceGroup::Materials,
             ours,
@@ -377,7 +377,7 @@ mod tests {
     fn its_buttons_buy_and_sell_no_more_than_there_is() {
         let view = view();
         let hit = |amounts: &Amounts, i: usize| {
-            let now = amounts.get(&0).copied().unwrap_or(0);
+            let now = amounts.get(&0.into()).copied().unwrap_or(0);
             let at = steps(
                 lines(&view, SHOWN, panel(&view, WIN), WIN.0).at(0),
                 &view.rows[0],
@@ -388,10 +388,10 @@ mod tests {
             trade_hit(&view, amounts, SHOWN, WIN, at)
         };
         let none = Amounts::new();
-        assert_eq!(hit(&none, 3), TradeHit::Set(0, 10));
-        assert_eq!(hit(&none, 0), TradeHit::Set(0, -5), "all there are");
+        assert_eq!(hit(&none, 3), TradeHit::Set(0.into(), 10));
+        assert_eq!(hit(&none, 0), TradeHit::Set(0.into(), -5), "all there are");
         // Nothing left to sell: the button is dead.
-        assert_eq!(hit(&Amounts::from([(0, -5)]), 1), TradeHit::Panel);
+        assert_eq!(hit(&Amounts::from([(0.into(), -5)]), 1), TradeHit::Panel);
     }
 
     #[test]
@@ -399,7 +399,7 @@ mod tests {
         let view = view();
         let at = foot(panel(&view, WIN))[2].centre();
         let deal = |amounts: &[(u16, i32)]| {
-            let amounts = amounts.iter().copied().collect();
+            let amounts = amounts.iter().map(|&(i, n)| (i.into(), n)).collect();
             trade_hit(&view, &amounts, SHOWN, WIN, at) == TradeHit::Deal
         };
         assert!(!deal(&[]));
@@ -422,7 +422,7 @@ mod tests {
         )[2]
         .0;
         let hit = trade_hit(&view, &Amounts::new(), SHOWN, large, last.centre());
-        assert_eq!(hit, TradeHit::Set(14, 1));
+        assert_eq!(hit, TradeHit::Set(14.into(), 1));
         let panel = panel(&view, WIN);
         assert!(panel.y >= 0 && panel.bottom() <= WIN.1 as i32);
         assert_eq!(trade_pages(&view, all, WIN), 2);

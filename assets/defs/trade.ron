@@ -12,6 +12,8 @@
 //   purse:         credits they bring, (least, most)
 //   names:         what their ships are called
 //   stacks:        how many times they pick from `goods`
+//   grades:        how good the materials among them are, (least, most) of
+//                  1 to 10
 //   goods:         what they may have: item, how many (least, most), and
 //                  how often it is picked against the others
 (
@@ -26,12 +28,17 @@
     purse: (1500, 4000),
     names: ["Fair Margin", "Honest Hollis", "Second Helping", "Lucky Ledger", "Far Exchange"],
     stacks: (12, 18),
+    grades: (3, 8),
     goods: [
         (item: 4, count: (30, 80), weight: 10),
         (item: 5, count: (20, 60), weight: 8),
         (item: 6, count: (5, 20), weight: 8),
         (item: 3, count: (3, 10), weight: 4),
         (item: 95, count: (10, 30), weight: 8),
+        (item: 148, count: (10, 40), weight: 6),
+        (item: 150, count: (10, 30), weight: 5),
+        (item: 152, count: (3, 12), weight: 3),
+        (item: 154, count: (5, 15), weight: 4),
         (item: 99, count: (5, 20), weight: 4),
         (item: 100, count: (5, 15), weight: 4),
         (item: 101, count: (3, 10), weight: 3),

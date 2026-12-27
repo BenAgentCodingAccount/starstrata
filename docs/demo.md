@@ -201,7 +201,7 @@ An order works too: someone in a suit with oxygen goes where you send them, out 
 
 ### Mining in the asteroid belt
 
-The rock with ore in it is at another **site** of the system map, the asteroid belt: five asteroids round the place ships arrive (`src/game/sector/belt.rs`). Plain rock holds mostly iron and titanium ore and ice, which reactor fuel is made from; the purple **rare ore veins** hold rare alloy ore and raw flux crystals. None of them is anywhere else in the demo. The shuttle starts with two **mining modules** on its nose, with power, so you can fly straight there. To add more (8 steel sheets, 4 cable coils and 1 machine parts each), do steps 1 and 3 below; to use the two it has, start at step 2 and skip step 3.
+The rock with ore in it is at another **site** of the system map, the asteroid belt: five asteroids round the place ships arrive (`src/game/sector/belt.rs`). Plain rock holds mostly iron, copper, aluminium and titanium ore and ice, which reactor fuel is made from, with some quartz; the purple **rare ore veins** hold rare alloy ore, raw flux crystals and tungsten. None of them is anywhere else in the demo. The shuttle starts with two **mining modules** on its nose, with power, so you can fly straight there. To add more (8 steel sheets, 4 cable coils and 1 machine parts each), do steps 1 and 3 below; to use the two it has, start at step 2 and skip step 3.
 
 1. Someone picks up the materials, puts on EVA gear and boards the shuttle.
 2. Undock, and take the shuttle clear of the station.
@@ -209,6 +209,8 @@ The rock with ore in it is at another **site** of the system map, the asteroid b
 4. Fly off, whichever way you like. With nothing within 20 tiles of the ship (the station, the outpost, the derelict), open the system map (`M`, or **Nav map** on the helm's display), pick the Asteroid Belt and **Engage drive** (Enter); until it can, the map says why not. The fuel comes from the ship's reactor (1200 is two minutes' burn), more the farther the site, and the ship and all aboard are there at once.
 5. Switch the module on at the helm (`X`, or **Mining** on its display): it stays on until switched off, whoever is at the helm. Fly up to an asteroid with the module facing it, within 6 tiles: a beam shows the tile it is on, and the display's right pane says what that is and how far along. With power, it takes a rock tile every 10 seconds, 5 while someone is at the helm, and the ore piles up on the floor behind the hull. Keep closing in as the rock goes.
 6. Get 20 tiles clear of every asteroid (south-west is open), engage the drive for **Home**, and dock. You arrive north-east of the station. Idle crew carry the ore into the storage room, which keeps materials from the start (a message says so as they lift it: "... is unloading 6 Titanium Ore from Shuttle"), and the resource readout counts it.
+
+Ore comes in **grades** from 1 (poor) to 10 (superb); 5 is normal, and only other grades have their number in the name ("Copper Ore 7"). Each asteroid has a grade for each of its ores: point at the rock to see them. Rare veins are a little better, and so are fields far from home (`veins` in `assets/defs/sectors.ron`). A better grade makes better components, guns and armour, and sells for more. Only the same grade goes on one stack; point at a material in the resource readout to see how much of each grade you have.
 
 Look at the module to see how far it is, or what it is waiting for. Its numbers are in `assets/defs/tiles.ron` (`mining`, and the rocks' `ores`); the map and the fuel are in `assets/defs/sectors.ron`. With the shuttle away, its grid tab reads "Shuttle (Asteroid Belt)".
 
@@ -252,7 +254,7 @@ The numbers are in `assets/defs/sensors.ron`.
 
 ### Refining ore
 
-Nothing is built with raw ore. A **refinery** turns it into fuel canisters (from ice), steel sheets (from iron ore), refined titanium, refined alloy and cut flux crystals, one for one. The station has one in its refinery, at (94, 97), with six air intakes round it. To build another: 8 steel sheets, 4 cable coils and 3 machine parts (build palette, Doors & Power).
+Nothing is built with raw ore. A **refinery** turns it into fuel canisters (from ice), steel sheets (from iron ore), copper, aluminium, tungsten, quartz, refined titanium, refined alloy and cut flux crystals, one for one. What comes out is of the same **grade** as the ore. The station has one in its refinery, at (94, 97), with six air intakes round it. To build another: 8 steel sheets, 4 cable coils and 3 machine parts (build palette, Doors & Power).
 
 - **Crew do it unasked.** Any ore within reach on your station or a docked ship is fetched, up to 10 at a time, ice first, then rare alloy, then flux, then titanium, then iron. Whoever brought it works at the refinery's front until the load is done (a bar over it shows how far), and what it makes lies in front until someone tidies it away. It takes Engineering 1; more skill is faster.
 - **By hand:** possess someone, take ore in the active hand, face its front and press **E**. **E** again goes on with a load left inside.
@@ -268,8 +270,8 @@ A **fabricator** makes parts, components, ammunition, weapons, dressings, medici
 
 | Tab | Makes | From |
 |---|---|---|
-| **Parts** | cable coils, machine parts, plastic sheets, batteries | steel; a fuel canister for 5 plastic sheets; refined alloy for batteries |
-| **Circuits** | circuit boards, capacitors, scanning modules, laser emitters | copper (cable coils), refined alloy or cut flux crystals, with a little of something else |
+| **Parts** | cable coils, machine parts, plastic sheets, batteries | copper for cable coils, steel for parts; a fuel canister for 5 plastic sheets; refined alloy for batteries |
+| **Circuits** | circuit boards, capacitors, scanning modules, laser emitters | copper, refined alloy or cut flux crystals, with a little of something else |
 | **Fittings** | micro-manipulators, matter bins, chassis | steel, refined titanium, refined alloy or plastic |
 | **Ammo** | pistol and rifle rounds, shotgun shells, loaded magazines, weapon cells | steel and the rounds; a cut flux crystal and a battery for a cell |
 | **Weapons** | pistols, shotguns, rifles, laser rifles, weapon cells, armour vests | a chassis and other components; plastic and steel or refined titanium for a vest |
@@ -319,7 +321,7 @@ Its numbers are in `assets/defs/tiles.ron` (`turret`). The debug key `F10` bring
 
 ### Traders
 
-After ten minutes or so, and every 20 to 35 after that, a trader docks at a free airlock of the station and stays ten. **Trade** on the bar (`J`) shows what both sides have. Each kind of goods has one amount: up to buy, down to sell. Goods and credits go in one deal, so you can swap ore for ammunition and pay only the difference. You sell what is in your stockpiles and nobody has claimed; what you buy is put down inside the airlock for the crew to put away. You start with 500 credits. Traders don't come while raiders are about, or with no airlock free. The numbers are in `assets/defs/trade.ron`, what things are worth in `items.ron` (`value`); the code is `src/game/trade/`.
+After ten minutes or so, and every 20 to 35 after that, a trader docks at a free airlock of the station and stays ten. **Trade** on the bar (`J`) shows what both sides have. Each kind of goods, and each grade of a material, has one amount: up to buy, down to sell. Goods and credits go in one deal, so you can swap ore for ammunition and pay only the difference. You sell what is in your stockpiles and nobody has claimed; what you buy is put down inside the airlock for the crew to put away. You start with 500 credits. Traders don't come while raiders are about, or with no airlock free. The numbers are in `assets/defs/trade.ron`, what things are worth in `items.ron` (`value`); the code is `src/game/trade/`.
 
 ### The alarm and fighting
 

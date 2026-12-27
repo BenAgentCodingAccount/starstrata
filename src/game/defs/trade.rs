@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{Defs, LootDef};
+use crate::game::crafting::grade::FINEST;
 
 /// `trade.ron`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -22,6 +23,8 @@ pub struct TradeDef {
     /// The credits one brings, (least, most).
     pub purse: (u32, u32),
     pub names: Vec<String>,
+    /// How good the materials among them are, (least, most).
+    pub grades: (u8, u8),
     /// How many picks from `goods` one has, (least, most).
     pub stacks: (u16, u16),
     pub goods: Vec<LootDef>,
@@ -46,6 +49,9 @@ impl Defs {
         let spans = [def.first_ticks, def.every_ticks, def.purse];
         if spans.iter().any(|(least, most)| least > most) || def.stacks.0 > def.stacks.1 {
             return Err("trade.ron: spans are (least, most)".into());
+        }
+        if def.grades.0 == 0 || def.grades.0 > def.grades.1 || def.grades.1 > FINEST {
+            return Err(format!("trade.ron: grades go from 1 to {FINEST}"));
         }
         if def.speed <= 0 || def.names.is_empty() || def.stay_ticks == 0 {
             return Err("trade.ron: speed and stay_ticks above 0, and a name".into());

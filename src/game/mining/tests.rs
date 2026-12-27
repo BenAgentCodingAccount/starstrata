@@ -9,7 +9,7 @@ use crate::game::construction::{site_options, ConstructionSite, SiteAction, Stru
 use crate::game::demo_scene::SHUTTLE_HELM;
 use crate::game::dock::undock;
 use crate::game::equipment::carried::count_kind;
-use crate::game::equipment::stock::put_down;
+use crate::game::equipment::stock::{pile_up, put_down};
 use crate::game::grid::GridTransform;
 use crate::game::sector::SectorId;
 use crate::game::test_support::*;
@@ -20,7 +20,7 @@ const SHIP: GridId = GridId(1);
 /// A Space tile against the shuttle's east side, by the cockpit.
 const SPOT: (u16, u16) = (13, 4);
 const BUILD: SiteAction = SiteAction::Build(Structure::MiningModule);
-const ORES: [u16; 5] = [96, 97, 98, 105, 116];
+const ORES: [u16; 9] = [96, 97, 98, 105, 116, 147, 149, 151, 153];
 
 /// Where the tests' asteroid lies, clear of the belt's.
 const ASTEROID_TRANSFORM: GridTransform = GridTransform::at_tile(500, 500, 0);

@@ -223,6 +223,7 @@ mod tests {
             .unwrap();
         let load = crate::game::refining::Refining {
             ore: 96,
+            variant: None,
             count: 2,
             done: ticks * 50,
         };

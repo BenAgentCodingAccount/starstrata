@@ -2,7 +2,7 @@
 //! power and foul air.
 //!
 //! Someone loads a refinery ([`TileKind::Refinery`]) with one kind of ore
-//! ([`load`]) and works at it ([`WorkingOn`] its tile) from its front. Each
+//! and grade ([`load`]) and works at it ([`WorkingOn`] its tile) from its front. Each
 //! tick it is on, has power and someone works at it ([`refining_system`],
 //! between power and the air), the load gets further by their pace
 //! ([`Work::Refine`]) and the tiles round it get carbon dioxide and heat.
@@ -25,6 +25,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::game::activity::other;
 use crate::game::atmosphere::{holds_air, Gas};
+use crate::game::crafting::grade::{grade_of, graded};
+use crate::game::crafting::{ItemVariants, VariantId};
 use crate::game::defs::{scaled, Defs, RecipeDef, Stat, StatOverrides, Work};
 use crate::game::equipment::{carried, stock};
 use crate::game::grid::Grids;
@@ -48,6 +50,8 @@ pub use status::{status, Status};
 pub struct Refining {
     /// The ore's item kind.
     pub ore: u16,
+    /// Which of it: its grade. SAVE_VERSION 128+.
+    pub variant: Option<VariantId>,
     pub count: u16,
     /// The work done on it, in percent of a plain tick, summed.
     pub done: u32,
@@ -113,7 +117,7 @@ pub fn tend(world: &mut World, grids: &mut Grids, who: Entity, item: Option<Enti
 /// in.
 fn load(world: &mut World, grids: &mut Grids, who: Entity, at: Position, item: Entity) {
     let count = takes(world, grids, at, item);
-    let Some(ore) = world.get::<Item>(item).map(|i| i.item_type_id) else {
+    let Some(&stack) = world.get::<Item>(item) else {
         return;
     };
     let mut loaded = 0;
@@ -126,12 +130,13 @@ fn load(world: &mut World, grids: &mut Grids, who: Entity, at: Position, item: E
         level.refining.insert(
             at.xy(),
             Refining {
-                ore,
+                ore: stack.item_type_id,
+                variant: stack.variant,
                 count,
                 done: 0,
             },
         );
-        other::loaded_ore(world, who, ore, count);
+        other::loaded_ore(world, who, stack, count);
         notify(world, who, "Refining");
     }
 }
@@ -177,7 +182,7 @@ fn refine(world: &mut World, grids: &mut Grids, at: Position, mut load: Refining
     let there = level.tile_map.tile(at.x, at.y) == Some(TileKind::Refinery);
     let Some(recipe) = recipe.filter(|_| there) else {
         level.refining.remove(&at.xy());
-        stock::pile_up(world, at, load.ore, load.count);
+        stock::pile_up_made(world, at, (load.ore, load.variant), load.count);
         return;
     };
     // Being mended or taken down, it stands still: they work on that.
@@ -212,8 +217,15 @@ fn refine(world: &mut World, grids: &mut Grids, at: Position, mut load: Refining
     level.refining.remove(&at.xy());
     let ahead = front(level, at);
     let made = load.count / recipe.input.1 * recipe.output.1;
-    stock::pile_up(world, ahead, recipe.output.0, made);
-    other::refined(world, workers[0], recipe.output.0, made);
+    // As good as the ore was.
+    let grade = grade_of(world.resource::<ItemVariants>(), load.variant);
+    let variant = graded(world, recipe.output.0, grade);
+    stock::pile_up_made(world, ahead, (recipe.output.0, variant), made);
+    let refined = Item {
+        variant,
+        ..world.resource::<Defs>().new_item(recipe.output.0, 1)
+    };
+    other::refined(world, workers[0], refined, made);
     for who in workers {
         skills::practise(world, who, Work::Refine, skills::Amount::Done);
         world.entity_mut(who).remove::<WorkingOn>();

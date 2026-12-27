@@ -729,7 +729,7 @@ fn hand_part(engine: &mut GameEngine, part: (u16, &[(u16, u16)])) -> u64 {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 118] = [
+const SCENES: [Scene; 119] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -817,7 +817,7 @@ const SCENES: [Scene; 118] = [
         s.send(&[I::Free(FreeKey::Trade)]);
         assert!(s.ui.screens.any_open(), "J opens it");
         s.send(&[I::Back]);
-        let deal = [(4, -20), (5, 50), (6, -3)];
+        let deal = [(4, -20), (5, 40), (6, -3)];
         let screen = super::screens::TradeScreen::open(&s.engine).unwrap();
         s.ui.screens.push(screen.with(&deal));
     }),
@@ -1178,6 +1178,7 @@ const SCENES: [Scene; 118] = [
             let level = level.level_mut(at.z).unwrap();
             let load = starstrata::game::refining::Refining {
                 ore: 105,
+                variant: None,
                 count: 6,
                 done: 9000,
             };
@@ -1202,6 +1203,19 @@ const SCENES: [Scene; 118] = [
     ("free-tooltip", |s| {
         s.free();
         let on = s.find("Medical items");
+        s.point(on);
+    }),
+    // How much there is of each grade of a metal.
+    ("free-grades", |s| {
+        use starstrata::game::crafting::grade::graded;
+        s.free();
+        let at = Position::primary(111, 95);
+        for (grade, count) in [(2, 6), (7, 14), (9, 3)] {
+            let mut item = s.engine.defs().new_item(148, count);
+            item.variant = graded(&mut s.engine.ecs, 148, grade);
+            s.engine.spawn_with_id((at, item));
+        }
+        let on = s.find("Refined Copper");
         s.point(on);
     }),
     ("resources-menu", |s| {

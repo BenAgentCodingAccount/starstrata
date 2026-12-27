@@ -158,7 +158,7 @@ mod tests {
         assert!(check(|r| r[0].work_ticks = 0).is_err());
         assert!(check(|r| r[0].inputs.clear()).is_err());
         assert!(check(|r| r[0].inputs[0].1 = 21).is_err(), "over a stack");
-        assert!(check(|r| r[0].inputs.push((4, 1))).is_err(), "twice");
+        assert!(check(|r| r[0].inputs.push((148, 1))).is_err(), "twice");
         assert!(check(|r| r[0].output.0 = 9999).is_err());
         assert!(check(|r| r[0].min_skill.1 = MAX_SKILL + 1).is_err());
         assert!(check(|r| r[1].id = r[0].id).is_err());

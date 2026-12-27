@@ -2,7 +2,7 @@
 //! written out with its exact numbers, and how good a thing is, at a glance
 //! or to the last decimal. The windows that show either take it from here.
 
-use crate::game::crafting::VariantRecord;
+use crate::game::crafting::{grade, VariantRecord};
 use crate::game::defs::{
     CraftStat, Defs, EffectDef, FormulaInput, FormulaTerm, Host, Stat, StatFormula, MAX_SKILL,
 };
@@ -154,17 +154,10 @@ fn glance(made: &VariantRecord) -> Option<String> {
     for &(stat, n) in &made.stats {
         say(n, words_for(stat));
     }
-    if let Some(props) = made.props {
-        for (n, words) in [
-            (props.density, ("dense", "airy")),
-            (props.hardness, ("hard", "soft")),
-            (props.conductivity, ("conductive", "insulating")),
-            (props.melting_point, ("heat-proof", "easily melted")),
-        ] {
-            say(u16::from(n) * 10, words);
-        }
+    if let Some(grade) = made.grade {
+        return Some(grade::word(grade).to_string());
     }
-    if made.stats.is_empty() && made.props.is_none() {
+    if made.stats.is_empty() {
         return None;
     }
     // The first of those as far out stays first.
@@ -196,7 +189,6 @@ fn words_for(stat: CraftStat) -> (&'static str, &'static str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game::defs::MaterialProps;
 
     #[test]
     fn formulas_are_written_out_whole() {
@@ -254,17 +246,8 @@ mod tests {
             see(&of(700, 905), Seen::Closely),
             "light, sturdy: Integrity 70%, Lightness 90.5%"
         );
-        let ore = MaterialProps {
-            density: 90,
-            hardness: 50,
-            conductivity: 50,
-            specific_heat: 50,
-            melting_point: 50,
-            malleability: 50,
-            energy_density: 0,
-        };
-        let ore = VariantRecord::mineral(97, ore);
-        assert_eq!(told(&ore, Seen::Closely).as_deref(), Some("dense"));
+        let ore = VariantRecord::of_grade(97, 8);
+        assert_eq!(told(&ore, Seen::Closely).as_deref(), Some("good"));
         assert_eq!(
             told(&VariantRecord::made(89, None, vec![]), Seen::Glance),
             None

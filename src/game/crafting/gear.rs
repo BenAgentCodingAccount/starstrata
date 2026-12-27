@@ -10,7 +10,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use super::{formula, props_of, Feedstock, ItemVariants, VariantId, VariantRecord};
+use super::{formula, portion, Feedstock, ItemVariants, VariantId, VariantRecord};
 use crate::game::defs::{
     combined, main_input, scaled, ArmorRating, Defs, EffectDef, GearDef, GunFeed, HandlingDef,
     ItemDef, Stat, StatOverrides, PLAIN,
@@ -32,13 +32,22 @@ pub(super) fn derive(
     let record = |f: &Feedstock| f.variant.and_then(|id| variants.get(id));
     // A component counts as what it is mostly made of.
     let material = |f: &Feedstock| record(f).and_then(|r| r.material);
-    let props = |f: &Feedstock| {
-        let own = props_of(defs, variants, f.item, f.variant);
-        own.or_else(|| Some(defs.crafting.material(material(f)?)?.props))
+    let as_material = |f: &Feedstock| {
+        let own = portion(defs, variants, f);
+        own.or_else(|| {
+            let (item, variant) = (material(f)?, None);
+            portion(
+                defs,
+                variants,
+                &Feedstock {
+                    item,
+                    variant,
+                    ..*f
+                },
+            )
+        })
     };
-    let materials: Vec<_> = (from.iter())
-        .filter_map(|f| Some((props(f)?, f.count)))
-        .collect();
+    let materials: Vec<_> = from.iter().filter_map(as_material).collect();
     let mut stats = Vec::new();
     if !materials.is_empty() {
         let inputs = formula::Inputs::new(&defs.crafting, &materials, level);

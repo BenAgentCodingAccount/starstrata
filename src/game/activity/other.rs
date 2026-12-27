@@ -67,18 +67,18 @@ pub fn refuelled(world: &mut World, who: Entity, object: &str, count: u16, item:
     did(world, who, Topic::Other, text);
 }
 
-/// `who` put `count` of the ore `kind` into a refinery.
-pub fn loaded_ore(world: &mut World, who: Entity, kind: u16, count: u16) {
+/// `who` put `count` of `ore` into a refinery.
+pub fn loaded_ore(world: &mut World, who: Entity, ore: Item, count: u16) {
     let name = full_name(world, who);
-    let ore = world.resource::<Defs>().item_name(kind);
+    let ore = crafting::name_of(world, ore);
     let text = format!("{name} loaded {count} {ore} into a Refinery{PLACE}");
     did(world, who, Topic::Other, text);
 }
 
-/// `who` finished refining `count` of `kind`.
-pub fn refined(world: &mut World, who: Entity, kind: u16, count: u16) {
+/// `who` finished refining `count` of `made`.
+pub fn refined(world: &mut World, who: Entity, made: Item, count: u16) {
     let name = full_name(world, who);
-    let made = world.resource::<Defs>().item_name(kind);
+    let made = crafting::name_of(world, made);
     let text = format!("{name} refined {count} {made}{PLACE}");
     did(world, who, Topic::Other, text);
 }

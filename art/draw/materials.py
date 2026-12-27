@@ -247,6 +247,48 @@ def rare_alloy(c):
     ore(c, veins)
 
 
+def copper_ore(c):
+    def veins(c):
+        for x, y, r in ((12, 12.4, 2.8), (16.4, 18.6, 2.2), (22.8, 19, 2.4), (9.6, 23.8, 1.8)):
+            c.add(circle(x, y, r), ORANGE, 3, round=2)
+        for x, y, r in ((17, 10.4, 1.4), (24, 23.6, 1.6), (8.4, 17.6, 1.2)):
+            c.add(circle(x, y, r), TEAL, 3, round=1.4)
+        c.dot(ORANGE[5], (11, 11), (22, 18), (16, 18))
+    ore(c, veins)
+
+
+def aluminium_ore(c):
+    """Bauxite: red lumps with round pale grains in them."""
+    def veins(c):
+        c.add(poly((7, 14), (12, 8.6), (17.4, 9.4), (19, 15), (17, 21), (10, 22.4)), RED, 2, round=3)
+        c.add(poly((17, 17), (21, 14.6), (25.4, 18), (25.8, 24), (18, 25)), RED, 2, round=2.4)
+        for x, y, r in ((11, 13, 1.3), (15.4, 12, 1), (14, 17.4, 1.5), (10.4, 19, .9), (21.4, 18.4, 1.3), (23.4, 22.4, 1), (19.4, 22.8, .8)):
+            c.add(circle(x, y, r), SAND, 4, round=1)
+    ore(c, veins)
+
+
+def tungsten_ore(c):
+    def veins(c):
+        for p in (((8, 12), (17, 9), (17.6, 11.4), (8.6, 14.6)), ((10, 18), (18, 16), (18, 18.6), (10.6, 20.6)),
+                  ((18, 21), (26, 18.4), (26.4, 21), (18.6, 23.6)), ((6.6, 23.4), (13, 22.4), (13.4, 24.6), (7, 25.8))):
+            c.add(poly(*p), GUN, 2, round=1)
+        c.flat(line(8.6, 12.2, 16.8, 9.5, .3), GUN[6], only=True).flat(line(10.4, 18.2, 17.8, 16.4, .3), GUN[6], only=True)
+        c.flat(line(18.4, 21.2, 25.8, 18.8, .3), GUN[6], only=True)
+    ore(c, veins)
+
+
+def raw_quartz(c):
+    """Points of clear crystal standing on rock."""
+    for pts, b in ((((6, 13), (9, 10), (12, 14), (14, 25), (9, 26)), 3), (((21, 13), (24, 9.6), (26.6, 13), (23, 26), (17.6, 26)), 3),
+                   (((12, 9), (15.6, 4), (19.4, 8.6), (19, 26), (12.8, 26)), 4)):
+        c.add(poly(*pts), GLASS, b, round=1)
+    c.flat(line(14.2, 9.6, 14.4, 24, .5), GLASS[6]).flat(line(17.4, 9, 17.2, 24, .4), GLASS[3], only=True)
+    c.flat(line(8.6, 13, 11, 24, .4), GLASS[6], only=True).flat(line(24, 12.6, 20.6, 24.6, .4), GLASS[6], only=True)
+    c.add(poly((5, 25), (10, 22.6), (16, 24.6), (22, 22.6), (27, 25.4), (25, 28), (7, 28)), ROCK, 3, round=1.4)
+    c.flat(circle(15, 13, .5), WHITE[6]).flat(circle(23.4, 16, .4), WHITE[6])
+    specks(c, box(6, 24, 28, 28), 10, ROCK[5], SAND[4])
+
+
 def flux_crystal(c):
     for pts, b in ((((8, 14), (11, 11), (14, 15), (14, 26), (9, 26)), 2),
                    (((20, 12), (23, 9), (26, 13), (24, 26), (18, 26)), 2),
@@ -298,6 +340,33 @@ def refined_alloy(c):
     for x, y in ((8, 24), (19, 24), (13.4, 15)):
         c.rect(x, y, 4, 1, PURPLE[3])
     c.rect(12.5, 9.5, 5, 1, YELLOW[2]).rect(12.5, 10.5, 5, .5, YELLOW[6])
+
+
+def refined_copper(c):
+    ingots(c, ORANGE, 3)
+    c.rect(12.5, 9.5, 5, 1, BROWN[3]).rect(12.5, 10.5, 5, .5, ORANGE[6])
+
+
+def refined_aluminium(c):
+    ingots(c, WHITE, 3)
+    c.rect(12.5, 9.5, 5, 1, WHITE[1]).rect(12.5, 10.5, 5, .5, WHITE[6])
+
+
+def refined_tungsten(c):
+    ingots(c, GUN, 2)
+    c.rect(12.5, 9.5, 5, 1, GUN[0]).rect(12.5, 10.5, 5, .5, GUN[5])
+    for x, y in ((8, 24), (19, 24), (13.4, 15)):
+        c.rect(x, y, 4, 1, TEAL[3])
+
+
+def cut_quartz(c):
+    """A round lens blank, clear through."""
+    c.add(circle(16, 16.6, 11), GLASS, 3, round=2.4)
+    c.add(circle(16, 16, 8.6), GLASS, 5, round=4, sep=False)
+    c.flat(ring(16, 16.4, 9.4, .5), GLASS[2])
+    c.flat(arc(16, 16, 6.6, 1, 200, 280), WHITE[6], only=True).flat(arc(16, 16, 6.8, .6, 30, 80), GLASS[3], only=True)
+    c.flat(poly((14, 10), (17, 9.6), (12.4, 22), (10.4, 20.6)), GLASS[6])
+    c.flat(circle(21, 21.6, .7), WHITE[6])
 
 
 def plastic_sheet(c):

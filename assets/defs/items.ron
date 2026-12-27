@@ -287,4 +287,13 @@
     (id: 144, name: "Laser Emitter", sprite: "entities/items/laser_emitter", held_sprite: "entities/held/laser_emitter", max_stack: 5, mass_g: 500, volume_ml: 220, value: 45, tags: ["material", "component"]),
     (id: 145, name: "Matter Bin", sprite: "entities/items/matter_bin", held_sprite: "entities/held/matter_bin", max_stack: 5, mass_g: 1500, volume_ml: 1500, value: 16, tags: ["material", "component"]),
     (id: 146, name: "Chassis", sprite: "entities/items/chassis", held_sprite: "entities/held/chassis", max_stack: 5, mass_g: 3000, volume_ml: 2500, value: 22, tags: ["material", "component"]),
+    // More to build and make things of, and what each is refined from
+    (id: 147, name: "Copper Ore", sprite: "entities/items/copper_ore", held_sprite: "entities/held/copper_ore", max_stack: 20, mass_g: 1000, volume_ml: 170, value: 3, tags: ["material", "ore"]),
+    (id: 148, name: "Refined Copper", sprite: "entities/items/refined_copper", held_sprite: "entities/held/refined_copper", max_stack: 20, mass_g: 900, volume_ml: 100, value: 7, tags: ["material", "refined"]),
+    (id: 149, name: "Aluminium Ore", sprite: "entities/items/aluminium_ore", held_sprite: "entities/held/aluminium_ore", max_stack: 20, mass_g: 600, volume_ml: 200, value: 3, tags: ["material", "ore"]),
+    (id: 150, name: "Refined Aluminium", sprite: "entities/items/refined_aluminium", held_sprite: "entities/held/refined_aluminium", max_stack: 20, mass_g: 350, volume_ml: 130, value: 7, tags: ["material", "refined"]),
+    (id: 151, name: "Tungsten Ore", sprite: "entities/items/tungsten_ore", held_sprite: "entities/held/tungsten_ore", max_stack: 20, mass_g: 1500, volume_ml: 150, value: 9, tags: ["material", "ore"]),
+    (id: 152, name: "Refined Tungsten", sprite: "entities/items/refined_tungsten", held_sprite: "entities/held/refined_tungsten", max_stack: 20, mass_g: 1900, volume_ml: 100, value: 22, tags: ["material", "refined"]),
+    (id: 153, name: "Raw Quartz", sprite: "entities/items/raw_quartz", held_sprite: "entities/held/raw_quartz", max_stack: 20, mass_g: 300, volume_ml: 130, value: 3, tags: ["material", "ore"]),
+    (id: 154, name: "Cut Quartz", sprite: "entities/items/cut_quartz", held_sprite: "entities/held/cut_quartz", max_stack: 20, mass_g: 200, volume_ml: 90, value: 8, tags: ["material", "refined"]),
 ]

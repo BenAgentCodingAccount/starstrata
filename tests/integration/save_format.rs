@@ -928,13 +928,12 @@ fn sample_variant() -> starstrata::game::crafting::VariantRecord {
         S::Power,
         S::Focus,
     ];
-    let crafting = &starstrata::game::Defs::builtin().crafting;
     starstrata::game::crafting::VariantRecord {
         base_item: 146,
         material: Some(4),
         stats: stats.map(|s| (s, 500)).to_vec(),
         sets: sample_overrides(),
-        props: Some(crafting.material(4).unwrap().props),
+        grade: Some(7),
     }
 }
 
@@ -949,7 +948,10 @@ fn sample_trade() -> starstrata::game::trade::Trade {
             name: "Fair Margin".to_string(),
             ship: raid.ship,
             link: raid.link,
-            goods: vec![Good { item: 4, count: 30 }],
+            goods: vec![Good {
+                ware: 4.into(),
+                count: 30,
+            }],
             credits: 1500,
             stage: Stage::Docked { left: 50 },
         }),
@@ -1076,6 +1078,7 @@ fn sample_state() -> SimState {
                     (2, 5),
                     starstrata::game::refining::Refining {
                         ore: 97,
+                        variant: None,
                         count: 4,
                         done: 100,
                     },
@@ -1826,6 +1829,7 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 127: helmet visors (`ComponentRecord::VisorOpen`,
     // `PlayerCommand::ToggleHelmetSeal`), `face_travel_speed`.
     (127, 0x2cc71a89e47b5171),
+    (128, 0x98ace62e0d35292a),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

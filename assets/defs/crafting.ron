@@ -4,6 +4,10 @@
 //   skill_floor: how much of a maker's skill shows in a material that can't
 //                be shaped at all, in 1/1000; all of it does at a
 //                malleability of 100
+//   grades:      what a grade from 1 to 10 does, the worst first: `lift` is
+//                how good what is made of it comes out, and `worth` what a
+//                trader gives for it, both in 1/1000 of grade 5, the normal
+//                one, which has to be 1000
 //   materials:   what an item kind is like as a material, each number from 0
 //                to 100 beside the other materials here:
 //     item:           the item kind; name: what a thing made of it is called
@@ -17,6 +21,7 @@
 //     malleability:   how easily it is shaped, so how much of a maker's skill
 //                     shows (skill_floor)
 //     energy_density: the energy it holds; 0 for plain metals
+//     graded:         whether it comes in grades (default true)
 //   products:    the item kinds that come out as good as what went in and
 //                who made them:
 //     item:   the kind; at least one recipe in fabricator.ron makes it, all
@@ -47,22 +52,41 @@
 //              1000. Several on one stat multiply.
 (
     skill_floor: 400,
+    grades: [
+        (lift: 800, worth: 500),
+        (lift: 850, worth: 600),
+        (lift: 900, worth: 700),
+        (lift: 950, worth: 850),
+        (lift: 1000, worth: 1000),
+        (lift: 1050, worth: 1200),
+        (lift: 1100, worth: 1450),
+        (lift: 1150, worth: 1800),
+        (lift: 1200, worth: 2300),
+        (lift: 1250, worth: 3000),
+    ],
     materials: [
         // Refined, and ready to use
         (item: 4, name: "Steel", props: (density: 70, hardness: 62, conductivity: 22, specific_heat: 35, melting_point: 60, malleability: 58, energy_density: 0)),
-        (item: 5, name: "Copper", props: (density: 78, hardness: 28, conductivity: 92, specific_heat: 30, melting_point: 42, malleability: 88, energy_density: 0)),
+        (item: 148, name: "Copper", props: (density: 78, hardness: 28, conductivity: 92, specific_heat: 30, melting_point: 42, malleability: 88, energy_density: 0)),
         (item: 99, name: "Titanium", props: (density: 42, hardness: 72, conductivity: 10, specific_heat: 40, melting_point: 74, malleability: 36, energy_density: 0)),
+        (item: 150, name: "Aluminium", props: (density: 26, hardness: 34, conductivity: 62, specific_heat: 62, melting_point: 28, malleability: 80, energy_density: 0)),
+        (item: 152, name: "Tungsten", props: (density: 98, hardness: 94, conductivity: 34, specific_heat: 12, melting_point: 100, malleability: 10, energy_density: 0)),
+        (item: 154, name: "Quartz", props: (density: 24, hardness: 78, conductivity: 2, specific_heat: 52, melting_point: 64, malleability: 4, energy_density: 38)),
         (item: 100, name: "Alloy", props: (density: 92, hardness: 48, conductivity: 97, specific_heat: 27, melting_point: 86, malleability: 74, energy_density: 0)),
         (item: 101, name: "Flux", props: (density: 34, hardness: 88, conductivity: 48, specific_heat: 58, melting_point: 68, malleability: 6, energy_density: 92)),
-        (item: 117, name: "Plastic", props: (density: 12, hardness: 14, conductivity: 2, specific_heat: 76, melting_point: 8, malleability: 84, energy_density: 0)),
-        (item: 94, name: "Glass", props: (density: 28, hardness: 58, conductivity: 3, specific_heat: 48, melting_point: 52, malleability: 10, energy_density: 0)),
-        (item: 95, name: "Fuel", props: (density: 10, hardness: 0, conductivity: 1, specific_heat: 82, melting_point: 0, malleability: 0, energy_density: 74)),
+        (item: 117, name: "Plastic", props: (density: 12, hardness: 14, conductivity: 2, specific_heat: 76, melting_point: 8, malleability: 84, energy_density: 0), graded: false),
+        (item: 94, name: "Glass", props: (density: 28, hardness: 58, conductivity: 3, specific_heat: 48, melting_point: 52, malleability: 10, energy_density: 0), graded: false),
+        (item: 95, name: "Fuel", props: (density: 10, hardness: 0, conductivity: 1, specific_heat: 82, melting_point: 0, malleability: 0, energy_density: 74), graded: false),
         // Raw: like what they refine into, but with the rock still in
         (item: 105, name: "Iron", props: (density: 54, hardness: 50, conductivity: 8, specific_heat: 42, melting_point: 55, malleability: 6, energy_density: 0)),
+        (item: 147, name: "Raw Copper", props: (density: 58, hardness: 34, conductivity: 34, specific_heat: 38, melting_point: 40, malleability: 14, energy_density: 0)),
+        (item: 149, name: "Bauxite", props: (density: 32, hardness: 30, conductivity: 6, specific_heat: 58, melting_point: 44, malleability: 8, energy_density: 0)),
+        (item: 151, name: "Raw Tungsten", props: (density: 76, hardness: 60, conductivity: 10, specific_heat: 24, melting_point: 84, malleability: 3, energy_density: 0)),
+        (item: 153, name: "Raw Quartz", props: (density: 24, hardness: 66, conductivity: 1, specific_heat: 50, melting_point: 60, malleability: 2, energy_density: 20)),
         (item: 96, name: "Raw Titanium", props: (density: 46, hardness: 56, conductivity: 3, specific_heat: 44, melting_point: 66, malleability: 4, energy_density: 0)),
         (item: 97, name: "Raw Alloy", props: (density: 68, hardness: 42, conductivity: 32, specific_heat: 36, melting_point: 62, malleability: 12, energy_density: 0)),
         (item: 98, name: "Raw Flux", props: (density: 32, hardness: 70, conductivity: 28, specific_heat: 56, melting_point: 58, malleability: 3, energy_density: 60)),
-        (item: 116, name: "Ice", props: (density: 9, hardness: 12, conductivity: 4, specific_heat: 100, melting_point: 0, malleability: 1, energy_density: 8)),
+        (item: 116, name: "Ice", props: (density: 9, hardness: 12, conductivity: 4, specific_heat: 100, melting_point: 0, malleability: 1, energy_density: 8), graded: false),
     ],
     products: [
         // Circuit Board
