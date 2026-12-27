@@ -174,6 +174,7 @@ fn a_fabricator_offers_what_it_makes_and_the_work_when_all_is_in() {
             recipe: 1,
             fill: vec![148.into()],
             maker: fabricator::Maker::Anyone,
+            plan: None,
         }),
         loaded: vec![1],
         ..Default::default()

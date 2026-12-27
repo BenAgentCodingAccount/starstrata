@@ -36,7 +36,7 @@ use crate::game::orders::take_commands;
 use crate::game::schedule::with_grids;
 use crate::game::systems::{nearest_walkable, notify};
 use crate::game::workplace::level_of;
-use crate::game::world::{Heading, Item, PersistId, PlayerCommand, Position, TileKind, TileMap};
+use crate::game::world::{Heading, Item, PlayerCommand, Position, TileKind, TileMap};
 
 #[cfg(test)]
 mod tests;
@@ -150,8 +150,11 @@ fn host_built(defs: &Defs, action: SiteAction) -> Option<Host> {
     }
 }
 
-/// The machine `action` builds, if parts go into it.
+/// The machine `action` builds or changes, if parts go into it.
 pub fn machine_built(defs: &Defs, action: SiteAction) -> Option<&MachineDef> {
+    if let SiteAction::Refit(host) = action {
+        return defs.crafting.machine(host);
+    }
     defs.crafting.machine(host_built(defs, action)?)
 }
 
@@ -168,6 +171,30 @@ pub fn machine_at<'a>(
     let crafting = &world.resource::<Defs>().crafting;
     all.into_iter()
         .find_map(|m| Some((m, crafting.machine(host_of(world, grids, m)?)?)))
+}
+
+/// The machine that stands at `at` and has sockets.
+fn standing_at(world: &World, grids: &Grids, at: Position) -> Option<Machine> {
+    let object = object_at(world, at).map(|o| Machine::Object(o.entity));
+    let machine = object.unwrap_or(Machine::Tile(at));
+    let host = host_of(world, grids, machine)?;
+    let defs = world.resource::<Defs>();
+    defs.crafting.machine(host).map(|_| machine)
+}
+
+/// The job of changing parts of what stands at `at`, if it has sockets.
+pub fn refit_at(world: &World, grids: &Grids, at: Position) -> Option<SiteAction> {
+    let machine = standing_at(world, grids, at)?;
+    host_of(world, grids, machine).map(SiteAction::Refit)
+}
+
+/// What is fitted into what stands at `at`.
+pub fn fitted_at<'a>(
+    world: &'a World,
+    grids: &'a Grids,
+    at: Position,
+) -> Option<&'a InstalledParts> {
+    parts_of(world, grids, standing_at(world, grids, at)?)
 }
 
 /// What is fitted into `machine`.
@@ -430,15 +457,4 @@ pub fn fit_system(world: &mut World) {
             with_grids(world, |world, grids| fit(world, grids, who, stack.item));
         }
     }
-}
-
-/// The stack of `part` that `who` got when they fetched `item`: itself, else
-/// one like it that it went onto.
-pub(crate) fn fetched(world: &World, who: Entity, item: u64, part: InstalledPart) -> Option<u64> {
-    if carried::find_by_id(world, who, item).is_some() {
-        return Some(item);
-    }
-    let all = carried::carried(world, who);
-    let same = all.iter().find(|c| as_part(world, c.item) == Some(part))?;
-    Some(world.get::<PersistId>(same.item)?.0)
 }

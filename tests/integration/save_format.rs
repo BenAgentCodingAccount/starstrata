@@ -306,6 +306,7 @@ fn sample_site_actions() -> Vec<SiteAction> {
                 harm: starstrata::game::repair::Harm::Broken,
             }),
             SiteAction::RepairObject(1),
+            SiteAction::Refit(starstrata::game::defs::Host::Object(1)),
         ])
         .collect()
 }
@@ -1128,6 +1129,7 @@ fn sample_state() -> SimState {
                             runs: 2,
                             picks: vec![Pick::This(sample_ware()), Pick::Any(5)],
                             maker: Maker::This(3),
+                            plan: Some(7),
                         }],
                         keep: vec![fabricator::Kept {
                             recipe: 2,
@@ -1139,6 +1141,7 @@ fn sample_state() -> SimState {
                             recipe: 1,
                             fill: vec![sample_ware()],
                             maker: Maker::Anyone,
+                            plan: Some(7),
                         }),
                         loaded: vec![1],
                         done: 100,
@@ -1500,11 +1503,6 @@ fn sample_orders() -> Vec<starstrata::game::pawn_orders::PawnOrder> {
         PawnOrder::Refine { item: None, at },
         PawnOrder::Fabricate { item: None, at },
         PawnOrder::Stock { item: 7, at },
-        PawnOrder::Fit {
-            item: 7,
-            part: sample_part(),
-            at,
-        },
         PawnOrder::ManSensors(at),
         PawnOrder::Farm(at),
         PawnOrder::Attack { who: 3, at },
@@ -1880,6 +1878,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // (`Blueprint::needs`, in place of `required` and `parts`),
     // `PlayerCommand::PlaceMade`.
     (130, 0xcb6dc2082a11ae90),
+    // 131: changing a machine's parts (`SiteAction::Refit`, in place of
+    // `PawnOrder::Fit`), the plan an order or a run is for (`Order::plan`,
+    // `Run::plan`).
+    (131, 0xf63505f33dc1c8f4),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

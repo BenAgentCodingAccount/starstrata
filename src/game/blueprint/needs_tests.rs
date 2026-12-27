@@ -104,14 +104,14 @@ fn what_is_chosen_is_set_aside() {
     let had = all_of(&engine, STEEL);
     let count = u16::try_from(had).unwrap() + 3;
     stock::put_down(&mut engine.ecs, at(6, 6), STEEL, 3);
-    let bp = plan(&mut engine, at(3, 3), &[steel]);
+    plan(&mut engine, at(3, 3), &[steel]);
     let owned = Owned::now(&engine.ecs, engine.grids());
     let free: u32 = owned.free_of(STEEL).map(|(_, n)| n).sum();
     assert_eq!(owned.of(STEEL) - free, 1);
     assert_eq!(set_aside(&engine.ecs).get(&STEEL.into()), Some(&1));
     assert!(u32::from(count) > 1);
     // Not once it is to be of something else.
-    assert!(choose(&mut engine.ecs, bp, &[titanium()]));
+    assert!(engine.choose_materials(at(3, 3), &[titanium()], &[]));
     assert_eq!(set_aside(&engine.ecs).get(&STEEL.into()), None);
 }
 
@@ -130,10 +130,10 @@ fn choosing_again_frees_what_was_brought() {
         None
     ));
     assert!(missing(&engine.ecs, bp).is_empty());
-    assert!(engine.choose_materials(spot, &[titanium()]));
+    assert!(engine.choose_materials(spot, &[titanium()], &[]));
     assert!(engine.ecs.get::<ReservedFor>(item).is_none());
     assert_eq!(missing_materials(&engine.ecs, bp), [(TITANIUM, 1)]);
-    assert!(!engine.choose_materials(spot, &[]), "one for each");
+    assert!(!engine.choose_materials(spot, &[], &[]), "one for each");
 }
 
 #[test]

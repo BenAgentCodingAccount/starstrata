@@ -29,6 +29,7 @@ fn done(defs: &Defs, action: SiteAction, was: &str) -> String {
         SiteAction::Unmount { .. } => "took down a wall fixture".to_string(),
         SiteAction::TakeUp(kind) => format!("took up {}", a(&defs.subfloor(kind).name)),
         SiteAction::Repair(_) | SiteAction::RepairObject(_) => format!("repaired {}", a(was)),
+        SiteAction::Refit(_) => format!("changed the parts of {}", a(was)),
     }
 }
 
@@ -39,6 +40,7 @@ pub fn planned(defs: &Defs, action: SiteAction) -> String {
             "the work".to_string()
         }
         SiteAction::Repair(_) | SiteAction::RepairObject(_) => "a repair".to_string(),
+        SiteAction::Refit(_) => "new parts".to_string(),
         _ => a(&action.label(defs)),
     }
 }
@@ -55,6 +57,7 @@ pub fn failed(world: &mut World, who: Entity, action: SiteAction, was: &str) {
     let what = match action {
         SiteAction::Deconstruct => format!("deconstructing {}", a(was)),
         SiteAction::Repair(_) | SiteAction::RepairObject(_) => format!("repairing {}", a(was)),
+        SiteAction::Refit(_) => format!("changing the parts of {}", a(was)),
         _ => format!("building {}", a(&action.label(world.resource::<Defs>()))),
     };
     let name = full_name(world, who);

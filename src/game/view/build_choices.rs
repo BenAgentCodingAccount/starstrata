@@ -4,15 +4,16 @@
 
 use std::collections::BTreeMap;
 
-use super::choices::{columns, Choices, Column};
-use crate::game::blueprint::{affords, Need};
+use super::choices::{columns, Choice, Choices, Column};
+use crate::game::blueprint::{affords, set_picks, Need};
 use crate::game::building::{Ask, MadeOf, Make};
 use crate::game::construction::SiteAction;
-use crate::game::crafting::parts::{effects_of, machine_built, InstalledPart, InstalledParts};
-use crate::game::crafting::{ItemVariants, Ware};
-use crate::game::defs::{Defs, FormulaInput, Prop, RecipeSlot, Stat, Toughness, PLAIN};
+use crate::game::crafting::parts::{fitted_at, machine_built, InstalledPart};
+use crate::game::crafting::{derive, ItemVariants, VariantRecord, Ware};
+use crate::game::defs::{combined, Defs, FormulaInput, Prop, RecipeSlot, Stat, Toughness, PLAIN};
 use crate::game::engine::GameEngine;
-use crate::game::fabricator::{goodness, Owned, Pick};
+use crate::game::fabricator::{goodness, makers, Maker, Order, Owned, Pick};
+use crate::game::skills;
 use crate::game::world::{Position, TileKind};
 
 /// One thing something takes.
@@ -61,6 +62,21 @@ fn becomes(defs: &Defs, action: SiteAction) -> Option<TileKind> {
     }
 }
 
+fn ware_of(part: InstalledPart) -> Ware {
+    Ware {
+        item: part.item,
+        variant: part.variant,
+    }
+}
+
+/// The very thing picked, or a plain one where it makes no difference.
+fn ware_picked(pick: &Pick) -> Ware {
+    match *pick {
+        Pick::This(ware) => ware,
+        Pick::Any(kind) => kind.into(),
+    }
+}
+
 /// Whether more of `stat` is the better.
 fn is_good(stat: Stat) -> bool {
     use Stat as S;
@@ -99,11 +115,17 @@ impl GameEngine {
 
     /// What `action` is made of unless told otherwise: plain steel while
     /// there is enough, else the metal there is the most of, and the best
-    /// components.
-    pub fn build_picks(&self, action: SiteAction) -> Vec<Pick> {
+    /// components. A machine at `at` that is to be changed stays as it is.
+    pub fn build_picks(&self, at: Position, action: SiteAction) -> Vec<Pick> {
         let (defs, variants) = (self.defs(), self.ecs.resource::<ItemVariants>());
         let owned = Owned::now(&self.ecs, self.grids());
+        let refit = matches!(action, SiteAction::Refit(_));
+        let fitted = fitted_at(&self.ecs, self.grids(), at).filter(|_| refit);
         let usual = |ask: &Ask| {
+            if refit {
+                let part = fitted.and_then(|parts| parts.get(ask.of));
+                return part.map_or(Pick::Any(ask.of), |p| Pick::This(ware_of(p)));
+            }
             if !defs.slot_asks_which(&ask.slot) {
                 return Pick::Any(ask.of);
             }
@@ -144,15 +166,153 @@ impl GameEngine {
             }
         };
         let mut all = self.slot_choices(at, &ask.slot, shown);
-        let own = self.set_aside_at(at);
+        let own = self.set_aside_at(at, action);
         for row in &mut all.rows {
             row.have += own.get(&row.ware).copied().unwrap_or(0);
+        }
+        if let Some(part) = self.fitted_for(at, action, ask) {
+            let mut rows = all.rows.iter();
+            if let Some(i) = rows.position(|r| r.ware == part && r.order.is_none()) {
+                let mut row = all.rows.remove(i);
+                row.near = Some(0);
+                all.rows.insert(0, row);
+            } else {
+                let row = self.choice(&all.columns, part, 1);
+                all.rows.insert(
+                    0,
+                    Choice {
+                        near: Some(0),
+                        ..row
+                    },
+                );
+            }
+        }
+        if ask.part {
+            self.add_makeable(at, ask.of, &mut all);
         }
         Some(all)
     }
 
-    /// What is set aside for the plan at `at`: that itself can have it.
-    fn set_aside_at(&self, at: Position) -> BTreeMap<Ware, u32> {
+    /// The part in the machine at `at` in the place of `ask`, where that is
+    /// what `action` changes.
+    fn fitted_for(&self, at: Position, action: SiteAction, ask: &Ask) -> Option<Ware> {
+        let refit = matches!(action, SiteAction::Refit(_));
+        let parts = fitted_at(&self.ecs, self.grids(), at).filter(|_| refit)?;
+        parts.get(ask.of).map(ware_of)
+    }
+
+    /// Where the nearest place to make `recipe` is from `at`, and how far:
+    /// one there is somebody for.
+    pub(in crate::game) fn nearest_maker(
+        &self,
+        at: Position,
+        recipe: u16,
+    ) -> Option<(Position, u32)> {
+        let recipe = self.defs().fabricator.recipe(recipe)?;
+        let kind = recipe.tab.maker();
+        let mut best: Option<(u32, Position)> = None;
+        for grid in self.grids().iter().filter(|g| g.owner.is_player()) {
+            for (z, level) in grid.levels.iter() {
+                let width = usize::from(level.tile_map.width());
+                let tiles = level.tile_map.cells().0.iter().enumerate();
+                for (i, _) in tiles.filter(|(_, k)| **k == kind) {
+                    let (x, y) = ((i % width) as u16, (i / width) as u16);
+                    let there = Position::new(grid.id, x, y, z);
+                    let far = self.tiles_to(at, there).map(|far| (far, there));
+                    if far.is_some_and(|f| best.is_none_or(|b| f.0 < b.0)) {
+                        best = far;
+                    }
+                }
+            }
+        }
+        let (far, there) = best?;
+        let able = makers(&self.ecs, self.grids(), there, recipe);
+        (!able.is_empty()).then_some((there, far))
+    }
+
+    /// How what `order` makes would come out, made at the nearest place to
+    /// `at` by the best there.
+    pub fn would_make(&self, at: Position, order: &Order) -> Option<VariantRecord> {
+        let (defs, variants) = (self.defs(), self.ecs.resource::<ItemVariants>());
+        let recipe = defs.fabricator.recipe(order.recipe)?;
+        let (there, _) = self.nearest_maker(at, order.recipe)?;
+        let who = *makers(&self.ecs, self.grids(), there, recipe).first()?;
+        let level = skills::level(&self.ecs, who, recipe.min_skill.0);
+        let fill: Vec<Ware> = order.picks.iter().map(ware_picked).collect();
+        derive(defs, variants, recipe.output.0, &fill, level)
+    }
+
+    /// The material what `order` makes is named for.
+    pub fn would_be_made_of(&self, order: &Order) -> String {
+        let (defs, variants) = (self.defs(), self.ecs.resource::<ItemVariants>());
+        let of = order.picks.first().map(ware_picked);
+        let of = of.and_then(|w| w.material(defs, variants));
+        let of = of.and_then(|m| defs.crafting.material(m));
+        of.map_or("Plain".to_string(), |m| m.name.clone())
+    }
+
+    /// Add to `all` a row for each material a component of kind `part` could
+    /// be made of now, with what it would be like.
+    fn add_makeable(&self, at: Position, part: u16, all: &mut Choices) {
+        let (defs, variants) = (self.defs(), self.ecs.resource::<ItemVariants>());
+        let Some(recipe) = defs.fabricator.makes(part) else {
+            return;
+        };
+        let Some((_, far)) = self.nearest_maker(at, recipe.id) else {
+            return;
+        };
+        let Some((usual, slot)) = self.usual_picks(recipe.id).zip(recipe.slots.first()) else {
+            return;
+        };
+        let owned = Owned::now(&self.ecs, self.grids());
+        // It is named for what goes into the first slot.
+        let kinds = defs.slot_kinds(slot).into_iter();
+        let best = kinds.filter_map(|kind| {
+            let free = owned.free_of(kind);
+            let enough = free.filter(|&(_, n)| n >= u32::from(slot.count));
+            enough.max_by_key(|&(w, n)| (goodness(variants, w), n))
+        });
+        for (ware, _) in best {
+            let mut picks = usual.clone();
+            if defs.slot_asks_which(slot) {
+                picks[0] = Pick::This(ware);
+            }
+            let order = Order {
+                recipe: recipe.id,
+                runs: 1,
+                picks,
+                maker: Maker::Best,
+                plan: None,
+            };
+            if order.next_run(recipe, variants, &owned).is_err() {
+                continue;
+            }
+            let made = self.would_make(at, &order);
+            let number = |c: &Column| match c.of {
+                FormulaInput::Is(stat) => made.as_ref()?.stat(stat),
+                FormulaInput::Has(_) => None,
+            };
+            all.rows.push(Choice {
+                ware: part.into(),
+                name: defs.made_name(part, ware.material(defs, variants)),
+                grade: None,
+                have: 0,
+                near: Some(far),
+                numbers: all.columns.iter().map(number).collect(),
+                refused: None,
+                order: Some(all.orders.len()),
+            });
+            all.orders.push(order);
+        }
+        // No use naming what there is none of, with those to choose.
+        if !all.orders.is_empty() {
+            all.rows.retain(|r| r.have > 0 || r.order.is_some());
+        }
+    }
+
+    /// What is set aside for the plan at `at`, or in the machine `action`
+    /// changes: that itself can have it.
+    fn set_aside_at(&self, at: Position, action: SiteAction) -> BTreeMap<Ware, u32> {
         let mut all = BTreeMap::new();
         let plan = self.plan_at(at).map(|(_, plan)| &plan.needs);
         for need in plan.into_iter().flatten() {
@@ -160,13 +320,17 @@ impl GameEngine {
                 *all.entry(ware).or_default() += u32::from(need.count);
             }
         }
+        let asks = self.defs().build_asks(action);
+        for part in asks.iter().filter_map(|a| self.fitted_for(at, action, a)) {
+            *all.entry(part).or_default() += 1;
+        }
         all
     }
 
     /// How many there are of each of `picks` to build with at `at`.
-    pub fn build_stock(&self, at: Position, picks: &[Pick]) -> Vec<u32> {
+    pub fn build_stock(&self, at: Position, action: SiteAction, picks: &[Pick]) -> Vec<u32> {
         let owned = Owned::now(&self.ecs, self.grids());
-        let own = self.set_aside_at(at);
+        let own = self.set_aside_at(at, action);
         let have = |pick: &Pick| {
             let free = owned.free_of(pick.item());
             let of = |w: &Ware| pick.takes(*w);
@@ -180,19 +344,21 @@ impl GameEngine {
         picks.iter().map(have).collect()
     }
 
-    /// What `action` built of `picks` comes to.
-    pub fn build_outcomes(&self, action: SiteAction, picks: &[Pick]) -> Vec<Outcome> {
+    /// What `action` built of `picks` comes to; what is still to be made for
+    /// one of them is like `made` says ([`Self::would_make`]).
+    pub fn build_outcomes(
+        &self,
+        action: SiteAction,
+        picks: &[Pick],
+        made: &[Option<VariantRecord>],
+    ) -> Vec<Outcome> {
         let (defs, variants) = (self.defs(), self.ecs.resource::<ItemVariants>());
         let asks = defs.build_asks(action);
-        let ware = |pick: &Pick| match *pick {
-            Pick::This(ware) => ware,
-            Pick::Any(kind) => kind.into(),
-        };
-        let used = || asks.iter().zip(picks).map(|(ask, p)| (ask, ware(p)));
-        let materials = used().filter(|(ask, _)| !ask.part);
-        let made = MadeOf::new(defs, variants, materials.map(|(ask, w)| (ask.of, w)));
+        let materials = asks.iter().zip(picks).filter(|(ask, _)| !ask.part);
+        let materials = materials.map(|(ask, p)| (ask.of, ware_picked(p)));
+        let metal = MadeOf::new(defs, variants, materials);
         let make = match asks.iter().any(|a| !a.part && a.slot.exact().is_none()) {
-            true => defs.make(Some(&made)),
+            true => defs.make(Some(&metal)),
             false => Make::PLAIN,
         };
         let mut out = Vec::new();
@@ -213,13 +379,14 @@ impl GameEngine {
             say("Weight on a ship", None, make.weight, false);
         }
         if let Some(machine) = machine_built(defs, action) {
-            let parts = used().filter(|(ask, _)| ask.part);
-            let parts = parts.map(|(_, w)| InstalledPart {
-                item: w.item,
-                variant: w.variant,
-            });
-            let parts = InstalledParts(parts.collect());
-            for (stat, m) in effects_of(machine, variants, Some(&parts)) {
+            // By the kind of component: a new one, or one there is.
+            let like = |part: u16| {
+                let i = asks.iter().position(|a| a.part && a.of == part)?;
+                let there = || variants.get(ware_picked(picks.get(i)?).variant?);
+                made.get(i).and_then(Option::as_ref).or_else(there)
+            };
+            let does = combined(&machine.effects, |e| like(e.part)?.stat(e.from));
+            for (stat, m) in does {
                 say(stat.name(), None, m.max(0) as u32, is_good(stat));
             }
         }
@@ -227,7 +394,7 @@ impl GameEngine {
     }
 
     /// Whether the possessed person carries all of `picks` for `action`.
-    pub fn carries_picks(&self, action: SiteAction, picks: &[Pick]) -> bool {
+    pub fn carries_picks(&self, at: Position, action: SiteAction, picks: &[Pick]) -> bool {
         let asks = self.defs().build_asks(action);
         let need = |(ask, &pick): (&Ask, &Pick)| Need {
             of: ask.of,
@@ -236,16 +403,30 @@ impl GameEngine {
             part: ask.part,
             coming: false,
         };
-        let needs: Vec<Need> = asks.iter().zip(picks).map(need).collect();
+        let mut needs: Vec<Need> = asks.iter().zip(picks).map(need).collect();
+        // What is in the machine already needs nobody to carry it.
+        let what = (at, action);
+        set_picks(&self.ecs, self.grids(), what, &mut needs, (picks, &[]));
+        needs.retain(|n| n.count > 0);
         self.player()
             .is_some_and(|who| affords(&self.ecs, who, &needs))
     }
 
-    /// What is planned at `at`, and what each thing it takes is to be of.
-    pub fn plan_picks(&self, at: Position) -> Option<(SiteAction, Vec<Pick>)> {
-        let (_, plan) = self.plan_at(at)?;
+    /// What is planned at `at`, what each thing it takes is to be of and
+    /// which of them are being made for it.
+    pub fn plan_picks(&self, at: Position) -> Option<(SiteAction, Vec<Pick>, Vec<Option<Order>>)> {
+        let (bp, plan) = self.plan_at(at)?;
         let picks = plan.needs.iter().map(|n| n.pick);
-        Some((plan.action, picks.collect()))
+        let order = |need: &Need| {
+            let order = self.order_for(bp, need.of).filter(|_| need.coming)?;
+            let order = order.clone();
+            Some(Order {
+                plan: None,
+                ..order
+            })
+        };
+        let orders = plan.needs.iter().map(order);
+        Some((plan.action, picks.collect(), orders.collect()))
     }
 }
 
@@ -276,7 +457,10 @@ mod tests {
     fn a_wall_is_of_steel_until_it_runs_out() {
         let mut engine = GameEngine::new_demo_scene();
         assert!(engine.asks_materials(WALL));
-        assert_eq!(engine.build_picks(WALL), [Pick::This(STEEL.into())]);
+        assert_eq!(
+            engine.build_picks(Position::primary(80, 90), WALL),
+            [Pick::This(STEEL.into())]
+        );
         let steel: Vec<_> = crate::game::read::with::<crate::game::world::Item>(&engine.ecs)
             .filter(|(_, i)| i.item_type_id == STEEL)
             .map(|(e, _)| e.id())
@@ -289,7 +473,10 @@ mod tests {
         }
         let at = Position::primary(80, 90);
         crate::game::equipment::stock::put_down(&mut engine.ecs, at, TITANIUM, 500);
-        assert_eq!(engine.build_picks(WALL), [Pick::This(TITANIUM.into())]);
+        assert_eq!(
+            engine.build_picks(Position::primary(80, 90), WALL),
+            [Pick::This(TITANIUM.into())]
+        );
         let there = engine.build_choices(at, WALL, 0).unwrap();
         assert!(there.rows.iter().any(|r| r.ware == TITANIUM.into()));
         assert_eq!(there.columns.len(), 3);
@@ -298,7 +485,7 @@ mod tests {
     #[test]
     fn what_goes_in_shows_in_what_it_comes_to() {
         let engine = GameEngine::new_demo_scene();
-        let of = |item: u16| engine.build_outcomes(WALL, &[Pick::This(item.into())]);
+        let of = |item: u16| engine.build_outcomes(WALL, &[Pick::This(item.into())], &[]);
         assert!(of(STEEL).iter().all(|o| o.change().is_none()));
         let titanium = of(TITANIUM);
         assert_eq!(titanium[0].name, "Strength");
@@ -315,11 +502,11 @@ mod tests {
         let slots = engine.build_slots(bank);
         let part = slots.iter().position(|s| s.part).unwrap();
         assert!(slots[part].which);
-        let picks = engine.build_picks(bank);
+        let picks = engine.build_picks(Position::primary(80, 90), bank);
         assert_eq!(picks.len(), slots.len());
         assert!(engine
             .build_choices(Position::primary(80, 90), bank, part)
             .is_some());
-        assert!(!engine.build_outcomes(bank, &picks).is_empty());
+        assert!(!engine.build_outcomes(bank, &picks, &[]).is_empty());
     }
 }

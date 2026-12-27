@@ -261,7 +261,7 @@ fn build(action: SiteAction, kinds: &[u16]) -> (GameEngine, Position, Vec<Instal
     good.sort_unstable();
     let at = a_place_for(&engine, action);
     // The best there are, unless told otherwise.
-    let picks = engine.build_picks(action);
+    let picks = engine.build_picks(at, action);
     assert_eq!(engine.place_line(at, at, action, None, &picks), 1);
     saves_and_goes_on(&mut engine);
     let up = |e: &GameEngine| {
@@ -374,7 +374,7 @@ fn a_part_of_one_material_is_waited_for_and_no_other_taken() {
     let copper = made(&mut engine, CAPACITOR, &[plain(COPPER)], 1);
     put(&mut engine, (3, 8), flux, 1);
     let at = a_place_for(&engine, action);
-    let mut picks = engine.build_picks(action);
+    let mut picks = engine.build_picks(at, action);
     let part = engine.build_slots(action).iter().position(|s| s.part);
     picks[part.unwrap()] = Pick::This(Ware {
         item: copper.item,

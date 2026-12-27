@@ -71,7 +71,7 @@ pub(super) fn plan_mending(
         let needs = world.get::<Blueprint>(bp).map_or(&[][..], |b| &b.needs);
         let of = needs.iter().map(|n| Pick::Any(made.ware(n.of).item));
         let picks: Vec<Pick> = of.collect();
-        choose(world, bp, &picks);
+        choose(world, grids, bp, (&picks, &[]));
     }
 }
 

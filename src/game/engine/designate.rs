@@ -9,12 +9,18 @@ use super::GameEngine;
 use crate::game::blueprint::designate::{self, line_tiles, Plan};
 use crate::game::blueprint::{choose, place_blueprint, place_turned, Blueprint};
 use crate::game::construction::SiteAction;
-use crate::game::fabricator::Pick;
+use crate::game::fabricator::{Order, Pick};
 use crate::game::grid::{GridId, Grids, TRANSFORM_UNITS_PER_TILE};
 use crate::game::heading::Heading;
+use crate::game::objects::site_tiles;
 use crate::game::read;
 use crate::game::storage::stockpile::{self, StockpileFilter};
 use crate::game::world::{Position, TileState};
+
+/// Which of the slots there is an order for.
+fn ordered(orders: &[Option<Order>]) -> Vec<usize> {
+    (0..orders.len()).filter(|&i| orders[i].is_some()).collect()
+}
 
 impl GameEngine {
     /// The tiles of a line of `action` from `from` towards `to`, each with
@@ -65,34 +71,93 @@ impl GameEngine {
         turned: Option<Heading>,
         picks: &[Pick],
     ) -> usize {
+        self.plan_made((from, to), action, turned, (picks, &[]))
+    }
+
+    /// [`Self::place_line`], with those of the components there is an order
+    /// for made first: at the nearest place that can, for each planned.
+    pub fn plan_made(
+        &mut self,
+        (from, to): (Position, Position),
+        action: SiteAction,
+        turned: Option<Heading>,
+        (picks, orders): (&[Pick], &[Option<Order>]),
+    ) -> usize {
         let plan = self.plan_line(from, to, action, turned);
-        self.with_grids(|world, grids| {
-            let mut planned = 0;
+        let coming = ordered(orders);
+        let planned: Vec<Position> = self.with_grids(|world, grids| {
+            let mut planned = Vec::new();
             for p in plan {
                 let bp = p
                     .action
                     .and_then(|a| place_turned(world, grids, p.at, a, turned));
-                if let Some(bp) = bp {
-                    choose(world, bp, picks);
-                    planned += 1;
+                let Some(bp) = bp else { continue };
+                if picks.is_empty() || choose(world, grids, bp, (picks, &coming)) {
+                    planned.push(p.at);
                 }
             }
             planned
-        })
+        });
+        for &at in &planned {
+            self.order_parts(at, orders);
+        }
+        planned.len()
     }
 
-    /// Have what is planned at `at` be of `picks` instead. Whether it is.
-    pub fn choose_materials(&mut self, at: Position, picks: &[Pick]) -> bool {
-        match self.plan_at(at) {
-            Some((bp, _)) => choose(&mut self.ecs, bp, picks),
-            None => false,
+    /// Have what is planned at `at` be of `picks` instead, or wait for what
+    /// `orders` has made. Whether it is.
+    pub fn choose_materials(
+        &mut self,
+        at: Position,
+        picks: &[Pick],
+        orders: &[Option<Order>],
+    ) -> bool {
+        let Some((bp, _)) = self.plan_at(at) else {
+            return false;
+        };
+        let coming = ordered(orders);
+        let taken = self.with_grids(|world, grids| choose(world, grids, bp, (picks, &coming)));
+        if taken {
+            self.order_parts(at, orders);
+        }
+        taken
+    }
+
+    /// Tell the nearest places to make the parts the plan at `at` waits for,
+    /// in place of any ordered for it before.
+    fn order_parts(&mut self, at: Position, orders: &[Option<Order>]) {
+        let plan = self.plan_at(at).and_then(|(bp, _)| self.persist_id(bp));
+        for grid in self.grids_mut().iter_mut() {
+            for (_, level) in grid.levels.iter_mut() {
+                for its in level.fabricators.values_mut() {
+                    its.queue.retain(|o| o.plan.is_none() || o.plan != plan);
+                }
+            }
+        }
+        for order in orders.iter().flatten() {
+            if let Some((maker, _)) = self.nearest_maker(at, order.recipe) {
+                let order = order.clone();
+                self.order_fabrication(maker, Order { plan, ..order });
+            }
         }
     }
 
-    /// The blueprint on the tile `at`.
+    /// What was ordered for the plan `bp`, one of the item kind `item`.
+    pub fn order_for(&self, bp: Entity, item: u16) -> Option<&Order> {
+        let id = self.persist_id(bp)?;
+        let levels = self.grids().iter().flat_map(|g| g.levels.iter());
+        let orders = levels.flat_map(|(_, l)| l.fabricators.values().flat_map(|f| &f.queue));
+        let made = |o: &Order| self.defs().fabricator.recipe(o.recipe).map(|r| r.output.0);
+        let mut its = orders.filter(|o| o.plan == Some(id));
+        its.find(|o| made(o) == Some(item))
+    }
+
+    /// The blueprint on the tile `at`, or on another of the object there.
     pub fn plan_at(&self, at: Position) -> Option<(Entity, &Blueprint)> {
+        let tiles = site_tiles(&self.ecs, at);
         let mut all = read::with::<Blueprint>(&self.ecs);
-        let (e, _) = all.find(|(e, _)| e.get::<Position>() == Some(&at))?;
+        let here = |p: &Position| tiles.contains(p);
+        let (e, _) = all.find(|(e, _)| e.get::<Position>().is_some_and(here))?;
         Some((e.id(), self.ecs.get(e.id())?))
     }
 

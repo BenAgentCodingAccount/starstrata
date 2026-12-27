@@ -138,6 +138,10 @@ impl PlayerActionView {
                 let name = defs.decoration(kind).map_or("Object", |d| d.name.as_str());
                 (format!("Repairing {name}"), false)
             }
+            PlayerActionKind::Refit(host) => {
+                let name = crate::game::view::crafting::host_name(defs, host);
+                (format!("Changing parts: {name}"), false)
+            }
             PlayerActionKind::BuildObject(kind) => {
                 let name = defs.decoration(kind).map_or("Object", |d| d.name.as_str());
                 (format!("Building {name}"), false)

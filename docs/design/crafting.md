@@ -53,9 +53,11 @@ A refinery, battery bank, laser turret and reactor have sockets for better
 parts (`machines` in `crafting.ron`; `src/game/crafting/parts.rs`). A machine
 takes one for each socket when it is built.
 
-- **Fitting.** One is fitted into the machine, or into its building site before
-  it is done: right-click it, "Fit a part...", and someone fetches it; or by
-  hand, facing it, as someone possessed. What was in the socket comes out.
+- **Changing parts.** Right-click the machine, "Change its parts...", or press
+  CHANGE PARTS in its window: the prompt shows what is in it and what else there
+  is, and it becomes a job (`SiteAction::Refit`) that crew or the possessed do.
+  Someone possessed can also fit what they carry straight in, facing the machine
+  or its building site. What was in the socket comes out.
 - **Asked for when built.** The prompt for materials ([crafting-choices.md](crafting-choices.md))
   lists the components with the metal. A plan keeps what was chosen
   (`Blueprint::needs`), and crew bring exactly that and wait for it.

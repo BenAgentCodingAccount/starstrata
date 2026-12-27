@@ -115,6 +115,9 @@ pub(crate) fn can_be_done(world: &World, grids: &Grids, at: Position, action: Si
     let Some(level) = grids.get(at.grid).and_then(|g| g.level(at.z)) else {
         return false;
     };
+    if let SiteAction::Refit(_) = action {
+        return crate::game::crafting::parts::refit_at(world, grids, at) == Some(action);
+    }
     let map = &level.tile_map;
     let defs = world.resource::<Defs>();
     let builds = matches!(action, SiteAction::Build(_) | SiteAction::BuildMaterial(_));
@@ -211,8 +214,10 @@ pub fn try_promote_blueprint(world: &mut World, grids: &Grids, bp: Entity) -> Op
             return None;
         }
     }
-    let used = needs::use_up(world, id, at, &blueprint.needs);
-    let (made, parts) = needs::built_of(world, &blueprint.needs, &used);
+    let mut needs = blueprint.needs.clone();
+    needs.retain(|n| n.count > 0);
+    let used = needs::use_up(world, id, at, &needs);
+    let (made, parts) = needs::built_of(world, &needs, &used);
     free_claims(world, id);
     let facing = world.get::<Heading>(bp).copied();
     world.despawn(bp);
@@ -312,8 +317,9 @@ pub mod designate;
 mod needs;
 
 pub use needs::{
-    affords, built_of, choose, in_transit_counts, missing, missing_materials, needs_at, set_aside,
-    spoken_for, staged_counts, unclaimed_missing, usual, wants, Need,
+    affords, awaits, built_of, came, choose, in_transit_counts, missing, missing_materials,
+    needs_at, set_aside, set_picks, spoken_for, staged_counts, unclaimed_missing, usual, wants,
+    Need,
 };
 
 #[cfg(test)]

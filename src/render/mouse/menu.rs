@@ -7,6 +7,9 @@ use crate::game::view::{Fallen, TileItem};
 use crate::render::input::StarstrataInput;
 use crate::render::ui::{with_key, Anchor, MenuAction, MenuLook, MenuState, UiElement};
 
+/// The row for changing a machine's parts.
+pub const PARTS: &str = "Change its parts...";
+
 /// One choice in the right-click menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MenuChoice {
@@ -53,6 +56,8 @@ pub enum MenuChoice {
     Things,
     /// The window of what lies under the floor.
     UnderFloor,
+    /// Choose other parts for the machine there.
+    Parts,
     /// Set how it goes by the signal wire under it.
     WireRule,
     /// Show what the fallen person with this id has.
@@ -353,6 +358,17 @@ impl ContextMenu {
         self
     }
 
+    /// Add the row for changing the parts of what is there, when it `has`
+    /// sockets, before Detailed look.
+    pub fn with_parts(mut self, has: bool) -> Self {
+        if has && !self.look.dark() {
+            let at = self.rows.len().saturating_sub(1);
+            self.rows.insert(at, (PARTS.to_string(), MenuChoice::Parts));
+            self.menu = MenuState::new(self.rows.len());
+        }
+        self
+    }
+
     /// Add the row for the window of what lies there, before Detailed look,
     /// when `any` does.
     pub fn with_things(mut self, any: bool) -> Self {
@@ -513,11 +529,17 @@ pub fn apply_choice(choice: &MenuChoice, look: &TileLook, player: PlayerAt) -> C
             open
         }
         MenuChoice::Site(command) => act(player, x, y, Span::Ahead, *command),
-        MenuChoice::Build => match reach(player, x, y, Span::Ahead) {
-            Reach::InReach => ClickEffect::Build { face: None },
-            Reach::Turn(dx, dy) => ClickEffect::Build {
-                face: Some((dx, dy)),
-            },
+        MenuChoice::Build | MenuChoice::Parts => match reach(player, x, y, Span::Ahead) {
+            near @ (Reach::InReach | Reach::Turn(..)) => {
+                let face = match near {
+                    Reach::Turn(dx, dy) => Some((dx, dy)),
+                    _ => None,
+                };
+                match choice {
+                    MenuChoice::Parts => ClickEffect::Parts { face },
+                    _ => ClickEffect::Build { face },
+                }
+            }
             Reach::TooFar(dir) => ClickEffect::Enqueue {
                 commands: dir
                     .map(|(dx, dy)| PlayerCommand::Face { dx, dy })

@@ -30,6 +30,8 @@ pub enum MachineAct {
     SowBeside,
     /// See to the tray by hand.
     Farm,
+    /// Choose other parts for it.
+    Parts,
 }
 
 /// What of the console is at a pixel.

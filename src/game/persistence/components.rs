@@ -570,6 +570,9 @@ impl LoadContext<'_> {
             {
                 Err(format!("a site of unknown object kind {kind}"))
             }
+            SiteAction::Refit(host) if self.defs.crafting.machine(*host).is_none() => {
+                Err("new parts for what takes none".to_string())
+            }
             SiteAction::RepairObject(kind) if self.defs.decoration(*kind).is_none() => {
                 Err(format!("a repair of unknown object kind {kind}"))
             }

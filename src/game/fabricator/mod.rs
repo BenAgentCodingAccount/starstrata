@@ -30,6 +30,7 @@ use bevy_ecs::world::World;
 use serde::{Deserialize, Serialize};
 
 use crate::game::activity::other;
+use crate::game::blueprint;
 use crate::game::crafting::{self, ItemVariants, Ware};
 use crate::game::defs::{Defs, FabRecipeDef, Work};
 use crate::game::equipment::{carried, stock};
@@ -309,6 +310,9 @@ fn fabricate(world: &mut World, grids: &mut Grids, at: Position, owned: Option<&
         give_back(world, at, &mut its);
         return;
     }
+    if owned.is_some() {
+        its.queue.retain(|o| is_awaited(world, o));
+    }
     if !wants(world, &its) {
         drop_run(world, level, at, &mut its);
     }
@@ -339,6 +343,13 @@ fn fabricate(world: &mut World, grids: &mut Grids, at: Position, owned: Option<&
     }
 }
 
+/// Whether the plan `order` is for still waits for it, if it is for one.
+fn is_awaited(world: &World, order: &Order) -> bool {
+    let recipe = world.resource::<Defs>().fabricator.recipe(order.recipe);
+    let made = recipe.map_or(0, |r| r.output.0);
+    (order.plan).is_none_or(|plan| blueprint::awaits(world, plan, made))
+}
+
 /// Whether what it is making is still asked for; true with nothing.
 fn wants(world: &World, its: &Fabricating) -> bool {
     let Some(run) = &its.making else {
@@ -352,7 +363,8 @@ fn wants(world: &World, its: &Fabricating) -> bool {
             !defs.slot_asks_which(slot) || list.contains(&kind_in(defs, variants, ware))
         })
     };
-    let kept = |k: &Kept| (k.recipe, k.maker) == (run.recipe, run.maker) && on_lists(k);
+    let same = |k: &Kept| (k.recipe, k.maker, None) == (run.recipe, run.maker, run.plan);
+    let kept = |k: &Kept| same(k) && on_lists(k);
     its.queue.iter().any(|o| o.is_for(run)) || its.keep.iter().any(kept)
 }
 
@@ -379,6 +391,7 @@ fn settle(world: &World, grids: &Grids, at: Position, owned: &Owned) -> Option<R
             runs: 1,
             picks: run.fill.iter().map(|&w| Pick::This(w)).collect(),
             maker: run.maker,
+            plan: run.plan,
         };
         if can_make(world, grids, at, &order, recipe, &all).is_ok() {
             return None;
@@ -504,6 +517,10 @@ fn finish(world: &mut World, level: &Level, at: Position, its: &mut Fabricating)
     let level_of_best = levels.max().unwrap_or(0);
     let variant = crafting::make(world, made.0, &run.fill, level_of_best);
     stock::pile_up_made(world, front(level, at), (made.0, variant), made.1);
+    if let Some(plan) = run.plan {
+        let item = made.0;
+        blueprint::came(world, plan, Ware { item, variant });
+    }
     if let Some(&who) = crew.first() {
         let one = Item {
             variant,

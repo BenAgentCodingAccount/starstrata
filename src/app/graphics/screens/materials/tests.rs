@@ -84,7 +84,7 @@ fn a_line_is_asked_about_once_and_planned_of_what_is_chosen() {
     }
     // The next time it is chosen already.
     let again = asked(&s, Purpose::Plan { to, turned: None });
-    assert_eq!(again.chosen(), Some(TITANIUM.into()));
+    assert_eq!(again.picks, [Pick::This(TITANIUM.into())]);
 }
 
 #[test]
@@ -97,14 +97,14 @@ fn what_it_comes_to_follows_the_mouse() {
             turned: None,
         },
     );
-    assert_eq!(m.chosen(), Some(STEEL.into()));
+    assert_eq!(m.picks, [Pick::This(STEEL.into())]);
     let words = |m: &MaterialScreen| format!("{:?}", m.sheet(&s.engine, WIN).ui);
     assert!(!words(&m).contains('%'));
     let sheet = m.sheet(&s.engine, WIN);
     let on = sheet.spots.iter().find(|(_, h)| *h == take(TITANIUM));
     m.cursor = Some(on.unwrap().0.centre());
     assert!(words(&m).contains('%'), "better than steel");
-    assert_eq!(m.chosen(), Some(STEEL.into()), "only looked at");
+    assert_eq!(m.picks, [Pick::This(STEEL.into())], "only looked at");
 }
 
 #[test]
@@ -116,12 +116,12 @@ fn the_keys_do_it_all_and_esc_plans_nothing() {
     };
     let mut m = asked(&s, here);
     m.handle(I::Down, None, &mut cx(&mut s));
-    let chosen = m.chosen().unwrap();
-    assert_ne!(chosen, STEEL.into());
+    let chosen = m.picks.clone();
+    assert_ne!(chosen, [Pick::This(STEEL.into())]);
     assert_eq!(m.handle(I::Back, None, &mut cx(&mut s)), Outcome::Close);
     assert!(s.engine.plan_at(at(80, 90)).is_none());
     assert_eq!(m.handle(I::Confirm, None, &mut cx(&mut s)), Outcome::Close);
-    assert_eq!(picks(&s, at(80, 90)), [Pick::This(chosen)]);
+    assert_eq!(picks(&s, at(80, 90)), chosen);
 }
 
 #[test]

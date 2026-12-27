@@ -62,6 +62,7 @@ impl GameEngine {
                 runs,
                 picks,
                 maker,
+                plan: None,
             };
             self.order_fabrication(at, order);
         }

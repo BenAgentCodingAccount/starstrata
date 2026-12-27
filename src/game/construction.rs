@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 
 use crate::game::building::{paid, Wares};
-use crate::game::defs::{Defs, MaterialId};
+use crate::game::defs::{Defs, Host, MaterialId};
 use crate::game::repair::Repair;
 use crate::game::world::{FixtureKind, Heading, SubfloorKind, TileKind, TileMap, Underlay};
 
@@ -158,6 +158,9 @@ pub enum SiteAction {
     /// Repair the faulty object (reactor) of this decoration kind covering
     /// the tile ([`crate::game::power::fault`]).
     RepairObject(u16),
+    /// Change components of the machine there, which is this one
+    /// ([`crate::game::crafting::parts`]). What comes out is put down.
+    Refit(Host),
 }
 
 impl SiteAction {
@@ -183,7 +186,10 @@ impl SiteAction {
             SiteAction::BuildObject(kind) => defs.decoration(kind).map_or(&[], |d| &d.cost),
             SiteAction::Mount { kind, .. } => &defs.fixture(kind).cost,
             SiteAction::Lay(kind) => &defs.subfloor(kind).cost,
-            SiteAction::Deconstruct | SiteAction::Unmount { .. } | SiteAction::TakeUp(_) => &[],
+            SiteAction::Deconstruct
+            | SiteAction::Unmount { .. }
+            | SiteAction::TakeUp(_)
+            | SiteAction::Refit(_) => &[],
         };
         Cow::Borrowed(cost)
     }
@@ -203,6 +209,7 @@ impl SiteAction {
                 .to_string(),
             SiteAction::Deconstruct => "Deconstruct".to_string(),
             SiteAction::Repair(_) | SiteAction::RepairObject(_) => "Repair".to_string(),
+            SiteAction::Refit(_) => "Change parts".to_string(),
             SiteAction::Mount { kind, .. } => defs.fixture(kind).name.clone(),
             SiteAction::Unmount { .. } => "Remove fixture".to_string(),
             SiteAction::Lay(kind) => defs.subfloor(kind).name.clone(),

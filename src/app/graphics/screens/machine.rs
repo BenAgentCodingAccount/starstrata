@@ -14,7 +14,7 @@ use starstrata::render::ui::console::machine::{
 use starstrata::render::ui::UiElement;
 use starstrata::render::{RenderBackend, StarstrataInput};
 
-use super::{Cx, Outcome, Screen};
+use super::{Cx, MaterialScreen, Outcome, Screen};
 use crate::app::graphics::click::apply_click;
 use crate::app::graphics::glue::player_at;
 
@@ -97,8 +97,13 @@ impl MachineScreen {
             _ => {}
         }
         let Some(player) = player_at(cx.engine) else {
-            if let MachineAct::Switch(on) = does {
-                cx.engine.switch_machine(self.at, on);
+            match does {
+                MachineAct::Switch(on) => cx.engine.switch_machine(self.at, on),
+                MachineAct::Parts => {
+                    let screen = MaterialScreen::refit(cx.engine, self.at, None);
+                    cx.ui.screens.open(screen);
+                }
+                _ => {}
             }
             return;
         };
@@ -109,6 +114,7 @@ impl MachineScreen {
             | MachineAct::Sow(_)
             | MachineAct::SowBeside => MenuChoice::Use,
             MachineAct::Farm => MenuChoice::Site(PlayerCommand::Farm),
+            MachineAct::Parts => MenuChoice::Parts,
             MachineAct::Inject(reagent) => MenuChoice::SleeperInject(reagent),
         };
         if let Some(look) = cx.engine.look_at(self.at.x, self.at.y) {
@@ -172,10 +178,17 @@ impl Screen for MachineScreen {
             (None, I::SlotKey(n)) => machine_key(&view, near, usize::from(n)),
             _ => None,
         };
-        if let Some(does) = does {
-            self.act(does, cx);
+        match does {
+            Some(does) => {
+                self.act(does, cx);
+                // Another window takes its place.
+                match does {
+                    MachineAct::Parts => Outcome::Close,
+                    _ => Outcome::Stay,
+                }
+            }
+            None => Outcome::Stay,
         }
-        Outcome::Stay
     }
 
     fn releases_held_on_close(&self) -> bool {

@@ -297,6 +297,7 @@ impl FabricatorScreen {
             runs: self.amount,
             picks: self.picks.clone(),
             maker: self.maker,
+            plan: None,
         }
     }
 
@@ -372,6 +373,8 @@ impl FabricatorScreen {
             }
             FabHit::Slot(slot) => self.pick_slot(slot),
             FabHit::Table(TableHit::Sort(by)) => self.table.sort_by(by),
+            // What is made here is made of what there is.
+            FabHit::Table(TableHit::Make(_)) => {}
             FabHit::Table(TableHit::Take(ware)) => {
                 if let Some(pick) = self.picks.get_mut(self.slot) {
                     *pick = Pick::This(ware);

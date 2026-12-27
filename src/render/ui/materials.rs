@@ -7,7 +7,6 @@ use super::choice_table::{choice_table, TableHit, TableState};
 use super::sheet::Sheet;
 use super::widgets::{self, boxed, heading, titled_window, Look};
 use super::{theme, Align, ItemIcons, Rect, UiElement};
-use crate::game::crafting::Ware;
 use crate::game::view::{BuildSlot, Choices, Outcome};
 
 const W: i32 = 900;
@@ -43,6 +42,14 @@ pub struct MaterialSlot {
     /// How many it takes for all that is built, and how many there are.
     pub need: u32,
     pub have: u32,
+    /// It is still to be made.
+    pub coming: bool,
+}
+
+impl MaterialSlot {
+    fn is_short(&self) -> bool {
+        !self.coming && self.have < self.need
+    }
 }
 
 /// All that the window shows.
@@ -54,7 +61,7 @@ pub struct MaterialWindow {
     /// The one there is a table for.
     pub slot: usize,
     pub choices: Option<Choices>,
-    pub chosen: Option<Ware>,
+    pub chosen: Option<TableHit>,
     pub table: TableState,
     pub outcomes: Vec<Outcome>,
     /// What the button says that takes it.
@@ -161,14 +168,23 @@ fn card(
     }
     let words = Rect::new(r.x + 48, r.y + 5, r.w as i32 - 56, 20);
     sheet.note(words, Align::Left, theme::TEXT_HEADING, &*of.slot.name);
-    let short = of.have < of.need;
-    let color = if short { theme::WARN } else { theme::TEXT_DIM };
-    let much = format!("{} of {}", of.have.min(of.need), of.need);
-    sheet.note(words, Align::Right, color, much);
+    let color = match of.is_short() {
+        true => theme::WARN,
+        false => theme::TEXT_DIM,
+    };
+    let much = match of.coming {
+        true => "to make".to_string(),
+        // One of a kind is there or it is not.
+        false if of.need == 0 || (of.need == 1 && !of.is_short()) => String::new(),
+        false => format!("{} of {}", of.have.min(of.need), of.need),
+    };
     let below = Rect {
         y: r.y + 26,
         ..words
     };
+    // A component's name takes all of the first line.
+    let beside = if of.slot.part { below } else { words };
+    sheet.note(beside, Align::Right, color, much);
     sheet.say(below, Align::Left, theme::TEXT, &*of.name);
 }
 
@@ -208,7 +224,7 @@ fn result(sheet: &mut Sheet<MaterialHit>, r: Rect, of: &MaterialWindow) {
     }
     for slot in rest {
         let row = line(y, LINE);
-        let short = slot.have < slot.need;
+        let short = slot.is_short();
         let color = if short { theme::WARN } else { theme::TEXT };
         let words = format!("{} {}", slot.need, slot.name);
         sheet.note(row, Align::Left, color, words);
@@ -217,7 +233,7 @@ fn result(sheet: &mut Sheet<MaterialHit>, r: Rect, of: &MaterialWindow) {
         y += LINE;
     }
     let button = Rect::new(r.x, r.bottom() - 36, r.w as i32, 36);
-    let short = of.slots.iter().any(|s| s.have < s.need);
+    let short = of.slots.iter().any(MaterialSlot::is_short);
     if short {
         let words = "There is too little: the rest waits until there is more.";
         let lines = wrap(words, theme::SMALL, r.w as i32 - 4);
@@ -245,9 +261,11 @@ mod tests {
                 (200, h - 100),
                 (w - 200, h - 100),
             ] {
-                let r = panel(win, Some(place), 1);
-                assert!(!r.contains(place.0, place.1), "{win:?} {place:?}");
-                assert!(r.x >= 0 && r.y >= 0 && r.right() <= w && r.bottom() <= h);
+                for cards in 1..=6 {
+                    let r = panel(win, Some(place), cards);
+                    assert!(!r.contains(place.0, place.1), "{win:?} {place:?}");
+                    assert!(r.x >= 0 && r.y >= 0 && r.right() <= w && r.bottom() <= h);
+                }
             }
         }
     }

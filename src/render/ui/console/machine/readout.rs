@@ -192,6 +192,18 @@ impl Readout {
             out.notes
                 .extend(parts.lines(Seen::Glance).into_iter().map(Rich::from));
         }
+        if view.parts.is_some() {
+            out.keys.push(Button {
+                name: "CHANGE PARTS".to_string(),
+                note: match near {
+                    true => "Choose better ones".to_string(),
+                    false => "Too far to reach".to_string(),
+                },
+                does: MachineAct::Parts,
+                live: near,
+                main: false,
+            });
+        }
         let later = std::mem::take(&mut out.later);
         out.keys.extend(later);
         out
