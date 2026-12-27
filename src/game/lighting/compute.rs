@@ -30,6 +30,34 @@ pub struct LevelLight<'a> {
     /// row-major order (`crate::game::vertical::openings`). Empty for the
     /// top level.
     pub up: &'a [(u16, u16)],
+    /// The tiles that glow by themselves ([`glowing`]).
+    pub glows: &'a [(u16, u16)],
+}
+
+/// What working out light writes in, kept so that the next time needs no
+/// new memory. What was in it before never shows.
+#[derive(Debug, Default)]
+pub(super) struct Scratch {
+    /// Each level's light so far, row-major.
+    values: Vec<Vec<u8>>,
+    /// `buckets[v]` holds tiles raised to light `v`, waiting to spread.
+    buckets: Vec<Vec<(usize, u16, u16)>>,
+    hue: super::hue::Scratch,
+}
+
+/// The tiles of `map` whose kind glows by itself (`glow` in `tiles.ron`),
+/// row by row. They follow from the tiles alone.
+pub fn glowing(defs: &Defs, map: &TileMap) -> Vec<(u16, u16)> {
+    let mut glows = [false; TileKind::ALL.len()];
+    for def in defs.tiles.iter().filter(|d| d.glow > 0) {
+        glows[def.kind as usize] = true;
+    }
+    let width = usize::from(map.width());
+    let cells = map.cells().0.iter().enumerate();
+    cells
+        .filter(|(_, &kind)| glows[kind as usize])
+        .map(|(i, _)| ((i % width) as u16, (i / width) as u16))
+        .collect()
 }
 
 /// Compute the [`LightMap`] of a single level.
@@ -60,6 +88,7 @@ pub fn compute_light_map(
         player: player_pos,
         lamps: &[],
         up: &[],
+        glows: &glowing(defs, tile_map),
     }])
     .pop()
     .expect("one level in, one map out")
@@ -77,13 +106,22 @@ pub fn compute_light_map(
 /// gives the same maximum over sources as one flood per source, at the cost
 /// of one pass over the lit tiles.
 pub fn compute_levels_light(levels: &[LevelLight]) -> Vec<LightMap> {
-    let mut values: Vec<Vec<u8>> = levels
-        .iter()
-        .map(|l| vec![0u8; usize::from(l.tile_map.width()) * usize::from(l.tile_map.height())])
-        .collect();
-    // `buckets[v]` holds tiles raised to light `v`, waiting to spread.
-    let mut buckets: Vec<Vec<(usize, u16, u16)>> =
-        vec![Vec::new(); usize::from(Light::MAX_LIGHT) + 1];
+    compute_with(levels, &mut Scratch::default())
+}
+
+/// [`compute_levels_light`], written in `scratch`.
+pub(super) fn compute_with(levels: &[LevelLight], scratch: &mut Scratch) -> Vec<LightMap> {
+    let Scratch {
+        values,
+        buckets,
+        hue,
+    } = scratch;
+    values.resize_with(levels.len().max(values.len()), Vec::new);
+    for (values, l) in values.iter_mut().zip(levels) {
+        values.clear();
+        values.resize(l.tile_map.cells().0.len(), 0);
+    }
+    buckets.resize_with(usize::from(Light::MAX_LIGHT) + 1, Vec::new);
     // Raise tile `(x, y)` of level `li` to `lvl` if that is brighter, and
     // queue it to spread.
     let raise = |values: &mut [Vec<u8>],
@@ -105,12 +143,13 @@ pub fn compute_levels_light(levels: &[LevelLight]) -> Vec<LightMap> {
     let found: Vec<Vec<LightSource>> = levels.iter().map(sources).collect();
     for (li, level_sources) in found.iter().enumerate() {
         for s in level_sources {
-            raise(&mut values, &mut buckets, li, s.x, s.y, s.level);
+            raise(values, buckets, li, s.x, s.y, s.level);
         }
     }
     for lvl in (1..=Light::MAX_LIGHT).rev() {
-        let batch = std::mem::take(&mut buckets[usize::from(lvl)]);
-        for (li, x, y) in batch {
+        // Light only spreads to lower levels, so nothing joins these.
+        let mut batch = std::mem::take(&mut buckets[usize::from(lvl)]);
+        for (li, x, y) in batch.drain(..) {
             let map = levels[li].tile_map;
             let idx = usize::from(y) * usize::from(map.width()) + usize::from(x);
             // Raised again since it was queued: that copy spreads instead.
@@ -121,20 +160,21 @@ pub fn compute_levels_light(levels: &[LevelLight]) -> Vec<LightMap> {
             for (dy, dx) in NEIGHBORS {
                 let (nx, ny) = (i32::from(x) + i32::from(dx), i32::from(y) + i32::from(dy));
                 if let (Ok(nx), Ok(ny)) = (u16::try_from(nx), u16::try_from(ny)) {
-                    raise(&mut values, &mut buckets, li, nx, ny, next);
+                    raise(values, buckets, li, nx, ny, next);
                 }
             }
             if li + 1 < levels.len() && opens(levels[li].up, x, y) {
-                raise(&mut values, &mut buckets, li + 1, x, y, next);
+                raise(values, buckets, li + 1, x, y, next);
             }
             if li > 0 && opens(levels[li - 1].up, x, y) {
-                raise(&mut values, &mut buckets, li - 1, x, y, next);
+                raise(values, buckets, li - 1, x, y, next);
             }
         }
+        buckets[usize::from(lvl)] = batch;
     }
     levels
         .iter()
-        .zip(values)
+        .zip(&*values)
         .zip(found)
         .map(|((l, v), s)| {
             let (map, width) = (l.tile_map, usize::from(l.tile_map.width()));
@@ -142,7 +182,7 @@ pub fn compute_levels_light(levels: &[LevelLight]) -> Vec<LightMap> {
                 let (x, y) = ((idx % width) as u16, (idx / width) as u16);
                 blocks_light(l.defs, map, x, y)
             };
-            let hues = super::hue::hues(width, &v, blocks, &s);
+            let hues = super::hue::hues(width, v, blocks, &s, hue);
             LightMap::from_levels(map.width(), map.height(), v, s, hues)
         })
         .collect()
@@ -171,18 +211,10 @@ fn sources(level: &LevelLight) -> Vec<LightSource> {
             add(x, y, def.light, def.light_color);
         }
     }
-    let glows: Vec<TileKind> = defs
-        .tiles
-        .iter()
-        .filter(|d| d.glow > 0)
-        .map(|d| d.kind)
-        .collect();
-    for (i, kind) in map.cells().0.iter().enumerate() {
-        if glows.contains(kind) {
-            let (x, y) = (i % usize::from(map.width()), i / usize::from(map.width()));
-            let def = defs.tile(*kind);
-            add(x as u16, y as u16, def.glow, def.light_color);
-        }
+    for &(x, y) in level.glows {
+        let Some(kind) = map.tile(x, y) else { continue };
+        let def = defs.tile(kind);
+        add(x, y, def.glow, def.light_color);
     }
     for &(x, y, wall) in &level.power.powered_fixtures {
         let Some(fixture) = map.fixture((x, y, wall)) else {
@@ -559,6 +591,34 @@ mod tests {
     }
 
     #[test]
+    fn light_worked_out_over_other_light_is_as_worked_out_afresh() {
+        let engine = crate::game::GameEngine::new_demo_scene();
+        let defs = engine.defs();
+        let mut scratch = Scratch::default();
+        let mut coloured = 0;
+        // Maps of other sizes and other lights one after the other.
+        for grid in engine.grids().iter().chain(engine.grids().iter()) {
+            for (_, level) in grid.levels.iter() {
+                let glows = glowing(defs, &level.tile_map);
+                let input = [LevelLight {
+                    defs,
+                    tile_map: &level.tile_map,
+                    power: &level.power,
+                    decorations: &[],
+                    player: Some(Position::primary(3, 3)),
+                    lamps: &[],
+                    up: &[],
+                    glows: &glows,
+                }];
+                let maps = compute_with(&input, &mut scratch);
+                assert_eq!(maps, compute_levels_light(&input));
+                coloured += usize::from(!maps[0].hues().is_empty());
+            }
+        }
+        assert!(coloured > 1, "{coloured}");
+    }
+
+    #[test]
     fn light_crosses_between_levels_only_through_openings() {
         let mut lower = empty_map();
         let _ = lower.set_tile(20, 20, TileKind::Lamp);
@@ -580,6 +640,7 @@ mod tests {
                 player: None,
                 lamps: &[],
                 up: &up,
+                glows: &[],
             },
             LevelLight {
                 defs: crate::game::defs::Defs::builtin(),
@@ -589,6 +650,7 @@ mod tests {
                 player: None,
                 lamps: &[],
                 up: &[],
+                glows: &[],
             },
         ]);
         assert_eq!(light_at(&maps[0], 22, 20), 13);

@@ -4,7 +4,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use super::super::board::nearest_item;
+use super::super::stacks::nearest_item;
 use super::super::{in_hazard, Load};
 use super::Remedy;
 use crate::game::defs::{Defs, MedicineKind, ReagentDef};

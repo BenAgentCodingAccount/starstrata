@@ -4,7 +4,7 @@
 use super::*;
 use crate::game::demo_scene::{SHUTTLE_PORT, STATION_PORT};
 use crate::game::grid::GridId;
-use crate::game::jobs::dispatch::best_for;
+use crate::game::jobs::dispatch::{best_for, Regions};
 use crate::game::pathfinding::walkable_from;
 use crate::game::pawn_orders::least_steps;
 use crate::game::read;
@@ -61,9 +61,11 @@ fn the_one_picked_is_the_one_the_rule_says_wherever_the_job_is() {
     }
     let mut picked = std::collections::BTreeSet::new();
     let mut nobody = 0;
+    // Kept from one job to the next, as the dispatcher does.
+    let mut known = Regions::default();
     for at in places(&engine, 97) {
         let console = JobKind::ManSensors { console: at };
-        let best = best_for(&engine.ecs, engine.grids(), &free, &console);
+        let best = best_for(&engine.ecs, engine.grids(), &free, &console, &mut known);
         assert_eq!(best, by_the_rule(&engine, &free, &console), "{at:?}");
         nobody += usize::from(best.is_none());
         picked.extend(best);
@@ -128,5 +130,14 @@ fn nobody_walks_where_someone_in_the_same_place_cannot() {
     let job = JobKind::ManSensors {
         console: Position::primary(7, 6),
     };
-    assert_eq!(best_for(&engine.ecs, grids, &[who, other], &job), None);
+    let mut known = Regions::default();
+    let free = [who, other];
+    assert_eq!(best_for(&engine.ecs, grids, &free, &job, &mut known), None);
+    // What is known of one job's place does not keep them from another's.
+    let job = JobKind::ManSensors {
+        console: Position::primary(4, 6),
+    };
+    let best = best_for(&engine.ecs, grids, &free, &job, &mut known);
+    assert_eq!(best, by_the_rule(&engine, &free, &job));
+    assert!(best.is_some());
 }

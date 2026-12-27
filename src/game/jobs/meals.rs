@@ -7,7 +7,8 @@ use std::collections::BTreeSet;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use super::board::{nearest_stack, SUPPLY_LOOK_TICKS};
+use super::board::SUPPLY_LOOK_TICKS;
+use super::stacks::nearest_stack;
 use super::{abort, can_take_job, JobAssignment, JobKind, JobStage, Load};
 use crate::game::equipment::carried;
 use crate::game::grid::Grids;

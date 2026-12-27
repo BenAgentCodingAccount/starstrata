@@ -1,8 +1,9 @@
 //! Benchmark whole ticks, system by system, to find where tick time goes.
 //! Usage: `cargo run --example bench_tick --release [-- <ticks>]`
 //!
-//! Three scenes: the demo as it starts; a crowded demo with extra crew and
-//! items spread over the station's floor; and the demo with the shuttle
+//! The scenes: the demo as it starts; a crowded demo with extra crew and
+//! items spread over the station's floor, and one where they work; the demo's
+//! own crew at a building site, part of it walled in; and the demo with the shuttle
 //! undocked and flown in circles beside the station, so collision runs.
 //! Each of `core_systems()`, which the real schedule is made of, runs in a
 //! schedule of its own, so its `Local` state persists and its time can be
@@ -145,6 +146,51 @@ fn crowd(able: bool) -> GameEngine {
     engine
 }
 
+/// How many walls are planned at the building site, and how many more are to
+/// be taken down in cells with no way in.
+const PLANNED: usize = 60;
+const WALLED_IN: usize = 12;
+
+/// The demo with its crew free to work, and a lot to build: blueprints over
+/// its floor that lack steel there is little of, and sites nobody can get to.
+fn building_demo() -> GameEngine {
+    use starstrata::game::construction::{ConstructionSite, SiteAction, Structure};
+    let mut engine = GameEngine::new_demo_scene();
+    engine.release_player();
+    let map = &mut engine.base_level_mut().tile_map;
+    let (w, h) = (map.width(), map.height());
+    let open = |map: &starstrata::game::world::TileMap, x: u16, y: u16| {
+        (x - 1..=x + 1).all(|x| (y - 1..=y + 1).all(|y| map.tile(x, y) == Some(TileKind::Floor)))
+    };
+    let tiles = (1..h - 1).flat_map(|y| (1..w - 1).map(move |x| (x, y)));
+    let mut cells = Vec::new();
+    for (x, y) in tiles.clone().filter(|(x, y)| x % 5 == 0 && y % 4 == 0) {
+        if cells.len() < WALLED_IN && open(map, x, y) {
+            for (x, y) in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)] {
+                map.set_tile(x, y, TileKind::Wall).expect("on the map");
+            }
+            cells.push((x, y));
+        }
+    }
+    let floor = |&(x, y): &(u16, u16)| map.tile(x, y) == Some(TileKind::Floor);
+    let planned: Vec<_> = tiles.filter(floor).step_by(23).take(PLANNED).collect();
+    let action = SiteAction::Build(Structure::Wall);
+    let grids = std::mem::take(engine.grids_mut());
+    for (x, y) in planned {
+        let at = Position::primary(x, y);
+        starstrata::game::blueprint::place_blueprint(&mut engine.ecs, &grids, at, action, false);
+    }
+    *engine.grids_mut() = grids;
+    for (x, y) in cells {
+        let site = ConstructionSite {
+            action,
+            progress: 0,
+        };
+        spawn_with_id(&mut engine.ecs, (Position::primary(x, y), site));
+    }
+    engine
+}
+
 /// The demo with the shuttle undocked and the player at its helm, thrusting
 /// forward while turning, so it circles beside the station.
 fn flying_demo() -> GameEngine {
@@ -252,6 +298,11 @@ fn main() {
         ticks,
         &format!("working crowd (+{EXTRA_CREW} able crew, +{EXTRA_ITEMS} items)"),
         working_demo,
+    );
+    bench(
+        ticks,
+        &format!("building site ({PLANNED} blueprints, {WALLED_IN} sites walled in)"),
+        building_demo,
     );
     // The flying scene must really fly, or it measures nothing.
     let mut check = flying_demo();

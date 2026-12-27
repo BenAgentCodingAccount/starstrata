@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use bevy_ecs::system::Local;
 use bevy_ecs::world::World;
 
-use super::compute::{compute_levels_light, LevelLight};
+use super::compute::{compute_with, glowing, LevelLight, Scratch};
 use super::LightMap;
 use crate::game::defs::Defs;
 use crate::game::equipment::{EquipSlot, Equipment};
@@ -29,6 +29,7 @@ pub struct LightState {
     /// Number of times a grid's light has been (re)computed. For testing
     /// the recompute-on-change behaviour.
     recompute_count: usize,
+    scratch: Scratch,
 }
 
 /// The inputs of one grid's last light computation. Its result lives in
@@ -39,6 +40,8 @@ struct LightCache {
     /// follow from the tiles alone, so they are found again only when a
     /// level's generation changes.
     ups: Vec<Vec<(u16, u16)>>,
+    /// The tiles of each level that glow, which follow from the tiles too.
+    glows: Vec<Vec<(u16, u16)>>,
 }
 
 /// What one level's light depends on. The openings between levels follow
@@ -61,6 +64,7 @@ impl LightState {
         Self {
             caches: BTreeMap::new(),
             recompute_count: 0,
+            scratch: Scratch::default(),
         }
     }
 }
@@ -94,14 +98,15 @@ fn worn_lamps(world: &World, defs: &Defs) -> Vec<(Position, u8)> {
 }
 
 /// Light every level of `grid`, lowest first, through `ups`
-/// ([`light_openings`]).
+/// ([`light_openings`]) and with what `glows` on it.
 fn light_grid(
     grid: &Grid,
     defs: &Defs,
     decorations: &[Vec<(Position, u16)>],
     players: &[Option<Position>],
     lamps: &[Vec<(Position, u8)>],
-    ups: &[Vec<(u16, u16)>],
+    [ups, glows]: [&[Vec<(u16, u16)>]; 2],
+    scratch: &mut Scratch,
 ) -> Vec<LightMap> {
     let inputs: Vec<LevelLight> = grid
         .levels
@@ -115,9 +120,10 @@ fn light_grid(
             player: players[i],
             lamps: &lamps[i],
             up: &ups[i],
+            glows: &glows[i],
         })
         .collect();
-    compute_levels_light(&inputs)
+    compute_with(&inputs, scratch)
 }
 
 impl LightState {
@@ -207,8 +213,8 @@ impl LightState {
                 all_decorations.iter().copied().flat_map(tiles).collect();
             let decorations: Vec<Vec<(Position, u16)>> =
                 zs().map(|z| on_level(&every, z)).collect();
-            // Openings follow from the tiles: reuse them while no level's
-            // tiles changed.
+            // Openings and what glows follow from the tiles: reuse them
+            // while no level's tiles changed.
             let same_tiles = |c: &LightCache| {
                 c.inputs.len() == inputs.len()
                     && c.inputs
@@ -216,15 +222,21 @@ impl LightState {
                         .zip(&inputs)
                         .all(|(a, b)| a.generation == b.generation)
             };
-            let ups = match self.caches.remove(&id) {
-                Some(c) if same_tiles(&c) => c.ups,
-                _ => light_openings(grid, defs),
+            let (ups, glows) = match self.caches.remove(&id) {
+                Some(c) if same_tiles(&c) => (c.ups, c.glows),
+                _ => {
+                    let levels = grid.levels.iter();
+                    let glows = levels.map(|(_, l)| glowing(defs, &l.tile_map));
+                    (light_openings(grid, defs), glows.collect())
+                }
             };
-            let lights = light_grid(grid, defs, &decorations, &players, &lamps, &ups);
+            let follows = [ups.as_slice(), glows.as_slice()];
+            let scratch = &mut self.scratch;
+            let lights = light_grid(grid, defs, &decorations, &players, &lamps, follows, scratch);
             for ((_, level), light) in grid.levels.iter_mut().zip(lights) {
                 level.light = light;
             }
-            self.caches.insert(id, LightCache { inputs, ups });
+            self.caches.insert(id, LightCache { inputs, ups, glows });
         }
     }
 }

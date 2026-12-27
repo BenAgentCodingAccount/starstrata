@@ -16,7 +16,7 @@ use crate::game::fast_hash::FastSet;
 use crate::game::grid::Grids;
 use crate::game::medical::Treating;
 use crate::game::pathfinding::walkable_from;
-use crate::game::pawn_orders::{least_steps, steps_to, GraceWait, OrderQueue};
+use crate::game::pawn_orders::{least_steps, path_ends, steps_to, GraceWait, OrderQueue};
 use crate::game::spacewalk;
 use crate::game::test_room::Crew;
 use crate::game::world::{Piloting, Position, WorkingOn};
@@ -43,12 +43,13 @@ pub(crate) fn assign(world: &mut World, grids: &Grids, people: &[Entity]) {
     if free.is_empty() {
         return;
     }
+    let mut known = Regions::default();
     let mut able = in_good_air(world, grids, &free);
     for job in open_jobs(world, grids) {
         if able.is_empty() {
             break;
         }
-        if let Some(i) = best_for(world, grids, &able, &job) {
+        if let Some(i) = best_for(world, grids, &able, &job, &mut known) {
             take(world, &mut free, able.remove(i), job);
         }
     }
@@ -66,7 +67,7 @@ pub(crate) fn assign(world: &mut World, grids: &Grids, people: &[Entity]) {
         .any(|&who| world.get::<Equipment>(who).is_some())
     {
         for job in super::tidy::tidy_jobs(world, grids, free.len(), piles) {
-            if let Some(i) = best_for(world, grids, &able, &job) {
+            if let Some(i) = best_for(world, grids, &able, &job, &mut known) {
                 take(world, &mut free, able.remove(i), job);
             }
         }
@@ -111,19 +112,45 @@ fn most_skilled_for(world: &World, grids: &Grids, free: &[Entity], job: &JobKind
     order.into_iter().find(able)
 }
 
+/// Where crew can walk to from places somebody found no way from: worked out
+/// once for all the jobs handed out in a tick, in which no tile changes.
+#[derive(Default)]
+pub(super) struct Regions {
+    places: Vec<FastSet<Position>>,
+    /// Whose places were looked at, those with too many to keep too.
+    from: FastSet<Position>,
+}
+
+impl Regions {
+    /// Whether someone at `here` surely has no way to any of `ends`.
+    fn cut_off(&self, here: Position, ends: &[Position]) -> bool {
+        let shut = |places: &FastSet<Position>| !ends.iter().any(|end| places.contains(end));
+        let mut around = self.places.iter().filter(|places| places.contains(&here));
+        around.any(shut)
+    }
+
+    /// Work out where one can walk to from `here`, unless it was.
+    fn look(&mut self, grids: &Grids, defs: &Defs, here: Position) {
+        if self.from.insert(here) {
+            self.places.extend(walkable_from(grids, defs, here));
+        }
+    }
+}
+
 /// Of `free`, the one to take `job`: the closest by steps, then the most
 /// skilled at its work ([`super::job_work`]), then the lowest `PersistId`
 /// (`free` is in that order). Its index in `free`.
 ///
 /// They are looked at from the nearest in a straight line outwards, up to
 /// the first who can't be closer than the best so far, so most need no
-/// search for a path. Once someone has no way there, neither has anyone else
-/// where they can walk.
+/// search for a path. Once someone has no way there, where they can walk is
+/// `known`, and nobody in there needs a search for what is not.
 pub(super) fn best_for(
     world: &World,
     grids: &Grids,
     free: &[Entity],
     job: &JobKind,
+    known: &mut Regions,
 ) -> Option<usize> {
     let defs = world.resource::<Defs>();
     let work = super::job_work(world, job);
@@ -134,7 +161,7 @@ pub(super) fn best_for(
     let mut nearest: Vec<(usize, usize)> = free.iter().enumerate().filter_map(least).collect();
     nearest.sort_unstable();
     let mut best: Option<(usize, std::cmp::Reverse<u8>, usize)> = None;
-    let mut cut_off: Vec<FastSet<Position>> = Vec::new();
+    let ends = path_ends(defs, grids, job.start());
     for (least, i) in nearest {
         if best.is_some_and(|(cost, ..)| least > cost) {
             break;
@@ -144,12 +171,12 @@ pub(super) fn best_for(
         };
         let out = spacewalk::is_suited(world, free[i]);
         let inside = !out && !spacewalk::is_outside(grids, here);
-        if inside && cut_off.iter().any(|places| places.contains(&here)) {
+        if inside && known.cut_off(here, &ends) {
             continue;
         }
         let Some(cost) = steps_to(defs, grids, here, job.start(), out) else {
             if inside {
-                cut_off.extend(walkable_from(grids, defs, here));
+                known.look(grids, defs, here);
             }
             continue;
         };

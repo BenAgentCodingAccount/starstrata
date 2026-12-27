@@ -16,7 +16,8 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use serde::{Deserialize, Serialize};
 
-use super::board::{nearest_item, suit_jobs};
+use super::board::suit_jobs;
+use super::stacks::nearest_item;
 use super::{arms, carried as in_hand, job_cost, job_work, tidy, JobAssignment, JobKind, Load};
 use crate::game::allegiance::allegiance_of;
 use crate::game::defence::alarm;
