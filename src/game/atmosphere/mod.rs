@@ -256,7 +256,7 @@ impl Atmosphere {
     }
 
     /// An atmosphere where every air-holding tile inside the inclusive
-    /// rectangle `min..=max` (a station's hull) starts at STANDARD_AMOUNT of
+    /// rectangle `min..=max` (a station's hull), and every shut door, starts at STANDARD_AMOUNT of
     /// Air at 29315, and every other tile is empty.
     pub fn new_filled_in(tile_map: &TileMap, min: (u16, u16), max: (u16, u16)) -> Self {
         let mut atmos = Self::new(tile_map.width(), tile_map.height());
@@ -265,7 +265,7 @@ impl Atmosphere {
 
         for y in usize::from(min.1)..=usize::from(max.1) {
             for x in usize::from(min.0)..=usize::from(max.0) {
-                if (x < width) && (y < height) && holds_air(tile_map, x as u16, y as u16) {
+                if (x < width) && (y < height) && starts_with_air(tile_map, x as u16, y as u16) {
                     atmos.fill_standard(y * width + x);
                 }
             }
@@ -275,13 +275,13 @@ impl Atmosphere {
     }
 
     /// Standard air (as in the demo station) in every tile of `tile_map`
-    /// that holds air. For a sealed hull, such as the demo shuttle.
+    /// that holds air, and in its shut doors. For a sealed hull, such as the demo shuttle.
     pub fn new_filled(tile_map: &TileMap) -> Self {
         let mut atmos = Self::new(tile_map.width(), tile_map.height());
         let width = tile_map.width() as usize;
         for y in 0..tile_map.height() {
             for x in 0..tile_map.width() {
-                if holds_air(tile_map, x, y) {
+                if starts_with_air(tile_map, x, y) {
                     atmos.fill_standard(y as usize * width + x as usize);
                 }
             }
@@ -534,7 +534,8 @@ impl Atmosphere {
 ///
 /// A tile holds air if it's in bounds, not Space, and not blocked by `tile_map.is_blocked`.
 /// So: Floor, Subfloor, Ground, Machine, Storage, open Door, unsealed Airlock hold air.
-/// Wall, closed Door, sealed Airlock, Space do not.
+/// Wall, closed Door, sealed Airlock, Space do not (the shut doors keep the air
+/// that was in them, `keeps_air`).
 pub fn holds_air(tile_map: &TileMap, x: u16, y: u16) -> bool {
     if !tile_map.in_bounds(x, y) {
         return false;
@@ -546,6 +547,19 @@ pub fn holds_air(tile_map: &TileMap, x: u16, y: u16) -> bool {
         return false;
     }
     !tile_map.is_blocked(x, y)
+}
+
+/// Whether a tile of `kind` keeps the air in it while it is shut: no air
+/// passes a closed door or a sealed airlock ([`holds_air`] is false), but what
+/// is in the doorway stays there until it opens.
+pub(crate) fn keeps_air(kind: TileKind) -> bool {
+    matches!(kind, TileKind::Door | TileKind::Airlock)
+}
+
+/// Whether a tile starts with air in it where a hull is filled: those that
+/// hold air, and shut doors and airlocks.
+fn starts_with_air(tile_map: &TileMap, x: u16, y: u16) -> bool {
+    holds_air(tile_map, x, y) || tile_map.tile(x, y).is_some_and(keeps_air)
 }
 
 #[cfg(test)]

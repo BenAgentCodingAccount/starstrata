@@ -780,23 +780,46 @@ fn a_wall_built_in_air_pushes_it_out_to_its_neighbours() {
     assert!(atmos.mix(1, 1).total() > GasMix::standard().total());
 }
 
+fn door(map: &mut TileMap, open: bool) {
+    let state = crate::game::world::TileState::Door { open };
+    map.set_state(2, 1, state).unwrap();
+}
+
 #[test]
-fn a_door_closing_on_air_pushes_it_out_and_it_settles_after() {
+fn a_door_closing_keeps_its_air_and_opens_without_a_rush() {
     let (mut map, mut atmos) = three_full();
-    let before = room_total(&atmos);
     map.set_tile(2, 1, TileKind::Door).unwrap();
-    map.set_state(2, 1, crate::game::world::TileState::Door { open: false })
-        .unwrap();
+    for open in [false, true, false, true] {
+        door(&mut map, open);
+        for _ in 0..20 {
+            atmosphere_step(&mut atmos, &map);
+            for x in 1..=3 {
+                assert_eq!(atmos.mix(x, 1), GasMix::standard(), "nothing moves");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_shut_door_keeps_two_airs_apart_until_it_opens() {
+    let (mut map, mut atmos) = three_full();
+    map.set_tile(2, 1, TileKind::Door).unwrap();
+    door(&mut map, false);
+    atmos.set_mix(3, 1, GasMix::empty()).unwrap();
     for _ in 0..50 {
         atmosphere_step(&mut atmos, &map);
+        mix_step(&mut atmos, &map);
     }
-    assert_eq!(room_total(&atmos), before, "no air lost");
-    map.set_state(2, 1, crate::game::world::TileState::Door { open: true })
-        .unwrap();
+    assert_eq!(atmos.mix(1, 1), GasMix::standard());
+    assert_eq!(atmos.mix(2, 1), GasMix::standard(), "kept in the doorway");
+    assert_eq!(atmos.mix(3, 1).total(), 0);
+    let before = room_total(&atmos);
+    door(&mut map, true);
     for _ in 0..500 {
         atmosphere_step(&mut atmos, &map);
     }
-    assert_eq!(room_total(&atmos), before, "cycling the door loses nothing");
+    assert_eq!(room_total(&atmos), before, "no air lost");
+    assert!(atmos.mix(3, 1).total() > before / 4, "it rushed in");
 }
 
 #[test]

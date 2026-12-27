@@ -9,10 +9,12 @@ use super::*;
 /// All integer maths. Runs in place using back buffers, and visits only the tiles that hold air
 /// (`air_tiles.rs`), so it costs what the air costs, not the map.
 ///
-/// 1. Tiles that don't hold air are set to empty first (newly built wall, closed door, new Space).
-///    A wall or a closed door pushes its air and energy out to its neighbours that hold air,
+/// 1. Tiles that don't hold air are set to empty first (newly built wall, new Space).
+///    A wall pushes its air and energy out to its neighbours that hold air,
 ///    shared evenly (remainders to the first, in the order left, right, up, down); only
 ///    with no such neighbour is it lost. Air on a tile that became Space is gone.
+///    A closed door or airlock keeps what was in it, shut off from both sides
+///    ([`keeps_air`]), so opening it between two like rooms moves nothing.
 /// 2. For each pair of horizontal/vertical neighbours that both hold air, in fixed row-major order
 ///    (right and down neighbour of each tile), work from values at the **start** of the step:
 ///    - Let `a` be the side with higher `total × temperature`, `b` the other.
@@ -63,8 +65,9 @@ pub fn atmosphere_step_covered(
     atmos.mix_everywhere();
 }
 
-/// Step 1: empty every tile that holds no air, a wall's or a closed door's
-/// air pushed out to its neighbours. Returns whether any was.
+/// Step 1: empty every tile that holds no air, a wall's air pushed out to
+/// its neighbours, but for closed doors ([`keeps_air`]). Returns whether any
+/// was pushed out.
 fn clear_solid_tiles(atmos: &mut Atmosphere, tile_map: &TileMap) -> bool {
     let (width, height) = (usize::from(atmos.width), usize::from(atmos.height));
     let mut displaced = false;
@@ -73,9 +76,11 @@ fn clear_solid_tiles(atmos: &mut Atmosphere, tile_map: &TileMap) -> bool {
             continue;
         }
         let (x, y) = (idx % width, idx / width);
-        if total_amount(&atmos.amounts, idx) > 0
-            && tile_map.tile(x as u16, y as u16) != Some(TileKind::Space)
-        {
+        let kind = tile_map.tile(x as u16, y as u16);
+        if kind.is_some_and(keeps_air) {
+            continue;
+        }
+        if total_amount(&atmos.amounts, idx) > 0 && kind != Some(TileKind::Space) {
             let to = air_neighbours(tile_map, x, y, width, height);
             displaced |= displace(&mut atmos.amounts, &mut atmos.back_energy, idx, &to);
         }

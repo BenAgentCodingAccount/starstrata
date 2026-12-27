@@ -1041,7 +1041,8 @@ fn a_door_held_open_behind_a_dock_crossing_is_closed_later() {
         engine.base_level().tile_map.state(door.x, door.y) == Some(TileState::Door { open: true })
     };
     for _ in 0..10 {
-        engine.tick();
+        // Only the walking: a whole tick would find them work to do.
+        bevy_ecs::system::RunSystemOnce::run_system_once(&mut engine.ecs, crew_move_system);
         if engine.ecs.get::<Position>(crew).unwrap().grid == ship {
             break;
         }
@@ -1056,7 +1057,7 @@ fn a_door_held_open_behind_a_dock_crossing_is_closed_later() {
     *engine.ecs.get_mut::<Position>(player).unwrap() =
         Position::new(station, door.x - 1, door.y, 0);
     for _ in 0..10 {
-        engine.tick();
+        bevy_ecs::system::RunSystemOnce::run_system_once(&mut engine.ecs, crew_move_system);
     }
     assert!(!door_open(&engine), "closed once the doorway is clear");
     assert!(engine.ecs.get::<OpenedDoor>(crew).unwrap().0.is_empty());
