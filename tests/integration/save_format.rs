@@ -162,6 +162,12 @@ fn sample_commands() -> Vec<PlayerCommand> {
         PlayerCommand::UseTile { dx: 1, dy: 1 },
         PlayerCommand::PickUp { item: 7, count: 2 },
         PlayerCommand::Drop { item: 4, count: 3 },
+        PlayerCommand::Place {
+            item: 4,
+            dx: 1,
+            dy: 0,
+            spot: starstrata::game::spots::Spot { x: 5, y: -5 },
+        },
         PlayerCommand::MoveItem {
             item: 4,
             count: 1,
@@ -1286,6 +1292,7 @@ fn sample_components() -> Vec<ComponentRecord> {
             off: vec![4],
             coming_in: false,
         }),
+        ComponentRecord::Spot(starstrata::game::spots::Spot { x: -3, y: 9 }),
         ComponentRecord::Looting(starstrata::game::looting::Looting {
             from: 2,
             wanted: vec![3],
@@ -1667,6 +1674,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 118: breakdowns and talking people down (`Mood`, `mood.ron`
     // `breakdown`, the `TalkDown` command).
     (118, 0x8e8e0746a3a298bc),
+    // 119: where on its tile a loose item lies (`Spot`, the `Place` command).
+    (119, 0x5e3a262c00702d79),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

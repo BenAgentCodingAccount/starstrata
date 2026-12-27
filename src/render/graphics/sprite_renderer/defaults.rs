@@ -18,6 +18,15 @@ const CHARACTER: SpriteDef = SpriteDef {
     anchor: (0.5, 1.0),
 };
 
+/// How big a loose item is drawn, in tiles.
+const ITEM_SIZE: f32 = 0.66;
+
+/// A loose item: its middle on the middle of its tile.
+const ITEM: SpriteDef = SpriteDef {
+    size_tiles: (ITEM_SIZE, ITEM_SIZE),
+    anchor: (0.5, 0.5 + 0.5 / ITEM_SIZE),
+};
+
 /// How big a sprite of `shape` is drawn. An object covers its footprint,
 /// standing on the left tile of its bottom row (the reactor's 2 x 2: its
 /// own tile, the one to its right and the two above).
@@ -25,6 +34,7 @@ pub fn sprite_def(shape: SpriteShape) -> SpriteDef {
     match shape {
         SpriteShape::Character => CHARACTER,
         SpriteShape::OneTile => SpriteDef::default(),
+        SpriteShape::Item => ITEM,
         SpriteShape::Footprint(w, h) => {
             let (w, h) = (f32::from(w.max(1)), f32::from(h.max(1)));
             SpriteDef {

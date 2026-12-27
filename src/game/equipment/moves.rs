@@ -44,7 +44,8 @@ pub(crate) fn lift(
     crate::game::reservations::handled(world, who, item);
     match source {
         Source::Ground => {
-            world.entity_mut(item).remove::<Position>();
+            let mut item = world.entity_mut(item);
+            item.remove::<(Position, crate::game::spots::Spot)>();
         }
         Source::Carried(at) => remove_from(world, who, at, item),
     }

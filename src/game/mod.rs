@@ -77,6 +77,7 @@ pub mod signals;
 pub mod skills;
 pub mod spacewalk;
 pub mod spacing;
+pub mod spots;
 pub mod state;
 pub mod stocking;
 pub mod storage;

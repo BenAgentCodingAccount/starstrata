@@ -204,8 +204,8 @@ impl SpriteRenderer {
                 continue;
             }
 
-            let wx = entity.position.0 as f32 + 0.5;
-            let wy = entity.position.1 as f32 + 1.0;
+            let wx = entity.position.0 as f32 + entity.spot.in_tiles().0 + 0.5;
+            let wy = entity.position.1 as f32 + entity.spot.in_tiles().1 + 1.0;
 
             if !camera.world_point_visible(wx, wy) {
                 continue;
@@ -247,8 +247,8 @@ impl SpriteRenderer {
         let def = &rs.def;
         // The foot point is the bottom-centre of the entity's tile: every
         // sprite stands on the bottom edge of the tile it is on.
-        let foot_x = entity.position.0 as f32 + 0.5;
-        let foot_y = entity.position.1 as f32 + 1.0;
+        let foot_x = entity.position.0 as f32 + entity.spot.in_tiles().0 + 0.5;
+        let foot_y = entity.position.1 as f32 + entity.spot.in_tiles().1 + 1.0;
 
         // Compute sprite's screen rect for culling.
         let (size_w, size_h) = def.size_tiles;

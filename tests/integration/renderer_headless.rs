@@ -81,6 +81,7 @@ fn renderer_headless_full_pipeline_draws_tiles_and_entities() {
 
     let mut snapshot_with_entity = snapshot;
     snapshot_with_entity.entities = vec![RenderEntity {
+        spot: Default::default(),
         lying: false,
         sprite: 1,
         glyph: '?',
@@ -128,6 +129,7 @@ fn renderer_headless_culling_skips_out_of_view_entities() {
 
     let mut snapshot_with_entity = snapshot;
     snapshot_with_entity.entities = vec![RenderEntity {
+        spot: Default::default(),
         lying: false,
         sprite: 1,
         glyph: '?',

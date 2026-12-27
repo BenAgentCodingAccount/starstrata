@@ -126,6 +126,12 @@ mod tests {
                 count: 1,
                 to: crate::game::equipment::ItemPlace::Container(40),
             },
+            PlayerCommand::Place {
+                item: 9,
+                dx: -1,
+                dy: 1,
+                spot: crate::game::spots::Spot { x: -20, y: 20 },
+            },
             PlayerCommand::SwapHands,
             PlayerCommand::PlaceSite {
                 action: SiteAction::Build(Structure::Wall),

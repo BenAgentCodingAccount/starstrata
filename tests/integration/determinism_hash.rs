@@ -414,7 +414,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for mood (a new saved component and mood.ron).
 /// Updated for breakdowns (new fields in Mood, mood.ron).
 /// Updated for shut doors keeping the air in them.
-const DEMO_SCENE_HASH_1000: u64 = 9874861630539337286;
+/// Updated for loose items' spots on their tiles.
+const DEMO_SCENE_HASH_1000: u64 = 12526487455120294489;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -672,7 +673,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for mood (a new saved component and mood.ron).
 /// Updated for breakdowns (new fields in Mood, mood.ron).
 /// Updated for shut doors keeping the air in them.
-const DEMO_CREW_HASH_3000: u64 = 17956144297209491422;
+/// Updated for loose items' spots on their tiles.
+const DEMO_CREW_HASH_3000: u64 = 2615634747618669645;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

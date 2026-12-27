@@ -142,6 +142,20 @@ fn act(p: PlayerAt, x: u16, y: u16, span: Span, command: PlayerCommand) -> Click
     }
 }
 
+/// Put the carried `item` down at point `(x, y)`, in tiles, on the player's
+/// tile or one in front of them.
+pub fn put_down(item: u64, (x, y): (f32, f32), p: PlayerAt) -> ClickEffect {
+    let (tx, ty) = (x.max(0.0) as u16, y.max(0.0) as u16);
+    let way = |to: u16, from: u16| (i32::from(to) - i32::from(from)).clamp(-1, 1) as i8;
+    let command = PlayerCommand::Place {
+        item,
+        dx: way(tx, p.x),
+        dy: way(ty, p.y),
+        spot: crate::game::spots::Spot::at(x - f32::from(tx), y - f32::from(ty)),
+    };
+    act(p, tx, ty, Span::Cone, command)
+}
+
 /// Open container `id` on tile `(x, y)`: on or next to the player's tile,
 /// whichever way they face ([`crate::game::equipment::outside`]); farther,
 /// they turn towards it and are told "Too far".

@@ -179,7 +179,10 @@ fn describe(input: StarstrataInput) -> Option<(Group, &'static str)> {
         I::DebugStartFire => (Group::Debug, "Set a box alight ahead"),
         I::Free(FreeKey::Deconstruct) => (Group::Command, "Mass deconstruct: drag a box"),
         I::Free(FreeKey::Cancel) => (Group::Command, "Cancel plans: drag a box"),
-        I::Free(FreeKey::Another) => (Group::Command, "Build another of what is under the mouse"),
+        I::Free(FreeKey::Another) => (
+            Group::Actions,
+            "Drop what is in hand (free camera: build another)",
+        ),
         I::Free(FreeKey::Everyone) => (Group::Command, "Select all of the crew"),
         I::Free(FreeKey::ToSelected) => (Group::Command, "Look at who is selected"),
         I::Free(FreeKey::NextAlert) => (Group::Command, "Look at the next alert"),

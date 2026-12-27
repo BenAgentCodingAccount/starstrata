@@ -43,7 +43,7 @@ pub use view::{kilo, InventoryView, ItemInfo, OpenPanes, Pane, SlotBox};
 
 use crate::game::equipment::EquipSlot;
 use crate::game::world::PlayerCommand;
-use crate::render::input::StarstrataInput;
+use crate::render::input::{FreeKey, StarstrataInput};
 use crate::render::ui::{PromptEffect, QuantityPrompt};
 
 /// A place on the screen the cursor or the mouse can be on.
@@ -240,6 +240,13 @@ impl InventoryScreen {
         match (key, &mut self.popup) {
             (I::ToggleInventory, _) => InvEffect::Close,
             (I::SwapHands, _) => InvEffect::Enqueue(PlayerCommand::SwapHands),
+            (I::Free(FreeKey::Another), None) => match cx.view.held() {
+                Some(held) => InvEffect::Enqueue(PlayerCommand::Drop {
+                    item: held.id,
+                    count: u16::MAX,
+                }),
+                None => InvEffect::None,
+            },
             (I::Wield, _) => InvEffect::Enqueue(PlayerCommand::Wield),
             (I::Reload, _) => InvEffect::Enqueue(PlayerCommand::Reload),
             (I::Back | I::ItemMenu, Some(Popup::Menu(_))) => {

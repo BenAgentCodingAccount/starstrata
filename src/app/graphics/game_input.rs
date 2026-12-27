@@ -1,9 +1,11 @@
 //! Input with no screen open: walking, turning, clicks on tiles, the
 //! camera, the toggles, and the keys that open screens.
 
-use starstrata::game::world::PlayerCommand;
+use starstrata::game::view::TileItem;
+use starstrata::game::world::{PlayerCommand, TileKind};
 use starstrata::game::{GameEngine, MoveIntent};
-use starstrata::render::mouse::{ClickEffect, ContextMenu, LookScreen};
+use starstrata::render::input::FreeKey;
+use starstrata::render::mouse::{put_down, ClickEffect, ContextMenu, LookScreen};
 use starstrata::render::snapshot::faced_site_menu;
 use starstrata::render::ui::{pick_up_pressed, PickUpStart};
 use starstrata::render::{RenderBackend, StarstrataInput};
@@ -133,12 +135,12 @@ pub(super) fn handle_game_input(
                 engine.enqueue(command);
             }
         }
-        I::Free(starstrata::render::input::FreeKey::Alarm) => {
-            super::shortcuts::toggle_alarm(engine)
-        }
-        I::Free(starstrata::render::input::FreeKey::Trade) => {
-            super::shortcuts::open_trade(engine, ui)
-        }
+        I::Free(FreeKey::Alarm) => super::shortcuts::toggle_alarm(engine),
+        I::Free(FreeKey::Trade) => super::shortcuts::open_trade(engine, ui),
+        I::Free(FreeKey::Another) if !piloting => match engine.drop_held() {
+            Some(drop) => engine.enqueue(drop),
+            None => ui.say("Nothing in that hand"),
+        },
         I::Free(_) => ui.say("That is for the free camera: Tab"),
         I::TogglePossession => possession::toggle(engine, ui),
         I::TogglePause => ui.time.toggle_pause(),
@@ -217,9 +219,25 @@ fn left_click(
         return;
     }
     let look = tile.and_then(|(tx, ty)| engine.look_at(tx, ty));
-    let (Some(look), Some(player)) = (look, player_at(engine)) else {
+    let (Some(mut look), Some(player)) = (look, player_at(engine)) else {
         return;
     };
+    // The thing pointed at comes before the others on the tile; pointing at
+    // none puts down what is held, on a table.
+    let point = camera(backend).map(|cam| cam.screen_to_world(fx, fy));
+    if let Some(point) = point.filter(|_| !piloting && !look.dark()) {
+        match engine.item_at_point(point) {
+            Some(id) => look.items.sort_by_key(|i| i.id == id),
+            None if look.tile == TileKind::Table && look.crew.is_empty() => {
+                if let Some(held) = engine.held() {
+                    let effect = put_down(held.id, point, player);
+                    apply_click(effect, engine, (look.x, look.y), ui);
+                    return;
+                }
+            }
+            None => {}
+        }
+    }
     let clicked = engine.player_position().map(|p| p.with_xy(look.x, look.y));
     let fabricator = clicked.and_then(|at| FabricatorScreen::open(engine, at));
     if let Some(screen) = fabricator.filter(|_| !piloting) {
@@ -278,6 +296,7 @@ fn right_click(
     let menu = ContextMenu::open(&look, (fx as i32, fy as i32), &rows)
         .with_held(held.as_ref())
         .with_pull(pulling)
+        .with_put_down(put_down_row(engine, backend, at, (fx, fy)).filter(|_| !piloting))
         .with_fallen(if piloting {
             Vec::new()
         } else {
@@ -298,6 +317,18 @@ fn right_click(
                 .unwrap_or_default(),
         );
     ui.screens.push(menu);
+}
+
+/// What is held and where a click at framebuffer pixel `fb`, on tile `at`,
+/// would put it.
+fn put_down_row(
+    engine: &GameEngine,
+    backend: &mut RenderBackend,
+    at: starstrata::game::world::Position,
+    fb: (f32, f32),
+) -> Option<(TileItem, (f32, f32))> {
+    let held = engine.held().filter(|_| engine.can_put_down_on(at))?;
+    Some((held, camera(backend)?.screen_to_world(fb.0, fb.1)))
 }
 
 /// The reagents a sleeper gives, with their names.
