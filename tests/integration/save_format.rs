@@ -1814,6 +1814,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // `PawnOrder::Fit`), a shot's own damage and range (`Projectile`), what
     // parts do (`crafting.ron`'s `machines`), more `Stat`s.
     (124, 0xcc123ab2566dfa93),
+    // 125: guns and gear by their parts and maker (`VariantRecord::sets`,
+    // `GunLoad::clip`, `crafting.ron`'s `gear`), components asked for of one
+    // material (`Fabricating::chosen`).
+    (125, 0xa75d98d7ebec9833),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

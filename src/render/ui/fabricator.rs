@@ -236,6 +236,17 @@ pub fn fabricator_elements(
     );
     let says = view.says.as_str();
     out.push(label(top, Align::Left, theme::BODY, theme::TEXT_DIM, says));
+    let mut shown = recipes_in(view, tab).flat_map(|r| &r.inputs);
+    if shown.any(|i| i.choice) {
+        let hint = "Click a component to choose its material";
+        out.push(label(
+            top,
+            Align::Right,
+            theme::SMALL,
+            theme::TEXT_DIM,
+            hint,
+        ));
+    }
     for (of, r) in tabs(view, panel) {
         let busy = recipes_in(view, of).any(|r| r.queued > 0 || r.keep > 0);
         let word = tab_word(of, busy);
@@ -380,6 +391,22 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_click_on_a_component_chooses_its_material() {
+        let engine = GameEngine::new_demo_scene();
+        let seen = view(&engine);
+        let (_, rows) = super::panel(&seen, FabTab::Weapons, WIN);
+        let rifle = recipes_in(&seen, FabTab::Weapons).nth(2).unwrap();
+        let parts = components(rows.at(2), rifle);
+        assert_eq!(parts.len(), 3);
+        for (item, r) in parts {
+            let hit = fabricator_hit(&seen, FabTab::Weapons, WIN, r.centre());
+            assert_eq!(hit, FabHit::Choose(rifle.id, item));
+        }
+        let vest = recipes_in(&seen, FabTab::Weapons).last().unwrap();
+        assert!(components(rows.at(6), vest).is_empty(), "plain sheets");
     }
 
     #[test]

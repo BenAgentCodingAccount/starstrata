@@ -419,7 +419,7 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for raids in suits, two numbers in threats.ron (nothing moved).
 /// Updated for components: crafting.ron, new items and recipes, and each
 /// item saying whether it is a variant.
-const DEMO_SCENE_HASH_1000: u64 = 11990934053267057189;
+const DEMO_SCENE_HASH_1000: u64 = 6990771647439088124;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -682,7 +682,7 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for raids in suits, two numbers in threats.ron (nothing moved).
 /// Updated for components: crafting.ron, new items and recipes, and each
 /// item saying whether it is a variant.
-const DEMO_CREW_HASH_3000: u64 = 11081164882704365007;
+const DEMO_CREW_HASH_3000: u64 = 5419995764010732252;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
