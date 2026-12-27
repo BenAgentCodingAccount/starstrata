@@ -54,7 +54,22 @@ pub(super) fn push_off(world: &mut World, grids: &Grids, who: Entity, way: (i8, 
     if !can_push_off(grids, defs, here, way) {
         return false;
     }
-    let def = &defs.spacewalk;
+    let (px, py) = both_ways(way.0, way.1, defs.spacewalk.push_off_speed);
+    let push = rotate(px, py, grid.transform.angle);
+    launch(world, grids, who, push)
+}
+
+/// `who` lets go of the grid they are on, from the middle of their tile,
+/// with a push of `(px, py)` in the sector, in 1/65536 tiles a tick, on top
+/// of the motion the hull has there. Returns whether they are on one.
+pub(crate) fn launch(world: &mut World, grids: &Grids, who: Entity, (px, py): (i64, i64)) -> bool {
+    let Some(here) = world.get::<Position>(who).copied() else {
+        return false;
+    };
+    let Some(grid) = grids.get(here.grid) else {
+        return false;
+    };
+    let def = world.resource::<Defs>().spacewalk;
     let middle = |v: u16| i64::from(v) * TILE + TILE / 2;
     let middle = (middle(here.x), middle(here.y));
     let (x, y) = grid.transform.to_parent(middle.0, middle.1);
@@ -64,8 +79,6 @@ pub(super) fn push_off(world: &mut World, grids: &Grids, who: Entity, way: (i8, 
     if vx.abs().max(vy.abs()) > MOST_THROW {
         (vx, vy) = (grid.velocity.x, grid.velocity.y);
     }
-    let (px, py) = both_ways(way.0, way.1, def.push_off_speed);
-    let (px, py) = rotate(px, py, grid.transform.angle);
     // Up stays the up they had, which is their dock tree's.
     let up = grids.get(grids.docks.root(here.grid)).unwrap_or(grid);
     let up = up.transform.angle;

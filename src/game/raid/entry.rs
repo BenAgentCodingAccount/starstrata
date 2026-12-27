@@ -15,6 +15,7 @@ use crate::game::medical::Body;
 use crate::game::pawn_orders::path_to;
 use crate::game::people::people;
 use crate::game::rng::SimRng;
+use crate::game::spacewalk;
 use crate::game::world::{Position, TileKind, TileMap};
 
 /// How many places that look right are looked into for a way to somebody.
@@ -22,12 +23,12 @@ const TRIES: usize = 24;
 
 /// A way into `target` with room to come in from `far` tiles out, any of
 /// them that will do: free airlocks (`true`) or walls, in the order of
-/// `kinds`.
+/// `kinds`. With `held`, somebody can hold on to the hull just outside it.
 pub(crate) fn choose(
     world: &World,
     grids: &Grids,
     target: GridId,
-    (kinds, far): (&[bool], u16),
+    (kinds, far, held): (&[bool], u16, bool),
     rng: &mut SimRng,
 ) -> Option<PortRef> {
     let grid = grids.get(target)?;
@@ -44,6 +45,9 @@ pub(crate) fn choose(
             }
             let hull = hulls.iter().find(|h| h.0 == way.z);
             if !hull.is_some_and(|h| is_clear(&h.1, &way, far)) {
+                continue;
+            }
+            if held && landings(world.resource::<Defs>(), grids, &way).is_empty() {
                 continue;
             }
             tries -= 1;
@@ -110,6 +114,23 @@ pub(crate) fn inner(way: &PortRef) -> Position {
         back(way.tile.0, way.normal.0),
         back(way.tile.1, way.normal.1),
     )
+}
+
+/// Where people coming over to `way` can take hold: the tile outside it, then
+/// those beside that along the hull, two either side. None when it is not
+/// free itself.
+pub(super) fn landings(defs: &Defs, grids: &Grids, way: &PortRef) -> Vec<Position> {
+    let (nx, ny) = (i16::from(way.normal.0), i16::from(way.normal.1));
+    let at = |aside: i16| {
+        let x = way.tile.0.checked_add_signed(nx - ny * aside)?;
+        let y = way.tile.1.checked_add_signed(ny + nx * aside)?;
+        let at = way.position().with_xy(x, y);
+        spacewalk::can_stay(grids, defs, at).then_some(at)
+    };
+    match at(0) {
+        Some(_) => [0, 1, -1, 2, -2].into_iter().filter_map(at).collect(),
+        None => Vec::new(),
+    }
 }
 
 /// The middle of every tile that is something on the world level of `z` of

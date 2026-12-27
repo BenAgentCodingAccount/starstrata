@@ -18,15 +18,29 @@ use crate::game::systems::undock_ship;
 use crate::game::trig::{angle_delta, rotate};
 use crate::game::world::{Path, Position};
 
-/// Give `ship` its velocity: straight for where it docks by `link`, or
-/// (`away`) straight off from it. The flight system moves it.
-pub(crate) fn steer(grids: &mut Grids, ship: GridId, link: &DockLink, (away, speed): (bool, i64)) {
+/// Where a visitor flies.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Course {
+    /// To this many tiles straight out from where it docks; 0 is there.
+    To(u16),
+    /// Straight off from it.
+    Away,
+}
+
+/// Give `ship` its velocity on its `course` by `link`, at `speed` at most.
+/// The flight system moves it.
+pub(crate) fn steer(
+    grids: &mut Grids,
+    ship: GridId,
+    link: &DockLink,
+    (course, speed): (Course, i64),
+) {
     if !together(grids, ship, link) {
         return;
     }
-    let way = match away {
-        false => towards_dock(grids, ship, link, speed),
-        true => outward(grids, link, speed).map(|(x, y)| GridVelocity { x, y, angle: 0 }),
+    let way = match course {
+        Course::To(tiles) => towards(grids, ship, off(grids, link, tiles), speed),
+        Course::Away => outward(grids, link, speed).map(|(x, y)| GridVelocity { x, y, angle: 0 }),
     };
     if let (Some(velocity), Some(ship)) = (way, grids.get_mut(ship)) {
         ship.velocity = velocity;
@@ -58,22 +72,31 @@ fn outward(grids: &Grids, link: &DockLink, far: i64) -> Option<(i64, i64)> {
     Some(rotate(i64::from(nx) * far, i64::from(ny) * far, angle))
 }
 
-/// The velocity that takes `ship` towards where it docks by `link`, at most
-/// `speed`.
-fn towards_dock(grids: &Grids, ship: GridId, link: &DockLink, speed: i64) -> Option<GridVelocity> {
-    let to = off(grids, link, 0)?;
+/// The velocity that takes `ship` towards `to`, at most `speed`.
+fn towards(
+    grids: &Grids,
+    ship: GridId,
+    to: Option<GridTransform>,
+    speed: i64,
+) -> Option<GridVelocity> {
+    let to = to?;
     let at = grids.get(ship)?.transform;
-    let (dx, dy) = (to.x - at.x, to.y - at.y);
-    let far = (i128::from(dx).pow(2) + i128::from(dy).pow(2)).isqrt() as i64;
-    let part = |d: i64| match far > speed {
-        true => (i128::from(d) * i128::from(speed) / i128::from(far)) as i64,
-        false => d,
-    };
+    let (x, y) = at_most((to.x - at.x, to.y - at.y), speed);
     Some(GridVelocity {
-        x: part(dx),
-        y: part(dy),
+        x,
+        y,
         angle: angle_delta(at.angle, to.angle),
     })
+}
+
+/// The way `(dx, dy)`, cut to `most` long.
+pub(crate) fn at_most((dx, dy): (i64, i64), most: i64) -> (i64, i64) {
+    let far = (i128::from(dx).pow(2) + i128::from(dy).pow(2)).isqrt() as i64;
+    let part = |d: i64| match far > most {
+        true => (i128::from(d) * i128::from(most) / i128::from(far)) as i64,
+        false => d,
+    };
+    (part(dx), part(dy))
 }
 
 /// Whether `ship` and what it docks to by `link` are in one sector still.

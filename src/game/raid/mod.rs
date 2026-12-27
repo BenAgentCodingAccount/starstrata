@@ -1,6 +1,6 @@
 //! Raids: a craft full of armed people comes for one of the player's
-//! stations, docks at a free airlock or cuts through the outer wall, and
-//! they come aboard, to rob it or to kill (`docs/design/raids.md`).
+//! stations, docks at a free airlock or cuts through the outer wall, or waits
+//! off it while they drift over in suits ([`eva`]), and they come aboard, to rob it or to kill (`docs/design/raids.md`).
 //! Numbers: `threats.ron`.
 //!
 //! - When, from where and how many: [`menace`]. Sensors see them coming.
@@ -26,10 +26,12 @@ use crate::game::rng::SimRng;
 use crate::game::schedule::with_grids;
 use crate::game::sector::SectorId;
 use crate::game::visitors;
+use crate::game::world::Position;
 
 pub(crate) mod craft;
 mod crew;
 pub(crate) mod entry;
+mod eva;
 mod flight;
 pub(crate) mod menace;
 
@@ -62,6 +64,16 @@ pub enum Aim {
     Kill,
 }
 
+/// How raiders get aboard.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum EntryMode {
+    /// Their craft docks.
+    Dock,
+    /// It waits off the hull, and they drift over in suits. It docks only to
+    /// fetch them again.
+    EvaBoard,
+}
+
 /// One raid.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Raid {
@@ -70,6 +82,7 @@ pub struct Raid {
     /// The outpost it is from, if any.
     pub from: Option<SectorId>,
     pub aim: Aim,
+    pub mode: EntryMode,
     /// How the craft docks: `link.parent` is the way in, an airlock or a wall
     /// that will be one.
     pub link: DockLink,
@@ -97,6 +110,11 @@ pub enum Stage {
     Leaving { left: u16 },
     /// Flying off: ticks until it is gone.
     Away { left: u16 },
+    /// Drifting over from the craft: ticks left for it.
+    Crossing { left: u16 },
+    /// The craft comes in to fetch them; for how many ticks something has
+    /// been in its way.
+    Fetching { stuck: u16 },
 }
 
 /// Something in the way this long, and the raiders give up.
@@ -104,6 +122,9 @@ const GIVE_UP_TICKS: u16 = 300;
 
 /// How long they wait at the craft for one another.
 const LEAVE_TICKS: u16 = 600;
+
+/// How long they have to leave the craft and drift over.
+const CROSS_TICKS: u16 = 900;
 
 /// The raids here.
 pub fn raids(world: &World) -> &[Raid] {
@@ -117,21 +138,45 @@ pub fn expected(world: &World) -> Option<u32> {
     coming.seen.then_some(coming.left)
 }
 
+/// Where raiders are drifting over to now, if any are.
+pub(crate) fn crossing_to(world: &World) -> Option<Position> {
+    let mut all = raids(world).iter();
+    let raid = all.find(|r| matches!(r.stage, Stage::Crossing { .. }))?;
+    Some(raid.link.parent.position())
+}
+
 /// Send `people` raiders against `target`. Returns their craft, or `None`
-/// when there is no way in.
+/// when there is no way in. Some come over in suits, as often as
+/// `eva_board_percent` says, where the hull lets them; the rest dock.
 pub fn launch(
     world: &mut World,
     grids: &mut Grids,
     target: GridId,
-    (from, aim, people): (Option<SectorId>, Aim, u16),
+    who: (Option<SectorId>, Aim, u16),
 ) -> Option<GridId> {
+    let often = u32::from(world.resource::<Defs>().threats.raid.eva_board_percent);
+    let drift = world.resource_mut::<SimRng>().range(1, 100) <= often;
+    let over = drift.then(|| launch_by(world, grids, target, who, EntryMode::EvaBoard));
+    let over = over.flatten();
+    over.or_else(|| launch_by(world, grids, target, who, EntryMode::Dock))
+}
+
+/// [`launch`], to get aboard by `mode`.
+pub fn launch_by(
+    world: &mut World,
+    grids: &mut Grids,
+    target: GridId,
+    (from, aim, people): (Option<SectorId>, Aim, u16),
+    mode: EntryMode,
+) -> Option<GridId> {
+    let suited = mode == EntryMode::EvaBoard;
     let def = world.resource::<Defs>().threats.raid;
     let mut rng = world.remove_resource::<SimRng>()?;
     let found = entry::choose(
         world,
         grids,
         target,
-        (&[true, false], def.from_tiles),
+        (&[true, false], def.from_tiles, suited),
         &mut rng,
     );
     world.insert_resource(rng);
@@ -139,11 +184,18 @@ pub fn launch(
     let link = DockLink::new(port, craft::port(grids.next_id()));
     let start = visitors::off(grids, &link, def.from_tiles)?;
     let sector = grids.sector_of(target);
-    let (ship, crew) = craft::spawn_raiders(world, grids, (sector, start), RAIDER_FACTION, people);
+    let (ship, crew) = craft::spawn_raiders(
+        world,
+        grids,
+        (sector, start),
+        RAIDER_FACTION,
+        (people, suited),
+    );
     let raid = Raid {
         ship,
         from,
         aim,
+        mode,
         link,
         crew,
         tried: Vec::new(),
@@ -188,24 +240,31 @@ pub fn raid_system(world: &mut World) {
 
 /// The next stage of `raid`; `None` when it is over.
 fn go_on(world: &mut World, grids: &mut Grids, raid: &mut Raid) -> Option<Stage> {
+    if raid.mode == EntryMode::EvaBoard {
+        eva::correct(world, grids, raid);
+    }
     match raid.stage {
-        Stage::Coming { stuck } => {
-            if !visitors::together(grids, raid.ship, &raid.link) || stuck >= GIVE_UP_TICKS {
-                return None;
+        Stage::Coming { stuck } => match flown(grids, raid, flight::standoff(world, raid), stuck) {
+            Flown::Blocked => None,
+            Flown::OnTheWay { stuck } => Some(Stage::Coming { stuck }),
+            Flown::There if raid.mode == EntryMode::EvaBoard => {
+                news::raid_crossing(world, grids, raid.link.parent.position());
+                Some(Stage::Crossing { left: CROSS_TICKS })
             }
-            let ship = grids.get(raid.ship)?;
-            if Some(ship.transform) != visitors::off(grids, &raid.link, 0) {
-                let still = ship.velocity == Default::default();
-                return Some(Stage::Coming {
-                    stuck: if still { stuck + 1 } else { 0 },
-                });
+            Flown::There => enter(world, grids, raid),
+        },
+        Stage::Crossing { left } => {
+            if !crew::any_up(world, raid) {
+                return beaten(world, grids, raid);
             }
-            if visitors::is_port(grids, &raid.link) {
-                return board(world, grids, raid);
+            let to_come = eva::eject(world, grids, raid) || eva::any_adrift(world, raid);
+            if to_come && left > 0 {
+                return Some(Stage::Crossing { left: left - 1 });
             }
-            let ticks = world.resource::<Defs>().threats.raid.cut_ticks;
-            news::raid_cutting(world, grids, raid.link.parent.position());
-            Some(Stage::Cutting { left: ticks })
+            match crew::any_across(world, grids, raid) {
+                true => enter(world, grids, raid),
+                false => depart(world, grids, raid),
+            }
         }
         Stage::Cutting { left: 0 } => {
             flight::cut(world, grids, raid.link.parent.position());
@@ -217,15 +276,35 @@ fn go_on(world: &mut World, grids: &mut Grids, raid: &mut Raid) -> Option<Stage>
                 return beaten(world, grids, raid);
             }
             if left == 0 || crew::is_done(world, grids, raid) {
-                return Some(Stage::Leaving { left: LEAVE_TICKS });
+                return Some(match raid.mode {
+                    EntryMode::Dock => Stage::Leaving { left: LEAVE_TICKS },
+                    EntryMode::EvaBoard => Stage::Fetching { stuck: 0 },
+                });
             }
             Some(Stage::Aboard { left: left - 1 })
+        }
+        Stage::Fetching { stuck } => {
+            if !crew::any_up(world, raid) {
+                return beaten(world, grids, raid);
+            }
+            crew::go_back(world, grids, raid);
+            let there = match flown(grids, raid, 0, stuck) {
+                Flown::OnTheWay { stuck } => return Some(Stage::Fetching { stuck }),
+                Flown::There => true,
+                Flown::Blocked => false,
+            };
+            // It can't get to them: they are left behind, and it stays.
+            let docks = there && visitors::is_port(grids, &raid.link);
+            if !docks || dock::join(grids, raid.link).is_err() {
+                return taken(grids, raid);
+            }
+            Some(Stage::Leaving { left: LEAVE_TICKS })
         }
         Stage::Leaving { left } => {
             if !crew::any_up(world, raid) {
                 return beaten(world, grids, raid);
             }
-            if crew::go_back(world, raid) && left > 0 {
+            if crew::go_back(world, grids, raid) && left > 0 {
                 return Some(Stage::Leaving { left: left - 1 });
             }
             depart(world, grids, raid)
@@ -238,9 +317,50 @@ fn go_on(world: &mut World, grids: &mut Grids, raid: &mut Raid) -> Option<Stage>
     }
 }
 
-/// Dock the craft: they come aboard. Over when it can't after all.
+/// How far a craft got on its way.
+enum Flown {
+    There,
+    OnTheWay {
+        stuck: u16,
+    },
+    /// Something was in its way too long, or its target is gone.
+    Blocked,
+}
+
+/// How the craft of `raid` gets on towards `tiles` straight out from where it
+/// docks, held up for `stuck` ticks so far.
+fn flown(grids: &Grids, raid: &Raid, tiles: u16, stuck: u16) -> Flown {
+    let Some(ship) = grids.get(raid.ship) else {
+        return Flown::Blocked;
+    };
+    if !visitors::together(grids, raid.ship, &raid.link) || stuck >= GIVE_UP_TICKS {
+        return Flown::Blocked;
+    }
+    if Some(ship.transform) == visitors::off(grids, &raid.link, tiles) {
+        return Flown::There;
+    }
+    let still = ship.velocity == Default::default();
+    Flown::OnTheWay {
+        stuck: if still { stuck + 1 } else { 0 },
+    }
+}
+
+/// At the way in: aboard by an airlock, or first they cut one.
+fn enter(world: &mut World, grids: &mut Grids, raid: &Raid) -> Option<Stage> {
+    if visitors::is_port(grids, &raid.link) {
+        return board(world, grids, raid);
+    }
+    let ticks = world.resource::<Defs>().threats.raid.cut_ticks;
+    news::raid_cutting(world, grids, raid.link.parent.position());
+    Some(Stage::Cutting { left: ticks })
+}
+
+/// They come aboard, their craft docked unless they drifted over. Over when
+/// it can't after all.
 fn board(world: &mut World, grids: &mut Grids, raid: &Raid) -> Option<Stage> {
-    if !visitors::is_port(grids, &raid.link) || dock::join(grids, raid.link).is_err() {
+    let docks = raid.mode == EntryMode::Dock;
+    let is_port = visitors::is_port(grids, &raid.link);
+    if docks && (!is_port || dock::join(grids, raid.link).is_err()) {
         return None;
     }
     news::raid_aboard(world, raid.link.parent.position());
@@ -255,7 +375,9 @@ fn depart(world: &mut World, grids: &mut Grids, raid: &Raid) -> Option<Stage> {
     if !crew::any_in_craft(world, raid) {
         return taken(grids, raid);
     }
-    visitors::cast_off(world, grids, raid.ship, &raid.link);
+    if grids.docks.parent_link(raid.ship).is_some() {
+        visitors::cast_off(world, grids, raid.ship, &raid.link);
+    }
     let worth = crew::worth_in_craft(world, raid);
     news::raid_left(world, worth);
     let def = world.resource::<Defs>().threats.raid;
@@ -275,9 +397,11 @@ fn beaten(world: &mut World, grids: &mut Grids, raid: &Raid) -> Option<Stage> {
 fn taken(grids: &mut Grids, raid: &Raid) -> Option<Stage> {
     if let Some(grid) = grids.get_mut(raid.ship) {
         grid.owner = GridOwner::Player;
+        // Nobody flies it now.
+        grid.velocity = Default::default();
     }
     None
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

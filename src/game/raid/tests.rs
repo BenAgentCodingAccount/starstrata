@@ -8,7 +8,7 @@ use crate::game::GameEngine;
 
 /// A walled 20 by 12 room full of air in open space, with an airlock in its
 /// east wall if `airlock`, and one of the crew.
-fn station(airlock: bool) -> GameEngine {
+pub(super) fn station(airlock: bool) -> GameEngine {
     let mut map = TileMap::filled(24, 16, TileKind::Space);
     for y in 2..14 {
         for x in 2..22 {
@@ -33,12 +33,22 @@ fn station(airlock: bool) -> GameEngine {
 
 fn launch_at(engine: &mut GameEngine) -> Option<GridId> {
     with_grids(&mut engine.ecs, |world, grids| {
-        launch(world, grids, GridId::PRIMARY, (None, Aim::Kill, 4))
+        launch_by(
+            world,
+            grids,
+            GridId::PRIMARY,
+            (None, Aim::Kill, 4),
+            EntryMode::Dock,
+        )
     })
 }
 
 /// Ticks until the raid is at `stage`, at most `most`.
-fn until(engine: &mut GameEngine, most: u32, there: impl Fn(&GameEngine) -> bool) -> u32 {
+pub(super) fn until(
+    engine: &mut GameEngine,
+    most: u32,
+    mut there: impl FnMut(&GameEngine) -> bool,
+) -> u32 {
     for t in 0..most {
         if there(engine) {
             return t;
@@ -48,7 +58,7 @@ fn until(engine: &mut GameEngine, most: u32, there: impl Fn(&GameEngine) -> bool
     panic!("not within {most} ticks: {:?}", raids(&engine.ecs));
 }
 
-fn aboard(engine: &GameEngine) -> bool {
+pub(super) fn aboard(engine: &GameEngine) -> bool {
     raids(&engine.ecs)
         .iter()
         .any(|r| matches!(r.stage, Stage::Aboard { .. }))
@@ -131,14 +141,14 @@ fn a_raid_goes_on_the_same_after_a_load() {
 }
 
 /// `count` of `kind` on the floor at `at`.
-fn lay(engine: &mut GameEngine, (x, y): (u16, u16), kind: u16, count: u16) {
+pub(super) fn lay(engine: &mut GameEngine, (x, y): (u16, u16), kind: u16, count: u16) {
     let item = engine.ecs.resource::<Defs>().new_item(kind, count);
     let at = Position::new(GridId::PRIMARY, x, y, 0);
     crate::game::spawn_with_id(&mut engine.ecs, (item, at));
 }
 
 /// How many of `kind` there are anywhere.
-fn count_of(engine: &GameEngine, kind: u16) -> u32 {
+pub(super) fn count_of(engine: &GameEngine, kind: u16) -> u32 {
     let items = crate::game::read::with::<crate::game::world::Item>(&engine.ecs);
     let items = items.filter(|(_, i)| i.item_type_id == kind);
     items.map(|(_, i)| u32::from(i.stack_count)).sum()
@@ -152,7 +162,13 @@ fn robbers_take_what_is_worth_most_leave_the_unarmed_be_and_are_gone() {
     lay(&mut engine, (10, 5), 100, 10);
     lay(&mut engine, (10, 10), 4, 1);
     let ship = with_grids(&mut engine.ecs, |world, grids| {
-        launch(world, grids, GridId::PRIMARY, (None, Aim::Rob, 2))
+        launch_by(
+            world,
+            grids,
+            GridId::PRIMARY,
+            (None, Aim::Rob, 2),
+            EntryMode::Dock,
+        )
     });
     let ship = ship.unwrap();
     let before = engine.grids().next_id();

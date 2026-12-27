@@ -6,7 +6,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use super::{craft, raids, Aim, Raid, Raids, Stage};
+use super::{craft, entry, raids, Aim, Raid, Raids, Stage};
 use crate::game::allegiance::allegiance_of;
 use crate::game::defs::Defs;
 use crate::game::equipment::{carried, rules, Contents, EquipSlot, Equipment, StorageUnit};
@@ -16,8 +16,12 @@ use crate::game::pawn_orders::{OrderQueue, PawnOrder};
 use crate::game::people::people;
 use crate::game::persist_index::by_id;
 use crate::game::read;
+use crate::game::visitors;
 use crate::game::world::{Item, PersistId, Position};
 use crate::game::worth::stack_worth;
+
+/// Within this many tiles of the way in they wait for their craft.
+const WAIT_NEAR: u16 = 3;
 
 /// What a raider is about, for the combat AI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,16 +39,18 @@ pub(crate) enum Role {
 pub(crate) fn role(world: &World, id: u64) -> Option<Role> {
     let raid = raids(world).iter().find(|r| r.crew.contains(&id))?;
     Some(match (raid.stage, raid.aim) {
-        (Stage::Leaving { .. } | Stage::Away { .. }, aim) => Role::Leaving {
-            kills: aim == Aim::Kill,
-        },
+        (Stage::Fetching { .. } | Stage::Leaving { .. } | Stage::Away { .. }, aim) => {
+            Role::Leaving {
+                kills: aim == Aim::Kill,
+            }
+        }
         (_, Aim::Rob) => Role::Robber,
         (_, Aim::Kill) => Role::Killer,
     })
 }
 
 /// Those of the raid still up.
-fn up(world: &World, raid: &Raid) -> Vec<Entity> {
+pub(super) fn up(world: &World, raid: &Raid) -> Vec<Entity> {
     let ids = raid.crew.iter().filter_map(|&id| by_id(world, id));
     ids.filter(|&who| !is_downed(world, who)).collect()
 }
@@ -53,7 +59,7 @@ pub(super) fn any_up(world: &World, raid: &Raid) -> bool {
     !up(world, raid).is_empty()
 }
 
-fn is_in_craft(world: &World, raid: &Raid, who: Entity) -> bool {
+pub(super) fn is_in_craft(world: &World, raid: &Raid, who: Entity) -> bool {
     world
         .get::<Position>(who)
         .is_some_and(|at| at.grid == raid.ship)
@@ -62,6 +68,14 @@ fn is_in_craft(world: &World, raid: &Raid, who: Entity) -> bool {
 pub(super) fn any_in_craft(world: &World, raid: &Raid) -> bool {
     let up = up(world, raid);
     up.iter().any(|&who| is_in_craft(world, raid, who))
+}
+
+/// Whether any of them still up is on the hull they came for, or in it.
+pub(super) fn any_across(world: &World, grids: &Grids, raid: &Raid) -> bool {
+    let root = grids.docks.root(raid.link.parent.grid);
+    let up = up(world, raid);
+    let mut places = up.iter().filter_map(|&who| world.get::<Position>(who));
+    places.any(|at| grids.docks.root(at.grid) == root)
 }
 
 /// Whether they have what they came for, or half of them (killers: three in
@@ -83,7 +97,7 @@ pub(super) fn is_done(world: &World, grids: &Grids, raid: &Raid) -> bool {
 
 /// Whether any of the player's people aboard is still up.
 fn anyone_up(world: &World, grids: &Grids, raid: &Raid) -> bool {
-    let root = grids.docks.root(raid.ship);
+    let root = grids.docks.root(raid.link.parent.grid);
     people(world)
         .filter(|e| allegiance_of(world, e.id()).is_player() && !is_downed(world, e.id()))
         .filter_map(|e| e.get::<Position>())
@@ -108,7 +122,15 @@ pub(crate) fn rob(world: &mut World, grids: &Grids, who: Entity, id: u64) {
         return;
     };
     let raid = &raids(world)[i];
-    if !matches!(raid.stage, Stage::Aboard { .. }) {
+    // Those who drifted over to an airlock don't wait for the rest.
+    let goes = match raid.stage {
+        Stage::Aboard { .. } => true,
+        Stage::Crossing { .. } => {
+            !is_in_craft(world, raid, who) && visitors::is_port(grids, &raid.link)
+        }
+        _ => false,
+    };
+    if !goes {
         return;
     }
     let enough = usize::from(world.resource::<Defs>().threats.raid.loot_stacks);
@@ -124,7 +146,7 @@ pub(crate) fn rob(world: &mut World, grids: &Grids, who: Entity, id: u64) {
         raid.sated.push(id);
     }
     let raid = raid.clone();
-    send_back(world, &raid, who, id);
+    send_back(world, grids, &raid, who, id);
 }
 
 /// The stack `who` would go for, lying or stored on one of the player's
@@ -132,7 +154,7 @@ pub(crate) fn rob(world: &mut World, grids: &Grids, who: Entity, id: u64) {
 fn best_loot(world: &World, grids: &Grids, raid: &Raid, who: Entity) -> Option<(u64, Position)> {
     let here = *world.get::<Position>(who)?;
     let docks = &grids.docks;
-    let root = docks.root(raid.ship);
+    let root = docks.root(raid.link.parent.grid);
     let ours = |at: Position| {
         let owner = grids.get(at.grid).map(|g| g.owner);
         owner.is_some_and(|o| o.is_player()) && docks.root(at.grid) == root
@@ -165,31 +187,51 @@ fn best_loot(world: &World, grids: &Grids, raid: &Raid, who: Entity) -> Option<(
 }
 
 /// Send everyone still up back into the craft. Whether any are still out.
-pub(super) fn go_back(world: &mut World, raid: &Raid) -> bool {
+pub(super) fn go_back(world: &mut World, grids: &Grids, raid: &Raid) -> bool {
     let mut out = false;
     for &id in &raid.crew {
         let who = by_id(world, id).filter(|&who| !is_downed(world, who));
         if let Some(who) = who {
-            out |= send_back(world, raid, who, id);
+            out |= send_back(world, grids, raid, who, id);
         }
     }
     out
 }
 
-/// Send `who` to their place in the craft. Whether they are still out.
-fn send_back(world: &mut World, raid: &Raid, who: Entity, id: u64) -> bool {
+/// Send `who` to their place in the craft, or while it is not docked to
+/// inside the way in. Whether they are still out.
+fn send_back(world: &mut World, grids: &Grids, raid: &Raid, who: Entity, id: u64) -> bool {
     if is_in_craft(world, raid, who) {
         return false;
+    }
+    if grids.docks.parent_link(raid.ship).is_none() {
+        let inside = entry::inner(&raid.link.parent);
+        let there = |at: &Position| {
+            let far = at.x.abs_diff(inside.x).max(at.y.abs_diff(inside.y));
+            (at.grid, at.z) == (inside.grid, inside.z) && far <= WAIT_NEAR
+        };
+        if !world.get::<Position>(who).is_some_and(there) {
+            send(world, who, PawnOrder::Move(inside));
+        }
+        return true;
     }
     // The first aboard go farthest in, out of the way of the rest.
     let place = raid.crew.iter().position(|&c| c == id).unwrap_or(0);
     let (x, y) = craft::PLACES[raid.crew.len() - 1 - place];
-    let back = PawnOrder::Move(Position::new(raid.ship, x, y, 0));
-    let queue = world.get::<OrderQueue>(who);
-    if queue.and_then(|q| q.orders.front()) != Some(&back) {
-        order(world, who, back);
-    }
+    send(
+        world,
+        who,
+        PawnOrder::Move(Position::new(raid.ship, x, y, 0)),
+    );
     true
+}
+
+/// Give `who` this one order, unless they are at it.
+fn send(world: &mut World, who: Entity, to: PawnOrder) {
+    let queue = world.get::<OrderQueue>(who);
+    if queue.and_then(|q| q.orders.front()) != Some(&to) {
+        order(world, who, to);
+    }
 }
 
 /// Give `who` this one order in place of any other.

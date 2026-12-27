@@ -247,6 +247,8 @@ impl GameEngine {
             .filter(|b| b.2.is_hostile_to(GridOwner::Player) && !b.4)
             .find(|b| ours.contains(&docks.root(b.1.grid)) || coming(b.1.grid))
             .map(|b| b.1)
+            // All of them adrift, on no tile: where they are heading.
+            .or_else(|| crate::game::raid::crossing_to(&self.ecs))
     }
 
     /// Somebody of the player's, while raiders are known to be on their way.

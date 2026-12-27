@@ -818,6 +818,8 @@ fn sample_defs() -> starstrata::game::Defs {
                 cut_ticks: 150,
                 stay_ticks: 1800,
                 loot_stacks: 3,
+                eva_board_percent: 35,
+                eva_standoff_tiles: 12,
             },
             menace: starstrata::game::defs::MenaceDef {
                 calm_ticks: 18000,
@@ -899,7 +901,7 @@ fn sample_trade() -> starstrata::game::trade::Trade {
 /// A raid on its way.
 fn sample_raids() -> starstrata::game::raid::Raids {
     use starstrata::game::dock::{DockLink, PortRef};
-    use starstrata::game::raid::{Aim, Coming, Raid, Raids, Stage};
+    use starstrata::game::raid::{Aim, Coming, EntryMode, Raid, Raids, Stage};
     use starstrata::game::sector::SectorId;
     let port = |grid, normal| PortRef {
         grid: starstrata::game::GridId(grid),
@@ -911,6 +913,7 @@ fn sample_raids() -> starstrata::game::raid::Raids {
         ship: starstrata::game::GridId(1),
         from: Some(SectorId(3)),
         aim: Aim::Rob,
+        mode: EntryMode::EvaBoard,
         link: DockLink::new(port(0, (1, 0)), port(1, (0, -1))),
         crew: vec![5],
         tried: vec![2],
@@ -1718,6 +1721,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 121: people adrift (`Drifting`), pushing off, suit thrusters and
     // steering (`PushOff`, `ToggleSuitRcs`, `SteerDrift`, `spacewalk.ron`).
     (121, 0x22e1263dd65e6ad9),
+    // 122: raiders who drift over in suits (`Raid::mode`, two stages,
+    // `eva_board_percent` and `eva_standoff_tiles` in `threats.ron`).
+    (122, 0x4bd09a79f84c1e11),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

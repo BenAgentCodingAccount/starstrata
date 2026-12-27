@@ -546,6 +546,15 @@ impl Shown {
         (x as i32, y as i32)
     }
 
+    /// Send a raid of four against the station, to get aboard by `mode`.
+    fn raid(&mut self, mode: starstrata::game::raid::EntryMode) {
+        use starstrata::game::raid::{launch_by, Aim};
+        starstrata::game::schedule::with_grids(&mut self.engine.ecs, |world, grids| {
+            let who = (None, Aim::Kill, 4);
+            launch_by(world, grids, starstrata::game::GridId::PRIMARY, who, mode)
+        });
+    }
+
     /// A raider down beside the player: where.
     fn fallen_raider(&mut self) -> Position {
         use starstrata::game::ai::raiders::{spawn_raider, RAIDER_FACTION};
@@ -651,7 +660,7 @@ fn item_window(s: &mut Shown, kind: u16) {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 104] = [
+const SCENES: [Scene; 105] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -690,13 +699,30 @@ const SCENES: [Scene; 104] = [
     }),
     ("raid", |s| {
         s.free();
-        s.engine.debug_raid_ship();
+        s.raid(starstrata::game::raid::EntryMode::Dock);
         for _ in 0..215 {
             s.engine.tick();
         }
         let cam = glue::camera(&mut s.backend).unwrap();
         cam.set_zoom(32.0);
         cam.set_position(60.0, 90.0);
+    }),
+    // Raiders in suits on their way over from their craft.
+    ("raid-suits", |s| {
+        use starstrata::game::spacewalk::drift::Drifting;
+        use starstrata::game::world::PersistId;
+        s.free();
+        s.raid(starstrata::game::raid::EntryMode::EvaBoard);
+        let mut out = s.engine.ecs.query::<(&PersistId, &Drifting)>();
+        while out.iter(&s.engine.ecs).count() < 3 {
+            s.engine.tick();
+        }
+        let all: Vec<_> = out.iter(&s.engine.ecs).map(|(_, b)| (b.x, b.y)).collect();
+        let tiles = |v: i64| (v / all.len() as i64) as f32 / 65536.0;
+        let (x, y) = all.iter().fold((0, 0), |(x, y), b| (x + b.0, y + b.1));
+        let cam = glue::camera(&mut s.backend).unwrap();
+        cam.set_zoom(40.0);
+        cam.set_position(tiles(x), tiles(y));
     }),
     // A trader docked, seen from the free camera.
     ("trader", |s| {

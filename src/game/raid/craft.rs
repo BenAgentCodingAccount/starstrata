@@ -9,7 +9,7 @@ use crate::game::atmosphere::Atmosphere;
 use crate::game::defs::Defs;
 use crate::game::demo_scene::plan::Plan;
 use crate::game::dock::PortRef;
-use crate::game::equipment::{EquipSlot, Equipment};
+use crate::game::equipment::{despawn_tree, EquipSlot, Equipment};
 use crate::game::grid::{GridId, GridOwner, GridTransform, Grids};
 use crate::game::level::{Level, Levels};
 use crate::game::power::fuel::ReactorFuel;
@@ -36,7 +36,7 @@ const PLAN: Plan = Plan {
 };
 
 /// The airlock in its nose.
-const PORT: (u16, u16) = (2, 0);
+pub(super) const PORT: (u16, u16) = (2, 0);
 
 /// Tiles either side of the port it takes up, and how long it is.
 pub(super) const HALF_WIDTH: i64 = 2;
@@ -48,6 +48,14 @@ const FUEL: u32 = 24_000;
 
 /// The backpack.
 const BACKPACK: u16 = 18;
+
+/// What those who cross over in the open wear on top: the EVA suit and
+/// helmet, and an oxygen tank on the suit, full.
+const SUIT: [(EquipSlot, u16); 3] = [
+    (EquipSlot::OuterSuit, 27),
+    (EquipSlot::Head, 28),
+    (EquipSlot::SuitStorage, 22),
+];
 
 /// Where the raiders stand, those nearest the airlock first.
 pub(super) const PLACES: [(u16, u16); 7] = [(2, 1), (1, 1), (3, 1), (2, 2), (1, 2), (3, 2), (2, 4)];
@@ -91,14 +99,15 @@ pub(crate) fn spawn(
     id
 }
 
-/// Put one at `at` with `people` raiders of `side` in it. Returns it and
+/// Put one at `at` with `people` raiders of `side` in it, `suited` for space
+/// or not. Returns it and
 /// them, by `PersistId`.
 pub(super) fn spawn_raiders(
     world: &mut World,
     grids: &mut Grids,
     at: (SectorId, GridTransform),
     side: GridOwner,
-    people: u16,
+    (people, suited): (u16, bool),
 ) -> (GridId, Vec<u64>) {
     let id = spawn(world, grids, at, side, (CRAFT_NAME, &PLAN));
     let crew = PLACES
@@ -106,7 +115,11 @@ pub(super) fn spawn_raiders(
         .take(usize::from(people))
         .map(|&(x, y)| {
             let who = spawn_raider(world, Position::new(id, x, y, 0), side);
-            give_bag(world, who);
+            // Loot goes on their back, so the tank does not.
+            give(world, who, EquipSlot::Back, BACKPACK);
+            for (slot, kind) in SUIT.into_iter().filter(|_| suited) {
+                give(world, who, slot, kind);
+            }
             who
         })
         .collect::<Vec<_>>();
@@ -117,12 +130,17 @@ pub(super) fn spawn_raiders(
     (id, ids)
 }
 
-/// Something for `who` to carry loot in, on their back.
-fn give_bag(world: &mut World, who: Entity) {
-    let bag = world.resource::<Defs>().new_item(BACKPACK, 1);
-    let bag = spawn_with_id(world, bag);
-    if let Some(mut worn) = world.get_mut::<Equipment>(who) {
-        worn.set(EquipSlot::Back, Some(bag));
+/// Put a new `kind` in the `slot` of `who`, in place of what is there.
+fn give(world: &mut World, who: Entity, slot: EquipSlot, kind: u16) {
+    let item = world.resource::<Defs>().new_item(kind, 1);
+    let item = spawn_with_id(world, item);
+    let old = world.get_mut::<Equipment>(who).and_then(|mut worn| {
+        let old = worn.get(slot);
+        worn.set(slot, Some(item));
+        old
+    });
+    if let Some(old) = old {
+        despawn_tree(world, old);
     }
 }
 

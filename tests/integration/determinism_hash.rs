@@ -416,7 +416,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for shut doors keeping the air in them.
 /// Updated for loose items' spots on their tiles.
 /// Updated for drifting's numbers in spacewalk.ron (nothing moved).
-const DEMO_SCENE_HASH_1000: u64 = 10802702634641389769;
+/// Updated for raids in suits, two numbers in threats.ron (nothing moved).
+const DEMO_SCENE_HASH_1000: u64 = 2060334288305216686;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -676,7 +677,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for shut doors keeping the air in them.
 /// Updated for loose items' spots on their tiles.
 /// Updated for drifting's numbers in spacewalk.ron (nothing moved).
-const DEMO_CREW_HASH_3000: u64 = 12154722157507450653;
+/// Updated for raids in suits, two numbers in threats.ron (nothing moved).
+const DEMO_CREW_HASH_3000: u64 = 3547163363139532702;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

@@ -10,6 +10,9 @@
 //     cut_ticks:  how long they cut at a wall when no airlock is free
 //     stay_ticks: how long they stay aboard at the most
 //     loot_stacks: how many stacks each robber takes
+//     eva_board_percent:  how often they come over in suits instead of
+//                 docking, in percent
+//     eva_standoff_tiles: how far out their ship waits then
 //   menace: when a raid sets out from a hostile outpost on the system map
 //     (with none there, never):
 //     calm_ticks: none before this, at the start of a game
@@ -26,7 +29,7 @@
 //     travel_ticks: how long they fly before they are here; sensors see
 //                 them on the way (`raid_warning` in sensors.ron)
 (
-    raid: (people: 4, from_tiles: 60, speed: 16384, cut_ticks: 150, stay_ticks: 1800, loot_stacks: 3),
+    raid: (people: 4, from_tiles: 60, speed: 16384, cut_ticks: 150, stay_ticks: 1800, loot_stacks: 3, eva_board_percent: 35, eva_standoff_tiles: 12),
     menace: (
         calm_ticks: 18000,
         rest_ticks: 6000,
