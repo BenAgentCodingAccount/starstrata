@@ -2,6 +2,9 @@
 
 Things that come out as good as what they are made of and who made them. The
 code is `src/game/crafting/`, the numbers `assets/defs/crafting.ron`.
+What the player chooses, and the redesign under way, is in
+[crafting-choices.md](crafting-choices.md); food, plants and medicine as
+ingredients in [ingredients.md](ingredients.md).
 
 ## How it works
 

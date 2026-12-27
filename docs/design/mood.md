@@ -87,6 +87,7 @@ asked about them.
   friendship, insults and fights build grudges.
 - **Traits:** one or two each, always shown (Cheerful, Gloomy, Tidy, Slob,
   Loner, Night Owl, Hot-headed, Glutton). They change what moves mood, who gets
-  along, and which breakdown is likely.
+  along, and which breakdown is likely. The first are likes, dislikes and
+  allergies in food ([ingredients.md](ingredients.md)).
 - **UI:** a person's window lists each relationship, its number and why.
 - Friends and grudges now set the odds of talking someone down.
