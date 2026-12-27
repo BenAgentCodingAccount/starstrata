@@ -13,8 +13,9 @@ use super::activity::wrap;
 use super::widgets::{self, boxed, button, button_width, heading, label, titled_window};
 use super::widgets::{Ink, Look, Rich};
 use super::{theme, Align, ItemIcons, Rect, UiElement};
+use crate::game::crafting::gear::as_made;
 use crate::game::defs::Defs;
-use crate::game::view::{CarriedRow, ItemView};
+use crate::game::view::ItemView;
 use crate::render::snapshot::SpriteId;
 
 pub use facts::Block;
@@ -49,7 +50,7 @@ pub struct ItemSheet {
 pub struct Beside<'a> {
     /// "worn by Mara Voss".
     pub how: String,
-    pub row: &'a CarriedRow,
+    pub has: &'a ItemView,
 }
 
 impl ItemSheet {
@@ -63,10 +64,10 @@ impl ItemSheet {
         beside: Option<Beside>,
     ) -> Self {
         let own = view.map(|v| v.row.id);
-        let beside = beside.filter(|b| Some(b.row.id) != own);
+        let beside = beside.filter(|b| Some(b.has.row.id) != own);
         let mut blocks = facts::blocks(defs, kind, view);
         if let Some(b) = &beside {
-            blocks = compare::compare(blocks, facts::blocks(defs, b.row.kind, None));
+            blocks = compare::compare(blocks, facts::blocks(defs, b.has.row.kind, Some(b.has)));
         }
         let text = defs.item_text(kind);
         let words = |of: fn(&crate::game::defs::ItemText) -> &String| {
@@ -78,7 +79,7 @@ impl ItemSheet {
             about: words(|t| &t.about),
             picture: icons.get(kind),
             basics: basics(defs, kind, view),
-            beside: beside.map(|b| format!("Compared with the {} {}", b.row.name, b.how)),
+            beside: beside.map(|b| format!("Compared with the {} {}", b.has.row.name, b.how)),
             blocks,
         }
     }
@@ -89,6 +90,9 @@ fn basics(defs: &Defs, kind: u16, view: Option<&ItemView>) -> Vec<Rich> {
     let Some(def) = defs.item(kind) else {
         return Vec::new();
     };
+    let made = view.and_then(|v| v.made.as_ref());
+    let made = made.map(|m| as_made(def, &m.sets));
+    let def = made.as_ref().unwrap_or(def);
     let count = view.map_or(1, |v| u64::from(v.row.count));
     let mass = facts::thousands(def.mass_g.into(), "kg");
     let volume = facts::thousands(def.volume_ml.into(), "L");

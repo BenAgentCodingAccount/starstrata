@@ -11,14 +11,14 @@ use crate::render::ui::widgets::{Ink, Rich};
 /// Each stat it has, with what counts towards it: with how good `view`, the
 /// one asked about, is.
 pub fn product(defs: &Defs, def: &ItemDef, view: Option<&ItemView>) -> Option<Block> {
-    let product = defs.crafting.product(def.id)?;
+    let stats = defs.crafting.stats_of(def.id);
     let made = view.and_then(|v| v.made.as_ref());
     let title = match made {
         Some(_) => "How well it is made",
         None => "What makes a good one",
     };
     let mut out = Block::new(title);
-    for formula in &product.stats {
+    for formula in stats {
         let name = formula.stat.name();
         let from = describe_formula(formula);
         match made.and_then(|m| m.stat(formula.stat)) {

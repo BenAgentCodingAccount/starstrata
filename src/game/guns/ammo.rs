@@ -11,7 +11,8 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use serde::{Deserialize, Serialize};
 
-use crate::game::defs::{ClipDef, Defs, GunDef, GunFeed};
+use crate::game::crafting::{gear, VariantId};
+use crate::game::defs::{scaled, ClipDef, Defs, GunDef, GunFeed, Stat};
 use crate::game::equipment::rules::pick_up;
 use crate::game::equipment::{carried, stock, Equipment};
 use crate::game::world::{Item, Position};
@@ -30,6 +31,9 @@ pub struct GunLoad {
     /// A round in the chamber, besides. Only guns fed by a magazine of
     /// rounds have a chamber.
     pub chambered: bool,
+    /// What the magazine or cell in it is like, as [`Item::variant`].
+    /// SAVE_VERSION 125+.
+    pub clip: Option<VariantId>,
 }
 
 /// Why something can't be loaded or unloaded.
@@ -66,7 +70,7 @@ fn has_chamber(defs: &Defs, gun: &GunDef) -> bool {
     defs.clip_of(gun).is_some_and(|c| c.round.is_some())
 }
 
-/// The most rounds (or shots) that feed `gun`, the chamber's not counted.
+/// The most a plain `gun` is fed by, the chamber's not counted.
 pub fn feed_holds(defs: &Defs, gun: &GunDef) -> u32 {
     match gun.feed {
         GunFeed::Loose { holds, .. } | GunFeed::Own { holds, .. } => holds,
@@ -74,20 +78,44 @@ pub fn feed_holds(defs: &Defs, gun: &GunDef) -> u32 {
     }
 }
 
+/// The most rounds (or shots) that feed the gun `item` as it is, the
+/// chamber's not counted: a magazine's or cell's go by the one in it.
+pub fn gun_holds(world: &World, item: Entity) -> Option<u32> {
+    let gun = gun_def(world, item)?;
+    let plain = feed_holds(world.resource::<Defs>(), gun);
+    let by = match gun.feed {
+        GunFeed::Clip { .. } => {
+            let clip = world.get::<GunLoad>(item).and_then(|l| l.clip);
+            gear::variant_mult(world, clip, Stat::AmmoCap)
+        }
+        _ => gear::mult(world, item, Stat::AmmoCap),
+    };
+    Some(scaled(plain, by))
+}
+
+/// The most the magazine or cell `item` holds, if it is one.
+pub fn clip_holds(world: &World, item: Entity) -> Option<u32> {
+    let holds = clip_def(world, item)?.holds;
+    Some(scaled(holds, gear::mult(world, item, Stat::AmmoCap)))
+}
+
 /// What is in the gun `item` now, if it is a gun.
 pub fn gun_load(world: &World, item: Entity) -> Option<GunLoad> {
     let gun = gun_def(world, item)?;
-    let defs = world.resource::<Defs>();
-    Some(world.get::<GunLoad>(item).copied().unwrap_or(GunLoad {
-        fed: Some(feed_holds(defs, gun)),
-        chambered: has_chamber(defs, gun),
-    }))
+    if let Some(load) = world.get::<GunLoad>(item) {
+        return Some(*load);
+    }
+    Some(GunLoad {
+        fed: gun_holds(world, item),
+        chambered: has_chamber(world.resource::<Defs>(), gun),
+        clip: None,
+    })
 }
 
 /// The rounds (or shots) in the magazine or cell `item`, if it is one.
 pub fn rounds(world: &World, item: Entity) -> Option<u32> {
-    let clip = clip_def(world, item)?;
-    Some(world.get::<Rounds>(item).map_or(clip.holds, |r| r.0))
+    let holds = clip_holds(world, item)?;
+    Some(world.get::<Rounds>(item).map_or(holds, |r| r.0))
 }
 
 /// Move a round from what feeds `item` into its empty chamber.
@@ -108,9 +136,8 @@ pub(super) fn chamber(world: &mut World, item: Entity) {
 /// `item`. False for anything else, and when it is full or the gun has no
 /// cell in it.
 pub(super) fn recharge(world: &mut World, item: Entity) -> bool {
-    let defs = world.resource::<Defs>();
-    if let Some(clip) = clip_def(world, item) {
-        let (cell, holds) = (clip.round.is_none(), clip.holds);
+    if let (Some(clip), Some(holds)) = (clip_def(world, item), clip_holds(world, item)) {
+        let cell = clip.round.is_none();
         let left = rounds(world, item).unwrap_or(holds);
         if !cell || left >= holds {
             return false;
@@ -118,17 +145,15 @@ pub(super) fn recharge(world: &mut World, item: Entity) -> bool {
         world.entity_mut(item).insert(Rounds(left + 1));
         return true;
     }
-    let cell = gun_def(world, item)
-        .and_then(|g| defs.clip_of(g))
-        .filter(|c| c.round.is_none());
-    cell.map(|c| c.holds)
-        .is_some_and(|holds| add_shot(world, item, holds))
+    let defs = world.resource::<Defs>();
+    let clip = gun_def(world, item).and_then(|g| defs.clip_of(g));
+    clip.is_some_and(|c| c.round.is_none()) && add_shot(world, item)
 }
 
-/// Put one shot back into the gun `item`, which holds `holds`. False when
-/// it is full or has nothing in it to charge.
-pub(super) fn add_shot(world: &mut World, item: Entity, holds: u32) -> bool {
-    let Some(mut load) = gun_load(world, item) else {
+/// Put one shot back into the gun `item`. False when it is full or has
+/// nothing in it to charge.
+pub(super) fn add_shot(world: &mut World, item: Entity) -> bool {
+    let (Some(mut load), Some(holds)) = (gun_load(world, item), gun_holds(world, item)) else {
         return false;
     };
     let Some(left) = load.fed.filter(|&left| left < holds) else {
@@ -183,18 +208,23 @@ pub fn load(world: &mut World, who: Entity, ammo: Entity, into: Entity) -> Resul
         }
         let left = rounds(world, ammo).ok_or(LoadRefusal::WrongKind)?;
         let mut load = gun_load(world, into).ok_or(LoadRefusal::WrongKind)?;
+        let clip = world.get::<Item>(ammo).and_then(|i| i.variant);
         stock::use_one(world, who, ammo).map_err(|_| LoadRefusal::NotCarried)?;
         let out = load.fed.replace(left);
+        let was = std::mem::replace(&mut load.clip, clip);
         world.entity_mut(into).insert(load);
         chamber(world, into);
         if let Some(out) = out {
-            give_clip(world, who, ammo_kind, out);
+            give_clip(world, who, (ammo_kind, was), out);
         }
         return Ok(());
     }
     let (round, holds) = match feed {
-        Some(GunFeed::Loose { item, holds }) => (Some(item), holds),
-        _ => clip_def(world, into).map_or((None, 0), |c| (c.round, c.holds)),
+        Some(GunFeed::Loose { item, .. }) => (Some(item), gun_holds(world, into)),
+        _ => {
+            let round = clip_def(world, into).and_then(|c| c.round);
+            (round, clip_holds(world, into))
+        }
     };
     if round != Some(ammo_kind) {
         return Err(LoadRefusal::WrongKind);
@@ -204,7 +234,7 @@ pub fn load(world: &mut World, who: Entity, ammo: Entity, into: Entity) -> Resul
         None => rounds(world, into).unwrap_or(0),
     };
     let stack = world.get::<Item>(ammo).map_or(0, |i| i.stack_count);
-    let take = u32::from(stack).min(holds.saturating_sub(held));
+    let take = u32::from(stack).min(holds.unwrap_or(0).saturating_sub(held));
     if take == 0 {
         return Err(LoadRefusal::Full);
     }
@@ -236,9 +266,14 @@ pub fn unload(world: &mut World, who: Entity, item: Entity) -> Result<(), LoadRe
         let feed = gun_def(world, item).ok_or(LoadRefusal::WrongKind)?.feed;
         return match (feed, load.fed) {
             (GunFeed::Clip { item: clip }, Some(left)) => {
-                let load = GunLoad { fed: None, ..load };
+                let was = load.clip;
+                let load = GunLoad {
+                    fed: None,
+                    clip: None,
+                    ..load
+                };
                 world.entity_mut(item).insert(load);
-                give_clip(world, who, clip, left);
+                give_clip(world, who, (clip, was), left);
                 Ok(())
             }
             (GunFeed::Clip { item: clip }, None) if load.chambered => {
@@ -330,13 +365,16 @@ pub fn has_ammo_for(world: &World, who: Entity, gun: Entity) -> bool {
     carried(world, who).into_iter().any(|c| feeds(c.item))
 }
 
-/// Give `who` a magazine or cell of kind `clip` with `left` in it.
-fn give_clip(world: &mut World, who: Entity, clip: u16, left: u32) {
+/// Give `who` a magazine or cell, `(kind, variant)`, with `left` in it.
+fn give_clip(world: &mut World, who: Entity, (clip, variant): (u16, Option<VariantId>), left: u32) {
     let Some(at) = world.get::<Position>(who).copied() else {
         return;
     };
     for item in stock::put_down(world, at, clip, 1) {
         world.entity_mut(item).insert(Rounds(left));
+        if let Some(mut item) = world.get_mut::<Item>(item) {
+            item.variant = variant;
+        }
         let _ = pick_up(world, who, item, u16::MAX);
     }
 }

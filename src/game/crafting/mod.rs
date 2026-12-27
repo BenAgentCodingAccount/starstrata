@@ -14,6 +14,7 @@ use bevy_ecs::world::World;
 use serde::{Deserialize, Serialize};
 
 pub mod formula;
+pub mod gear;
 pub mod parts;
 pub mod variants;
 
@@ -48,7 +49,7 @@ pub fn props_of(
 }
 
 /// What item kind `item` is, made `from` that by someone at `level`; `None`
-/// for a kind that is always the same.
+/// for one that is like any of its kind.
 pub fn derive(
     defs: &Defs,
     variants: &ItemVariants,
@@ -56,6 +57,9 @@ pub fn derive(
     from: &[Feedstock],
     level: u8,
 ) -> Option<VariantRecord> {
+    if let Some(def) = defs.crafting.gear(item) {
+        return gear::derive(defs, variants, def, from, level);
+    }
     let product = defs.crafting.product(item)?;
     let materials: Vec<_> = (from.iter())
         .filter_map(|f| Some((props_of(defs, variants, f.item, f.variant)?, f.count)))

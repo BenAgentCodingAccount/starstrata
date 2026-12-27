@@ -60,22 +60,22 @@ fn armour_is_better_than_none_and_no_different_from_the_same() {
     let vest = engine.item_view(engine.persist_id(vest).unwrap()).unwrap();
     let suit = engine.spawn_with_id((defs.new_item(27, 1),));
     let suit = engine.item_view(engine.persist_id(suit).unwrap()).unwrap();
-    let with = |kind, row: &CarriedRow| {
+    let with = |kind, has: &ItemView| {
         let how = "worn by Mara".to_string();
         ItemSheet::new(
             defs,
             &ItemIcons::default(),
             kind,
             None,
-            Some(Beside { how, row }),
+            Some(Beside { how, has }),
         )
     };
-    let same = with(8, &vest.row);
+    let same = with(8, &vest);
     assert_eq!(value(&same, "Armour", "Takes off brute damage"), "50%");
-    let better = with(8, &suit.row);
+    let better = with(8, &suit);
     let said = value(&better, "Armour", "Takes off brute damage");
     assert_eq!(said, "50%  +50%");
-    let worse = with(27, &vest.row);
+    let worse = with(27, &vest);
     let said = value(&worse, "Armour", "Takes off brute damage");
     assert_eq!(said, "none  -50%");
 }

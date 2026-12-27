@@ -2,6 +2,7 @@
 //! someone possessed or in the free camera.
 
 use super::Fabricating;
+use crate::game::defs::FabRecipeDef;
 use crate::game::world::{Position, TileKind};
 use crate::game::GameEngine;
 
@@ -65,6 +66,27 @@ impl GameEngine {
             match count.min(MOST_KEPT) {
                 0 => its.keep.remove(&recipe),
                 n => its.keep.insert(recipe, n),
+            };
+        });
+    }
+
+    /// Have the fabricator at `at` make `recipe` with only those of the
+    /// component `item` made of the next material there is, after the last of
+    /// them of any again.
+    pub fn choose_component(&mut self, at: Position, recipe: u16, item: u16) {
+        let takes = |r: &FabRecipeDef| r.inputs.iter().any(|i| i.0 == item);
+        if !self.defs().fabricator.recipe(recipe).is_some_and(takes) {
+            return;
+        }
+        let of = self.defs().component_materials(item);
+        self.tell_fabricator(at, recipe, |its| {
+            let next = match its.chosen.get(&(recipe, item)) {
+                None => 0,
+                Some(now) => 1 + of.iter().position(|m| m == now).unwrap_or(of.len()),
+            };
+            match of.get(next) {
+                Some(&material) => its.chosen.insert((recipe, item), material),
+                None => its.chosen.remove(&(recipe, item)),
             };
         });
     }

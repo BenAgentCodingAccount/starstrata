@@ -94,6 +94,8 @@ fn resolve(world: &mut World, player: Entity, command: PlayerCommand) {
 #[cfg(test)]
 mod fire_tests;
 #[cfg(test)]
+mod made_tests;
+#[cfg(test)]
 mod stance_tests;
 #[cfg(test)]
 mod tests;

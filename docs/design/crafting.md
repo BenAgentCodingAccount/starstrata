@@ -58,14 +58,35 @@ is built as before, of plain sheets, and is plain: parts are an upgrade.
 To add a machine: a line in `machines`, and its system reading the `Stat`
 through `StatOverrides::scaled`.
 
+## Guns and gear
+
+A pistol, shotgun, rifle and laser rifle are made of components, a weapon cell
+round a capacitor, and an armour vest and helmet of plates (`gear` in
+`crafting.ron`; `src/game/crafting/gear.rs`).
+
+- **What counts** is how good each component is, and how good the thing is
+  itself: its own stats go by what its components are mostly made of, and by
+  its maker. Together they make damage, range, spread, weight, shots held and
+  what armour stops.
+- **Worked out once**, as it is made, into multipliers kept in its variant
+  (`VariantRecord::sets`). Shooting, being hit and carrying look one number up
+  (`gear::mult`). What traders, raiders and outfits have is plain: just what
+  `items.ron` says. So is a gun of bought components, which say nothing of how
+  good they are.
+- **A gun is named for its chassis**: "Titanium Rifle". Its cell or magazine
+  stays the one that went in (`GunLoad::clip`).
+- **Which component goes in**: anything of the kind, or, clicked in the
+  fabricator's window, only those of one material (`Fabricating::chosen`).
+
 ## What is not there yet
 
-- **Guns and gear** are not made of components yet.
+- **Parts in guns** can't be swapped: a gun keeps what its parts come to, not
+  the parts. `InstalledParts` could go on its entity as it does on a reactor's.
 - **Minerals that differ by site.** `VariantRecord::mineral` gives a material
   numbers of its own, which `crafting::props_of` reads before its kind's, and a
   fabricator takes and gives back. Before mining makes any, a refinery has to
   carry them from ore to metal (`Refining` keeps only a kind and a count).
 - **A trader** keeps goods by kind: a component sold and bought back is plain,
   with no stats.
-- **Weight and worth** are a kind's: a titanium chassis has a higher Lightness
-  but weighs the same to carry.
+- **Worth** is a kind's, and so is a component's weight: a titanium chassis has
+  a higher Lightness but weighs the same to carry.

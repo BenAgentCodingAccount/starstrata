@@ -49,17 +49,14 @@ pub fn recharge_system(world: &mut World) {
 /// Every gun with a charge of its own on whose beat this tick is gains a
 /// shot. One without a [`GunLoad`] was never fired: it is full.
 fn charge_themselves(world: &mut World, beats: impl Fn(u32) -> bool) {
-    let due: Vec<(Entity, u32)> = read::with::<GunLoad>(world)
+    let due: Vec<Entity> = read::with::<GunLoad>(world)
         .filter_map(|(e, _)| match ammo::gun_def(world, e.id())?.feed {
-            GunFeed::Own {
-                holds,
-                recharge_ticks,
-            } if beats(recharge_ticks) => Some((e.id(), holds)),
+            GunFeed::Own { recharge_ticks, .. } if beats(recharge_ticks) => Some(e.id()),
             _ => None,
         })
         .collect();
-    for (gun, holds) in due {
-        ammo::add_shot(world, gun, holds);
+    for gun in due {
+        ammo::add_shot(world, gun);
     }
 }
 

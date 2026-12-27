@@ -2,6 +2,7 @@
 //! what burns.
 
 use super::facts::{decimal, first_of, time, Better, Block};
+use crate::game::crafting::gear::handled;
 use crate::game::defs::{Defs, GunDef, GunFeed, ItemDef};
 use crate::game::medical::DamageKind;
 use crate::game::view::CarriedRow;
@@ -45,10 +46,10 @@ pub fn gun(defs: &Defs, def: &ItemDef, row: Option<&CarriedRow>) -> Option<Block
     out.some()
 }
 
-/// How a gun is to hold.
-pub fn handling(defs: &Defs, def: &ItemDef) -> Option<Block> {
+/// How a gun that spreads its shots by `spread` thousandths is to hold.
+pub fn handling(defs: &Defs, def: &ItemDef, spread: u32) -> Option<Block> {
     use Better::Less;
-    let h = defs.handling(def.id)?;
+    let h = handled(defs.handling(def.id)?, spread);
     let mut out = Block::new("Handling");
     let holds = [("one hand", h.one), ("both hands", h.two)];
     for (hands, hold) in holds {
@@ -86,7 +87,8 @@ fn shot(out: &mut Block, gun: &GunDef) {
 
 /// What it shoots from, and what is in it now.
 fn feed(out: &mut Block, defs: &Defs, gun: &GunDef, row: Option<&CarriedRow>) {
-    let holds = crate::game::guns::ammo::feed_holds(defs, gun);
+    let plain = crate::game::guns::ammo::feed_holds(defs, gun);
+    let holds = row.and_then(|r| r.ammo).map_or(plain, |a| a.holds);
     match gun.feed {
         GunFeed::Clip { item } | GunFeed::Loose { item, .. } => {
             let name = Rich::inked(defs.item_name(item), Ink::of_item(defs, item));

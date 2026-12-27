@@ -128,6 +128,7 @@ impl Screen for FabricatorScreen {
             FabHit::Queue(recipe, runs) => cx.engine.queue_fabrication(self.at, recipe, runs),
             FabHit::Clear(recipe) => cx.engine.clear_fabrication(self.at, recipe),
             FabHit::Keep(recipe, count) => cx.engine.keep_fabricated(self.at, recipe, count),
+            FabHit::Choose(recipe, item) => cx.engine.choose_component(self.at, recipe, item),
         }
         Outcome::Stay
     }

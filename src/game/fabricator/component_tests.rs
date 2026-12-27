@@ -134,6 +134,75 @@ fn every_component_recipe_is_named_for_what_it_makes() {
     assert_eq!(families.len(), defs.crafting.products.len());
 }
 
+/// Pile up `count` of `kind` made of `from` by someone at level 5.
+fn put_made(engine: &mut GameEngine, (x, y): (u16, u16), kind: u16, from: &[(u16, u16)]) {
+    let from: Vec<Feedstock> = (from.iter())
+        .map(|&(item, count)| Feedstock {
+            item,
+            variant: None,
+            count,
+        })
+        .collect();
+    let variant = crafting::make(&mut engine.ecs, kind, &from, 5);
+    stock::pile_up_made(&mut engine.ecs, Position::primary(x, y), (kind, variant), 1);
+}
+
+#[test]
+fn a_gun_is_made_of_the_components_chosen() {
+    const PISTOL_RECIPE: u16 = 80;
+    const PISTOL: u16 = 85;
+    let mut engine = room(2);
+    worker(&mut engine, (6, 5), 5);
+    // The steel one is nearer.
+    put_made(&mut engine, (5, 6), CHASSIS, &[(STEEL, 4)]);
+    put_made(&mut engine, (9, 9), CHASSIS, &[(TITANIUM, 4)]);
+    let input = |e: &GameEngine| {
+        let view = e.fabricator_view(at()).unwrap();
+        let pistol = view.recipes.iter().find(|r| r.id == PISTOL_RECIPE);
+        let chassis = pistol.unwrap().inputs[0].clone();
+        assert!(chassis.choice);
+        (chassis.name, chassis.have)
+    };
+    assert_eq!(input(&engine), ("Chassis".to_string(), 2));
+    let mut names = Vec::new();
+    for _ in 0..4 {
+        engine.choose_component(at(), PISTOL_RECIPE, CHASSIS);
+        names.push(input(&engine));
+    }
+    let named = |n: &str, have| (n.to_string(), have);
+    let all = [
+        named("Steel Chassis", 1),
+        named("Titanium Chassis", 1),
+        named("Alloy Chassis", 0),
+        named("Chassis", 2),
+    ];
+    assert_eq!(names, all);
+
+    // Steel goes in, then comes back out once titanium is asked for.
+    engine.queue_fabrication(at(), PISTOL_RECIPE, 1);
+    let loaded = |e: &GameEngine| {
+        let its = level_of(e.grids(), at()).unwrap().fabricators.get(&AT);
+        its.map_or(0, |f| f.loaded.len())
+    };
+    until(&mut engine, 600, |e| loaded(e) == 1);
+    for _ in 0..2 {
+        engine.choose_component(at(), PISTOL_RECIPE, CHASSIS);
+    }
+    engine.tick();
+    assert_eq!((loaded(&engine), stacks(&engine, CHASSIS).len()), (0, 2));
+    let state = engine.sim_state();
+    let mut engine = GameEngine::from_sim_state(&state).unwrap();
+    assert_eq!(engine.sim_state(), state);
+    let arm = [(STEEL, 2), (5, 1)];
+    put_made(&mut engine, (4, 6), 142, &arm);
+    until(&mut engine, 3000, |e| count(e, PISTOL) == 1);
+    let gun = stacks(&engine, PISTOL)[0];
+    assert_eq!(crafting::name_of(&engine.ecs, gun), "Titanium Pistol");
+    let left = stacks(&engine, CHASSIS);
+    assert_eq!(left.len(), 1);
+    assert_eq!(crafting::name_of(&engine.ecs, left[0]), "Steel Chassis");
+}
+
 #[test]
 fn a_save_whose_items_are_what_they_cannot_be_is_refused() {
     use crate::game::state::ComponentRecord;

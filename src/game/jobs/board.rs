@@ -10,7 +10,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::outside::way_in::{gets_in, shuts_out};
-use super::stacks::FreeStacks;
+use super::stacks::{nearest_item, FreeStacks};
 use super::{by_id, JobAssignment, JobKind, Load};
 use crate::game::blueprint::{blocks, try_promote_blueprint, unclaimed_missing, Blueprint};
 use crate::game::construction::ConstructionSite;
@@ -354,7 +354,15 @@ fn fabricate_jobs(
         let load = match its.missing(recipe) {
             None => None,
             Some((kind, count)) => {
-                let (source, item) = stacks?.nearest(kind, at)?;
+                let stacks = stacks?;
+                let (source, item) = match its.chosen.get(&(recipe.id, kind)) {
+                    None => stacks.nearest(kind, at)?,
+                    // Only those of what was chosen.
+                    Some(_) => {
+                        let suits = |e| fabricator::takes(world, grids, at, e) > 0;
+                        nearest_item(world, grids, suits, at)?
+                    }
+                };
                 Some(Load {
                     source,
                     item,

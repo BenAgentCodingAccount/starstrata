@@ -13,7 +13,8 @@ use bevy_ecs::world::World;
 
 use super::carried::{contents, item_mass_g};
 use super::carried_mass_g;
-use crate::game::defs::Defs;
+use crate::game::crafting::gear;
+use crate::game::defs::{scaled, Defs, Stat};
 use crate::game::world::Item;
 
 /// Extra ticks each step of `who` takes for what they carry (0 up to the
@@ -47,6 +48,7 @@ pub fn mass_room(world: &World, who: Entity, item: Entity) -> u16 {
         .resource::<Defs>()
         .item(it.item_type_id)
         .map_or(0, |d| d.mass_g);
+    let unit = scaled(unit, gear::variant_mult(world, it.variant, Stat::Mass));
     if unit == 0 {
         return it.stack_count;
     }

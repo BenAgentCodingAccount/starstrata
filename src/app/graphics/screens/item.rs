@@ -37,12 +37,13 @@ impl ItemScreen {
         let me = engine.player();
         let who = me.or_else(|| engine.body_by_id(self.who?));
         let has = who.and_then(|who| engine.instead_of(who, kind));
-        let beside = has.as_ref().map(|row| Beside {
+        let has = has.and_then(|row| engine.item_view(row.id));
+        let beside = has.as_ref().map(|has| Beside {
             how: match (me, who) {
                 (None, Some(who)) => format!("{} has", engine.person_name(who)),
                 _ => "you have".into(),
             },
-            row,
+            has,
         });
         let sheet = ItemSheet::new(engine.defs(), &self.icons, kind, Some(&view), beside);
         Some(sheet)

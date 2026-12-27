@@ -2,7 +2,8 @@
 //! its kind can be (a gun, food, armour), there only when it is one.
 
 use super::{body, combat, craft, uses};
-use crate::game::defs::Defs;
+use crate::game::crafting::gear::as_made;
+use crate::game::defs::{Defs, Stat, StatOverrides};
 use crate::game::view::ItemView;
 use crate::render::ui::widgets::Rich;
 
@@ -144,10 +145,15 @@ pub fn blocks(defs: &Defs, kind: u16, view: Option<&ItemView>) -> Vec<Block> {
     let Some(def) = defs.item(kind) else {
         return Vec::new();
     };
+    // One of its own goes by its own numbers.
+    let sets = view.and_then(|v| Some(&v.made.as_ref()?.sets));
+    let made = sets.map(|sets| as_made(def, sets));
+    let def = made.as_ref().unwrap_or(def);
+    let spread = StatOverrides::mult(sets, Stat::SpreadMult);
     let row = view.map(|v| &v.row);
     let all = [
         combat::gun(defs, def, row),
-        combat::handling(defs, def),
+        combat::handling(defs, def, spread),
         combat::ammunition(defs, def, row),
         combat::armour(def),
         body::protection(def),

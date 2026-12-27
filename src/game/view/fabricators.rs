@@ -1,7 +1,7 @@
 //! A fabricator or stove for its window: what it can make, what there is to make it
 //! from, and what it was told.
 
-use crate::game::defs::{Boost, Defs, FabTab, Skill};
+use crate::game::defs::{Boost, Defs, FabRecipeDef, FabTab, Skill};
 use crate::game::engine::GameEngine;
 use crate::game::fabricator::{status, Owned, Status};
 use crate::game::workplace::level_of;
@@ -15,6 +15,9 @@ pub struct FabItem {
     pub count: u16,
     /// How many the player has, wherever it is.
     pub have: u32,
+    /// Whether it is a component, which can be asked for of one material: of
+    /// any, or of the one in its name.
+    pub choice: bool,
 }
 
 /// One recipe.
@@ -68,6 +71,20 @@ impl GameEngine {
             name: defs.item_name(item).to_string(),
             count,
             have: owned.of(item),
+            choice: false,
+        };
+        // A component names what it is to be made of, and counts only those.
+        let input = |r: &FabRecipeDef, &(kind, count): &(u16, u16)| {
+            if defs.crafting.product(kind).is_none() {
+                return item(&(kind, count));
+            }
+            let of = its.chosen.get(&(r.id, kind)).copied();
+            FabItem {
+                have: owned.for_recipe(&its, r.id, kind),
+                name: defs.made_name(kind, of),
+                choice: true,
+                ..item(&(kind, count))
+            }
         };
         let own = defs.fabricator.recipes.iter();
         let own = own.filter(|r| r.tab.maker() == kind);
@@ -77,7 +94,7 @@ impl GameEngine {
                 id: r.id,
                 name: r.name.clone(),
                 tab: r.tab,
-                inputs: r.inputs.iter().map(item).collect(),
+                inputs: r.inputs.iter().map(|i| input(r, i)).collect(),
                 output: FabItem {
                     name: defs.made_name(r.output.0, r.material(defs)),
                     have: owned.made_by(defs, r),

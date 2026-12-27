@@ -15,7 +15,8 @@ use bevy_ecs::world::World;
 use serde::{Deserialize, Serialize};
 
 use super::ammo::gun_def;
-use crate::game::defs::{Defs, HandlingDef, HoldDef, MAX_SPREAD};
+use crate::game::crafting::gear;
+use crate::game::defs::{Defs, HandlingDef, HoldDef, Stat, MAX_SPREAD};
 use crate::game::equipment::{Equipment, Refusal};
 use crate::game::world::{Item, PersistId, Position};
 
@@ -53,7 +54,9 @@ fn other_hand_free(world: &World, who: Entity) -> bool {
 
 fn handling(world: &World, gun: Entity) -> Option<HandlingDef> {
     let kind = world.get::<Item>(gun)?.item_type_id;
-    world.resource::<Defs>().handling(kind)
+    let plain = world.resource::<Defs>().handling(kind)?;
+    let spread = gear::mult(world, gun, Stat::SpreadMult);
+    Some(gear::handled(plain, spread))
 }
 
 fn hold(handling: &HandlingDef, stance: &Stance) -> HoldDef {

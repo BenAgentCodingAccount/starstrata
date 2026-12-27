@@ -71,7 +71,7 @@ impl GameEngine {
             return Some(AmmoView {
                 gun: true,
                 fed: load.fed,
-                holds: ammo::feed_holds(self.defs(), gun),
+                holds: ammo::gun_holds(w, item)?,
                 chambered: load.chambered,
                 takes: gun.feed.item(),
                 whole: matches!(gun.feed, GunFeed::Clip { .. }),
@@ -81,7 +81,7 @@ impl GameEngine {
         Some(AmmoView {
             gun: false,
             fed: ammo::rounds(w, item),
-            holds: clip.holds,
+            holds: ammo::clip_holds(w, item)?,
             chambered: false,
             takes: clip.round,
             whole: false,

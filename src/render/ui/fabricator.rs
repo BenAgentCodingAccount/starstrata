@@ -12,7 +12,7 @@ use crate::game::view::{FabItem, FabRecipe, FabricatorView};
 use crate::game::world::TileKind;
 
 /// How wide a recipe's box is.
-const W: i32 = 732;
+const W: i32 = 800;
 const ROW_H: i32 = 80;
 /// This many recipes stay in one column.
 const SHORT: usize = 4;
@@ -41,6 +41,8 @@ pub enum FabHit {
     Clear(u16),
     /// Keep this many of what a recipe makes in stock.
     Keep(u16, u16),
+    /// Have a recipe take a component of the next material.
+    Choose(u16, u16),
 }
 
 /// The recipes under `tab`.
@@ -156,18 +158,50 @@ pub fn fabricator_hit(
     let mut all = recipes_in(view, tab).enumerate();
     let found = all.find_map(|(i, recipe)| {
         let mut on = buttons(rows.at(i), recipe).into_iter();
-        on.find(|(r, _, _, live)| *live && r.contains(x, y))
+        let button = on.find(|(r, _, _, live)| *live && r.contains(x, y));
+        let mut parts = components(rows.at(i), recipe).into_iter();
+        let mut part = || parts.find(|(_, r)| r.contains(x, y));
+        let choose = || Some(FabHit::Choose(recipe.id, part()?.0));
+        button.map(|b| b.2).or_else(choose)
     });
-    found.map_or(FabHit::Panel, |(_, _, does, _)| does)
+    found.unwrap_or(FabHit::Panel)
 }
 
-/// `count name (have)`, a count there is too little for standing out.
+/// `count name (have)`, a count there is too little for standing out, and a
+/// component, which a click changes. One of those is just named.
 fn input(item: &FabItem) -> Rich {
-    let words = format!("{} {} ({})", item.count, item.name, item.have);
-    match item.have < u32::from(item.count) {
-        true => Rich::inked(words, Ink::Warn),
-        false => words.into(),
+    let words = match (item.choice, item.count) {
+        (true, 1) => format!("{} ({})", item.name, item.have),
+        _ => format!("{} {} ({})", item.count, item.name, item.have),
+    };
+    match (item.have < u32::from(item.count), item.choice) {
+        (true, _) => Rich::inked(words, Ink::Warn),
+        (false, true) => Rich::inked(words, Ink::Material),
+        (false, false) => words.into(),
     }
+}
+
+/// What comes before what a run takes, and between two of them.
+const FROM: &str = "From ";
+const AND: &str = ", ";
+
+/// Where the line of what `recipe` takes is in `row`.
+fn takes_line(row: Rect, recipe: &FabRecipe) -> Rect {
+    let keep = buttons(row, recipe)[3].0;
+    Rect::new(row.x + 10, keep.y, keep.x - 90 - row.x - 18, LINE)
+}
+
+/// The components `recipe` in `row` takes, and where each is named.
+fn components(row: Rect, recipe: &FabRecipe) -> Vec<(u16, Rect)> {
+    let line = takes_line(row, recipe);
+    let width = |words: &str| widgets::text_width(words, theme::SMALL);
+    let mut x = line.x + width(FROM);
+    let place = |item: &FabItem| {
+        let r = Rect::new(x, line.y, width(&input(item)), LINE);
+        x = r.right() + width(AND);
+        item.choice.then_some((item.item, r))
+    };
+    recipe.inputs.iter().filter_map(place).collect()
 }
 
 /// What a meal's `boost` does.
@@ -202,6 +236,17 @@ pub fn fabricator_elements(
     );
     let says = view.says.as_str();
     out.push(label(top, Align::Left, theme::BODY, theme::TEXT_DIM, says));
+    let mut shown = recipes_in(view, tab).flat_map(|r| &r.inputs);
+    if shown.any(|i| i.choice) {
+        let hint = "Click a component to choose its material";
+        out.push(label(
+            top,
+            Align::Right,
+            theme::SMALL,
+            theme::TEXT_DIM,
+            hint,
+        ));
+    }
     for (of, r) in tabs(view, panel) {
         let busy = recipes_in(view, of).any(|r| r.queued > 0 || r.keep > 0);
         let word = tab_word(of, busy);
@@ -218,11 +263,13 @@ pub fn fabricator_elements(
         let on = buttons(r, recipe);
         let line = |y: i32, end: i32| Rect::new(r.x + 10, y, end - r.x - 18, LINE);
         let (first, second) = (on[0].0, on[3].0);
-        // What it makes and how many there are; the runs queued.
+        // What it makes and how many there are, the skill it takes; the runs
+        // queued.
         let made = icons.named(recipe.output.item, &recipe.output.name);
+        let (skill, level) = recipe.skill;
         let name = Rich::from(format!("{} ", recipe.output.count))
             .then(&made)
-            .plain(&format!(" ({})", recipe.output.have));
+            .plain(&format!(" ({})  ·  {skill:?} {level}", recipe.output.have));
         let name = match recipe.boost {
             None => name,
             Some((boost, secs)) => {
@@ -237,14 +284,12 @@ pub fn fabricator_elements(
             out.push(label(words, Align::Right, theme::BODY, theme::GOOD, queued));
         }
         // What it takes; how many to keep.
-        let mut takes = Rich::from("From ");
+        let mut takes = Rich::from(FROM);
         for (n, item) in recipe.inputs.iter().enumerate() {
-            let joined = if n > 0 { takes.plain(", ") } else { takes };
+            let joined = if n > 0 { takes.plain(AND) } else { takes };
             takes = joined.then(&input(item));
         }
-        let (skill, level) = recipe.skill;
-        let takes = takes.plain(&format!("  ·  {skill:?} {level}"));
-        let words = line(second.y, second.x - 90);
+        let words = takes_line(r, recipe);
         let dim = theme::TEXT_DIM;
         out.push(label(words, Align::Left, theme::SMALL, dim, takes));
         let keep = match recipe.keep {
@@ -346,6 +391,22 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_click_on_a_component_chooses_its_material() {
+        let engine = GameEngine::new_demo_scene();
+        let seen = view(&engine);
+        let (_, rows) = super::panel(&seen, FabTab::Weapons, WIN);
+        let rifle = recipes_in(&seen, FabTab::Weapons).nth(2).unwrap();
+        let parts = components(rows.at(2), rifle);
+        assert_eq!(parts.len(), 3);
+        for (item, r) in parts {
+            let hit = fabricator_hit(&seen, FabTab::Weapons, WIN, r.centre());
+            assert_eq!(hit, FabHit::Choose(rifle.id, item));
+        }
+        let vest = recipes_in(&seen, FabTab::Weapons).last().unwrap();
+        assert!(components(rows.at(6), vest).is_empty(), "plain sheets");
     }
 
     #[test]

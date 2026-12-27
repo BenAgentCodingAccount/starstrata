@@ -68,7 +68,11 @@ fn only(engine: &GameEngine, kind: u16) -> Entity {
 }
 
 fn loaded(fed: Option<u32>, chambered: bool) -> Option<GunLoad> {
-    Some(GunLoad { fed, chambered })
+    Some(GunLoad {
+        fed,
+        chambered,
+        clip: None,
+    })
 }
 
 #[test]

@@ -932,6 +932,7 @@ fn sample_variant() -> starstrata::game::crafting::VariantRecord {
         base_item: 146,
         material: Some(4),
         stats: stats.map(|s| (s, 500)).to_vec(),
+        sets: sample_overrides(),
         props: Some(crafting.material(4).unwrap().props),
     }
 }
@@ -1085,6 +1086,7 @@ fn sample_state() -> SimState {
                     starstrata::game::fabricator::Fabricating {
                         queue: vec![(1, 2)],
                         keep: [(2, 5)].into_iter().collect(),
+                        chosen: [((80, 146), 99)].into_iter().collect(),
                         making: Some(1),
                         loaded: vec![starstrata::game::crafting::Feedstock {
                             item: 4,
@@ -1307,6 +1309,7 @@ fn sample_components() -> Vec<ComponentRecord> {
         ComponentRecord::GunLoad(starstrata::game::guns::GunLoad {
             fed: Some(5),
             chambered: true,
+            clip: Some(starstrata::game::crafting::VariantId(0)),
         }),
         ComponentRecord::Stance(starstrata::game::guns::Stance {
             gun: 3,
@@ -1811,6 +1814,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // `PawnOrder::Fit`), a shot's own damage and range (`Projectile`), what
     // parts do (`crafting.ron`'s `machines`), more `Stat`s.
     (124, 0xcc123ab2566dfa93),
+    // 125: guns and gear by their parts and maker (`VariantRecord::sets`,
+    // `GunLoad::clip`, `crafting.ron`'s `gear`), components asked for of one
+    // material (`Fabricating::chosen`).
+    (125, 0xa75d98d7ebec9833),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

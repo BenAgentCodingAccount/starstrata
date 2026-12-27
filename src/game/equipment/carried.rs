@@ -9,7 +9,8 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::{Contents, Equipment, Location};
-use crate::game::defs::Defs;
+use crate::game::crafting::gear;
+use crate::game::defs::{scaled, Defs, Stat};
 use crate::game::world::{Item, PersistId};
 
 /// One carried item: which, where, and how deep (0 in a slot, 1 inside a
@@ -86,6 +87,7 @@ pub fn item_mass_g(world: &World, item: Entity) -> u64 {
             .resource::<Defs>()
             .item(i.item_type_id)
             .map_or(0, |d| d.mass_g);
+        let unit = scaled(unit, gear::variant_mult(world, i.variant, Stat::Mass));
         u64::from(unit) * u64::from(i.stack_count)
     });
     own + crate::game::guns::ammo::loaded_mass_g(world, item)

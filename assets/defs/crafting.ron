@@ -27,6 +27,15 @@
 //             `of` is one of the seven above, ThermalMass or CraftSkill
 //             (the level in the recipe's skill of whoever made it, 10 at
 //             most). Name only what plainly matters to a stat, two to four.
+//   gear:        guns, armour and cells that come out as good as their parts
+//                and their maker. Shooting and wearing go by the outcome
+//     item:    the kind; a recipe in fabricator.ron makes it
+//     body:    the component it is named for ("Titanium Rifle"). Without,
+//              it is made of plain materials, one of them the most of it
+//     stats:   how good it is itself, as for products. A component counts
+//              as what it is mostly made of
+//     effects: as for machines; `part` is a component that goes in, or the
+//              item itself for a stat of its own
 //   machines:    the machines parts can be fitted into, one of each kind.
 //                Without one, or with a plain one, a machine is just what
 //                tiles.ron or decorations.ron says
@@ -97,6 +106,69 @@
             (stat: Integrity, from: [(of: Hardness, weight: 4500), (of: Density, weight: 2000), (of: MeltingPoint, weight: 1000), (of: CraftSkill, weight: 2500)]),
             (stat: Lightness, from: [(of: Density, weight: 8000, less: true), (of: CraftSkill, weight: 2000)]),
             (stat: HeatTolerance, from: [(of: MeltingPoint, weight: 5000), (of: ThermalMass, weight: 3500), (of: CraftSkill, weight: 1500)]),
+        ]),
+    ],
+    gear: [
+        // Armour Vest and Security Helmet
+        (item: 8, stats: [
+            (stat: Integrity, from: [(of: Hardness, weight: 5000), (of: Density, weight: 1500), (of: CraftSkill, weight: 3500)]),
+            (stat: Lightness, from: [(of: Density, weight: 8000, less: true), (of: CraftSkill, weight: 2000)]),
+        ], effects: [
+            (stat: Integrity, part: 8, from: Integrity, low: 600, high: 1500),
+            (stat: Mass, part: 8, from: Lightness, low: 1700, high: 500),
+        ]),
+        (item: 84, stats: [
+            (stat: Integrity, from: [(of: Hardness, weight: 5000), (of: Density, weight: 1500), (of: CraftSkill, weight: 3500)]),
+            (stat: Lightness, from: [(of: Density, weight: 8000, less: true), (of: CraftSkill, weight: 2000)]),
+        ], effects: [
+            (stat: Integrity, part: 84, from: Integrity, low: 600, high: 1500),
+            (stat: Mass, part: 84, from: Lightness, low: 1700, high: 500),
+        ]),
+        // Pistol: a frame that stands more takes a hotter round
+        (item: 85, body: Some(146), stats: [
+            (stat: Integrity, from: [(of: Hardness, weight: 4500), (of: MeltingPoint, weight: 2500), (of: CraftSkill, weight: 3000)]),
+            (stat: Precision, from: [(of: Hardness, weight: 3000), (of: CraftSkill, weight: 7000)]),
+        ], effects: [
+            (stat: Damage, part: 85, from: Integrity, low: 750, high: 1300),
+            (stat: SpreadMult, part: 85, from: Precision, low: 1250, high: 750),
+            (stat: SpreadMult, part: 142, from: Precision, low: 1250, high: 750),
+            (stat: Mass, part: 146, from: Lightness, low: 1300, high: 500),
+        ]),
+        // Rifle: its scanning module is the sight
+        (item: 106, body: Some(146), stats: [
+            (stat: Integrity, from: [(of: Hardness, weight: 4500), (of: MeltingPoint, weight: 2500), (of: CraftSkill, weight: 3000)]),
+            (stat: Precision, from: [(of: Hardness, weight: 3000), (of: CraftSkill, weight: 7000)]),
+        ], effects: [
+            (stat: Damage, part: 106, from: Integrity, low: 750, high: 1300),
+            (stat: SpreadMult, part: 106, from: Precision, low: 1250, high: 750),
+            (stat: SpreadMult, part: 142, from: Precision, low: 1250, high: 750),
+            (stat: Range, part: 143, from: Sensitivity, low: 850, high: 1300),
+            (stat: Mass, part: 146, from: Lightness, low: 1300, high: 500),
+        ]),
+        // Shotgun: its matter bin is the tube the shells go in
+        (item: 108, body: Some(146), stats: [
+            (stat: Integrity, from: [(of: Hardness, weight: 4500), (of: MeltingPoint, weight: 2500), (of: CraftSkill, weight: 3000)]),
+            (stat: Precision, from: [(of: Hardness, weight: 3000), (of: CraftSkill, weight: 7000)]),
+        ], effects: [
+            (stat: Damage, part: 108, from: Integrity, low: 750, high: 1300),
+            (stat: SpreadMult, part: 108, from: Precision, low: 1250, high: 750),
+            (stat: AmmoCap, part: 145, from: Capacity, low: 500, high: 1600),
+            (stat: Mass, part: 146, from: Lightness, low: 1300, high: 500),
+        ]),
+        // Laser Rifle: the beam is all in its emitter
+        (item: 107, body: Some(146), stats: [
+            (stat: Precision, from: [(of: Hardness, weight: 3000), (of: CraftSkill, weight: 7000)]),
+        ], effects: [
+            (stat: Damage, part: 144, from: Power, low: 750, high: 1500),
+            (stat: SpreadMult, part: 144, from: Focus, low: 1300, high: 700),
+            (stat: SpreadMult, part: 107, from: Precision, low: 1250, high: 750),
+            (stat: Range, part: 140, from: Efficiency, low: 850, high: 1200),
+            (stat: Mass, part: 146, from: Lightness, low: 1300, high: 500),
+        ]),
+        // Weapon Cell, made round a capacitor; one made round a battery is
+        // plain
+        (item: 89, body: Some(141), stats: [], effects: [
+            (stat: AmmoCap, part: 141, from: Capacity, low: 700, high: 2000),
         ]),
     ],
     machines: [
