@@ -19,7 +19,7 @@ pub mod grade;
 pub mod parts;
 pub mod variants;
 
-pub use parts::{InstalledPart, InstalledParts, PartWish};
+pub use parts::{InstalledPart, InstalledParts};
 pub use variants::{ItemVariants, VariantId, VariantRecord};
 
 use crate::game::defs::Defs;

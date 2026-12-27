@@ -393,7 +393,7 @@ impl Shown {
         self.free();
         let at = Position::primary(61, 90);
         self.engine
-            .place_line(at, at, SiteAction::Build(B::ShipFrame), None);
+            .place_line(at, at, SiteAction::Build(B::ShipFrame), None, &[]);
         let begun = |g: &&starstrata::game::Grid| g.unfinished;
         while self.engine.grids().iter().find(begun).is_none() {
             self.engine.tick();
@@ -422,7 +422,7 @@ impl Shown {
             let at = Position::new(ship, c, y - 2, 0);
             let planned = self
                 .engine
-                .place_line(at, at, SiteAction::Build(what), None);
+                .place_line(at, at, SiteAction::Build(what), None, &[]);
             assert_eq!(planned, 1);
         }
         glue::start_camera(&mut self.backend, &self.engine);
@@ -708,20 +708,58 @@ fn fabricator_weapons(s: &mut Shown) {
     fabricate(s, 82, &[1, 2, 10, 74, 60]);
 }
 
-/// The build window on the laser turret, its emitter to be of flux and the
-/// mouse on it.
-fn build_parts(s: &mut Shown) {
+/// The question what to build `action` of, with some of every metal and
+/// several emitters and scanners about, and the mouse at `mouse`.
+fn ask_materials(
+    s: &mut Shown,
+    action: starstrata::game::construction::SiteAction,
+    long: u16,
+    mouse: (i32, i32),
+) {
+    use super::screens::{LastBuilt, MaterialScreen, Purpose};
+    use starstrata::game::equipment::stock;
     s.free();
-    let parts = [(144, &[101, 148][..]), (143, &[101, 148])];
     let at = Position::primary(80, 90);
+    for (metal, count) in [(99, 12), (148, 30), (150, 2), (152, 8)] {
+        stock::put_down(&mut s.engine.ecs, at, metal, count);
+    }
+    let parts: [(u16, &[u16]); 4] = [
+        (144, &[101, 148]),
+        (144, &[148, 148]),
+        (143, &[101, 148]),
+        (140, &[148, 94]),
+    ];
     for part in parts {
         let made = made_part(&mut s.engine, part);
-        let made = (made.item, made.variant);
-        starstrata::game::equipment::stock::pile_up_made(&mut s.engine.ecs, at, made, 2);
+        stock::pile_up_made(&mut s.engine.ecs, at, (made.item, made.variant), 2);
     }
-    let screen = super::build_palette::BuildPalette::showing(&s.engine, "Laser turret", &[0, 0, 1]);
-    s.ui.screens.push(screen);
-    s.point((1100, 433));
+    let to = Position::primary(80 + long, 90);
+    let purpose = Purpose::Plan { to, turned: None };
+    let place = Some((300.0, 200.0));
+    let last = LastBuilt::default();
+    let screen = MaterialScreen::open(&s.engine, (at, action), purpose, &last, place);
+    s.ui.screens
+        .push(screen.expect("there is something to choose"));
+    s.point(mouse);
+}
+
+/// A row of walls of every metal: steel, copper, titanium, aluminium,
+/// tungsten and alloy.
+fn metal_walls(s: &mut Shown) {
+    use starstrata::game::building::{Layer, MadeOf};
+    use starstrata::game::world::TileKind;
+    let at = s.engine.player_position().unwrap();
+    s.free();
+    for (i, metal) in (0..).zip([4u16, 148, 99, 150, 152, 100]) {
+        let made = MadeOf::new(s.engine.defs(), &Default::default(), [(4, metal.into())]);
+        let map = s.engine.tile_map_mut();
+        for x in 0..2 {
+            let x = at.x + i * 2 + x - 6;
+            map.set_tile(x, at.y - 2, TileKind::Wall).unwrap();
+            map.set_made((x, at.y - 2, Layer::Top), made.clone())
+                .unwrap();
+        }
+    }
 }
 
 /// A `kind` made of `of`, one for each slot, by a master.
@@ -748,7 +786,7 @@ fn hand_part(engine: &mut GameEngine, part: (u16, &[u16])) -> u64 {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 119] = [
+const SCENES: [Scene; 122] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -890,7 +928,7 @@ const SCENES: [Scene; 119] = [
         let floor = SiteAction::Build(Structure::Subfloor);
         for x in [60, 61] {
             let (a, b) = (Position::primary(x, 92), Position::primary(x, 95));
-            assert!(s.engine.place_line(a, b, floor, None) > 0);
+            assert!(s.engine.place_line(a, b, floor, None, &[]) > 0);
         }
         let builds = |e: &starstrata::game::GameEngine| {
             let mut at_work = e.ecs.iter_entities().filter(|e| e.contains::<WorkingOn>());
@@ -1093,7 +1131,7 @@ const SCENES: [Scene; 119] = [
         glue::start_camera(&mut s.backend, &s.engine);
         let cable = SiteAction::Lay(SubfloorKind::Cable2);
         let (from, to) = (Position::primary(74, 93), Position::primary(74, 99));
-        assert_eq!(s.engine.place_line(from, to, cable, None), 7);
+        assert_eq!(s.engine.place_line(from, to, cable, None, &[]), 7);
         let cam = glue::camera(&mut s.backend).unwrap();
         cam.set_zoom(48.0);
         cam.set_position(80.0, 96.0);
@@ -1109,7 +1147,7 @@ const SCENES: [Scene; 119] = [
         let reactor = SiteAction::BuildObject(1);
         let at = s.engine.player_position().unwrap();
         s.engine.release_player();
-        let planned = s.engine.place_line(at, at, reactor, None);
+        let planned = s.engine.place_line(at, at, reactor, None, &[]);
         assert_eq!(planned, 1, "room for one in the corridor");
         s.ui.build.take(BuildTool::Place(reactor));
     }),
@@ -1309,12 +1347,12 @@ const SCENES: [Scene; 119] = [
             for (y, way) in (2..).zip(Heading::ALL) {
                 let at = Position::new(ship, x, y, 0);
                 s.engine
-                    .place_line(at, at, SiteAction::Build(kind), Some(way));
+                    .place_line(at, at, SiteAction::Build(kind), Some(way), &[]);
             }
         }
         let module = Position::new(ship, 13, 5, 0);
         let action = SiteAction::Build(B::MiningModule);
-        s.engine.place_line(module, module, action, None);
+        s.engine.place_line(module, module, action, None, &[]);
         s.ui.build =
             super::build_mode::BuildMode::with(super::build_mode::BuildTool::Place(action));
         let cam = glue::camera(&mut s.backend).unwrap();
@@ -1493,7 +1531,19 @@ const SCENES: [Scene; 119] = [
         let screen = super::screens::ItemScreen::of_kind(&s.engine, 146);
         s.ui.screens.push(screen);
     }),
-    ("build-parts", build_parts),
+    ("build-turret", |s| {
+        let screen = super::build_palette::BuildPalette::showing(&s.engine, "Laser turret");
+        s.ui.screens.push(screen);
+    }),
+    ("build-materials", |s| {
+        use starstrata::game::construction::{SiteAction, Structure};
+        ask_materials(s, SiteAction::Build(Structure::Wall), 19, (560, 500));
+    }),
+    ("build-components", |s| {
+        use starstrata::game::construction::{SiteAction, Structure};
+        ask_materials(s, SiteAction::Build(Structure::LaserTurret), 0, (560, 560));
+    }),
+    ("metal-walls", metal_walls),
     ("item-made-gun", |s| {
         use starstrata::game::crafting::make;
         let parts: [(u16, &[u16]); 3] = [(146, &[99]), (142, &[99, 148]), (143, &[101, 148])];

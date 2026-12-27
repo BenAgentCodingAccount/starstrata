@@ -9,10 +9,11 @@ use bevy_ecs::world::World;
 
 use super::{item_use, GraceWait, OrderQueue, PawnOrder, GRACE_TICKS};
 use crate::game::blueprint::blocks;
+use crate::game::blueprint::{affords, needs_at};
 use crate::game::construction::{ConstructionSite, SiteAction};
 use crate::game::crafting::parts;
 use crate::game::defs::Defs;
-use crate::game::equipment::{carried, outside, rules, stock, ItemPlace, Location, StorageUnit};
+use crate::game::equipment::{carried, outside, rules, ItemPlace, Location, StorageUnit};
 use crate::game::fabricator;
 use crate::game::front::Access;
 use crate::game::grid::Grids;
@@ -382,8 +383,8 @@ fn commands_for(
             let mut commands = item_use::commands(world, who, item)?;
             commands.pop()?
         }
-        PawnOrder::Build { action, at } => site_command(world, who, action, at)?,
-        PawnOrder::Deconstruct(at) => site_command(world, who, SiteAction::Deconstruct, at)?,
+        PawnOrder::Build { action, at } => site_command(world, grids, who, action, at)?,
+        PawnOrder::Deconstruct(at) => site_command(world, grids, who, SiteAction::Deconstruct, at)?,
         PawnOrder::CancelSite(at) => read::with::<ConstructionSite>(world)
             .any(|(e, _)| e.get::<Position>() == Some(&at))
             .then_some(PlayerCommand::CancelSite)?,
@@ -392,7 +393,7 @@ fn commands_for(
             let of_tile = || Repair::needed_at(world.resource::<Defs>(), map, at.x, at.y);
             let repair = crate::game::power::fault::repair_at(world, at)
                 .or_else(|| of_tile().map(SiteAction::Repair))?;
-            site_command(world, who, repair, at)?
+            site_command(world, grids, who, repair, at)?
         }
         PawnOrder::Refuel { item, at } => refuel_command(world, who, item, at)?,
         PawnOrder::Refine { item, at } => refine_command(world, grids, who, item, at)?,
@@ -506,6 +507,7 @@ fn put_down_command(world: &World, who: Entity, item: u64, at: Position) -> Opti
 /// there, or the object there already has a site on another of its tiles.
 fn site_command(
     world: &World,
+    grids: &Grids,
     who: Entity,
     action: SiteAction,
     at: Position,
@@ -524,7 +526,7 @@ fn site_command(
         Some(there) if there == action => Some(PlayerCommand::Interact),
         Some(_) => None,
         None if elsewhere() => None,
-        None => stock::affords(world, who, &action.cost(world.resource::<Defs>()))
+        None => affords(world, who, &needs_at(world, grids, at, action))
             .then_some(PlayerCommand::PlaceSite { action }),
     }
 }

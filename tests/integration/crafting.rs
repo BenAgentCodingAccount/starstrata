@@ -9,12 +9,13 @@ use starstrata::game::blueprint::Blueprint;
 use starstrata::game::construction::{ConstructionSite, Structure};
 use starstrata::game::crafting::parts::{machine_at, parts_of};
 use starstrata::game::crafting::{
-    make, variant_of, InstalledPart, InstalledParts, ItemVariants, PartWish, VariantId, Ware,
+    make, variant_of, InstalledPart, InstalledParts, ItemVariants, VariantId, Ware,
 };
 use starstrata::game::defs::{combined, CraftStat, Stat, StatOverrides, PLAIN, SKILL_COUNT};
 use starstrata::game::equipment::carried::item_mass_g;
 use starstrata::game::equipment::stock::pile_up_made;
 use starstrata::game::equipment::Equipment;
+use starstrata::game::fabricator::Pick;
 use starstrata::game::grid::GridOwner;
 use starstrata::game::guns::ammo::{clip_holds, gun_holds};
 use starstrata::game::jobs::JobAssignment;
@@ -259,8 +260,9 @@ fn build(action: SiteAction, kinds: &[u16]) -> (GameEngine, Position, Vec<Instal
     }
     good.sort_unstable();
     let at = a_place_for(&engine, action);
-    let wishes: Vec<_> = kinds.iter().map(|&k| (k, PartWish::Best)).collect();
-    assert!(engine.place_fitted(at, action, None, &wishes));
+    // The best there are, unless told otherwise.
+    let picks = engine.build_picks(action);
+    assert_eq!(engine.place_line(at, at, action, None, &picks), 1);
     saves_and_goes_on(&mut engine);
     let up = |e: &GameEngine| {
         let sites = read::with::<ConstructionSite>(&e.ecs).count();
@@ -372,15 +374,19 @@ fn a_part_of_one_material_is_waited_for_and_no_other_taken() {
     let copper = made(&mut engine, CAPACITOR, &[plain(COPPER)], 1);
     put(&mut engine, (3, 8), flux, 1);
     let at = a_place_for(&engine, action);
-    let wish = [(CAPACITOR, PartWish::Of(COPPER)), (BOARD, PartWish::Best)];
-    assert!(engine.place_fitted(at, action, None, &wish));
+    let mut picks = engine.build_picks(action);
+    let part = engine.build_slots(action).iter().position(|s| s.part);
+    picks[part.unwrap()] = Pick::This(Ware {
+        item: copper.item,
+        variant: copper.variant,
+    });
+    assert_eq!(engine.place_line(at, at, action, None, &picks), 1);
     let kind = |e: &GameEngine| e.tile_map().tile(at.x, at.y);
     (0..1500).for_each(|_| engine.tick());
     assert_eq!(kind(&engine), Some(TileKind::Floor), "it waits");
     assert_eq!(stacks(&engine, flux), [1]);
     put(&mut engine, (5, 8), copper, 1);
     until(&mut engine, "built", |e| kind(e) == Some(TileKind::Battery));
-    // A board has no place in one.
     let parts = InstalledParts(vec![copper]);
     assert_eq!(fitted(&engine, at), Some(parts));
 }

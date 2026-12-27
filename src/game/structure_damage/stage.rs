@@ -43,7 +43,7 @@ impl DamageStage {
         if lost == 0 {
             return None;
         }
-        let toughness = defs.toughness_of(map.tile(x, y)?, map.material(x, y))?;
+        let toughness = defs.toughness_at(map, x, y)?;
         Self::of(lost, toughness.integrity)
     }
 

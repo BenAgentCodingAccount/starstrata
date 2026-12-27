@@ -23,6 +23,7 @@ use bevy_ecs::world::World;
 use crate::game::attack::Attack;
 use crate::game::defs::{Defs, Toughness};
 use crate::game::grid::Grids;
+use crate::game::workplace::level_of;
 use crate::game::world::{Position, TileKind};
 
 /// What a hit did to a tile.
@@ -65,10 +66,9 @@ pub fn damage_against(toughness: &Toughness, attack: &Attack) -> u32 {
 /// off it if it now blocks. On the player's grid its mending is planned
 /// ([`auto`]).
 pub fn hit_tile(world: &mut World, grids: &mut Grids, at: Position, attack: Attack) -> TileHit {
-    let material = grids
-        .get(at.grid)
-        .and_then(|g| g.level(at.z))
-        .and_then(|l| l.tile_map.material(at.x, at.y));
+    let map = level_of(grids, at).map(|l| &l.tile_map);
+    let material = map.and_then(|m| m.material(at.x, at.y));
+    let made = map.and_then(|m| m.made_top(at.x, at.y)).cloned();
     let hit = harm_tile(world, grids, at, attack);
     if let TileHit::Broken { was } = hit {
         let name = world.resource::<Defs>().tile_name_of(was, material);
@@ -76,7 +76,7 @@ pub fn hit_tile(world: &mut World, grids: &mut Grids, at: Position, attack: Atta
         crate::game::activity::build::destroyed(world, at, &name);
         crate::game::fire::spread::broke(world, grids, at, was);
     }
-    auto::plan_mending(world, grids, at, hit, material);
+    auto::plan_mending(world, grids, at, hit, (material, made));
     hit
 }
 
@@ -96,10 +96,10 @@ fn harm_tile(world: &mut World, grids: &mut Grids, at: Position, attack: Attack)
         return TileHit::Unbreakable;
     };
     let defs = world.resource::<Defs>();
-    let Some(toughness) = defs.toughness_of(kind, map.material(at.x, at.y)) else {
+    let Some(toughness) = defs.toughness_at(map, at.x, at.y) else {
         return TileHit::Unbreakable;
     };
-    let dealt = damage_against(toughness, &attack);
+    let dealt = damage_against(&toughness, &attack);
     if dealt == 0 {
         return TileHit::Deflected;
     }

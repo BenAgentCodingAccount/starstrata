@@ -111,7 +111,7 @@ fn a_line_of_walls_is_planned_where_walls_can_go() {
     let plan = engine.plan_line(at(1, 2), at(3, 2), wall, None);
     let can: Vec<bool> = plan.iter().map(|p| p.action.is_some()).collect();
     assert_eq!(can, [true, false, true], "not on the wall already there");
-    assert_eq!(engine.place_line(at(1, 2), at(3, 2), wall, None), 2);
+    assert_eq!(engine.place_line(at(1, 2), at(3, 2), wall, None, &[]), 2);
     assert_eq!(
         engine.blueprints_in(at(0, 0), at(9, 9)),
         [at(1, 2), at(3, 2)]
@@ -122,7 +122,7 @@ fn a_line_of_walls_is_planned_where_walls_can_go() {
 fn cancelling_a_rectangle_frees_what_was_set_aside() {
     let mut engine = engine_with_test_room();
     let wall = SiteAction::Build(Structure::Wall);
-    engine.place_line(at(2, 6), at(6, 6), wall, None);
+    engine.place_line(at(2, 6), at(6, 6), wall, None, &[]);
     let (bp, _) = blueprints_in(&engine.ecs, at(3, 6), at(3, 6))[0];
     let owner = engine.ecs.get::<PersistId>(bp).unwrap().0;
     let steel = engine.defs().new_item(4, 1);
@@ -143,7 +143,7 @@ fn one_drag_cancels_blueprints_and_sites_and_gives_back_what_sites_cost() {
     let mut engine = engine_with_test_room();
     // A blueprint with steel set aside for it.
     let wall = SiteAction::Build(Structure::Wall);
-    engine.place_line(at(2, 6), at(2, 6), wall, None);
+    engine.place_line(at(2, 6), at(2, 6), wall, None, &[]);
     let (bp, _) = blueprints_in(&engine.ecs, at(2, 6), at(2, 6))[0];
     let owner = engine.ecs.get::<PersistId>(bp).unwrap().0;
     let steel = engine.defs().new_item(4, 1);
@@ -217,8 +217,8 @@ fn a_module_can_be_planned_on_a_docked_ship() {
     let away = Some(Heading::N);
     assert_eq!(engine.build_tile_at(x, y, module, away), Some(spot));
     assert!(!engine.plan_line(spot, spot, module, away)[0].can_be_built());
-    assert_eq!(engine.place_line(spot, spot, module, away), 0);
-    assert_eq!(engine.place_line(spot, spot, module, None), 1);
+    assert_eq!(engine.place_line(spot, spot, module, away, &[]), 0);
+    assert_eq!(engine.place_line(spot, spot, module, None, &[]), 1);
     assert_eq!(engine.blueprints_on(ship, 0)[0].facing, Some(Heading::E));
 }
 
@@ -231,7 +231,7 @@ fn what_is_built_faces_the_way_it_was_planned() {
         let mut engine = layered();
         let bunk = SiteAction::Build(Structure::Bunk);
         let spot = at(3, 2);
-        assert_eq!(engine.place_line(spot, spot, bunk, Some(way)), 1);
+        assert_eq!(engine.place_line(spot, spot, bunk, Some(way), &[]), 1);
         let who = engine.player().unwrap();
         engine.ecs.entity_mut(who).insert((at(3, 3), Heading::N));
         for (kind, count) in bunk.cost(engine.defs()).into_owned() {

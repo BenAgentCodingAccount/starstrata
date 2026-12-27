@@ -5,6 +5,7 @@
 
 use std::fmt;
 
+use crate::game::fabricator::Pick;
 use crate::game::state::{ComponentRecord, SimState};
 
 /// Why a save can't be loaded.
@@ -89,6 +90,16 @@ pub(super) fn check_variants(state: &SimState) -> Result<(), LoadError> {
     let refining = refining.map(|r| (r.ore, r.variant));
     let here = state.trade.here.iter().flat_map(|t| &t.goods);
     let goods = here.map(|g| (g.ware.item, g.ware.variant));
+    let parts = state.entities.iter().flat_map(|e| &e.components);
+    let planned = parts.filter_map(|c| match c {
+        ComponentRecord::Blueprint(b) => Some(&b.needs),
+        _ => None,
+    });
+    let planned = planned.flatten().filter_map(|n| match n.pick {
+        Pick::This(ware) => Some((ware.item, ware.variant)),
+        Pick::Any(_) => None,
+    });
+    let items = items.chain(planned);
     let mut items = items.chain(loaded).chain(refining).chain(goods);
     if let Some((item, v)) = items.find(|&(item, v)| !variants.fits(item, v)) {
         return Err(bad(format!("an item of type {item} can't be {v:?}")));
@@ -100,11 +111,19 @@ pub(super) fn check_variants(state: &SimState) -> Result<(), LoadError> {
     });
     let levels = state.grids.iter().flat_map(|g| &g.levels);
     let on_tiles = levels.flat_map(|l| l.installed_parts.values());
-    match on_things
-        .chain(on_tiles)
-        .all(|p| p.is_valid(&state.defs, variants))
-    {
+    let mut fitted = on_things.chain(on_tiles);
+    if !fitted.all(|p| p.is_valid(&state.defs, variants)) {
+        return Err(bad("a machine has parts that can't be"));
+    }
+    let parts = state.entities.iter().flat_map(|e| &e.components);
+    let things = parts.filter_map(|c| match c {
+        ComponentRecord::MadeOf(made) => Some(made),
+        _ => None,
+    });
+    let levels = state.grids.iter().flat_map(|g| &g.levels);
+    let mut made = levels.flat_map(|l| l.tile_made.values()).chain(things);
+    match made.all(|m| m.is_valid(&state.defs, variants)) {
         true => Ok(()),
-        false => Err(bad("a machine has parts that can't be")),
+        false => Err(bad("something is built of what it can't be")),
     }
 }

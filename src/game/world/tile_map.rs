@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::game::building::Layer;
 use crate::game::heading::Heading;
 
 /// Kind of tile occupying a grid cell.
@@ -383,6 +384,9 @@ pub struct TileMap {
     /// What each tile that is not plain is made of
     /// ([`super::tile_material`]). Sparse; cleared when a tile changes kind.
     pub(super) materials: std::collections::BTreeMap<(u16, u16), crate::game::defs::MaterialId>,
+    /// What each thing built here was made of, where that is not plain
+    /// ([`super::tile_made`]). Sparse; goes with the thing.
+    pub(super) made: std::collections::BTreeMap<super::MadeAt, crate::game::building::MadeOf>,
     /// The paint on floor plates ([`super::tile_paint`]). Sparse; cleared
     /// when a tile's plate goes.
     pub(super) paint: std::collections::BTreeMap<(u16, u16), super::Paint>,
@@ -425,6 +429,7 @@ impl TileMap {
             fixtures: std::collections::BTreeMap::new(),
             damage: std::collections::BTreeMap::new(),
             materials: std::collections::BTreeMap::new(),
+            made: std::collections::BTreeMap::new(),
             paint: std::collections::BTreeMap::new(),
             wrecks: std::collections::BTreeMap::new(),
             generation: 0,
@@ -531,6 +536,11 @@ impl TileMap {
         }
         let idx = self.index(x, y);
         self.laid[idx] = set;
+        let there = |at: &super::MadeAt| match at.2 {
+            Layer::Laid(kind) => (at.0, at.1) != (x, y) || set.contains(kind),
+            _ => true,
+        };
+        self.made.retain(|at, _| there(at));
         self.generation += 1;
         Ok(())
     }
@@ -643,6 +653,7 @@ impl TileMap {
             self.headings.remove(&(x, y));
             self.damage.remove(&(x, y));
             self.materials.remove(&(x, y));
+            self.forget_made(x, y, kind);
             self.wrecks.remove(&(x, y));
             if !kind.has_floor_plate() {
                 self.paint.remove(&(x, y));
@@ -702,7 +713,10 @@ impl TileMap {
         }
         let old = match fixture {
             Some(f) => self.fixtures.insert(at, f),
-            None => self.fixtures.remove(&at),
+            None => {
+                self.made.remove(&(at.0, at.1, Layer::On(at.2)));
+                self.fixtures.remove(&at)
+            }
         };
         if old != fixture {
             self.generation += 1;

@@ -186,7 +186,8 @@ fn two_haulers_never_take_one_stack_for_two_blueprints() {
     let built = [(3, 6), (6, 6)].map(|(x, y)| tile(&engine, x, y) == TileKind::Wall);
     assert_eq!(built.iter().filter(|&&b| b).count(), 1, "{built:?}");
     let left = if built[0] { second } else { first };
-    assert_eq!(unclaimed_missing(&engine.ecs, left), vec![(STEEL, 1)]);
+    let missing = unclaimed_missing(&engine.ecs, left).into_iter();
+    assert!(missing.map(|n| (n.pick.item(), n.count)).eq([(STEEL, 1)]));
     assert_eq!(job(&engine, a), None);
     assert_eq!(job(&engine, b), None);
 }

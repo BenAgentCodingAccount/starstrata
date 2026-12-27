@@ -11,6 +11,7 @@ use starstrata::render::mouse::{LookScreen, OrderMenu};
 use starstrata::render::{RenderBackend, StarstrataInput};
 
 use super::glue::{camera, tile_under, window_to_fb};
+use super::screens::MaterialScreen;
 use super::selection;
 use super::state::UiState;
 use super::system_map::SystemMapScreen;
@@ -168,6 +169,15 @@ pub(super) fn handle_free_input(
                 if !moved {
                     open_orders((fx, fy), engine, backend, ui);
                 }
+                return;
+            }
+            let point = camera(backend).map(|cam| cam.screen_to_world(fx, fy));
+            let plan = point.and_then(|(x, y)| {
+                let at = engine.tile_at_point(selection::units(x), selection::units(y))?;
+                MaterialScreen::change(engine, at, Some((fx, fy)))
+            });
+            if plan.is_some() {
+                ui.screens.open(plan);
                 return;
             }
             let look = tile_under(backend, fx, fy).and_then(|(tx, ty)| engine.look_at(tx, ty));

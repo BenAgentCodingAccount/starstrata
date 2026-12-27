@@ -2,6 +2,7 @@
 //! whether the player can afford it.
 
 use super::*;
+use crate::game::blueprint::needs_at;
 use crate::game::construction::SiteAction;
 use crate::game::GameEngine;
 
@@ -46,7 +47,7 @@ pub fn site_menu_at(engine: &GameEngine, x: u16, y: u16) -> Vec<SiteMenuRow> {
                 let cost = crate::game::objects::deconstruct_refund_at(&engine.ecs, tile_map, here);
                 SiteMenuRow {
                     label: "Deconstruct".to_string(),
-                    cost: defs.cost_string(&cost),
+                    cost: engine.wares_string(&cost),
                     affordable: true,
                     command: PlayerCommand::PlaceSite {
                         action: SiteAction::Deconstruct,
@@ -102,20 +103,22 @@ fn fixture_row(
     let defs = engine.defs();
     let (label, cost, affordable) = match action {
         SiteAction::Unmount { side } => {
-            let kind = crate::game::fixtures::on_side(x, y, side)
-                .and_then(|at| tile_map.fixture(at))
-                .map(|f| f.kind);
-            match kind {
-                Some(kind) => (
+            let hung = crate::game::fixtures::on_side(x, y, side)
+                .and_then(|at| Some((at, tile_map.fixture(at)?.kind)));
+            match hung {
+                Some((at, kind)) => (
                     format!("Remove {}", defs.fixture(kind).name.to_lowercase()),
-                    defs.cost_string(&defs.fixture(kind).cost),
+                    engine.wares_string(&crate::game::fixtures::refund_at(defs, tile_map, at)),
                     true,
                 ),
                 None => (action.label(defs), String::new(), true),
             }
         }
         _ => {
-            let cost = action.cost(defs);
+            let here =
+                crate::game::world::Position::new(engine.view_grid().id, x, y, engine.view_z());
+            let needs = needs_at(&engine.ecs, engine.grids(), here, action);
+            let cost: Vec<_> = needs.iter().map(|n| (n.pick.item(), n.count)).collect();
             (
                 action.label(defs),
                 defs.cost_string(&cost),

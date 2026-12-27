@@ -34,7 +34,7 @@ impl Pick {
         }
     }
 
-    fn takes(self, ware: Ware) -> bool {
+    pub fn takes(self, ware: Ware) -> bool {
         match self {
             Self::Any(item) => item == ware.item,
             Self::This(only) => only == ware,
@@ -43,12 +43,13 @@ impl Pick {
 
     /// The very thing to put in, with `count` of it to be had.
     fn found(self, variants: &ItemVariants, owned: &Owned, count: u16) -> Option<Ware> {
-        let enough = |w: &Ware| owned.of_ware(*w) >= u32::from(count);
+        let enough = |n: u32| n >= u32::from(count);
         match self {
-            Self::This(ware) => Some(ware).filter(enough),
+            Self::This(ware) => Some(ware).filter(|&w| enough(owned.of_ware(w))),
             // The worst, where it makes no difference.
             Self::Any(item) => {
-                let all = owned.wares_of(item).map(|(w, _)| w).filter(enough);
+                let all = owned.free_of(item).filter(|&(_, n)| enough(n));
+                let all = all.map(|(w, _)| w);
                 all.min_by_key(|w| grade_of(variants, w.variant))
             }
         }
@@ -174,7 +175,7 @@ impl Kept {
             Some(item) if list.is_empty() => Pick::Any(item),
             exact => {
                 let of = |&kind: &u16| {
-                    let all = owned.wares_of(exact.unwrap_or(kind));
+                    let all = owned.free_of(exact.unwrap_or(kind));
                     let its = all.filter(|&(w, n)| {
                         n >= u32::from(slot.count) && kind_in(defs, variants, w) == kind
                     });

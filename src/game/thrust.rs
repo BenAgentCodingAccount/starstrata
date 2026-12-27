@@ -7,7 +7,7 @@
 //! and turns with the same share of full speed ([`Push::permille`]). Its
 //! numbers are in `flight.ron`.
 
-use crate::game::defs::FlightDef;
+use crate::game::defs::{Defs, PLAIN};
 use crate::game::grid::{Grid, GridId, Grids};
 use crate::game::world::{Position, TileKind};
 
@@ -48,7 +48,7 @@ pub fn engines(ship: &Grid) -> impl Iterator<Item = (Position, bool)> + '_ {
 
 /// How `ship`'s own engines push it and all that flies along with it: what
 /// is docked to it, not what it is docked to.
-pub fn push(grids: &Grids, def: &FlightDef, ship: GridId) -> Push {
+pub fn push(grids: &Grids, defs: &Defs, ship: GridId) -> Push {
     let mut push = Push::default();
     let Some(grid) = grids.get(ship) else {
         return push;
@@ -57,25 +57,31 @@ pub fn push(grids: &Grids, def: &FlightDef, ship: GridId) -> Push {
         push.fitted += 1;
         push.working += u32::from(powered);
     }
-    push.thrust = push.working * def.engine_thrust;
+    push.thrust = push.working * defs.flight.engine_thrust;
     let along = match grids.docks.parent_link(ship) {
         Some(_) => vec![ship],
         None => grids.docks.tree(ship),
     };
     let along = along.into_iter().filter_map(|id| grids.get(id));
-    push.weight = along.map(|g| weight(def, g)).sum();
+    push.weight = along.map(|g| weight(defs, g)).sum();
     push
 }
 
-/// What `grid` weighs.
-fn weight(def: &FlightDef, grid: &Grid) -> u32 {
+/// What `grid` weighs: each tile by what stands on it, and what metal that
+/// is of.
+fn weight(defs: &Defs, grid: &Grid) -> u32 {
     let maps = grid.levels.iter().map(|(_, level)| &level.tile_map);
-    maps.flat_map(|map| {
+    let each = maps.flat_map(|map| {
         let tiles = (0..map.height()).flat_map(|y| (0..map.width()).map(move |x| (x, y)));
-        tiles.filter_map(|(x, y)| map.tile(x, y))
-    })
-    .map(|kind| def.weight(kind))
-    .sum()
+        tiles.filter_map(move |(x, y)| {
+            let plain = defs.flight.weight(map.tile(x, y)?);
+            Some(match map.made_top(x, y) {
+                Some(made) => (plain * defs.make(Some(made)).weight + PLAIN / 2) / PLAIN,
+                None => plain,
+            })
+        })
+    });
+    each.sum()
 }
 
 #[cfg(test)]
@@ -110,7 +116,7 @@ mod tests {
     }
 
     fn pushed(engine: &GameEngine) -> Push {
-        push(engine.grids(), &Defs::builtin().flight, SHIP)
+        push(engine.grids(), Defs::builtin(), SHIP)
     }
 
     /// How far a tick of thrust to the east takes the ship.

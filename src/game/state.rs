@@ -183,6 +183,8 @@ pub enum ComponentRecord {
     InstalledParts(crate::game::crafting::InstalledParts),
     /// Their helmet's visor stands open.
     VisorOpen,
+    /// `MadeOf`: what an object or a site is made of. SAVE_VERSION 130+.
+    MadeOf(crate::game::building::MadeOf),
 }
 
 /// Record of a character's `Equipment`.
@@ -298,6 +300,10 @@ pub struct LevelRecord {
     /// What each tile that is not plain is made of, by `(x, y)`.
     /// SAVE_VERSION 51+.
     pub tile_materials: std::collections::BTreeMap<(u16, u16), crate::game::defs::MaterialId>,
+    /// What each thing built is made of that is not plain, by place and
+    /// layer. SAVE_VERSION 130+.
+    pub tile_made:
+        std::collections::BTreeMap<crate::game::world::MadeAt, crate::game::building::MadeOf>,
     /// The paint on floor plates, by `(x, y)`. SAVE_VERSION 85+.
     pub tile_paint: std::collections::BTreeMap<(u16, u16), crate::game::world::Paint>,
     /// What each wreck was, by `(x, y)`. SAVE_VERSION 53+.
@@ -435,6 +441,7 @@ mod tests {
                     wired: Default::default(),
                     tile_damage: Default::default(),
                     tile_materials: Default::default(),
+                    tile_made: Default::default(),
                     tile_paint: Default::default(),
                     tile_wrecks: Default::default(),
                     fixtures: Default::default(),

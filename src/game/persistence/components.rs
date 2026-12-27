@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::{EntityRef, EntityWorldMut, World};
 
+use crate::game::building::MadeOf;
 use crate::game::construction::{ConstructionSite, SiteAction};
 use crate::game::crafting::InstalledParts;
 use crate::game::defs::{Defs, StatOverrides};
@@ -113,6 +114,7 @@ pub(crate) const CODECS: [Codec; ComponentRecord::KINDS] = [
     codec::<crate::game::spacewalk::drift::Drifting>(),
     codec::<InstalledParts>(),
     codec::<VisorOpen>(),
+    codec::<MadeOf>(),
 ];
 
 /// Every saved component of `entity`, in [`CODECS`] order.
@@ -370,6 +372,12 @@ impl Persist for VisorOpen {
     }
 }
 
+impl Persist for MadeOf {
+    fn record(&self, _: &World) -> ComponentRecord {
+        ComponentRecord::MadeOf(self.clone())
+    }
+}
+
 impl Persist for InstalledParts {
     fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::InstalledParts(self.clone())
@@ -588,7 +596,7 @@ impl LoadContext<'_> {
 
 impl ComponentRecord {
     /// How many kinds of component a save keeps: the length of `CODECS`.
-    pub const KINDS: usize = 54;
+    pub const KINDS: usize = 55;
 
     /// The variant's place in declaration order, which is its place in
     /// `CODECS` and in an entity's list of records.
@@ -648,6 +656,7 @@ impl ComponentRecord {
             Self::Drifting(_) => 51,
             Self::InstalledParts(_) => 52,
             Self::VisorOpen => 53,
+            Self::MadeOf(_) => 54,
         }
     }
 
@@ -757,7 +766,7 @@ impl ComponentRecord {
             }
             Self::Blueprint(blueprint) => {
                 ctx.site_action(&blueprint.action)?;
-                if !blueprint.has_sane_parts(ctx.defs) {
+                if !blueprint.has_sane_needs(ctx.defs) {
                     return Err("a blueprint asks for parts that don't go in".into());
                 }
                 entity.insert(blueprint.clone());
@@ -837,6 +846,9 @@ impl ComponentRecord {
             }
             Self::VisorOpen => {
                 entity.insert(VisorOpen);
+            }
+            Self::MadeOf(made) => {
+                entity.insert(made.clone());
             }
             Self::InstalledParts(parts) => {
                 entity.insert(parts.clone());

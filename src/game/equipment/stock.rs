@@ -9,8 +9,9 @@ use super::carried::{carried, count_kind, find};
 use super::moves::{despawn_tree, drop_dependents, lift, Source};
 use super::rules::{pick_up, pick_up_in_hand};
 use super::{Location, Refusal};
-use crate::game::crafting::VariantId;
+use crate::game::crafting::{VariantId, Ware};
 use crate::game::defs::Defs;
+use crate::game::fabricator::Pick;
 use crate::game::spawn_with_id;
 use crate::game::world::{Item, PersistId, Position};
 
@@ -25,10 +26,27 @@ pub fn affords(world: &World, who: Entity, cost: &[(u16, u16)]) -> bool {
 /// in carried order; an emptied stack is despawned. All or nothing:
 /// [`Refusal::NotEnough`] when they carry fewer.
 pub fn take_kind(world: &mut World, who: Entity, kind: u16, count: u16) -> Result<(), Refusal> {
-    if count_kind(world, who, kind) < u32::from(count) {
+    match count {
+        0 => Ok(()),
+        _ => take_pick(world, who, Pick::Any(kind), count).map(|_| ()),
+    }
+}
+
+/// How many of what `pick` takes `who` carries.
+pub fn count_pick(world: &World, who: Entity, pick: Pick) -> u32 {
+    let all = carried(world, who).into_iter();
+    let stacks = all.filter_map(|c| world.get::<Item>(c.item));
+    let fits = stacks.filter(|item| pick.takes(Ware::of(item)));
+    fits.map(|item| u32::from(item.stack_count)).sum()
+}
+
+/// Remove `count` of what `pick` takes from what `who` carries, as
+/// [`take_kind`] does. Returns the first of what was taken.
+pub fn take_pick(world: &mut World, who: Entity, pick: Pick, count: u16) -> Result<Ware, Refusal> {
+    if count_pick(world, who, pick) < u32::from(count) {
         return Err(Refusal::NotEnough);
     }
-    let mut left = count;
+    let (mut left, mut first) = (count, None);
     for listed in carried(world, who) {
         if left == 0 {
             break;
@@ -40,9 +58,10 @@ pub fn take_kind(world: &mut World, who: Entity, kind: u16, count: u16) -> Resul
         let Some(&it) = world.get::<Item>(c.item) else {
             continue;
         };
-        if it.item_type_id != kind {
+        if !pick.takes(Ware::of(&it)) {
             continue;
         }
+        first.get_or_insert(Ware::of(&it));
         let take = left.min(it.stack_count);
         left -= take;
         let part = lift(world, who, c.item, Source::Carried(c.at), take);
@@ -53,7 +72,7 @@ pub fn take_kind(world: &mut World, who: Entity, kind: u16, count: u16) -> Resul
             }
         }
     }
-    Ok(())
+    first.ok_or(Refusal::NotEnough)
 }
 
 /// Use up one of the stack `item` that `who` carries (a pill swallowed, a
@@ -90,20 +109,25 @@ pub fn give_made(
     (kind, variant): (u16, Option<VariantId>),
     count: u16,
 ) {
-    for entity in put_down(world, at, kind, count) {
-        if let Some(mut item) = world.get_mut::<Item>(entity) {
-            item.variant = variant;
-        }
+    for entity in put_down_made(
+        world,
+        at,
+        Ware {
+            item: kind,
+            variant,
+        },
+        count,
+    ) {
         let _ = pick_up(world, who, entity, u16::MAX);
     }
 }
 
-/// Give `who` `count` new items of `kind`, into their hands only: what they
+/// Give `who` `count` new of `ware`, into their hands only: what they
 /// can't hold stays on the ground at `at`. For crew nobody plays, who put
 /// away what is in their hands but never look in their bags for it
 /// ([`crate::game::jobs`]).
-pub fn hand(world: &mut World, who: Entity, at: Position, kind: u16, count: u16) {
-    for entity in put_down(world, at, kind, count) {
+pub fn hand(world: &mut World, who: Entity, at: Position, ware: impl Into<Ware>, count: u16) {
+    for entity in put_down_made(world, at, ware.into(), count) {
         let _ = pick_up_in_hand(world, who, entity, u16::MAX);
     }
 }
@@ -143,11 +167,26 @@ pub fn pile_up_made(
             left -= more;
         }
     }
-    for stack in put_down(world, at, kind, left) {
+    put_down_made(
+        world,
+        at,
+        Ware {
+            item: kind,
+            variant,
+        },
+        left,
+    );
+}
+
+/// [`put_down`] of just `ware`.
+pub fn put_down_made(world: &mut World, at: Position, ware: Ware, count: u16) -> Vec<Entity> {
+    let made = put_down(world, at, ware.item, count);
+    for &stack in &made {
         if let Some(mut item) = world.get_mut::<Item>(stack) {
-            item.variant = variant;
+            item.variant = ware.variant;
         }
     }
+    made
 }
 
 /// Make `count` new items of `kind` on the ground at `at`, in stacks of at

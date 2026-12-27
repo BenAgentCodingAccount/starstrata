@@ -3,10 +3,18 @@
 
 use super::*;
 use crate::game::construction::Structure;
+use crate::game::fabricator::Pick;
 use crate::game::test_support::*;
 use crate::game::world::PlayerCommand;
 
 const STEEL: u16 = 4;
+
+/// Whether all that nobody brings to `bp` is so many of one kind.
+fn nobody_brings(world: &World, bp: Entity, one: (u16, u16)) -> bool {
+    let all = unclaimed_missing(world, bp).into_iter();
+    all.map(|n| (n.pick.item(), n.count)).eq([one])
+}
+
 const CABLE: u16 = 5;
 
 /// Run `f` with the world and the grids apart, as a system would.
@@ -71,7 +79,9 @@ fn a_blueprint_costs_nothing_and_a_tile_takes_one() {
     let player = engine.player().unwrap();
     let bp = place(&mut engine, 3, 3, lamp()).expect("placed with nothing carried");
     let blueprint = engine.ecs.get::<Blueprint>(bp).unwrap();
-    assert_eq!(blueprint.required, vec![(STEEL, 1), (CABLE, 1)]);
+    let needs = blueprint.needs.iter().map(|n| (n.pick, n.count));
+    let plain = [(Pick::Any(STEEL), 1), (Pick::Any(CABLE), 1)];
+    assert!(needs.eq(plain));
     assert!(blueprint.auto);
     assert!(engine
         .ecs
@@ -161,7 +171,7 @@ fn what_is_carried_there_is_on_its_way_not_staged() {
         missing_materials(&engine.ecs, bp),
         vec![(STEEL, 1), (CABLE, 1)]
     );
-    assert_eq!(unclaimed_missing(&engine.ecs, bp), vec![(CABLE, 1)]);
+    assert!(nobody_brings(&engine.ecs, bp, (CABLE, 1)));
 }
 
 #[test]
@@ -198,7 +208,7 @@ fn a_wall_waits_for_its_tile_to_clear() {
     let mut engine = engine_with_test_room();
     let wall = SiteAction::Build(Structure::Wall);
     let bp = place(&mut engine, 3, 3, wall).unwrap();
-    let required = engine.ecs.get::<Blueprint>(bp).unwrap().required.clone();
+    let required = missing_materials(&engine.ecs, bp);
     for &(kind, n) in &required {
         stage(&mut engine, bp, (kind, n), (3, 3), None);
     }

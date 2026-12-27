@@ -148,9 +148,18 @@ fn the_possessed_place_and_cancel_one_for_its_cost() {
     for &(kind, count) in &cost {
         give(&mut engine, player, kind, count);
     }
+    let asks = engine.defs().build_asks(REACTOR);
+    let components: Vec<u16> = asks.iter().filter(|a| a.part).map(|a| a.of).collect();
     engine.enqueue(PlayerCommand::PlaceSite { action: REACTOR });
     engine.tick();
-    assert!(site_over(&engine.ecs, Position::primary(6, 5)).is_some());
+    let built = |e: &GameEngine| site_over(&e.ecs, Position::primary(6, 5)).is_some();
+    assert!(!built(&engine), "it has no components");
+    for kind in components {
+        give(&mut engine, player, kind, 1);
+    }
+    engine.enqueue(PlayerCommand::PlaceSite { action: REACTOR });
+    engine.tick();
+    assert!(built(&engine));
     assert_eq!(held(&engine, player, cost[0].0), 0);
     engine.enqueue(PlayerCommand::CancelSite);
     engine.tick();

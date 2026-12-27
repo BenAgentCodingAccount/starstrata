@@ -19,6 +19,7 @@
 //!
 //! Pure simulation: no rendering.
 
+use crate::game::building::{paid, Layer, MadeOf, Wares};
 use crate::game::construction::SiteAction;
 use crate::game::defs::Defs;
 use crate::game::world::{subfloor_exposed, SubfloorKind, SubfloorSet, TileMap};
@@ -55,10 +56,15 @@ pub fn under_cover(map: &TileMap, x: u16, y: u16, action: SiteAction) -> bool {
 }
 
 /// What everything laid on tile `(x, y)` cost.
-pub fn laid_cost(defs: &Defs, map: &TileMap, x: u16, y: u16) -> Vec<(u16, u16)> {
+pub fn laid_cost(defs: &Defs, map: &TileMap, x: u16, y: u16) -> Wares {
     let laid = map.laid(x, y).kinds();
-    laid.flat_map(|kind| defs.subfloor(kind).cost.iter().copied())
+    laid.flat_map(|kind| laid_of(defs, map, (x, y), kind))
         .collect()
+}
+
+/// What the thing of `kind` laid on tile `(x, y)` was built from.
+pub fn laid_of(defs: &Defs, map: &TileMap, (x, y): (u16, u16), kind: SubfloorKind) -> Wares {
+    paid(map.made(x, y, Layer::Laid(kind)), &defs.subfloor(kind).cost)
 }
 
 /// Finish a `Lay` or `TakeUp` site on tile `(x, y)`, returning the refund:
@@ -70,16 +76,19 @@ pub fn finish(
     x: u16,
     y: u16,
     action: SiteAction,
-) -> Vec<(u16, u16)> {
+    made: &MadeOf,
+) -> Wares {
     let laid = map.laid(x, y);
     match action {
         SiteAction::Lay(kind) => {
             let _ = map.set_laid(x, y, laid.with(kind));
+            let _ = map.set_made((x, y, Layer::Laid(kind)), made.clone());
             Vec::new()
         }
         SiteAction::TakeUp(kind) if laid.contains(kind) => {
+            let back = laid_of(defs, map, (x, y), kind);
             let _ = map.set_laid(x, y, laid.without(kind));
-            defs.subfloor(kind).cost.clone()
+            back
         }
         _ => Vec::new(),
     }
@@ -87,7 +96,7 @@ pub fn finish(
 
 /// Take up everything laid on tile `(x, y)` when it has no subfloor left
 /// to lie on, returning the refund: the cost of each thing taken up.
-pub fn clear_if_bare(defs: &Defs, map: &mut TileMap, x: u16, y: u16) -> Vec<(u16, u16)> {
+pub fn clear_if_bare(defs: &Defs, map: &mut TileMap, x: u16, y: u16) -> Wares {
     if map.has_subfloor(x, y) || map.laid(x, y).is_empty() {
         return Vec::new();
     }

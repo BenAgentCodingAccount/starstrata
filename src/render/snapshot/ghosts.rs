@@ -118,7 +118,7 @@ mod tests {
     fn planned(action: SiteAction) -> (GameEngine, Vec<Ghost>) {
         let mut engine = GameEngine::new_with_test_room();
         let at = Position::primary(3, 3);
-        assert_eq!(engine.place_line(at, at, action, Some(Heading::E)), 1);
+        assert_eq!(engine.place_line(at, at, action, Some(Heading::E), &[]), 1);
         let all = ghosts(&engine, GridId::PRIMARY, 0);
         assert!(ghosts(&engine, GridId::PRIMARY, 1).is_empty());
         (engine, all)

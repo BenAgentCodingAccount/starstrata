@@ -14,7 +14,6 @@
 
 use starstrata::game::blueprint::designate::Plan;
 use starstrata::game::construction::{SiteAction, Structure};
-use starstrata::game::crafting::PartWish;
 use starstrata::game::defs::{Defs, PaintColorId, StockpileFilter};
 use starstrata::game::engine::Brush;
 use starstrata::game::facing;
@@ -24,6 +23,7 @@ use starstrata::render::build_preview::PreviewTile;
 use starstrata::render::RenderBackend;
 
 use super::glue::{camera, window_to_fb};
+use super::screens::{MaterialScreen, Purpose};
 use super::selection::units;
 use super::state::UiState;
 use crate::app::winit_input::WinitInputHandler;
@@ -53,8 +53,6 @@ pub(super) struct BuildMode {
     pub tool: BuildTool,
     /// The way R turned what it plans; `None` as it sits by itself.
     pub turned: Option<Heading>,
-    /// The components to build into what it plans.
-    pub parts: Vec<(u16, PartWish)>,
     /// The paint colour last chosen, kept with no tool in hand.
     pub color: Option<PaintColorId>,
     /// The tile pressed on, while the button is down.
@@ -79,6 +77,12 @@ impl BuildMode {
             tool,
             ..Self::default()
         }
+    }
+
+    /// The button went down on `at`.
+    #[cfg(test)]
+    pub fn press_at(&mut self, at: Position) {
+        self.from = Some(at);
     }
 
     /// Whether a tool is in hand.
@@ -139,11 +143,7 @@ pub(super) fn badge(defs: &Defs, build: &BuildMode, blocked: bool) -> Option<Str
     if tool == BuildTool::None {
         return None;
     }
-    let mut name = tool_name(defs, tool);
-    if !build.parts.is_empty() {
-        let parts = build.parts.iter().map(|&part| wish_name(defs, part));
-        name = format!("{name} with {}", parts.collect::<Vec<_>>().join(", "));
-    }
+    let name = tool_name(defs, tool);
     let turns = match tool {
         BuildTool::Place(action) => facing::turns(defs, action),
         BuildTool::Paint(brush) => marking_turns(defs, brush),
@@ -163,15 +163,6 @@ pub(super) fn badge(defs: &Defs, build: &BuildMode, blocked: bool) -> Option<Str
     Some(format!(
         "{name}  ·  {blocked}{turn}right-click or Esc to stop"
     ))
-}
-
-/// What `kind` is called, asked for as `wish` says: "best Capacitor",
-/// "Copper Capacitor".
-pub(super) fn wish_name(defs: &Defs, (kind, wish): (u16, PartWish)) -> String {
-    match wish {
-        PartWish::Best => format!("best {}", defs.item_name(kind)),
-        PartWish::Of(material) => defs.made_name(kind, Some(material)),
-    }
 }
 
 /// Whether what `brush` paints looks different turned round.
@@ -282,11 +273,14 @@ pub(super) fn follow(
     let to = cursor_tile(Some(from), &ui.build, engine, backend, handler).unwrap_or(from);
     let planned = match ui.build.tool {
         BuildTool::None => return,
-        BuildTool::Place(action) if draws_lines(engine.defs(), action) => {
-            engine.place_line(from, to, action, turned)
-        }
         BuildTool::Place(action) => {
-            usize::from(engine.place_fitted(from, action, turned, &ui.build.parts))
+            let to = match draws_lines(engine.defs(), action) {
+                true => to,
+                false => from,
+            };
+            let place = handler.cursor.map(|(x, y)| (x as i32, y as i32));
+            let place = place.map(|(x, y)| window_to_fb(handler, backend, x, y));
+            place_or_ask(engine, (from, to), (action, turned), place, ui)
         }
         BuildTool::DeconstructRect => engine.deconstruct_rect(from, to),
         BuildTool::CancelRect => {
@@ -317,6 +311,34 @@ pub(super) fn follow(
     };
     if planned == 0 {
         ui.say("Nothing can be planned there");
+    }
+}
+
+/// Plan `action` from the first of `line` to the last; where there is
+/// something to choose, ask what of first ([`MaterialScreen`]), with the
+/// place at `place` on the screen. How many were planned, or could be.
+fn place_or_ask(
+    engine: &mut GameEngine,
+    line: (Position, Position),
+    (action, turned): (SiteAction, Option<Heading>),
+    place: Option<(f32, f32)>,
+    ui: &mut UiState,
+) -> usize {
+    let (from, to) = line;
+    let can = engine.plan_line(from, to, action, turned);
+    let can = can.iter().filter(|p| p.can_be_built()).count();
+    if can == 0 {
+        return 0;
+    }
+    let purpose = Purpose::Plan { to, turned };
+    let of = (from, action);
+    let asks = MaterialScreen::open(engine, of, purpose, &ui.last_built, place);
+    match asks {
+        Some(screen) => {
+            ui.screens.push(screen);
+            can
+        }
+        None => engine.place_line(from, to, action, turned, &[]),
     }
 }
 

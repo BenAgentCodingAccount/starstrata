@@ -3,13 +3,16 @@
 //! sites cancelled ([`crate::game::blueprint::designate`]). The blueprints are
 //! the player's (`auto` off), and cost nothing until crew bring materials.
 
+use bevy_ecs::entity::Entity;
+
 use super::GameEngine;
 use crate::game::blueprint::designate::{self, line_tiles, Plan};
-use crate::game::blueprint::{ask_for_parts, place_blueprint, place_turned};
+use crate::game::blueprint::{choose, place_blueprint, place_turned, Blueprint};
 use crate::game::construction::SiteAction;
-use crate::game::crafting::PartWish;
+use crate::game::fabricator::Pick;
 use crate::game::grid::{GridId, Grids, TRANSFORM_UNITS_PER_TILE};
 use crate::game::heading::Heading;
+use crate::game::read;
 use crate::game::storage::stockpile::{self, StockpileFilter};
 use crate::game::world::{Position, TileState};
 
@@ -49,39 +52,48 @@ impl GameEngine {
     }
 
     /// Plan `action` on every tile of the line from `from` towards `to`
-    /// where it can be. Returns how many were planned.
+    /// where it can be, each of `picks`: one for each thing it asks for
+    /// ([`Defs::build_asks`]), or none for the usual. Returns how many were
+    /// planned.
+    ///
+    /// [`Defs::build_asks`]: crate::game::defs::Defs::build_asks
     pub fn place_line(
         &mut self,
         from: Position,
         to: Position,
         action: SiteAction,
         turned: Option<Heading>,
+        picks: &[Pick],
     ) -> usize {
         let plan = self.plan_line(from, to, action, turned);
         self.with_grids(|world, grids| {
-            plan.into_iter()
-                .filter_map(|p| place_turned(world, grids, p.at, p.action?, turned))
-                .count()
+            let mut planned = 0;
+            for p in plan {
+                let bp = p
+                    .action
+                    .and_then(|a| place_turned(world, grids, p.at, a, turned));
+                if let Some(bp) = bp {
+                    choose(world, bp, picks);
+                    planned += 1;
+                }
+            }
+            planned
         })
     }
 
-    /// Plan the machine `action` builds at `at`, with `parts` built in.
-    /// Whether it was planned.
-    pub fn place_fitted(
-        &mut self,
-        at: Position,
-        action: SiteAction,
-        turned: Option<Heading>,
-        parts: &[(u16, PartWish)],
-    ) -> bool {
-        let plan = designate::plan(&self.ecs, self.grids(), at, action, turned);
-        self.with_grids(|world, grids| {
-            let planned = (plan.action).and_then(|a| place_turned(world, grids, at, a, turned));
-            if let Some(bp) = planned {
-                ask_for_parts(world, bp, parts);
-            }
-            planned.is_some()
-        })
+    /// Have what is planned at `at` be of `picks` instead. Whether it is.
+    pub fn choose_materials(&mut self, at: Position, picks: &[Pick]) -> bool {
+        match self.plan_at(at) {
+            Some((bp, _)) => choose(&mut self.ecs, bp, picks),
+            None => false,
+        }
+    }
+
+    /// The blueprint on the tile `at`.
+    pub fn plan_at(&self, at: Position) -> Option<(Entity, &Blueprint)> {
+        let mut all = read::with::<Blueprint>(&self.ecs);
+        let (e, _) = all.find(|(e, _)| e.get::<Position>() == Some(&at))?;
+        Some((e.id(), self.ecs.get(e.id())?))
     }
 
     /// What taking down the rectangle `a`..`b` would plan: the top layer

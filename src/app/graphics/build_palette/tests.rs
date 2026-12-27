@@ -67,30 +67,20 @@ fn what_it_says_of_a_thing_comes_from_the_game() {
         fact("Window", "Strength"),
         fact("Reinforced window", "Strength")
     );
-    let steel = defs.item(4).unwrap().name.clone();
-    assert_eq!(p.detail(defs, of("Wall")).needs[0].0, steel);
+    assert_eq!(
+        p.detail(defs, of("Wall")).needs[0].0,
+        "Metal",
+        "any will do"
+    );
 }
 
 #[test]
-fn a_machine_is_planned_with_the_parts_chosen_in_its_details() {
-    let (mut p, mut s) = open();
+fn a_machine_says_which_components_it_takes() {
+    let (mut p, s) = open();
     find(&mut p, "Battery bank");
-    let row = |p: &BuildPalette, s: &Shown| {
-        let detail = p.view(s.engine.defs()).detail.unwrap();
-        detail.parts[0].choice.clone()
-    };
-    assert_eq!(row(&p, &s), "none");
-    let mut said = Vec::new();
-    while said.last().is_none_or(|s| s != "none") && said.len() < 20 {
-        act(&mut p, &mut s, CLICK, Some(PaletteHit::Part(0)));
-        said.push(row(&p, &s));
-    }
-    assert_eq!(said[0], "best (0)");
-    assert_eq!(said.last().unwrap(), "none", "{said:?}: round again");
-    act(&mut p, &mut s, CLICK, Some(PaletteHit::Part(0)));
-    let done = act(&mut p, &mut s, CLICK, Some(PaletteHit::Card(0)));
-    assert!(matches!(done, Outcome::Close));
-    assert_eq!(s.ui.build.parts, [(141, PartWish::Best)]);
+    let detail = p.view(s.engine.defs()).detail.unwrap();
+    assert!(detail.needs.iter().any(|n| n.0 == "Capacitor"));
+    assert!(detail.hint.contains("choose what to make it of"));
 }
 
 #[test]
@@ -105,21 +95,6 @@ fn all_about_everything_fits_the_smallest_window() {
             palette_elements(&view, (1280, 720), None);
         }
     }
-}
-
-#[test]
-fn the_mouse_reaches_the_details_past_other_cards() {
-    let (mut p, mut s) = open();
-    let mut to = |p: &mut BuildPalette, at| p.point(at, &s.engine, &mut s.backend);
-    find(&mut p, "Battery bank");
-    to(&mut p, (400.0, 300.0));
-    to(&mut p, (420.0, 305.0));
-    assert!(p.crossing, "on the way right");
-    to(&mut p, (421.0, 330.0));
-    assert!(!p.crossing, "looking at another");
-    find(&mut p, "Wall");
-    to(&mut p, (500.0, 330.0));
-    assert!(!p.crossing, "a wall has nothing to click there");
 }
 
 #[test]
@@ -231,12 +206,9 @@ fn beside_someone_only_what_goes_there_is_shown() {
 }
 
 #[test]
-fn beside_someone_picking_has_them_build_it_if_they_carry_what_it_takes() {
+fn beside_someone_picking_asks_what_to_build_it_of() {
     let (mut p, mut s) = beside();
     find(&mut p, "Wall");
-    p.stock.clear();
-    assert_eq!(act(&mut p, &mut s, I::Confirm, None), Outcome::Stay);
-    assert!(s.ui.message.is_some(), "it says what is missing");
-    p.stock.insert(4, 1);
     assert_eq!(act(&mut p, &mut s, I::Confirm, None), Outcome::Close);
+    assert!(s.ui.screens.any_open(), "the question");
 }

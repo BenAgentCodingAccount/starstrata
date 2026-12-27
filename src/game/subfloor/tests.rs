@@ -1,6 +1,7 @@
 //! Tests of laying and taking up subfloor things.
 
 use super::*;
+use crate::game::building::plain;
 use crate::game::world::TileKind;
 
 fn defs() -> &'static Defs {
@@ -38,9 +39,9 @@ fn plans_reach_under_what_covers_a_subfloor() {
     for cover in [TileKind::Floor, TileKind::Wall] {
         map.set_tile(1, 1, cover).unwrap();
         assert!(can(&map, lay) && !can(&map, take_up), "{cover:?}");
-        finish(defs(), &mut map, 1, 1, lay);
+        finish(defs(), &mut map, 1, 1, lay, &Default::default());
         assert!(!can(&map, lay) && can(&map, take_up), "{cover:?}");
-        finish(defs(), &mut map, 1, 1, take_up);
+        finish(defs(), &mut map, 1, 1, take_up, &Default::default());
     }
     map.set_subfloor(1, 1, false).unwrap();
     assert!(!can(&map, lay), "no subfloor");
@@ -57,7 +58,7 @@ fn crew_lay_a_run_under_a_floor_and_a_wall() {
     let tiles: Vec<_> = (91..=94).map(|y| engine.tile_map().tile(74, y)).collect();
     assert!(tiles.contains(&Some(TileKind::Wall)) && tiles.contains(&Some(TileKind::Floor)));
     let run = SiteAction::Lay(SubfloorKind::Cable3);
-    assert_eq!(engine.place_line(from, to, run, None), 4);
+    assert_eq!(engine.place_line(from, to, run, None, &[]), 4);
     let laid = |engine: &crate::game::GameEngine| {
         (91..=94).all(|y| engine.tile_map().laid(74, y).contains(SubfloorKind::Cable3))
     };
@@ -73,7 +74,14 @@ fn crew_lay_a_run_under_a_floor_and_a_wall() {
 #[test]
 fn a_laid_cable_offers_taking_it_up() {
     let mut map = bare_subfloor();
-    let refund = finish(defs(), &mut map, 1, 1, SiteAction::Lay(SubfloorKind::Cable));
+    let refund = finish(
+        defs(),
+        &mut map,
+        1,
+        1,
+        SiteAction::Lay(SubfloorKind::Cable),
+        &Default::default(),
+    );
     assert!(refund.is_empty());
     assert!(map.laid(1, 1).contains(SubfloorKind::Cable));
     assert_eq!(
@@ -101,11 +109,18 @@ fn a_subfloor_with_a_cable_comes_up_with_it_and_gives_both_back() {
     map.lay(1, 1, SubfloorKind::Cable).unwrap();
     // The floor over it comes up alone, keeping the cable.
     map.set_tile(1, 1, TileKind::Floor).unwrap();
-    assert_eq!(deconstruct(defs(), &mut map, 1, 1, None).refund, [(4, 1)]);
+    assert_eq!(
+        deconstruct(defs(), &mut map, 1, 1, None).refund,
+        plain(&[(4, 1)])
+    );
     assert!(map.laid(1, 1).contains(SubfloorKind::Cable));
     assert!(site_options(defs(), &map, 1, 1).contains(&SiteAction::Deconstruct));
     let refund = deconstruct(defs(), &mut map, 1, 1, None).refund;
-    assert_eq!(refund, [(4, 1), (5, 1)], "the subfloor and the cable");
+    assert_eq!(
+        refund,
+        plain(&[(4, 1), (5, 1)]),
+        "the subfloor and the cable"
+    );
     assert!(map.laid(1, 1).is_empty());
 }
 
@@ -119,8 +134,9 @@ fn taking_up_refunds_the_cost() {
         1,
         1,
         SiteAction::TakeUp(SubfloorKind::Cable),
+        &Default::default(),
     );
-    assert_eq!(refund, vec![(5, 1)]);
+    assert_eq!(refund, plain(&[(5, 1)]));
     assert!(map.laid(1, 1).is_empty());
     // Nothing left to take up: nothing comes back.
     let again = finish(
@@ -129,6 +145,7 @@ fn taking_up_refunds_the_cost() {
         1,
         1,
         SiteAction::TakeUp(SubfloorKind::Cable),
+        &Default::default(),
     );
     assert!(again.is_empty());
 }
@@ -150,6 +167,6 @@ fn clearing_takes_up_only_what_lies_without_a_subfloor() {
         "subfloor there"
     );
     map.set_subfloor(1, 1, false).unwrap();
-    assert_eq!(clear_if_bare(defs(), &mut map, 1, 1), vec![(5, 1)]);
+    assert_eq!(clear_if_bare(defs(), &mut map, 1, 1), plain(&[(5, 1)]));
     assert!(map.laid(1, 1).is_empty());
 }

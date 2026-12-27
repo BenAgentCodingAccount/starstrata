@@ -5,13 +5,17 @@ use bevy_ecs::query::With;
 use bevy_ecs::world::World;
 
 use crate::game::activity::build as activity;
+use crate::game::blueprint::{self, Blueprint, Need};
+use crate::game::building::{paid, Layer, MadeOf, Wares};
 use crate::game::construction::{
     apply_build, apply_material, build_blocks, deconstruct, ConstructionSite, SiteAction,
     Structure, SITE_WORK,
 };
 use crate::game::crafting::parts::{self, InstalledPart};
+use crate::game::crafting::Ware;
 use crate::game::engine::PossessedActor;
 use crate::game::equipment::stock;
+use crate::game::fabricator::Pick;
 use crate::game::grid::Grids;
 use crate::game::jobs::outside::way_in::shuts_out;
 use crate::game::objects::build::{put_up, site_over, tiles_of};
@@ -31,29 +35,40 @@ pub fn place_site_system(world: &mut World) {
     let places = |c: &PlayerCommand| {
         matches!(
             c,
-            PlayerCommand::PlaceSite { .. } | PlayerCommand::PlaceTurned { .. }
+            PlayerCommand::PlaceSite { .. }
+                | PlayerCommand::PlaceTurned { .. }
+                | PlayerCommand::PlaceMade { .. }
         )
     };
     for order in take_commands(world, places) {
-        let (action, turned) = match order.command {
-            PlayerCommand::PlaceSite { action } => (action, None),
-            PlayerCommand::PlaceTurned { action, facing } => (action, Some(facing)),
+        let (action, turned, picks) = match order.command {
+            PlayerCommand::PlaceSite { action } => (action, None, Vec::new()),
+            PlayerCommand::PlaceTurned { action, facing } => (action, Some(facing), Vec::new()),
+            PlayerCommand::PlaceMade {
+                action,
+                facing,
+                picks,
+            } => (action, facing, picks.to_vec()),
             _ => continue,
         };
         with_grids(world, |world, grids| {
-            place_site(world, grids, order.actor, action, turned)
+            place_site(world, grids, order.actor, action, turned, &picks)
         });
     }
 }
 
 /// `actor` places a site for `command` on the tile they face, what it
-/// builds `turned` that way.
+/// builds `turned` that way, of `picks` (one for each thing it asks for), or
+/// where there are none of what a plan for it there says, or of the usual.
+/// Lacking some of what was picked, they plan it, for them or others to
+/// bring.
 fn place_site(
     world: &mut World,
     grids: &Grids,
     actor: Entity,
     command: SiteAction,
     turned: Option<Heading>,
+    picks: &[Pick],
 ) {
     let Some(player_pos) = world.get::<Position>(actor).copied() else {
         return;
@@ -121,13 +136,29 @@ fn place_site(
 
     // A build or a mount costs its materials up front; taking
     // something down costs nothing.
-    let cost = command.cost(defs(world)).to_vec();
-    if !inventory_affords(world, actor, &cost) {
+    let planned = waiting.and_then(|bp| world.get::<Blueprint>(bp));
+    let mut needs = match planned {
+        Some(plan) => plan.needs.clone(),
+        None => blueprint::usual(world, grids, here, command),
+    };
+    if picks.len() == needs.len() {
+        for (need, &pick) in needs.iter_mut().zip(picks) {
+            (need.pick, need.coming) = (pick, false);
+        }
+    }
+    if !blueprint::affords(world, actor, &needs) {
+        if !picks.is_empty() {
+            let plan =
+                waiting.or_else(|| blueprint::place_turned(world, grids, here, command, turned));
+            if let Some(plan) = plan {
+                blueprint::choose(world, plan, picks);
+            }
+        }
         return;
     }
-    for &(item_type_id, count) in &cost {
-        take_from_inventory(world, actor, item_type_id, count);
-    }
+    let take = |need: &Need| stock::take_pick(world, actor, need.pick, need.count).ok();
+    let used: Vec<Ware> = needs.iter().filter_map(take).collect();
+    let (made, fitted) = blueprint::built_of(world, &needs, &used);
     // The plan it takes the place of says which way it faces.
     let mut turned = turned;
     if let Some(blueprint) = waiting {
@@ -150,6 +181,7 @@ fn place_site(
     if let Some(facing) = turned {
         world.entity_mut(site).insert(facing);
     }
+    blueprint::set_up(world, site, made, fitted);
 
     // Auto-start work: insert WorkingOn on the player, replacing any existing.
     world.entity_mut(actor).insert(WorkingOn(here));
@@ -197,7 +229,7 @@ fn cancel_site(world: &mut World, actor: Entity) {
 
     // Refund what placing the site cost (a build or a mount).
     if let Some(action) = site_action {
-        let cost = action.cost(defs(world)).to_vec();
+        let cost = paid(world.get(site_entity), &action.cost(defs(world)));
         refund_items(world, actor, player_pos, &cost);
     }
 
@@ -211,7 +243,7 @@ fn cancel_site(world: &mut World, actor: Entity) {
 /// under it. Returns the cost placing it took and the parts fitted into it,
 /// for the caller to put down.
 /// Whoever worked on it stops on their next tick ([`work_system`]).
-pub(crate) fn clear_site(world: &mut World, at: Position) -> (Vec<(u16, u16)>, Vec<InstalledPart>) {
+pub(crate) fn clear_site(world: &mut World, at: Position) -> (Wares, Vec<InstalledPart>) {
     let mut query = world.query::<(Entity, &Position, &ConstructionSite)>();
     let Some((entity, action)) = query
         .iter(world)
@@ -221,8 +253,9 @@ pub(crate) fn clear_site(world: &mut World, at: Position) -> (Vec<(u16, u16)>, V
         return (Vec::new(), Vec::new());
     };
     let fitted = parts::lift(world, entity);
+    let cost = paid(world.get(entity), &action.cost(defs(world)));
     world.entity_mut(entity).despawn();
-    (action.cost(defs(world)).to_vec(), fitted.0)
+    (cost, fitted.0)
 }
 
 /// `work_system`: each tick everyone with a [`WorkingOn`] works on the site
@@ -403,9 +436,13 @@ fn work(world: &mut World, grids: &mut Grids, actor: Entity) {
 
     let was = was.unwrap_or_else(|| standing(world, tile_map, site_pos));
     let fitted = parts::lift(world, site_entity);
+    let made = world.get::<MadeOf>(site_entity).cloned();
     // An object waits too while its floor is broken or gone.
     if let SiteAction::BuildObject(kind) = action {
-        if put_up(world, grids, kind, site_pos) {
+        if let Some(object) = put_up(world, grids, kind, site_pos) {
+            if let Some(made) = made {
+                world.entity_mut(object).insert(made);
+            }
             activity::finished(world, actor, action, &was);
             world.entity_mut(site_entity).despawn();
             let _ = world.entity_mut(actor).remove::<WorkingOn>();
@@ -429,7 +466,7 @@ fn work(world: &mut World, grids: &mut Grids, actor: Entity) {
             (player_pos, facing, turned),
             (wx, wy),
             below,
-            action,
+            (action, &made.unwrap_or_default()),
         ),
     }
     parts::built(world, grids, site_pos, fitted);
@@ -489,11 +526,19 @@ fn finish_site(
     (player_pos, facing, turned): (Position, Heading, Option<Heading>),
     (wx, wy): (u16, u16),
     below: Option<TileKind>,
-    action: SiteAction,
+    (action, made): (SiteAction, &MadeOf),
 ) {
+    // What it is made of goes with the layer it is now the top of.
+    let keep = |tile_map: &mut TileMap| {
+        let layer = tile_map.tile(wx, wy).and_then(Layer::of);
+        if let Some(layer) = layer {
+            let _ = tile_map.set_made((wx, wy, layer), made.clone());
+        }
+    };
     match action {
         SiteAction::Build(structure) => {
             let _ = apply_build(defs(world), tile_map, wx, wy, structure);
+            keep(tile_map);
             let _ = crate::game::construction::face_built_tile(
                 defs(world),
                 tile_map,
@@ -505,6 +550,7 @@ fn finish_site(
         }
         SiteAction::BuildMaterial(id) => {
             let _ = apply_material(defs(world), tile_map, wx, wy, id);
+            keep(tile_map);
             let _ = crate::game::construction::face_built_tile(
                 defs(world),
                 tile_map,
@@ -529,11 +575,11 @@ fn finish_site(
             refund_items(world, actor, player_pos, &result.refund);
         }
         SiteAction::Mount { .. } | SiteAction::Unmount { .. } => {
-            let refund = crate::game::fixtures::finish(defs(world), tile_map, wx, wy, action);
+            let refund = crate::game::fixtures::finish(defs(world), tile_map, wx, wy, action, made);
             refund_items(world, actor, player_pos, &refund);
         }
         SiteAction::Lay(_) | SiteAction::TakeUp(_) => {
-            let refund = crate::game::subfloor::finish(defs(world), tile_map, wx, wy, action);
+            let refund = crate::game::subfloor::finish(defs(world), tile_map, wx, wy, action, made);
             refund_items(world, actor, player_pos, &refund);
         }
     }
@@ -566,9 +612,7 @@ fn remove_object(
     object: crate::game::objects::ObjectAt,
     site: Position,
 ) {
-    let refund = defs(world)
-        .decoration(object.kind)
-        .map_or(Vec::new(), |d| d.cost.clone());
+    let refund = crate::game::objects::paid_for(world, object);
     let fitted = parts::lift(world, object.entity);
     world.entity_mut(object.entity).despawn();
     refund_items(world, actor, player_pos, &refund);
@@ -585,23 +629,6 @@ fn remove_object(
     }
 }
 
-/// True when the player carries at least `cost` (hands, worn and nested).
-fn inventory_affords(world: &World, actor: bevy_ecs::entity::Entity, cost: &[(u16, u16)]) -> bool {
-    stock::affords(world, actor, cost)
-}
-
-/// Remove exactly `count` of `item_type_id` from what the player carries,
-/// in carried order. Assumes they afford it.
-fn take_from_inventory(
-    world: &mut World,
-    actor: bevy_ecs::entity::Entity,
-    item_type_id: u16,
-    count: u16,
-) {
-    let taken = stock::take_kind(world, actor, item_type_id, count);
-    debug_assert!(taken.is_ok(), "the player was checked to afford the cost");
-}
-
 /// Give `cost` items to `actor`: the possessed get them into the hands and
 /// worn storage (`stock::give`), anyone else into the hands only
 /// (`stock::hand`), so they put it all to use or away. Anything that does
@@ -611,17 +638,16 @@ fn refund_items(
     world: &mut World,
     actor: bevy_ecs::entity::Entity,
     player_pos: Position,
-    cost: &[(u16, u16)],
+    cost: &[(Ware, u16)],
 ) {
     let possessed = world
         .get_resource::<crate::game::engine::PossessedActor>()
         .and_then(|p| p.0);
-    let give = match possessed == Some(actor) {
-        true => stock::give,
-        false => stock::hand,
-    };
-    for &(item_type_id, count) in cost {
-        give(world, actor, player_pos, item_type_id, count);
+    for &(ware, count) in cost {
+        match possessed == Some(actor) {
+            true => stock::give_made(world, actor, player_pos, (ware.item, ware.variant), count),
+            false => stock::hand(world, actor, player_pos, ware, count),
+        }
     }
 }
 

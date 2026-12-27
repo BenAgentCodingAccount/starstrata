@@ -17,6 +17,7 @@ mod inventory;
 mod item;
 mod keyboard;
 mod machine;
+mod materials;
 mod mouse;
 mod orders;
 mod ship;
@@ -37,6 +38,7 @@ use crate::app::winit_input::WinitInputHandler;
 pub(super) use fabricator::{FabricatorScreen, LastMade};
 pub(super) use item::ItemScreen;
 pub(super) use machine::MachineScreen;
+pub(super) use materials::{LastBuilt, MaterialScreen, Purpose};
 pub(super) use orders::NO_WAY;
 pub(super) use ship::ShipScreen;
 pub(super) use tile::TileScreen;
@@ -77,8 +79,8 @@ pub(super) trait Screen {
     }
 
     /// What it would build, shown in the world under it.
-    fn plan(&self, _engine: &GameEngine) -> Option<Plan> {
-        None
+    fn plans(&self, _engine: &GameEngine) -> Vec<Plan> {
+        Vec::new()
     }
 
     /// Whether its lines name things of the game, to be coloured as what

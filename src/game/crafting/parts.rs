@@ -80,34 +80,6 @@ impl InstalledParts {
     }
 }
 
-/// Which component of a kind is asked for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub enum PartWish {
-    /// The best there is.
-    Best,
-    /// The best of those mostly made of this item kind.
-    Of(u16),
-}
-
-impl PartWish {
-    /// Whether an item of `variant` is one.
-    pub fn suits(self, variants: &ItemVariants, variant: Option<VariantId>) -> bool {
-        let made = || variants.get(variant?)?.material;
-        match self {
-            Self::Best => true,
-            Self::Of(material) => made() == Some(material),
-        }
-    }
-
-    /// The material asked for, if one is.
-    pub fn material(self) -> Option<u16> {
-        match self {
-            Self::Best => None,
-            Self::Of(material) => Some(material),
-        }
-    }
-}
-
 /// How much more a component of kind `part` and `variant` does than a plain
 /// one, by all that `effects` go by; by how good it is at everything when
 /// they go by none of it. More is better, 0 is a plain one.

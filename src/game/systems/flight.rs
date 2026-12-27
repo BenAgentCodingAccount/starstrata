@@ -85,8 +85,8 @@ pub fn flight_system(world: &mut World) {
             if !is_steered(&piloting) {
                 continue;
             }
-            let flight = &world.resource::<Defs>().flight;
-            let share = i64::from(push(grids, flight, piloting.grid).permille());
+            let defs = world.resource::<Defs>();
+            let share = i64::from(push(grids, defs, piloting.grid).permille());
             let Some(grid) = grids.get_mut(piloting.grid) else {
                 continue;
             };

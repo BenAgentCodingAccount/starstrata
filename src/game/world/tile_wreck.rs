@@ -6,6 +6,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{Heading, TileKind, TileMap};
+use crate::game::building::Layer;
 
 /// What a wreck was before it broke. Its material stays the tile's own
 /// ([`TileMap::material`]).
@@ -41,8 +42,10 @@ impl TileMap {
         let was = self.tile(x, y).ok_or("wreck_tile out of bounds")?;
         let heading = self.heading(x, y);
         let material = self.material(x, y);
+        let made = self.made_top(x, y).cloned();
         self.set_tile(x, y, kind)?;
         self.set_material(x, y, material)?;
+        self.set_made((x, y, Layer::Top), made.unwrap_or_default())?;
         self.set_wreck(x, y, Wreck { was, heading })
     }
 

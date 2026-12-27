@@ -23,12 +23,6 @@ fn view(groups: &[usize]) -> PaletteView {
             icon: Some(1),
             about: "Does a thing, and says so at some length for the wrapping.".into(),
             needs: vec![("Steel Sheet".into(), 1, 2)],
-            parts: [141, 146]
-                .map(|item| PartRow {
-                    item,
-                    ..PartRow::default()
-                })
-                .into(),
             facts: vec![("Goes on".into(), "Floor".into())],
             hint: "Click".into(),
         }),
@@ -56,12 +50,6 @@ fn everything_is_clicked_where_it_is_drawn() {
         }
         for (i, r) in at.swatches.iter().enumerate() {
             assert_eq!(hit(r), PaletteHit::Swatch(i), "{win:?}");
-        }
-        for (i, r) in part_rows(at.detail, v.detail.as_ref().unwrap())
-            .iter()
-            .enumerate()
-        {
-            assert_eq!(hit(r), PaletteHit::Part(i), "{win:?}");
         }
         assert_eq!(hit(&at.clear), PaletteHit::Clear);
         assert_eq!(hit(&at.detail), PaletteHit::Panel);
