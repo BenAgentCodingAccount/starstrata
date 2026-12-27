@@ -11,6 +11,65 @@ use crate::game::GridId;
 
 pub(super) const SHIP: GridId = GridId(1);
 
+#[test]
+fn indoors_an_open_visor_breathes_the_room_and_leaves_the_tank_full() {
+    use crate::game::medical::gear::{tank_gas, worn, VisorOpen};
+    use crate::game::medical::Body;
+    let mut engine = GameEngine::new_demo_scene();
+    let who = engine.player().unwrap();
+    suit_up(&mut engine, who);
+    let mut act = |command| {
+        engine.enqueue(command);
+        engine.tick();
+    };
+    act(PlayerCommand::ToggleInternals);
+    act(PlayerCommand::ToggleHelmetSeal { sealed: false });
+    // It takes a shut visor to breathe from the tank.
+    act(PlayerCommand::ToggleInternals);
+    let tank = worn(&engine.ecs, who).tank.unwrap();
+    let full = tank_gas(&engine.ecs, tank).total();
+    for _ in 0..100 {
+        engine.tick();
+    }
+    assert_eq!(tank_gas(&engine.ecs, tank).total(), full);
+    let body = engine.ecs.get::<Body>(who).unwrap();
+    assert_eq!((body.oxy, body.internals), (0, false));
+    assert!(!is_suited(&engine.ecs, who));
+    // Saved open, it is open.
+    let loaded = GameEngine::from_sim_state(&engine.sim_state()).expect("loads");
+    assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
+    assert!(!is_suited(&loaded.ecs, loaded.player().unwrap()));
+    // Let go of, they shut it.
+    engine.release_player();
+    engine.tick();
+    assert!(engine.ecs.get::<VisorOpen>(who).is_none() && is_suited(&engine.ecs, who));
+}
+
+#[test]
+fn stepping_out_shuts_the_visor_but_one_opened_out_there_stays_open() {
+    use crate::game::medical::gear::VisorOpen;
+    let mut engine = GameEngine::new_demo_scene();
+    let lock = Position::primary(crate::game::demo_scene::STATION_MIN_X, 90);
+    let who = put(&mut engine, lock, Heading::W);
+    suit_up(&mut engine, who);
+    let open = |e: &GameEngine| e.ecs.get::<VisorOpen>(who).is_some();
+    let mut act = |command| {
+        engine.enqueue(command);
+        (0..5).for_each(|_| engine.tick());
+        open(&engine)
+    };
+    assert!(act(PlayerCommand::ToggleHelmetSeal { sealed: false }));
+    let west = PlayerCommand::Move(crate::game::world::MoveIntent::left());
+    assert!(!act(west), "out it shuts");
+    assert!(act(PlayerCommand::ToggleHelmetSeal { sealed: false }));
+    let south = PlayerCommand::Move(crate::game::world::MoveIntent::down());
+    assert!(act(south), "as they chose");
+    assert!(is_outside(
+        engine.grids(),
+        engine.player_position().unwrap()
+    ));
+}
+
 /// The station's own airlock, at the corridor's west end, and the door
 /// into the corridor behind it.
 pub(super) const LOCK: (u16, u16) = (STATION_MIN_X, 90);

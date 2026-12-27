@@ -1,6 +1,7 @@
 //! Landing: when the possessed person catches hold of a hull after drifting,
 //! the view swings from the up they drifted by to the hull's, and glides
-//! from where they were onto their tile, instead of jumping.
+//! from where they were onto their tile, instead of jumping. So it does to
+//! where their head points, when they start to fly.
 //!
 //! The same time and easing as a dock's ([`crate::render::reorient`]).
 //! Presentation only: the simulation never sees any of this.
@@ -23,6 +24,8 @@ struct Seen {
     /// The up of the screen and their middle, in their sector.
     up: u16,
     at: (i64, i64),
+    /// The view turns with them.
+    follows: bool,
 }
 
 /// What is left to make up at the start of a swing.
@@ -32,6 +35,20 @@ struct Swing {
     turn: i16,
     off: (i64, i64),
     start: Instant,
+}
+
+impl Swing {
+    /// What is still to make up at `now`: the turn, and how far off.
+    fn left(&self, now: Instant) -> (u16, (i64, i64)) {
+        let left = 1.0 - eased(now.saturating_duration_since(self.start));
+        let part = |v: i64| (v as f64 * f64::from(left)).round() as i64;
+        let turn = part(self.turn.into()) as u16;
+        (turn, (part(self.off.0), part(self.off.1)))
+    }
+
+    fn over(&self, now: Instant) -> bool {
+        now.saturating_duration_since(self.start) >= REORIENT_TIME
+    }
 }
 
 /// Kept by the window between frames.
@@ -52,14 +69,35 @@ impl Landing {
         let grids = &mut snapshot.grids;
         // The world's turn in the frame is the view grid's, the other way.
         let up_of = |turn: u16| grids.world_pose.angle.wrapping_add(turn).wrapping_neg();
-        if let Some(afloat) = grids.afloat {
+        if let Some(mut afloat) = grids.afloat {
+            let follows = engine.player_adrift().is_some_and(|b| b.follows_head());
+            let up = up_of(afloat.turn);
+            match self.adrift.filter(|s| s.who == who) {
+                None => self.swing = None,
+                Some(seen) if follows && !seen.follows && up != seen.up => {
+                    self.swing = Some(Swing {
+                        who,
+                        turn: up.wrapping_sub(seen.up) as i16,
+                        off: (0, 0),
+                        start: now,
+                    });
+                }
+                Some(_) => {}
+            }
+            if let Some(swing) = self.swing {
+                afloat.turn = afloat.turn.wrapping_add(swing.left(now).0);
+                if swing.over(now) {
+                    self.swing = None;
+                }
+            }
             let (x, y) = afloat.middle;
-            self.swing = None;
             self.adrift = Some(Seen {
                 who,
                 up: up_of(afloat.turn),
                 at: grids.world_pose.from_parent(x, y),
+                follows,
             });
+            grids.afloat = Some(afloat);
             return;
         }
         let Some(at) = engine.player_position() else {
@@ -85,14 +123,12 @@ impl Landing {
             self.swing = None;
             return;
         };
-        let age = now.saturating_duration_since(swing.start);
-        let left = 1.0 - eased(age);
-        let part = |v: i64| (v as f64 * f64::from(left)).round() as i64;
+        let (turned, off) = swing.left(now);
         grids.afloat = Some(Afloat {
-            middle: (centre.0 + part(swing.off.0), centre.1 + part(swing.off.1)),
-            turn: turn.wrapping_add(part(swing.turn.into()) as u16),
+            middle: (centre.0 + off.0, centre.1 + off.1),
+            turn: turn.wrapping_add(turned),
         });
-        if age >= REORIENT_TIME {
+        if swing.over(now) {
             self.swing = None;
         }
     }
@@ -162,6 +198,40 @@ mod tests {
             assert_eq!(at, (f32::from(HOLD.0) + 0.5, f32::from(HOLD.1) + 1.5));
             assert!(!landing.swinging());
         }
+    }
+
+    #[test]
+    fn flown_the_view_swings_to_their_head_and_turns_with_it() {
+        use crate::game::spacewalk::test_kit::give;
+        use crate::game::world::PlayerCommand as C;
+        let (mut engine, who) = pushed_off(true);
+        engine.ecs.get_mut::<Drifting>(who).unwrap().heading_angle = 0x3000;
+        let mut landing = Landing::default();
+        let t0 = Instant::now();
+        let up = |l: &mut Landing, e: &GameEngine, ms| frame(l, e, t0, ms).0.wrapping_neg();
+        assert_eq!(up(&mut landing, &engine, 0), 0);
+        give(&mut engine, C::ToggleSuitRcs { on: true });
+        assert_eq!(up(&mut landing, &engine, 10), 0, "no jump");
+        let half = up(&mut landing, &engine, 210);
+        assert!((0x1000..0x2000).contains(&half), "{half:x}");
+        assert_eq!(up(&mut landing, &engine, 450), 0x3000);
+        assert!(!landing.swinging());
+        let turn = C::SteerDrift {
+            thrust: 0,
+            strafe: 0,
+            turn: 1,
+        };
+        give(&mut engine, turn);
+        let head = engine.player_adrift().unwrap().heading_angle;
+        assert_ne!(head, 0x3000);
+        assert_eq!(up(&mut landing, &engine, 500), head, "at once, as they do");
+        assert!(!landing.swinging());
+        // Off, it stays where it is while they turn on.
+        give(&mut engine, C::ToggleSuitRcs { on: false });
+        let still = up(&mut landing, &engine, 700);
+        engine.tick();
+        assert_ne!(engine.player_adrift().unwrap().heading_angle, still);
+        assert_eq!(up(&mut landing, &engine, 800), still);
     }
 
     #[test]

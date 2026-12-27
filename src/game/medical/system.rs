@@ -8,7 +8,7 @@ use bevy_ecs::world::World;
 
 use super::exposure::{exposure, internals_tank};
 use super::gear::{take_breath, worn};
-use super::{life, medicine, treatment, Body, BodyPart, Treating};
+use super::{gear, life, medicine, treatment, Body, BodyPart, Treating};
 use crate::game::defs::Defs;
 use crate::game::equipment::carried::find_by_id;
 use crate::game::equipment::outside;
@@ -17,6 +17,7 @@ use crate::game::orders::{take_commands, TickCommands};
 use crate::game::pull::Pulling;
 use crate::game::rng::SimRng;
 use crate::game::schedule::{with_grids, TickCount};
+use crate::game::systems::notify;
 use crate::game::test_room::{Crew, Player};
 use crate::game::world::{PersistId, Piloting, PlayerCommand, Position, WorkingOn};
 
@@ -118,6 +119,7 @@ fn is_medical(command: &PlayerCommand) -> bool {
     matches!(
         command,
         PlayerCommand::ToggleInternals
+            | PlayerCommand::ToggleHelmetSeal { .. }
             | PlayerCommand::DebugHurt { .. }
             | PlayerCommand::DebugHeal
             | PlayerCommand::Treat { .. }
@@ -142,13 +144,30 @@ fn resolve(world: &mut World, grids: &Grids, player: Entity, command: PlayerComm
         super::lying::rest(world, player, down);
         return;
     }
+    if let PlayerCommand::ToggleHelmetSeal { sealed } = command {
+        let said = match sealed {
+            true => gear::shut_visor(world, grids, player).then_some("Visor sealed"),
+            false if gear::open_visor(world, player) => {
+                Some("Visor open: you breathe the air here")
+            }
+            false => Some("You wear no helmet that seals"),
+        };
+        if let Some(said) = said {
+            notify(world, player, said);
+        }
+        return;
+    }
     let Some(mut body) = world.get::<Body>(player).cloned() else {
         return;
     };
     let def = world.resource::<Defs>().medical.clone();
     match command {
         PlayerCommand::ToggleInternals => {
-            let can = internals_tank(world, &worn(world, player)).is_some();
+            let gear = worn(world, player);
+            let can = internals_tank(world, &gear).is_some();
+            if !body.internals && !can && gear.visor_open {
+                notify(world, player, "Shut the visor to breathe from the tank");
+            }
             body.internals = !body.internals && can && !body.dead;
         }
         PlayerCommand::DebugHurt { kind, part, amount } => {

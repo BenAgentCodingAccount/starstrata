@@ -11,6 +11,7 @@ use crate::game::level::Level;
 use crate::game::orders::{take_commands, ActorCommand, TickCommands};
 use crate::game::schedule::with_grids;
 use crate::game::spacewalk;
+use crate::game::systems::notify;
 use crate::game::vertical;
 use crate::game::world::{Heading, MoveIntent, PlayerCommand, Position, WorkingOn};
 
@@ -188,6 +189,14 @@ fn step(world: &mut World, grids: &mut Grids, actor: Entity, command: MoveIntent
             || (cycles && spacewalk::through_lock(grids, defs, to))
     });
     if let Some(out) = out {
+        // Out of the hull, a visor left open shuts. Opened out there it
+        // stays open.
+        if spacewalk::is_outside(grids, out)
+            && !spacewalk::is_outside(grids, here)
+            && crate::game::medical::gear::shut_visor(world, grids, actor)
+        {
+            notify(world, actor, "Visor sealed");
+        }
         world.entity_mut(actor).insert(out);
         return;
     }

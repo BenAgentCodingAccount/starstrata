@@ -95,6 +95,9 @@ pub enum PlayerCommand {
     /// storage) through a worn breath mask, or back from the air around.
     /// Switching on without both does nothing. Consumed by `medical_system`.
     ToggleInternals,
+    /// Shut (`sealed`) or open the visor of the suit helmet they wear. Open,
+    /// they breathe the air round them and nothing keeps vacuum out.
+    ToggleHelmetSeal { sealed: bool },
     /// Debug: take `amount` (hundredths of a point) of `kind`. Brute and
     /// burn land on `part`, a random part when `None`. Consumed by
     /// `medical_system`.

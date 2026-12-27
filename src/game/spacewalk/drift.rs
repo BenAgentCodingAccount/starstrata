@@ -23,7 +23,7 @@ use crate::game::read;
 use crate::game::schedule::with_grids;
 use crate::game::sector::SectorId;
 use crate::game::systems::notify;
-use crate::game::trig::QUARTER_TURN;
+use crate::game::trig::{rotate, QUARTER_TURN};
 use crate::game::world::{PersistId, PlayerCommand, Position};
 
 /// Someone adrift. Saved.
@@ -42,7 +42,9 @@ pub struct Drifting {
     pub heading_angle: u16,
     /// Their turn each tick, in binary-angle steps (clockwise).
     pub ang_vel: i16,
-    /// The up of the screen while they drift: that of what they left.
+    /// The up of the screen while they drift: that of what they left, until
+    /// something drives them. Then it is where their head points
+    /// ([`Self::follows_head`]), and stays so when the drive goes off.
     pub camera_angle: u16,
     /// Whether their suit's thrusters are switched on.
     pub rcs_armed: bool,
@@ -68,6 +70,22 @@ impl Drifting {
         };
         let (x, y) = corner.to_parent(-TILE / 2, -TILE / 2);
         GridTransform { x, y, ..corner }
+    }
+}
+
+impl Drifting {
+    /// Whether the up of the screen turns with them now.
+    pub fn follows_head(&self) -> bool {
+        self.rcs_armed && self.camera_angle == self.heading_angle
+    }
+
+    /// The up of the screen `t` (0 to 65536) of the way through the last
+    /// tick.
+    pub fn up(&self, t: u32) -> u16 {
+        match self.follows_head() {
+            true => self.pose(t).angle,
+            false => self.camera_angle,
+        }
     }
 }
 
@@ -178,9 +196,39 @@ fn drift(world: &mut World, grids: &Grids, who: Entity) {
             }
         }
     }
+    // Flown, they stay feet down on the screen, so the keys push and turn
+    // them the way it shows.
+    if drive::active_drive(world, who, defs) != drive::DriveKind::None {
+        body.camera_angle = body.heading_angle;
+    }
+    face_travel(world, grids, who, &body);
     world.entity_mut(who).insert(body);
     if at_edge && (body.x, body.y) == to {
         on_sector_edge(world, who, body.sector, body.x, body.y, body.z);
+    }
+}
+
+/// Turn `who` about when they go mostly backwards, so nobody glides along
+/// back to front. Their way is the one seen: past the hull they are near, not
+/// through the sector. Slower than `face_travel_speed` counts for nothing,
+/// and turned about, only as fast a way back turns them again.
+pub(super) fn face_travel(world: &mut World, grids: &Grids, who: Entity, body: &Drifting) {
+    let Some(facing) = world.get::<Heading>(who).copied() else {
+        return;
+    };
+    let least = world.resource::<Defs>().spacewalk.face_travel_speed;
+    let hull = seen_from(grids, body).and_then(|(id, _)| grids.get(id));
+    let (hx, hy) = hull.map_or((0, 0), |grid| {
+        push_off::carried(grid, grid.transform.from_parent(body.x, body.y))
+    });
+    let own_up = body.heading_angle.wrapping_neg();
+    let (x, y) = rotate(body.vx - hx, body.vy - hy, own_up);
+    let (fx, fy) = facing.offset();
+    let (fx, fy) = (i64::from(fx), i64::from(fy));
+    let ahead = x * fx + y * fy;
+    let aside = x * fy - y * fx;
+    if -ahead > least && -ahead > aside.abs() {
+        world.entity_mut(who).insert(facing.turned(2));
     }
 }
 

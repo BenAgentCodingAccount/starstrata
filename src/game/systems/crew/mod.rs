@@ -372,7 +372,9 @@ fn plan(world: &mut World, crew: &mut QueryState<CrewIds, Planned>) {
                 crate::game::jobs::abort(world, entity);
                 continue;
             }
-            // Anyone else breathes from their tank where the air is bad.
+            // Anyone else keeps their visor shut, so it is before any airlock,
+            // and breathes from their tank where the air is bad.
+            crate::game::medical::gear::shut_visor(world, grids, entity);
             flee::mind_internals(world, grids, entity);
             // Being treated they hold still, but for orders.
             let ordered = world.get::<crate::game::pawn_orders::OrderQueue>(entity);

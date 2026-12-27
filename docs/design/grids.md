@@ -298,6 +298,12 @@ data cables through ports.
   or two hulls side by side would pass them back and forth.
 - **Steering** (`drive.rs`). `active_drive` says what drives them: the suit's
   thrusters, or later a jetpack (`DriveKind::Jetpack`, which no item gives yet).
+- **The view** keeps the up of what they left while they only drift. Once
+  something drives them it turns with them (`Drifting::follows_head`), feet
+  down, so the keys push the way the screen shows; switched off, it stays where
+  it is. `render/landing.rs` swings it over as after a dock.
+- **Facing.** Going mostly backwards past the hull they are near, they turn
+  about (`face_travel` in `drift.rs`), above `face_travel_speed` only.
 - **The sector's edge** stops them (`on_sector_edge`, a stub: later a rescue
   grid of their own on the `SectorMap`).
 - **Shooting them.** Shots test each one's figure on a one-tile frame of their
@@ -308,6 +314,11 @@ data cables through ports.
   that way (`raids.md`).
 - **Breathing.** They are in no air at all, as on a Space tile
   (`medical/exposure.rs`). A sealed suit opens its tank on a push.
+- **The visor.** `VisorOpen` on someone makes their helmet seal nothing and
+  shuts their tank (`medical::gear::worn`), so all that asks for a sealed suit
+  goes by it. Without it the visor is shut. A helmet goes on shut, stepping out
+  of the hull shuts it, and nobody but the possessed keeps one open
+  (`crew_plan_system`).
 - **The suit's panel.** `SuitView` (`view/suit.rs`) lists the suit's modules and
   how each stands; `render/ui/suit/` draws whatever it lists. A jetpack or
   combat armour needs its flag set there and its command in

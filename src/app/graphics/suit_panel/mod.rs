@@ -121,6 +121,11 @@ pub(super) fn click(
         return true;
     };
     match (module, view.module(module)) {
+        (SuitModule::Visor, _) => {
+            let command = engine.visor_toggle();
+            engine.enqueue(command);
+            ui.suit.view.forget();
+        }
         (SuitModule::Rcs, ModuleState::NotFitted) => ui.say("The suit is not sealed"),
         // The game says why, where it can't be.
         (SuitModule::Rcs, _) => {
