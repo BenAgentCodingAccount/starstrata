@@ -1258,7 +1258,12 @@ fn a_refund_to_a_player_without_equipment_lands_on_its_tile() {
         .ecs
         .entity_mut(player)
         .remove::<crate::game::equipment::Equipment>();
-    refund_items(&mut engine.ecs, player, pos, &[(4.into(), 2), (6.into(), 1)]);
+    refund_items(
+        &mut engine.ecs,
+        player,
+        pos,
+        &[(4.into(), 2), (6.into(), 1)],
+    );
     assert_eq!(ground_stacks(&mut engine, pos, 4), vec![2]);
     assert_eq!(ground_stacks(&mut engine, pos, 6), vec![1]);
 }

@@ -421,7 +421,7 @@ fn determinism_hash_rng_state_sensitivity() {
 /// item saying whether it is a variant.
 /// Updated for recipes with slots (SAVE_VERSION 129): fabricators are told
 /// what goes into each and who makes it.
-const DEMO_SCENE_HASH_1000: u64 = 15841945956492283365;
+const DEMO_SCENE_HASH_1000: u64 = 6098198481655545854;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -686,7 +686,7 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// item saying whether it is a variant.
 /// Updated for recipes with slots (SAVE_VERSION 129): fabricators are told
 /// what goes into each and who makes it.
-const DEMO_CREW_HASH_3000: u64 = 9173508572245978301;
+const DEMO_CREW_HASH_3000: u64 = 1629675740971156356;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

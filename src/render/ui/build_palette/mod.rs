@@ -27,7 +27,6 @@ const CARD_W: i32 = 176;
 const TWO_LINES: i32 = 46;
 const SWATCH_H: i32 = 34;
 const LINE_H: i32 = 20;
-const PART_H: i32 = 26;
 /// The picture at the top of the details.
 const PICTURE: i32 = 64;
 
@@ -74,25 +73,10 @@ pub struct Detail {
     pub about: String,
     /// What it takes: the item, how many there are and how many it needs.
     pub needs: Vec<(String, u32, u32)>,
-    /// The kinds of components that can be built in.
-    pub parts: Vec<PartRow>,
     /// The rules, each a name and what it says.
     pub facts: Vec<(String, String)>,
     /// What the keys and the mouse do with it.
     pub hint: String,
-}
-
-/// Room for a component in what is built, and which is to go in.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct PartRow {
-    /// The kind.
-    pub item: u16,
-    pub name: String,
-    /// "none", or which one and how many there are.
-    pub choice: String,
-    /// One is asked for, and whether there is any.
-    pub asked: bool,
-    pub short: bool,
 }
 
 /// What of the window is under a pixel.
@@ -108,8 +92,6 @@ pub enum PaletteHit {
     Tab(usize),
     Card(usize),
     Swatch(usize),
-    /// The component in this row of the details.
-    Part(usize),
 }
 
 /// Where everything is.
@@ -246,10 +228,6 @@ pub fn palette_hit(view: &PaletteView, win: (u32, u32), (x, y): (i32, i32)) -> P
     if let Some(i) = at.swatches.iter().position(on) {
         return PaletteHit::Swatch(i);
     }
-    let parts = view.detail.as_ref().map(|d| part_rows(at.detail, d));
-    if let Some(i) = parts.and_then(|rows| rows.iter().position(on)) {
-        return PaletteHit::Part(i);
-    }
     let card = at.cards.iter().position(on);
     card.map_or(PaletteHit::Panel, PaletteHit::Card)
 }
@@ -297,11 +275,7 @@ pub fn palette_elements(
         out.extend(card_elements(*r, card, i == view.selected, hovered, tint));
     }
     if let Some(detail) = &view.detail {
-        let part = match under {
-            Some(PaletteHit::Part(i)) => Some(i),
-            _ => None,
-        };
-        out.extend(detail_elements(at.detail, detail, tint, part));
+        out.extend(detail_elements(at.detail, detail, tint));
     }
     out
 }
@@ -362,28 +336,8 @@ fn head_h(detail: &Detail) -> i32 {
     }
 }
 
-/// The rows of the components of `detail`, whose box is `r`: under what it
-/// is and what it needs.
-fn part_rows(r: Rect, detail: &Detail) -> Vec<Rect> {
-    let r = r.inset(14, 12);
-    let about = wrap(&detail.about, theme::SMALL, r.w as i32 - 4).len() as i32;
-    let needs = match detail.needs.len() as i32 {
-        0 => 0,
-        n => HEADING_H + 2 + n * (LINE_H + 2) + 10,
-    };
-    let top = r.y + head_h(detail) + 10 + about * LINE_H + 10 + needs + HEADING_H + 2;
-    let row = |i: usize| Rect::new(r.x, top + i as i32 * (PART_H + 4), r.w as i32, PART_H);
-    (0..detail.parts.len()).map(row).collect()
-}
-
-/// All about a thing, down `r`; the mouse is on component `part`.
-fn detail_elements(
-    r: Rect,
-    detail: &Detail,
-    tint: Option<(u8, u8, u8)>,
-    part: Option<usize>,
-) -> Vec<UiElement> {
-    let rows = part_rows(r, detail);
+/// All about a thing, down `r`.
+fn detail_elements(r: Rect, detail: &Detail, tint: Option<(u8, u8, u8)>) -> Vec<UiElement> {
     let mut out = vec![boxed(r, theme::WELL, theme::EDGE)];
     let r = r.inset(14, 12);
     let (x, w) = (r.x, r.w as i32);
@@ -426,23 +380,6 @@ fn detail_elements(
             y += LINE_H + 2;
         }
         y += 10;
-    }
-    if let Some(last) = rows.last() {
-        out.extend(heading(Rect::new(x, y, w, HEADING_H), "Better parts"));
-        y = last.bottom() + 10;
-    }
-    for (i, (r, row)) in rows.iter().zip(&detail.parts).enumerate() {
-        let (fill, edge, _) = Look::Normal.colors(part == Some(i));
-        out.push(boxed(*r, fill, edge));
-        let words = Rect::new(r.x + 8, r.y, r.w as i32 - 16, r.h as i32);
-        let small = theme::SMALL;
-        out.push(label(words, Align::Left, small, theme::TEXT, &*row.name));
-        let color = match (row.asked, row.short) {
-            (false, _) => theme::TEXT_DIM,
-            (true, false) => theme::GOOD,
-            (true, true) => theme::WARN,
-        };
-        out.push(label(words, Align::Right, small, color, &*row.choice));
     }
     if !detail.facts.is_empty() {
         out.extend(heading(Rect::new(x, y, w, HEADING_H), "Rules"));

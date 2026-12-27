@@ -9,23 +9,22 @@
 
 mod contents;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 
 use starstrata::game::blueprint::designate::Plan;
-use starstrata::game::crafting::PartWish;
 use starstrata::game::defs::{Defs, PaintColorId};
 use starstrata::game::facing;
 use starstrata::game::world::{Heading, PlayerCommand};
 use starstrata::game::GameEngine;
 use starstrata::render::graphics::ui_draw::MenuHit;
 use starstrata::render::snapshot::SiteMenuRow;
-use starstrata::render::ui::widgets::{Ink, Rich, Tooltip};
-use starstrata::render::ui::{build_hint, craft_tip, palette_elements, palette_hit, palette_step};
-use starstrata::render::ui::{Card, Detail, PaletteHit, PaletteView, PartRow, UiElement};
+use starstrata::render::ui::widgets::{Ink, Rich};
+use starstrata::render::ui::{build_hint, palette_elements, palette_hit, palette_step};
+use starstrata::render::ui::{Card, Detail, PaletteHit, PaletteView, UiElement};
 use starstrata::render::{RenderBackend, StarstrataInput};
 
-use super::build_mode::{wish_name, BuildMode};
-use super::screens::{Cx, Outcome, Screen};
+use super::build_mode::BuildMode;
+use super::screens::{Cx, MaterialScreen, Outcome, Purpose, Screen};
 use contents::{Entry, Pick, Tab};
 
 /// The most that a search shows.
@@ -44,13 +43,6 @@ pub(super) struct BuildPalette {
     typing: bool,
     /// How many of each kind of item there are to build with.
     stock: HashMap<u16, u32>,
-    /// Of the components among them, how many of each material.
-    made: HashMap<(u16, u16), u32>,
-    /// The components asked to be built in, by the thing's name and kind.
-    wishes: BTreeMap<(String, u16), PartWish>,
-    /// The mouse is on its way across the cards, to the right, where the
-    /// details are: what they are of stays.
-    crossing: bool,
     /// The paint colours, and which is chosen.
     colors: Vec<(String, (u8, u8, u8))>,
     color: usize,
@@ -76,43 +68,33 @@ impl BuildPalette {
         Self {
             colors: colors.iter().map(|c| (c.name.clone(), c.color)).collect(),
             color: chosen,
-            made: engine.owned_by_material(),
-            ..Self::with(contents::all(defs, id), stock)
+            ..Self::with(contents::all(defs, id), with_plating(defs, stock))
         }
     }
 
     /// For the possessed person, who can do `rows` to a tile with what they
     /// carry. On the first category with something in it.
     pub fn beside(engine: &GameEngine, rows: &[SiteMenuRow]) -> Self {
-        let (mut stock, mut made) = (HashMap::new(), HashMap::new());
+        let mut stock = HashMap::new();
         for item in engine.player().iter().flat_map(|&p| engine.carried_list(p)) {
             *stock.entry(item.kind).or_default() += u32::from(item.count);
-            let of = engine.item_view(item.id).and_then(|v| v.made?.material);
-            if let Some(of) = of {
-                *made.entry((item.kind, of)).or_default() += u32::from(item.count);
-            }
         }
         let tabs = contents::at_tile(engine.defs(), rows);
         let first = tabs.iter().position(|t| !t.groups.is_empty());
         Self {
             tab: first.unwrap_or(0),
             beside: true,
-            made,
-            ..Self::with(tabs, stock)
+            ..Self::with(tabs, with_plating(engine.defs(), stock))
         }
     }
 
-    /// [`Self::open`] on the thing called `name`, its components in `clicks`
-    /// each clicked: for a picture.
+    /// [`Self::open`] on the thing called `name`: for a picture.
     #[cfg(test)]
-    pub fn showing(engine: &GameEngine, name: &str, clicks: &[usize]) -> Self {
+    pub fn showing(engine: &GameEngine, name: &str) -> Self {
         let mut open = Self::open(engine, None);
         let has = |t: &Tab| t.entries().position(|e| e.name == name);
         let found = (open.tabs.iter().enumerate()).find_map(|(i, t)| Some((i, has(t)?)));
         (open.tab, open.selected) = found.expect("there is one");
-        for &part in clicks {
-            open.next_part(part, engine.defs());
-        }
         open
     }
 
@@ -124,9 +106,6 @@ impl BuildPalette {
             search: String::new(),
             typing: false,
             stock,
-            made: HashMap::new(),
-            wishes: BTreeMap::new(),
-            crossing: false,
             colors: Vec::new(),
             color: 0,
             beside: false,
@@ -237,47 +216,6 @@ impl BuildPalette {
         self.stock.get(&item).copied().unwrap_or(0)
     }
 
-    /// How many components there are that will do for a wish.
-    fn have_part(&self, (kind, wish): (u16, PartWish)) -> u32 {
-        match wish {
-            PartWish::Best => self.have(kind),
-            PartWish::Of(of) => self.made.get(&(kind, of)).copied().unwrap_or(0),
-        }
-    }
-
-    /// Which component of `kind` to build into `entry`, if any.
-    fn wish(&self, entry: &Entry, kind: u16) -> Option<PartWish> {
-        self.wishes.get(&(entry.name.clone(), kind)).copied()
-    }
-
-    /// All the components to build into `entry`.
-    fn wished(&self, defs: &Defs, entry: &Entry) -> Vec<(u16, PartWish)> {
-        let sockets = entry.machine(defs).map_or(&[][..], |m| &m.parts);
-        let wish = |&kind: &u16| Some((kind, self.wish(entry, kind)?));
-        sockets.iter().filter_map(wish).collect()
-    }
-
-    /// The next choice for component `i` of what is pointed at: none, the
-    /// best there is, then only of one material after the other.
-    fn next_part(&mut self, i: usize, defs: &Defs) {
-        let Some(entry) = self.picked() else { return };
-        let machine = entry.machine(defs);
-        let Some(&kind) = machine.and_then(|m| m.parts.get(i)) else {
-            return;
-        };
-        let of = defs.component_materials(kind).into_iter().map(PartWish::Of);
-        let all: Vec<PartWish> = [PartWish::Best].into_iter().chain(of).collect();
-        let next = match self.wish(entry, kind) {
-            None => all.first(),
-            Some(now) => all.iter().skip_while(|w| **w != now).nth(1),
-        };
-        let key = (entry.name.clone(), kind);
-        match next {
-            Some(&wish) => self.wishes.insert(key, wish),
-            None => self.wishes.remove(&key),
-        };
-    }
-
     /// Whether there is too little of an item for `need` of it.
     fn short(&self, &(item, need): &(u16, u16)) -> bool {
         self.have(item) < u32::from(need)
@@ -288,7 +226,9 @@ impl BuildPalette {
         // One kind of item by name; more are only counted, for room.
         let words = match entry.cost.len() {
             0 => entry.line.clone(),
-            1 => defs.cost_string(&entry.cost),
+            1 => (entry.cost.iter())
+                .map(|&(id, n)| format!("{n} {}", thing(defs, id)))
+                .collect(),
             n => format!("{n} materials"),
         };
         Card {
@@ -302,53 +242,27 @@ impl BuildPalette {
     }
 
     fn detail(&self, defs: &Defs, entry: &Entry) -> Detail {
-        let item = |id| defs.item(id).map_or(String::new(), |d| d.name.clone());
         let needs = entry.cost.iter();
-        let needs = needs.map(|&(id, n)| (item(id), self.have(id), u32::from(n)));
-        let sockets = entry.machine(defs).map_or(&[][..], |m| &m.parts);
-        let part = |&kind: &u16| {
-            let wish = self.wish(entry, kind);
-            let have = wish.map_or(0, |wish| self.have_part((kind, wish)));
-            PartRow {
-                item: kind,
-                name: item(kind),
-                choice: match wish {
-                    None => "none".into(),
-                    Some(PartWish::Best) => format!("best ({have})"),
-                    Some(PartWish::Of(of)) => {
-                        let of = defs.crafting.material(of).map_or("", |m| &m.name);
-                        format!("{of} ({have})")
-                    }
-                },
-                asked: wish.is_some(),
-                short: have == 0,
-            }
-        };
+        let needs = needs.map(|&(id, n)| (thing(defs, id).into(), self.have(id), u32::from(n)));
+        let asks = entry.builds().is_some_and(|action| {
+            let asks = defs.build_asks(action);
+            asks.iter().any(|a| defs.slot_asks_which(&a.slot))
+        });
         Detail {
             name: entry.name.clone(),
             icon: entry.icon,
             about: entry.about.clone(),
             needs: needs.collect(),
-            parts: sockets.iter().map(part).collect(),
             facts: entry.facts.clone(),
             hint: match entry.pick {
+                Pick::Tool(_) if asks => {
+                    "Click, then place it with the mouse and choose what to make it of".into()
+                }
+                Pick::Do(_) if asks => "Click, or press Enter, to choose what to make it of".into(),
                 Pick::Tool(_) => "Click, then place it with the mouse".into(),
                 Pick::Do(_) => "Click, or press Enter, to have it done".into(),
             },
         }
-    }
-
-    /// How good a component comes out and what it does here, for the mouse on
-    /// one in the details.
-    fn tip(&self, defs: &Defs, view: &PaletteView, hit: PaletteHit) -> Option<Tooltip> {
-        let PaletteHit::Part(i) = hit else {
-            return None;
-        };
-        let entry = self.picked()?;
-        let kind = view.detail.as_ref()?.parts.get(i)?.item;
-        let into = (entry.name.as_str(), &entry.machine(defs)?.effects[..]);
-        let note = "Click to change: none, the best there is, or only of one material";
-        craft_tip(defs, kind, Some(into), note)
     }
 
     /// Pick what is pointed at.
@@ -359,31 +273,28 @@ impl BuildPalette {
         let command = match entry.pick {
             Pick::Tool(tool) => {
                 cx.ui.build.take(tool);
-                cx.ui.build.parts = self.wished(cx.engine.defs(), entry);
                 return Outcome::Close;
             }
             Pick::Do(command) => command,
         };
-        if let Some(cost) = entry.cost.iter().find(|c| self.short(c)) {
-            let (need, have) = (cx.engine.defs().cost_string(&[*cost]), self.have(cost.0));
-            cx.ui.say(format!("That takes {need}: they carry {have}"));
-            return Outcome::Stay;
-        }
-        let mut fits = Vec::new();
-        let who = cx.engine.player();
-        for part in self.wished(cx.engine.defs(), entry) {
-            let has = (who.zip(entry.builds()))
-                .and_then(|(who, action)| cx.engine.carried_part(who, action, part));
-            let Some(item) = has else {
-                let name = wish_name(cx.engine.defs(), part);
-                cx.ui.say(format!("They carry no {name}"));
-                return Outcome::Stay;
-            };
-            fits.push(PlayerCommand::Fit { item });
-        }
         let plan = self.plan(cx.engine);
         if plan.as_ref().is_some_and(|p| !p.stands) {
             cx.ui.say("Its back must be against a hull wall");
+            return Outcome::Stay;
+        }
+        if let Some((action, plan)) = self.builds().zip(plan.as_ref()) {
+            let turned = self.turned();
+            let purpose = Purpose::ByHand { turned };
+            let of = (plan.at, action);
+            let asks = MaterialScreen::open(cx.engine, of, purpose, &cx.ui.last_built, None);
+            if let Some(screen) = asks {
+                cx.ui.screens.push(screen);
+                return Outcome::Close;
+            }
+        }
+        if let Some(cost) = entry.cost.iter().find(|c| self.short(c)) {
+            let (need, have) = (cx.engine.defs().cost_string(&[*cost]), self.have(cost.0));
+            cx.ui.say(format!("That takes {need}: they carry {have}"));
             return Outcome::Stay;
         }
         let command = match (command, self.turned()) {
@@ -393,10 +304,6 @@ impl BuildPalette {
             _ => command,
         };
         cx.engine.enqueue(command);
-        // Straight into the site it makes.
-        for fit in fits {
-            cx.engine.enqueue(fit);
-        }
         if plan.is_some_and(|p| p.front_blocked) {
             cx.ui
                 .say("Front is blocked: turn it (R) or clear the way to use it");
@@ -404,6 +311,12 @@ impl BuildPalette {
             cx.ui.say(hint);
         }
         Outcome::Close
+    }
+
+    /// What is pointed at, on the tile before the person, if it builds
+    /// something there.
+    fn plan(&self, engine: &GameEngine) -> Option<Plan> {
+        engine.faced_plan(self.builds()?, self.turned())
     }
 
     /// The way R turned what is pointed at; `None` as it sits by itself.
@@ -496,7 +409,6 @@ impl BuildPalette {
             (Some(H::Tab(tab)), _) => self.show(tab),
             (Some(H::Search), _) => self.typing = true,
             (Some(H::Clear), _) => self.show(self.tab),
-            (Some(H::Part(i)), _) => self.next_part(i, defs),
             (Some(H::Swatch(i)), _) => self.choose_color(i, defs, &mut cx.ui.build),
             (None, I::Right | I::FaceRight) => self.step((1, 0), defs, win),
             (None, I::Left | I::FaceLeft) => self.step((-1, 0), defs, win),
@@ -509,6 +421,24 @@ impl BuildPalette {
     }
 }
 
+/// What a cost calls item kind `id`: plating can be of any metal that does.
+fn thing(defs: &Defs, id: u16) -> &str {
+    let building = &defs.crafting.building;
+    match id == building.plate {
+        true => &building.name,
+        false => defs.item_name(id),
+    }
+}
+
+/// `stock` with all metal that plating can be of counted as that.
+fn with_plating(defs: &Defs, mut stock: HashMap<u16, u32>) -> HashMap<u16, u32> {
+    let metals = defs.crafting.materials.iter().map(|m| m.item);
+    let metals = metals.filter(|&m| defs.is_plating(m));
+    let all = metals.filter_map(|m| stock.get(&m)).sum();
+    stock.insert(defs.crafting.building.plate, all);
+    stock
+}
+
 fn pixel((x, y): (f32, f32)) -> (i32, i32) {
     (x as i32, y as i32)
 }
@@ -516,8 +446,8 @@ fn pixel((x, y): (f32, f32)) -> (i32, i32) {
 impl Screen for BuildPalette {
     /// What is pointed at, on the tile before the person, if it builds
     /// something there.
-    fn plan(&self, engine: &GameEngine) -> Option<Plan> {
-        engine.faced_plan(self.builds()?, self.turned())
+    fn plans(&self, engine: &GameEngine) -> Vec<Plan> {
+        self.plan(engine).into_iter().collect()
     }
 
     fn beside_them(&self) -> bool {
@@ -528,12 +458,7 @@ impl Screen for BuildPalette {
         let win = (backend.width(), backend.height());
         let defs = engine.defs();
         let view = self.view(defs);
-        let mut out = palette_elements(&view, win, self.cursor);
-        if let Some(at) = self.cursor {
-            let tip = self.tip(defs, &view, palette_hit(&view, win, at));
-            out.extend(tip.map_or(Vec::new(), |t| t.at_pointer(at, win)));
-        }
-        out
+        palette_elements(&view, win, self.cursor)
     }
 
     fn selected(&mut self) -> Option<&mut usize> {
@@ -545,18 +470,13 @@ impl Screen for BuildPalette {
         match palette_hit(&self.view(engine.defs()), win, pixel(at)) {
             PaletteHit::Outside => MenuHit::Outside,
             PaletteHit::Close => MenuHit::Close,
-            PaletteHit::Card(i) if i != self.selected && self.crossing => MenuHit::Panel,
             PaletteHit::Card(i) => MenuHit::Row(i),
             _ => MenuHit::Panel,
         }
     }
 
-    fn point(&mut self, at: (f32, f32), engine: &GameEngine, _: &mut RenderBackend) {
-        let to = pixel(at);
-        let rightward = |from: (i32, i32)| to.0 > from.0 && to.0 - from.0 >= (to.1 - from.1).abs();
-        let has_parts = (self.picked()).is_some_and(|e| e.machine(engine.defs()).is_some());
-        self.crossing = has_parts && self.cursor.is_some_and(rightward);
-        self.cursor = Some(to);
+    fn point(&mut self, at: (f32, f32), _: &GameEngine, _: &mut RenderBackend) {
+        self.cursor = Some(pixel(at));
     }
 
     fn handle(

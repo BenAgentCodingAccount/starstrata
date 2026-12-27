@@ -90,7 +90,10 @@ fn crew_build_of_what_was_chosen_and_it_comes_back() {
     assert_eq!(engine.tile_map().made_top(3, 3), Some(&made));
     assert_eq!(engine.deconstruct_rect(spot, spot), 1);
     run_until(&mut engine, |e| !is_wall(e));
-    assert_eq!((all_of(&engine, TITANIUM), all_of(&engine, STEEL)), (1, steel));
+    assert_eq!(
+        (all_of(&engine, TITANIUM), all_of(&engine, STEEL)),
+        (1, steel)
+    );
     assert_eq!(engine.tile_map().made_top(3, 3), None);
 }
 

@@ -312,8 +312,8 @@ pub mod designate;
 mod needs;
 
 pub use needs::{
-    built_of, choose, in_transit_counts, missing, missing_materials, set_aside, spoken_for,
-    staged_counts, unclaimed_missing, usual, wants, Need,
+    affords, built_of, choose, in_transit_counts, missing, missing_materials, needs_at, set_aside,
+    spoken_for, staged_counts, unclaimed_missing, usual, wants, Need,
 };
 
 #[cfg(test)]

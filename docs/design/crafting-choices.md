@@ -96,4 +96,17 @@ and reach, variants, the table and the preview know nothing of which family.
   fabricators, for the build prompt to use. Rows for what could be made come
   with that.
 
-Still to come, one PR each: the build prompt; changing parts.
+- **What is built remembers what it is made of** (`src/game/building.rs`,
+  `src/game/world/tile_made.rs`): hardness makes it stronger, melting point
+  stands more fire, density weighs on a ship, and it has the metal's colour. The
+  very same metal comes back when it is taken down. Only what is not plain steel
+  is kept in a save.
+- **The build prompt** (`src/app/graphics/screens/materials.rs`,
+  `src/render/ui/materials.rs`, `src/game/view/build_choices.rs`), after placing,
+  for the free camera and the possessed. What is chosen is set aside
+  (`src/game/blueprint/needs.rs`); if it is lost, the plan waits, NO MATERIALS
+  shows, and right-clicking the plan asks again. Refineries, battery banks, laser
+  turrets and reactors take their components.
+
+Still to come, one PR each: ordering a missing part from the build prompt;
+changing the parts of machines that stand.

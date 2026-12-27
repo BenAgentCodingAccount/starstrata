@@ -186,6 +186,13 @@ fn sample_commands() -> Vec<PlayerCommand> {
             action: SiteAction::Build(Structure::Bunk),
             facing: starstrata::game::world::Heading::E,
         },
+        PlayerCommand::PlaceMade {
+            action: SiteAction::Deconstruct,
+            facing: Some(starstrata::game::heading::Heading::W),
+            picks: [starstrata::game::fabricator::Pick::This(sample_ware())]
+                .into_iter()
+                .collect(),
+        },
         PlayerCommand::CancelSite,
         PlayerCommand::Face { dx: 1, dy: 0 },
         PlayerCommand::DebugBoardNextGrid,
@@ -914,6 +921,21 @@ fn sample_part() -> starstrata::game::crafting::InstalledPart {
 }
 
 /// A made thing with every stat there is and a mineral's numbers.
+fn sample_made_of() -> starstrata::game::building::MadeOf {
+    let (defs, variants) = (starstrata::game::Defs::builtin(), Default::default());
+    starstrata::game::building::MadeOf::new(defs, &variants, [(4, sample_ware())])
+}
+
+fn sample_need() -> starstrata::game::blueprint::Need {
+    starstrata::game::blueprint::Need {
+        of: 4,
+        pick: starstrata::game::fabricator::Pick::This(sample_ware()),
+        count: 2,
+        part: true,
+        coming: true,
+    }
+}
+
 fn sample_ware() -> starstrata::game::crafting::Ware {
     starstrata::game::crafting::Ware {
         item: 4,
@@ -1058,6 +1080,11 @@ fn sample_state() -> SimState {
                 tile_headings: [((2, 3), starstrata::game::heading::Heading::W)]
                     .into_iter()
                     .collect(),
+                tile_made: [(
+                    (2, 3, starstrata::game::building::Layer::Top),
+                    sample_made_of(),
+                )]
+                .into(),
                 batteries: [((1, 2), 50)].into_iter().collect(),
                 mining: [((1, 3), 700)].into_iter().collect(),
                 turrets: [((1, 5), 7)].into_iter().collect(),
@@ -1364,8 +1391,7 @@ fn sample_components() -> Vec<ComponentRecord> {
         }),
         ComponentRecord::Blueprint(starstrata::game::blueprint::Blueprint {
             action: SiteAction::Deconstruct,
-            required: vec![(4, 2)],
-            parts: vec![(141, starstrata::game::crafting::PartWish::Of(5))],
+            needs: vec![sample_need()],
             auto: true,
         }),
         ComponentRecord::JobAssignment(starstrata::game::jobs::JobAssignment {
@@ -1418,6 +1444,7 @@ fn sample_components() -> Vec<ComponentRecord> {
         ComponentRecord::InstalledParts(starstrata::game::crafting::InstalledParts(vec![
             sample_part(),
         ])),
+        ComponentRecord::MadeOf(sample_made_of()),
         ComponentRecord::VisorOpen,
         ComponentRecord::Looting(starstrata::game::looting::Looting {
             from: 2,
@@ -1848,6 +1875,11 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (127, 0x2cc71a89e47b5171),
     (128, 0x98ace62e0d35292a),
     (129, 0x6ff3389bdca42e72),
+    // 130: what things are built of (`LevelRecord::tile_made`,
+    // `ComponentRecord::MadeOf`), what was chosen for a blueprint
+    // (`Blueprint::needs`, in place of `required` and `parts`),
+    // `PlayerCommand::PlaceMade`.
+    (130, 0xcb6dc2082a11ae90),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

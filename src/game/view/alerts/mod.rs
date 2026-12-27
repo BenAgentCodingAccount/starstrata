@@ -26,12 +26,16 @@
 //!   people still alive. A hostile alone on a derelict is no alert.
 //! - Crew down: one of the player's people down (critical or knocked
 //!   down) but alive.
+//! - No materials: something the player planned is to be made of what there
+//!   is too little of; it waits, or is chosen anew.
 
 use bevy_ecs::entity::Entity;
 
 use super::super::engine::GameEngine;
 use crate::game::allegiance::allegiance_of;
 use crate::game::atmosphere::{holds_air, Gas};
+use crate::game::blueprint::{missing, Blueprint, Need};
+use crate::game::fabricator::{Owned, Pick};
 use crate::game::grid::{Grid, GridId, GridOwner};
 use crate::game::medical::{Body, Stage};
 use crate::game::people::people;
@@ -57,6 +61,8 @@ pub enum AlertKind {
     Hostiles,
     RaidComing,
     CrewDown,
+    /// Something planned is to be of what there is too little of.
+    NoMaterials,
 }
 
 /// An alert and where to look for it.
@@ -105,6 +111,7 @@ impl GameEngine {
             (AlertKind::Hostiles, self.hostile_near()),
             (AlertKind::RaidComing, self.raid_coming()),
             (AlertKind::CrewDown, self.crew_down()),
+            (AlertKind::NoMaterials, self.plan_short()),
         ];
         let found = found.into_iter();
         found
@@ -114,6 +121,28 @@ impl GameEngine {
 
     fn players(&self, grid: GridId) -> bool {
         self.grids().get(grid).is_some_and(|g| g.owner.is_player())
+    }
+
+    /// The first plan of the player's that waits for what is gone, though
+    /// it was chosen for it.
+    fn plan_short(&self) -> Option<Position> {
+        let plans = read::with::<Blueprint>(&self.ecs);
+        let plans = plans.filter(|(_, b)| !b.auto);
+        let mut plans: Vec<(u64, Entity, Position)> = plans
+            .filter_map(|(e, _)| Some((e.get::<PersistId>()?.0, e.id(), *e.get::<Position>()?)))
+            .filter(|&(_, _, at)| self.players(at.grid))
+            .collect();
+        if plans.is_empty() {
+            return None;
+        }
+        plans.sort_unstable_by_key(|p| p.0);
+        let owned = Owned::now(&self.ecs, self.grids());
+        let short = |need: &Need| match need.pick {
+            Pick::This(ware) => !need.coming && owned.of_ware(ware) < u32::from(need.count),
+            Pick::Any(_) => false,
+        };
+        let waits = |bp| missing(&self.ecs, bp).iter().any(short);
+        plans.into_iter().find(|p| waits(p.1)).map(|p| p.2)
     }
 
     fn low_fuel(&self) -> Option<Position> {

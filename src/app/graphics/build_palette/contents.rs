@@ -4,9 +4,8 @@
 //! them.
 
 use starstrata::game::construction::SiteAction;
-use starstrata::game::crafting::parts::machine_built;
 use starstrata::game::defs::{
-    BuildThing, Buildable, Defs, MachineDef, PaintColorId, RoomPart, StockpileFilter,
+    BuildThing, Buildable, Defs, PaintColorId, RoomPart, StockpileFilter,
 };
 use starstrata::game::engine::Brush;
 use starstrata::game::facing;
@@ -31,7 +30,7 @@ pub(super) enum Pick {
 pub(super) struct Entry {
     pub name: String,
     pub about: String,
-    /// `(item id, count)` it takes.
+    /// `(item id, count)` it takes, components too.
     pub cost: Vec<(u16, u16)>,
     /// What its card says in place of a cost.
     pub line: String,
@@ -49,11 +48,6 @@ impl Entry {
             | Pick::Do(PlayerCommand::PlaceSite { action }) => action.is_build().then_some(action),
             _ => None,
         }
-    }
-
-    /// The machine it is, if components go into it.
-    pub fn machine<'a>(&self, defs: &'a Defs) -> Option<&'a MachineDef> {
-        machine_built(defs, self.builds()?)
     }
 }
 
@@ -156,7 +150,9 @@ fn entry(defs: &Defs, sprites: &SpriteRegistry, thing: &BuildThing, pick: Pick) 
     Entry {
         name: action.label(defs),
         about: thing.about.clone(),
-        cost: action.cost(defs).into_owned(),
+        cost: (defs.build_asks(action).iter())
+            .map(|ask| (ask.of, ask.slot.count))
+            .collect(),
         line: "Free".into(),
         icon: sprites.ghost(action),
         facts,

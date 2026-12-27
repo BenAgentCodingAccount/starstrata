@@ -158,6 +158,11 @@ at on the right.
 - **Search** finds the starts of words, in names first, then in what things are
   for.
 
+**What to build it of is asked once the place is known**, for all that is made of
+metal or takes components: a table of what there is, how far off, and what it
+would make of the thing (`src/render/ui/materials.rs`). It keeps to the corner
+away from the place, and Enter takes what was chosen the last time.
+
 What is planned is drawn as the real thing, bluish grey and partly see-through,
 the way it will face: under the mouse, in the build window, as a blueprint, and
 as a site, which gets more solid as the work goes on. Under the mouse it is red

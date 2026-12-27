@@ -146,7 +146,7 @@ fn place_site(
             (need.pick, need.coming) = (pick, false);
         }
     }
-    if !affords(world, actor, &needs) {
+    if !blueprint::affords(world, actor, &needs) {
         if !picks.is_empty() {
             let plan =
                 waiting.or_else(|| blueprint::place_turned(world, grids, here, command, turned));
@@ -627,16 +627,6 @@ fn remove_object(
     if let Some(entity) = site_entity {
         world.entity_mut(entity).despawn();
     }
-}
-
-/// Whether `who` carries all of `needs`: what two of them take counts for
-/// one only.
-fn affords(world: &World, who: Entity, needs: &[Need]) -> bool {
-    needs.iter().all(|need| {
-        let same = needs.iter().filter(|n| n.pick == need.pick);
-        let count: u32 = same.map(|n| u32::from(n.count)).sum();
-        stock::count_pick(world, who, need.pick) >= count
-    })
 }
 
 /// Give `cost` items to `actor`: the possessed get them into the hands and

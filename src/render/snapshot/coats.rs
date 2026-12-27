@@ -25,6 +25,20 @@ pub struct TileCoat {
 
 const PLAIN: (u8, u8, u8) = (255, 255, 255);
 
+/// The colour of the metal the tile at `(x, y)` is built of.
+fn metal_color(defs: &Defs, map: &TileMap, x: u16, y: u16) -> (u8, u8, u8) {
+    let metal = map.made_top(x, y).map(|made| made.plating(defs).0);
+    let metal = metal.filter(|&m| m != defs.crafting.building.plate);
+    let metal = metal.and_then(|m| defs.crafting.material(m));
+    metal.map_or(PLAIN, |m| m.color)
+}
+
+/// Both colours laid over each other.
+fn times(a: (u8, u8, u8), b: (u8, u8, u8)) -> (u8, u8, u8) {
+    let one = |a: u8, b: u8| (u16::from(a) * u16::from(b) / 255) as u8;
+    (one(a.0, b.0), one(a.1, b.1), one(a.2, b.2))
+}
+
 /// Every coat on `map`, each tile's together and back to front: its frame,
 /// its glass, its damage.
 pub(super) fn tile_coats(defs: &Defs, map: &TileMap) -> Vec<TileCoat> {
@@ -35,7 +49,9 @@ pub(super) fn tile_coats(defs: &Defs, map: &TileMap) -> Vec<TileCoat> {
     // Most tiles are plain and whole: the few that are not, marked, save
     // looking each tile up.
     let mut marked = vec![false; map.cells().0.len()];
-    for &(x, y) in map.materials().keys().chain(map.damaged().keys()) {
+    let made = map.all_made().keys().map(|&(x, y, _)| (x, y));
+    let known = map.materials().keys().chain(map.damaged().keys());
+    for (x, y) in known.copied().chain(made) {
         marked[usize::from(y) * width + usize::from(x)] = true;
     }
     let mut out = Vec::new();
@@ -45,7 +61,9 @@ pub(super) fn tile_coats(defs: &Defs, map: &TileMap) -> Vec<TileCoat> {
         }
         let (x, y) = ((i % width) as u16, (i / width) as u16);
         let material = map.material(x, y).and_then(|id| defs.material(id));
-        if material.is_none() && !glazed[kind as usize] && map.damage(x, y) == 0 {
+        let metal = metal_color(defs, map, x, y);
+        let plain = material.is_none() && metal == PLAIN;
+        if plain && !glazed[kind as usize] && map.damage(x, y) == 0 {
             continue;
         }
         let mut push = |picture, (r, g, b): (u8, u8, u8), opacity| {
@@ -57,7 +75,8 @@ pub(super) fn tile_coats(defs: &Defs, map: &TileMap) -> Vec<TileCoat> {
                 color,
             });
         };
-        if let Some(frame) = material.map(|m| m.frame).filter(|&c| c != PLAIN) {
+        let frame = times(material.map_or(PLAIN, |m| m.frame), metal);
+        if frame != PLAIN {
             push(None, frame, 255);
         }
         let tile = defs.tile(kind);
@@ -146,6 +165,20 @@ mod tests {
         assert_eq!(coats[1].picture, Some(jagged));
         let (r, g, b, _) = coats[1].color;
         assert_eq!((r, g, b), reinforced.glass.unwrap().color);
+    }
+
+    #[test]
+    fn a_wall_has_the_colour_of_its_metal() {
+        use crate::game::building::{Layer, MadeOf};
+        let defs = Defs::builtin();
+        let mut map = TileMap::filled(2, 1, TileKind::Wall);
+        let copper = MadeOf::new(defs, &Default::default(), [(4, 148.into())]);
+        map.set_made((1, 0, Layer::Top), copper).unwrap();
+        let coats = tile_coats(defs, &map);
+        let (r, g, b) = defs.crafting.material(148).unwrap().color;
+        assert_eq!(coats.len(), 1);
+        assert_eq!((coats[0].x, coats[0].picture), (1, None));
+        assert_eq!(coats[0].color, (r, g, b, 255));
     }
 
     #[test]

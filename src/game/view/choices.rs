@@ -178,7 +178,9 @@ impl GameEngine {
         rows.extend(none.map(|&k| row(k.into(), 0, None)));
         // What does not fit says why; an exact thing speaks for itself.
         if slot.exact().is_none() {
-            let others = defs.crafting.materials.iter().map(|m| m.item);
+            // Fuel is a material to the formulas, and nobody builds of it.
+            let others = defs.crafting.materials.iter();
+            let others = others.filter(|m| m.graded || !m.raw).map(|m| m.item);
             let others = others.filter(|k| owned.of(*k) > 0);
             let others = others.filter_map(|k| Some((k, defs.slot_refuses(slot, k)?)));
             rows.extend(others.map(|(k, why)| {

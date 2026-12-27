@@ -49,6 +49,8 @@ pub enum OrderChoice {
     UnderFloor,
     /// Set how it goes by the signal wire under it.
     WireRule,
+    /// Choose anew what the plan there is to be made of.
+    Materials,
     /// Switch the machine there on or off, at once.
     Switch(bool),
     /// Take back the orders of everyone selected.
@@ -414,6 +416,16 @@ impl Rows<'_> {
                 .rows
                 .push(self.row(format!("Cancel: {name}"), "", cancel));
             return;
+        }
+        if let Some((_, plan)) = self.engine.plan_at(at) {
+            if self.engine.asks_materials(plan.action) {
+                let name = plan.action.label(self.engine.defs());
+                pages[0].rows.push(OrderRow {
+                    label: format!("{name}: choose materials"),
+                    able: true,
+                    choice: OrderChoice::Materials,
+                });
+            }
         }
         let mut builds = Vec::new();
         for &action in &tile.options {

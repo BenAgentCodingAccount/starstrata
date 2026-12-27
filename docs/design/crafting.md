@@ -51,17 +51,14 @@ stat afterwards is a lookup.
 
 A refinery, battery bank, laser turret and reactor have sockets for better
 parts (`machines` in `crafting.ron`; `src/game/crafting/parts.rs`). A machine
-is built as before, of plain sheets, and is plain: parts are an upgrade.
+takes one for each socket when it is built.
 
 - **Fitting.** One is fitted into the machine, or into its building site before
   it is done: right-click it, "Fit a part...", and someone fetches it; or by
   hand, facing it, as someone possessed. What was in the socket comes out.
-- **Planned with it.** The build window's details list the sockets under "Better
-  parts": none, the best there is, or only of one material (`PartWish`). A plan
-  keeps them (`Blueprint::parts`), and crew bring them and wait for them like any
-  other material. None is asked for to begin with, as a plan would otherwise use
-  up components wanted for something else. Someone possessed fits the best of
-  what they carry as they place it.
+- **Asked for when built.** The prompt for materials ([crafting-choices.md](crafting-choices.md))
+  lists the components with the metal. A plan keeps what was chosen
+  (`Blueprint::needs`), and crew bring exactly that and wait for it.
 - **What a part does** is an effect of one of its stats: `low` thousandths of
   the machine's own number at 0, `high` at 1000. A poor part can make a machine
   worse. A plain part (one with no stats) does nothing.
@@ -101,8 +98,7 @@ definitions as the formulas, so what is shown is what is worked out.
 - **The fabricator's window** shows what there is for a slot with the numbers that
   count there (`src/game/view/choices.rs`), and what would come out, before it is
   ordered.
-- **The mouse on a component or product** there, or on a part in the build window,
-  says how each stat comes about and what it does there (`craft_tip.rs`). A
+- **The mouse on a component or product** there says how each stat comes about and what it does there (`craft_tip.rs`). A
   click on the name at the right opens the item window on that kind.
 - **The item window** gives the same with this one's numbers, and what a
   component does in each machine and gun.

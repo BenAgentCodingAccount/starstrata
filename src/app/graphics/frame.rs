@@ -41,7 +41,7 @@ pub(super) fn compose_frame(
     let preview = super::build_mode::preview(engine, backend, handler, ui);
     let mut plans = preview.plans;
     let blocked = plans.iter().any(|p| p.can_be_built() && p.front_blocked);
-    plans.extend(ui.screens.iter().filter_map(|s| s.plan(engine)));
+    plans.extend(ui.screens.iter().flat_map(|s| s.plans(engine)));
     starstrata::render::build_preview::push_plan_preview(&mut snapshot, engine, &plans);
     starstrata::render::build_preview::push_build_preview(&mut snapshot, engine, &preview.tiles);
     starstrata::render::build_preview::push_paint_preview(&mut snapshot, engine, &preview.paint);

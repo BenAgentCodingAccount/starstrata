@@ -10,7 +10,10 @@ fn defs() -> &'static Defs {
 }
 
 fn item(name: &str) -> u16 {
-    let found = defs().items.iter().find(|i| i.name == format!("Refined {name}"));
+    let found = defs()
+        .items
+        .iter()
+        .find(|i| i.name == format!("Refined {name}"));
     found.unwrap_or_else(|| panic!("no {name}")).id
 }
 

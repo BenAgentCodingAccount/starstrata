@@ -14,6 +14,7 @@ use crate::game::construction::SiteAction;
 use crate::game::crafting::parts::{InstalledPart, InstalledParts};
 use crate::game::crafting::Ware;
 use crate::game::defs::Defs;
+use crate::game::equipment::stock;
 use crate::game::fabricator::Pick;
 use crate::game::grid::Grids;
 use crate::game::objects::object_at;
@@ -64,6 +65,27 @@ pub fn usual(world: &World, grids: &Grids, at: Position, action: SiteAction) -> 
         coming: false,
     };
     defs.build_asks(action).into_iter().map(need).collect()
+}
+
+/// What doing `action` at `at` takes: what the plan for it there says, if
+/// one waits, else the usual.
+pub fn needs_at(world: &World, grids: &Grids, at: Position, action: SiteAction) -> Vec<Need> {
+    let mut plans = read::with::<Blueprint>(world);
+    let plan = plans.find(|(e, b)| b.action == action && e.get::<Position>() == Some(&at));
+    match plan {
+        Some((_, plan)) => plan.needs.clone(),
+        None => usual(world, grids, at, action),
+    }
+}
+
+/// Whether `who` carries all of `needs`: what two of them take counts for
+/// one only.
+pub fn affords(world: &World, who: Entity, needs: &[Need]) -> bool {
+    needs.iter().all(|need| {
+        let same = needs.iter().filter(|n| n.pick == need.pick);
+        let count: u32 = same.map(|n| u32::from(n.count)).sum();
+        stock::count_pick(world, who, need.pick) >= count
+    })
 }
 
 /// Have the blueprint `bp` take `picks`, one for each thing it asks for in

@@ -5,7 +5,8 @@
 pub fn build_hint(command: &crate::game::world::PlayerCommand) -> Option<String> {
     match command {
         crate::game::world::PlayerCommand::PlaceSite { action }
-        | crate::game::world::PlayerCommand::PlaceTurned { action, .. } => match action {
+        | crate::game::world::PlayerCommand::PlaceTurned { action, .. }
+        | crate::game::world::PlayerCommand::PlaceMade { action, .. } => match action {
             crate::game::construction::SiteAction::Build(_)
             | crate::game::construction::SiteAction::BuildMaterial(_)
             | crate::game::construction::SiteAction::BuildObject(_)
