@@ -12,6 +12,17 @@ everything that decides how hard the game is.
   none, no raid.
 - **At a wall** they cut for `cut_ticks`, which makes an airlock of it, and
   dock there. The hole stays an airlock.
+- **In suits** (`EntryMode::EvaBoard`, `eva.rs`), `eva_board_percent` of raids:
+  the craft waits `eva_standoff_tiles` straight out of the way in. They wear an
+  EVA suit, helmet and a full tank on the suit, leave one by one through its
+  airlock, and push off at the speed anyone does. The hull catches them.
+  - They use no thrusters, but for one who missed: past the nearest they came
+    and still adrift, they arm them and steer back.
+  - At an airlock each goes in as they arrive, cycling it. At a wall they hold
+    on outside until all are over, then cut.
+  - To leave they gather inside the way in, and the craft comes and docks there
+    (`Stage::Fetching`). If it can't, it stays and is the player's.
+  - Where nobody can hold on by the way in, they dock instead.
 - **Docked,** they come aboard to do what they came for (`Aim`, `crew.rs`).
   The combat AI does the shooting (`src/game/ai/`).
   - **Robbers** go for the stacks worth most (`value` in `items.ron`), less the

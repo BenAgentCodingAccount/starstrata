@@ -118,7 +118,7 @@ impl DebugTool {
             ),
             Self::RaidShip => (
                 "Send a raider ship",
-                "Four raiders come in their own craft, dock and board",
+                "Four raiders come to dock, or drift over in suits",
                 "F12",
             ),
             Self::Fire => (

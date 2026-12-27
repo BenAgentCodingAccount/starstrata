@@ -199,7 +199,7 @@ fn catch_hold(world: &mut World, grids: &Grids, who: Entity, body: &Drifting, at
 }
 
 /// STUB: `entity` came to the edge of `sector` at `(x, y)`, level `z`, and
-/// stopped there. Nothing more happens to them yet: they stay adrift at the
+/// stopped there. They are told, and nothing more happens to them yet: they stay adrift at the
 /// edge. Later this moves them onto a rescue grid of their own on the
 /// `SectorMap`, where someone can come for them.
 pub(crate) fn on_sector_edge(
@@ -210,5 +210,6 @@ pub(crate) fn on_sector_edge(
     y: i64,
     z: i16,
 ) {
-    let _ = (world, entity, sector, x, y, z);
+    let _ = (sector, x, y, z);
+    notify(world, entity, "The edge of the sector: you stop here");
 }

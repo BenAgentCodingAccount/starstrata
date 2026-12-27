@@ -42,6 +42,10 @@ pub struct RaidDef {
     pub stay_ticks: u16,
     /// How many stacks a robber takes.
     pub loot_stacks: u8,
+    /// How often they cross over in suits instead of docking, in percent.
+    pub eva_board_percent: u8,
+    /// How far off the hull their ship waits then, in tiles.
+    pub eva_standoff_tiles: u16,
 }
 
 /// When raids come, from where and how many are in them.
@@ -79,6 +83,12 @@ impl Defs {
         let raid = &self.threats.raid;
         if raid.people == 0 || raid.people > crate::game::raid::MOST || raid.speed <= 0 {
             return Err("threats.ron: raid: people from 1 to 7, speed above 0".into());
+        }
+        if raid.eva_board_percent > 100 || !(4..=raid.from_tiles).contains(&raid.eva_standoff_tiles)
+        {
+            return Err("threats.ron: raid: eva_board_percent at most 100, \
+                 eva_standoff_tiles from 4 to from_tiles"
+                .into());
         }
         let menace = &self.threats.menace;
         let (least, most) = menace.people;

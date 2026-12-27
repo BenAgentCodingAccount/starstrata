@@ -177,6 +177,8 @@ Nothing stops you going out without a suit, but space hurts at once. Crew nobody
 
 Laser turrets shoot enemies who drift past, and hold their fire when one of your own drifts in the way. Bullets hit people adrift too.
 
+Raiders can come this way too. About one raid in three stops twelve tiles off, and the raiders drift over in suits. They go in through a free airlock, or hold on outside and cut the wall. Their craft docks only to fetch them. `F12` sends either kind.
+
 Nobody can come for you yet: someone who drifts off with no gas is lost, and stops at the edge of the sector, 500 tiles out.
 
 The shuttle has a chamber behind its port too: undock it first, since docked, its port leads into the station. Outside, you move with the ship.

@@ -9,6 +9,7 @@
 mod assets;
 mod demo_scene;
 mod determinism_hash;
+mod drifting;
 mod gpu_parity;
 mod gpu_shader;
 mod layering;

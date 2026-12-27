@@ -19,7 +19,7 @@ use crate::game::grid::{GridId, GridOwner, Grids};
 use crate::game::raid::{craft, entry, menace};
 use crate::game::rng::SimRng;
 use crate::game::schedule::with_grids;
-use crate::game::visitors;
+use crate::game::visitors::{self, Course};
 
 mod deal;
 
@@ -104,13 +104,13 @@ pub(crate) fn steer(world: &World, grids: &mut Grids) {
     let Some(trader) = trader(world) else {
         return;
     };
-    let away = match trader.stage {
-        Stage::Coming { .. } => false,
-        Stage::Away { .. } => true,
+    let course = match trader.stage {
+        Stage::Coming { .. } => Course::To(0),
+        Stage::Away { .. } => Course::Away,
         Stage::Docked { .. } => return,
     };
     let speed = world.resource::<Defs>().trade.speed;
-    visitors::steer(grids, trader.ship, &trader.link, (away, speed));
+    visitors::steer(grids, trader.ship, &trader.link, (course, speed));
 }
 
 /// The next trader comes nearer; one that is here goes on with its visit.
@@ -144,7 +144,7 @@ pub(crate) fn set_out(world: &mut World, grids: &mut Grids) -> Option<Trader> {
     let mut rng = world.remove_resource::<SimRng>()?;
     let def = &world.resource::<Defs>().trade;
     let (far, speed_names) = (def.from_tiles, def.names.len() as u32);
-    let port = entry::choose(world, grids, target, (&[true], far), &mut rng);
+    let port = entry::choose(world, grids, target, (&[true], far, false), &mut rng);
     let name = def.names[rng.range(0, speed_names - 1) as usize].clone();
     let (goods, credits) = deal::stock(def, &mut rng);
     world.insert_resource(rng);

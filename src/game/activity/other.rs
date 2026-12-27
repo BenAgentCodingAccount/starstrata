@@ -274,6 +274,13 @@ pub fn raid_cutting(world: &mut World, grids: &Grids, at: Position) {
     sensors(world, Tone::Bad, text, vec![at]);
 }
 
+/// Raiders in suits push off their craft for `at`.
+pub fn raid_crossing(world: &mut World, grids: &Grids, at: Position) {
+    let hull = grid_name(grids, at.grid);
+    let text = format!("Raiders in suits are drifting over to {hull}");
+    sensors(world, Tone::Bad, text, vec![at]);
+}
+
 /// Raiders docked at `at` and are coming aboard.
 pub fn raid_aboard(world: &mut World, at: Position) {
     let text = format!("Raiders forced their way in{PLACE}");
