@@ -1048,6 +1048,13 @@ fn every_saved_component_round_trips_in_codec_order() {
             level: 4200,
             memories: vec![(crate::game::mood::Cause::Raided, 7)],
             mourned: false,
+            low: 3,
+            broken: Some(crate::game::mood::breakdown::Breakdown {
+                kind: crate::game::defs::BreakKind::Binge,
+                left: 9,
+            }),
+            unmoved: 5,
+            talk: None,
         }),
     ];
     let _ = item;

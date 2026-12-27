@@ -4,10 +4,10 @@
 
 use super::super::widgets::{bar, label};
 use super::super::{theme, Align, Rect, UiElement};
-use crate::game::view::{MoodBand, MoodSheet, ThoughtRow};
+use crate::game::view::{MoodBand, MoodSheet, MoodState, ThoughtRow};
 
 /// From the page's top to its first thought.
-const HEAD: i32 = 80;
+const HEAD: i32 = 84;
 /// How far apart the thoughts are.
 const LINE: i32 = 22;
 
@@ -29,6 +29,28 @@ pub fn heading_text(sheet: &MoodSheet) -> String {
     }
 }
 
+/// How near breaking they are, if at all; and once broken, what to do.
+fn state_text(state: &MoodState) -> Option<(String, Option<&'static str>)> {
+    match state {
+        MoodState::Fine => None,
+        MoodState::Near {
+            wait: 0,
+            pct_a_minute,
+        } => Some((
+            format!("May break down: {pct_a_minute}% chance a minute"),
+            None,
+        )),
+        MoodState::Near { wait, pct_a_minute } => Some((
+            format!("May break down in {wait} s ({pct_a_minute}% a minute)"),
+            None,
+        )),
+        MoodState::Broken { words, left } => Some((
+            format!("Broke down: {words} ({})", left_text(*left)),
+            Some("Possess someone, face them and press E to talk"),
+        )),
+    }
+}
+
 /// A thought's time left: minutes, or seconds in its last one.
 fn left_text(left: u32) -> String {
     match left {
@@ -46,10 +68,20 @@ pub(super) fn mood_page(sheet: &MoodSheet, band: MoodBand, r: Rect) -> Vec<UiEle
         0 => "Works at a normal pace".to_string(),
         n => format!("{n:+}% work speed"),
     };
+    // Broken down, that comes first, then what to do about it; their pace says
+    // nothing while they don't work.
+    let (upper, lower) = match state_text(&sheet.state) {
+        None => ((dim, pace), None),
+        Some((near, None)) => ((dim, pace), Some((theme::BAD, near))),
+        Some((broke, Some(todo))) => ((theme::BAD, broke), Some((dim, todo.to_string()))),
+    };
     let mut out = vec![
         text(line(0, 22), Align::Left, heading_text(sheet)),
-        label(line(44, 20), Align::Left, small, dim, pace),
+        label(line(44, 20), Align::Left, small, upper.0, upper.1),
     ];
+    if let Some((ink, words)) = lower {
+        out.push(label(line(62, 18), Align::Left, small, ink, words));
+    }
     let done = (u64::from(sheet.points), 100);
     out.extend(bar(line(26, 12), done, mood_color(band)));
     let mut rows = vec![ThoughtRow {

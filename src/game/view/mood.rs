@@ -1,7 +1,10 @@
 //! A person's mood for the window: how they feel, where it is heading, what
-//! it does to their work, and every thought behind it.
+//! it does to their work, every thought behind it, whether they are near
+//! breaking down or have, and talking them round.
 
-use crate::game::mood::{self, Mood};
+use crate::game::mood::{self, breakdown, talk, Mood};
+use crate::game::people::people;
+use crate::game::world::{PersistId, PlayerCommand, Position};
 use crate::game::GameEngine;
 
 /// One thought's row.
@@ -11,6 +14,32 @@ pub struct ThoughtRow {
     pub points: i32,
     /// The seconds until it is forgotten; `None` while it is simply so.
     pub left: Option<u32>,
+}
+
+/// How near someone is to breaking down.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MoodState {
+    Fine,
+    /// They may break down after `wait` seconds more, with this chance a
+    /// minute.
+    Near {
+        wait: u32,
+        pct_a_minute: u32,
+    },
+    /// They did: what they do, and the seconds until it passes.
+    Broken {
+        words: String,
+        left: u32,
+    },
+}
+
+/// The mark over someone unhappy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MoodMark {
+    /// In a bad mood.
+    Unhappy,
+    /// Near breaking down, or broken.
+    Breaking,
 }
 
 /// One person's mood.
@@ -26,6 +55,7 @@ pub struct MoodSheet {
     pub work_pct: u32,
     /// What is so now first, then what they remember.
     pub thoughts: Vec<ThoughtRow>,
+    pub state: MoodState,
 }
 
 /// How someone's mood is, at a glance.
@@ -50,6 +80,7 @@ impl GameEngine {
             heading: mood::heading_for(&self.ecs, &thoughts),
             base: def.base,
             work_pct: mood::pace_pct(&self.ecs, who),
+            state: self.mood_state(self.ecs.get::<Mood>(who)?),
             thoughts: thoughts
                 .into_iter()
                 .map(|t| ThoughtRow {
@@ -59,6 +90,91 @@ impl GameEngine {
                 })
                 .collect(),
         })
+    }
+
+    fn mood_state(&self, mood: &Mood) -> MoodState {
+        let def = &self.defs().mood.breakdown;
+        if let Some(broken) = mood.broken {
+            return MoodState::Broken {
+                words: def.kind(broken.kind).words.clone(),
+                left: broken.left,
+            };
+        }
+        if mood.low == 0 {
+            return MoodState::Fine;
+        }
+        let stays = 1.0 - f64::from(def.risk_permille) / 1000.0;
+        MoodState::Near {
+            wait: def.warn_secs.saturating_sub(mood.low),
+            pct_a_minute: ((1.0 - stays.powi(60)) * 100.0).round() as u32,
+        }
+    }
+
+    /// Everyone unhappy in view, by where the middle of their tile is
+    /// ([`crate::game::view::PersonInView::middle`]).
+    pub fn unhappy_in_view(&self) -> Vec<((i64, i64), MoodMark)> {
+        let mark = |p: crate::game::view::PersonInView| {
+            let mood = self.ecs.get::<Mood>(p.who)?;
+            let dead = self.ecs.get::<crate::game::medical::Body>(p.who)?.dead;
+            let mark = match mood.broken.is_some() || mood.low > 0 {
+                true => MoodMark::Breaking,
+                false if self.mood_band(mood.points()) == MoodBand::Bad => MoodMark::Unhappy,
+                false => return None,
+            };
+            (!dead).then_some((p.middle, mark))
+        };
+        self.people_in_view().into_iter().filter_map(mark).collect()
+    }
+
+    /// Where the first of the player's people is who `broken` down, or is near
+    /// it.
+    pub(super) fn breaking(&self, broken: bool) -> Option<Position> {
+        let ours = self.roster().into_iter();
+        let mut found = ours.filter(|r| {
+            let mood = self.ecs.get::<Mood>(r.who);
+            mood.is_some_and(|m| match broken {
+                true => m.broken.is_some(),
+                false => m.broken.is_none() && m.low > 0,
+            })
+        });
+        found.find_map(|r| self.ecs.get::<Position>(r.who).copied())
+    }
+
+    /// Talking round each person broken down at `at`, with the odds, for the
+    /// possessed.
+    pub(super) fn talks_at(&self, at: Position) -> Vec<(String, PlayerCommand)> {
+        if self.player().is_none() {
+            return Vec::new();
+        }
+        let mut found: Vec<(u64, String)> = people(&self.ecs)
+            .filter(|e| e.get::<Position>() == Some(&at))
+            .filter(|e| breakdown::is_broken(&self.ecs, e.id()))
+            .filter_map(|e| {
+                let name = self.person_name(e.id());
+                let label = match e.get::<Mood>()?.unmoved {
+                    0 => {
+                        let odds = talk::odds(&self.ecs, e.id());
+                        format!("Talk {name} down ({odds}% chance)")
+                    }
+                    wait => format!("{name} won't listen for {wait} s"),
+                };
+                Some((e.get::<PersistId>()?.0, label))
+            })
+            .collect();
+        found.sort_unstable();
+        let row = |(who, label)| (label, PlayerCommand::TalkDown { who });
+        found.into_iter().map(row).collect()
+    }
+
+    /// Talking down whoever broke down on the tile the possessed person
+    /// faces.
+    pub fn talk_ahead(&self) -> Option<PlayerCommand> {
+        let who = self.player()?;
+        let at = self.player_position()?;
+        let facing = *self.ecs.get::<crate::game::world::Heading>(who)?;
+        let (x, y) = at.faced(facing)?;
+        let first = self.talks_at(at.with_xy(x, y)).into_iter().next();
+        first.map(|(_, command)| command)
     }
 
     /// How good a mood of `points` is.

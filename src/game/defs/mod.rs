@@ -107,7 +107,7 @@ pub use medical::{
 };
 pub use medicine::{MedicineDef, MedicineKind};
 pub use mining::MiningDef;
-pub use mood::{Cause, MoodDef, ThoughtDef};
+pub use mood::{BreakKind, BreakKindDef, BreakdownDef, Cause, MoodDef, ThoughtDef};
 pub use outfits::{OutfitDef, OutfitItem};
 pub use paint::{PaintColorDef, PaintColorId, PaintDefs, PaintPatternDef, PaintPatternId};
 pub use pipes::{MoverDef, PipesDef};

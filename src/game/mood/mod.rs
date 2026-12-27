@@ -29,8 +29,12 @@ use crate::game::people::people;
 use crate::game::read;
 use crate::game::schedule::{with_grids, TickCount};
 use crate::game::sight::in_sight;
-use crate::game::world::{Position, TileKind};
+use crate::game::world::{PersistId, Position, TileKind};
 
+pub mod breakdown;
+#[cfg(test)]
+mod breakdown_tests;
+pub mod talk;
 #[cfg(test)]
 mod tests;
 
@@ -38,7 +42,7 @@ mod tests;
 const BEST: i32 = 100 * 100;
 
 /// How someone feels. Saved.
-#[derive(Component, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Component, Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Mood {
     /// In hundredths of a point.
     pub level: u32,
@@ -46,6 +50,13 @@ pub struct Mood {
     pub memories: Vec<(Cause, u32)>,
     /// They are dead, and the others know.
     pub mourned: bool,
+    /// Seconds they have been near breaking ([`breakdown`]).
+    pub low: u32,
+    pub broken: Option<breakdown::Breakdown>,
+    /// Seconds before they listen to anyone again ([`talk`]).
+    pub unmoved: u32,
+    /// Whom they are talking down.
+    pub talk: Option<talk::Talk>,
 }
 
 impl Mood {
@@ -53,8 +64,7 @@ impl Mood {
     pub fn plain(base: u8) -> Self {
         Self {
             level: u32::from(base) * 100,
-            memories: Vec::new(),
-            mourned: false,
+            ..Self::default()
         }
     }
 
@@ -248,9 +258,10 @@ fn ours(world: &World) -> Vec<Entity> {
         .collect()
 }
 
-/// Once a second: whoever just joined gets a mood, the newly dead are
-/// mourned, memories fade and moods drift.
+/// Talking to the broken goes on each tick. Once a second: whoever just joined gets a mood, the newly dead are
+/// mourned, memories fade, moods drift, and breakdowns come and go.
 pub fn mood_system(world: &mut World) {
+    talk::talk_all(world);
     let tick = world.get_resource::<TickCount>().map_or(0, |t| t.0);
     let def = &world.resource::<Defs>().mood;
     let (every, base, drift) = (u64::from(def.every), def.base, def.drift);
@@ -281,6 +292,15 @@ pub fn mood_system(world: &mut World) {
                 *left > 0
             });
         }
+    }
+    // Rolls dice, so in `PersistId` order.
+    let mut ordered: Vec<(u64, Entity)> = everyone
+        .iter()
+        .filter_map(|&who| Some((world.get::<PersistId>(who)?.0, who)))
+        .collect();
+    ordered.sort_unstable();
+    for (_, who) in ordered {
+        breakdown::brood(world, who);
     }
 }
 

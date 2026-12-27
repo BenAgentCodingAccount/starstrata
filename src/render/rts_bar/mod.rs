@@ -103,6 +103,8 @@ pub fn alert_label(kind: AlertKind) -> &'static str {
         AlertKind::HighCo2 => "HIGH CO2",
         AlertKind::LowFood => "LOW FOOD",
         AlertKind::Hunger => "HUNGER",
+        AlertKind::NearBreakdown => "NEAR BREAKDOWN",
+        AlertKind::Breakdown => "BREAKDOWN",
         AlertKind::Hostiles => "HOSTILES",
         AlertKind::RaidComing => "RAID COMING",
         AlertKind::CrewDown => "CREW DOWN",
@@ -118,11 +120,14 @@ pub fn alert_look(kind: AlertKind) -> Look {
         | AlertKind::Vacuum
         | AlertKind::LowOxygen
         | AlertKind::Hunger
+        | AlertKind::Breakdown
         | AlertKind::Hostiles
         | AlertKind::CrewDown => Look::Danger,
-        AlertKind::RaidComing | AlertKind::LowFuel | AlertKind::HighCo2 | AlertKind::LowFood => {
-            Look::Caution
-        }
+        AlertKind::NearBreakdown
+        | AlertKind::RaidComing
+        | AlertKind::LowFuel
+        | AlertKind::HighCo2
+        | AlertKind::LowFood => Look::Caution,
     }
 }
 

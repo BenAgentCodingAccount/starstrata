@@ -13,6 +13,12 @@
 //   thoughts:    each cause once: points, the words shown for it, and for what
 //                they remember, how many seconds (0: for as long as it is so).
 //                What stacks is felt once for each time it happened.
+//   breakdown:   below this mood they may break: warned of at once, and after
+//                warn_secs with a chance of risk_permille each second. Which
+//                kind goes by weight, how long by secs (least, most).
+//                Someone smashing things hits what smashes lists, every
+//                smash_ticks for smash_blow damage. Talking them down takes
+//                talk_ticks; failing means talk_wait_secs before another try.
 (
     every: 10,
     base: 55,
@@ -43,5 +49,23 @@
         (cause: Raided, points: -8, words: "Raiders came aboard", secs: 600),
         (cause: RaidBeaten, points: 10, words: "Beat the raiders", secs: 900),
         (cause: Joined, points: 8, words: "Someone was rescued and joined", secs: 900),
+        (cause: LetOut, points: 20, words: "Let it all out", secs: 900),
+        (cause: TalkedDown, points: 10, words: "Was talked down", secs: 900),
     ],
+    breakdown: (
+        below: 15,
+        warn_secs: 60,
+        risk_permille: 5,
+        kinds: [
+            (kind: Refuse, weight: 82, secs: (180, 300), words: "won't work, and wants to be left alone"),
+            (kind: Binge, weight: 15, secs: (60, 120), words: "eats all they can find"),
+            (kind: Smash, weight: 3, secs: (20, 40), words: "smashes things up"),
+        ],
+        smashes: [Table, Bunk, Locker, Hydroponics, Recharger, Machine],
+        smash_ticks: 30,
+        smash_blow: 30,
+        talk_ticks: 100,
+        talk_odds_pct: 50,
+        talk_wait_secs: 60,
+    ),
 )

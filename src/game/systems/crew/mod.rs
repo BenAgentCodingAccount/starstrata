@@ -389,9 +389,20 @@ fn plan(world: &mut World, crew: &mut QueryState<CrewIds, Planned>) {
             {
                 continue;
             }
+            // Broken down they do as they like, but for bad air and a fight;
+            // what is left of their routine keeps them at home.
+            let broken = crate::game::mood::breakdown::is_broken(world, entity);
+            if broken
+                && (flee::flee(world, grids, entity)
+                    || world.get::<crate::game::ai::Engaged>(entity).is_some()
+                    || crate::game::mood::breakdown::act(world, grids, entity))
+            {
+                continue;
+            }
             // Orders come first and drop the job; then keeping out of air
             // that hurts (`flee`); then the job.
-            if world
+            if broken {
+            } else if world
                 .get::<crate::game::pawn_orders::OrderQueue>(entity)
                 .is_some()
             {
@@ -403,11 +414,11 @@ fn plan(world: &mut World, crew: &mut QueryState<CrewIds, Planned>) {
                 continue;
             }
             // Orders, or the wait after them, come before the routine.
-            if crate::game::pawn_orders::carry_out(world, grids, entity) {
+            if !broken && crate::game::pawn_orders::carry_out(world, grids, entity) {
                 continue;
             }
             // The alarm keeps them from it too.
-            if crate::game::defence::stand_to(world, grids, entity) {
+            if !broken && crate::game::defence::stand_to(world, grids, entity) {
                 continue;
             }
             // Read routine into locals to avoid holding &mut world across accesses.

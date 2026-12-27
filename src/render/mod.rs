@@ -40,6 +40,8 @@ pub mod job_bars;
 #[cfg(feature = "graphics")]
 pub mod lighting;
 pub mod medical_text;
+#[cfg(feature = "graphics")]
+pub mod mood_marks;
 pub mod mouse;
 #[cfg(feature = "graphics")]
 pub mod order_lines;

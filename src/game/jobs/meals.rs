@@ -13,6 +13,8 @@ use crate::game::equipment::carried;
 use crate::game::grid::Grids;
 use crate::game::medical::hunger::{appetite, food_def, Appetite};
 use crate::game::medical::{treatment, BodyPart, Treating};
+use crate::game::mood::breakdown::{self, BreakKind};
+use crate::game::pawn_orders::steps_to;
 use crate::game::schedule::TickCount;
 use crate::game::world::{PersistId, Position};
 use crate::game::Defs;
@@ -54,6 +56,36 @@ pub(super) fn assign(world: &mut World, grids: &Grids, people: &[Entity], free: 
     }
 }
 
+/// Whether `who` eats, hungry or not.
+fn is_bingeing(world: &World, who: Entity) -> bool {
+    let broken = breakdown::breakdown(world, who);
+    broken.is_some_and(|b| b.kind == BreakKind::Binge) && breakdown::is_broken(world, who)
+}
+
+/// `who`, broken down and on a binge, goes for the best food there is a way
+/// to. Looks as often as for other supplies.
+pub(crate) fn binge(world: &mut World, grids: &Grids, who: Entity) {
+    let tick = world.get_resource::<TickCount>().map_or(0, |t| t.0);
+    if !tick.is_multiple_of(SUPPLY_LOOK_TICKS) {
+        return;
+    }
+    let Some((load, stage)) = meal_for(world, grids, who) else {
+        return;
+    };
+    let way = world.get::<Position>(who).and_then(|&here| {
+        let defs = world.resource::<Defs>();
+        steps_to(defs, grids, here, load.source, false)
+    });
+    if stage == JobStage::Fetch && way.is_none() {
+        return;
+    }
+    let assignment = JobAssignment {
+        stage,
+        ..JobAssignment::new(JobKind::Eat { load })
+    };
+    world.entity_mut(who).insert(assignment);
+}
+
 /// What `who` would eat: food they carry, else some there is.
 fn meal_for(world: &World, grids: &Grids, who: Entity) -> Option<(Load, JobStage)> {
     let here = *world.get::<Position>(who)?;
@@ -90,7 +122,7 @@ pub(super) fn eat(world: &mut World, who: Entity, item: u64) {
         return;
     }
     let begun = carried::find_by_id(world, who, item).is_some()
-        && appetite(world, who) >= Appetite::Hungry
+        && (appetite(world, who) >= Appetite::Hungry || is_bingeing(world, who))
         && treatment::start(world, who, item, BodyPart::Chest, None).is_ok();
     if !begun {
         abort(world, who);

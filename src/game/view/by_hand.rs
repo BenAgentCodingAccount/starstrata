@@ -28,7 +28,7 @@ impl GameEngine {
     /// The jobs at `at` the possessed person could do there now, each with
     /// what it is called and its command (for whoever faces it).
     pub fn jobs_by_hand(&self, at: Position) -> Vec<(String, PlayerCommand)> {
-        let mut jobs = Vec::new();
+        let mut jobs = self.talks_at(at);
         let Some(who) = self.player().filter(|_| !has_site(&self.ecs, at)) else {
             return jobs;
         };
