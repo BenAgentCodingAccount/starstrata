@@ -16,6 +16,7 @@
 
 use starstrata::game::construction::{SiteAction, Structure};
 use starstrata::game::engine::GameEngine;
+use starstrata::game::fabricator::{self, Maker, Pick};
 use starstrata::game::state::{ComponentRecord, SimState, TileStateRecord};
 use starstrata::game::world::{
     tile_to_discriminant, PlayerCommand, SubfloorKind, SubfloorSet, TileKind, TileMap, TileState,
@@ -913,6 +914,13 @@ fn sample_part() -> starstrata::game::crafting::InstalledPart {
 }
 
 /// A made thing with every stat there is and a mineral's numbers.
+fn sample_ware() -> starstrata::game::crafting::Ware {
+    starstrata::game::crafting::Ware {
+        item: 4,
+        variant: Some(starstrata::game::crafting::VariantId(0)),
+    }
+}
+
 fn sample_variant() -> starstrata::game::crafting::VariantRecord {
     use starstrata::game::defs::CraftStat as S;
     let stats = [
@@ -1088,15 +1096,24 @@ fn sample_state() -> SimState {
                 fabricators: [(
                     (3, 5),
                     starstrata::game::fabricator::Fabricating {
-                        queue: vec![(1, 2)],
-                        keep: [(2, 5)].into_iter().collect(),
-                        chosen: [((80, 146), 99)].into_iter().collect(),
-                        making: Some(1),
-                        loaded: vec![starstrata::game::crafting::Feedstock {
-                            item: 4,
-                            variant: Some(starstrata::game::crafting::VariantId(0)),
-                            count: 1,
+                        queue: vec![fabricator::Order {
+                            recipe: 1,
+                            runs: 2,
+                            picks: vec![Pick::This(sample_ware()), Pick::Any(5)],
+                            maker: Maker::This(3),
                         }],
+                        keep: vec![fabricator::Kept {
+                            recipe: 2,
+                            count: 5,
+                            lists: vec![vec![4, 99], vec![]],
+                            maker: Maker::Best,
+                        }],
+                        making: Some(fabricator::Run {
+                            recipe: 1,
+                            fill: vec![sample_ware()],
+                            maker: Maker::Anyone,
+                        }),
+                        loaded: vec![1],
                         done: 100,
                     },
                 )]
@@ -1830,6 +1847,7 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // `PlayerCommand::ToggleHelmetSeal`), `face_travel_speed`.
     (127, 0x2cc71a89e47b5171),
     (128, 0x98ace62e0d35292a),
+    (129, 0x6ff3389bdca42e72),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

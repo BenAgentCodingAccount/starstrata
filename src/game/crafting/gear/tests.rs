@@ -6,10 +6,12 @@ use crate::game::defs::CraftStat;
 use crate::game::GameEngine;
 
 const STEEL: u16 = 4;
+const COPPER: u16 = 148;
 const TITANIUM: u16 = 99;
 const ALLOY: u16 = 100;
 const FLUX: u16 = 101;
 const PLASTIC: u16 = 117;
+const QUARTZ: u16 = 154;
 const VEST: u16 = 8;
 const PISTOL: u16 = 85;
 const CELL: u16 = 89;
@@ -21,26 +23,15 @@ const EMITTER: u16 = 144;
 const BIN: u16 = 145;
 const CHASSIS: u16 = 146;
 
-fn of(item: u16, count: u16) -> Feedstock {
-    Feedstock {
-        item,
-        variant: None,
-        count,
-    }
-}
-
 /// A component `item` made by someone at `level`.
-fn part(engine: &mut GameEngine, item: u16, from: &[Feedstock], level: u8) -> Feedstock {
+fn part(engine: &mut GameEngine, item: u16, from: &[Ware], level: u8) -> Ware {
     let variant = make(&mut engine.ecs, item, from, level);
     assert!(variant.is_some());
-    Feedstock {
-        variant,
-        ..of(item, 1)
-    }
+    Ware { item, variant }
 }
 
 /// What each stat of `item` made so comes to.
-fn outcome(engine: &mut GameEngine, item: u16, from: &[Feedstock], level: u8) -> StatOverrides {
+fn outcome(engine: &mut GameEngine, item: u16, from: &[Ware], level: u8) -> StatOverrides {
     let made = make(&mut engine.ecs, item, from, level).unwrap();
     let all = engine.ecs.resource::<ItemVariants>();
     all.get(made).unwrap().sets.clone()
@@ -54,9 +45,9 @@ fn get(sets: &StatOverrides, stat: Stat) -> u32 {
 fn a_gun_is_as_good_as_its_parts_and_named_for_its_chassis() {
     let mut engine = GameEngine::new_with_test_room();
     let e = &mut engine;
-    let arm = part(e, MANIPULATOR, &[of(STEEL, 2), of(5, 1)], 4);
-    let steel = part(e, CHASSIS, &[of(STEEL, 4)], 4);
-    let titanium = part(e, CHASSIS, &[of(TITANIUM, 4)], 4);
+    let arm = part(e, MANIPULATOR, &[STEEL.into(), COPPER.into()], 4);
+    let steel = part(e, CHASSIS, &[STEEL.into()], 4);
+    let titanium = part(e, CHASSIS, &[TITANIUM.into()], 4);
     let plain = outcome(e, PISTOL, &[steel, arm], 4);
     // An ordinary one by ordinary hands is much like one that is bought.
     for stat in [Stat::Damage, Stat::SpreadMult, Stat::Mass] {
@@ -73,7 +64,7 @@ fn a_gun_is_as_good_as_its_parts_and_named_for_its_chassis() {
     gun.variant = make(&mut e.ecs, PISTOL, &[titanium, arm], 4);
     assert_eq!(name_of(&e.ecs, gun), "Titanium Pistol");
     // Bought parts say nothing of how good they are.
-    let bought = [of(CHASSIS, 1), of(MANIPULATOR, 1)];
+    let bought = [CHASSIS.into(), MANIPULATOR.into()];
     assert_eq!(make(&mut e.ecs, PISTOL, &bought, 10), None);
 }
 
@@ -81,18 +72,18 @@ fn a_gun_is_as_good_as_its_parts_and_named_for_its_chassis() {
 fn each_guns_own_part_counts() {
     let mut engine = GameEngine::new_with_test_room();
     let e = &mut engine;
-    let chassis = part(e, CHASSIS, &[of(STEEL, 4)], 5);
-    let board = part(e, BOARD, &[of(ALLOY, 2), of(PLASTIC, 1)], 5);
-    let weak = part(e, EMITTER, &[of(ALLOY, 2), of(FLUX, 1)], 5);
-    let strong = part(e, EMITTER, &[of(FLUX, 2), of(TITANIUM, 1)], 5);
+    let chassis = part(e, CHASSIS, &[STEEL.into()], 5);
+    let board = part(e, BOARD, &[ALLOY.into(), PLASTIC.into()], 5);
+    let weak = part(e, EMITTER, &[QUARTZ.into(), COPPER.into()], 5);
+    let strong = part(e, EMITTER, &[FLUX.into(), COPPER.into()], 5);
     let laser = |e: &mut GameEngine, emitter| outcome(e, 107, &[chassis, emitter, board], 5);
     let (weak, strong) = (laser(e, weak), laser(e, strong));
     assert!(get(&strong, Stat::Damage) > get(&weak, Stat::Damage));
-    assert!(get(&strong, Stat::SpreadMult) > get(&weak, Stat::SpreadMult));
+    assert!(get(&strong, Stat::SpreadMult) < get(&weak, Stat::SpreadMult));
 
-    let arm = part(e, MANIPULATOR, &[of(STEEL, 2), of(5, 1)], 5);
-    let small = part(e, BIN, &[of(STEEL, 3), of(PLASTIC, 1)], 5);
-    let large = part(e, BIN, &[of(PLASTIC, 3), of(STEEL, 1)], 5);
+    let arm = part(e, MANIPULATOR, &[STEEL.into(), COPPER.into()], 5);
+    let small = part(e, BIN, &[STEEL.into(), PLASTIC.into()], 5);
+    let large = part(e, BIN, &[PLASTIC.into(), STEEL.into()], 5);
     let shotgun = |e: &mut GameEngine, bin| outcome(e, SHOTGUN, &[chassis, arm, bin], 5);
     let (small, large) = (shotgun(e, small), shotgun(e, large));
     assert!(get(&large, Stat::AmmoCap) > get(&small, Stat::AmmoCap));
@@ -102,8 +93,9 @@ fn each_guns_own_part_counts() {
 fn armour_goes_by_its_plates_and_a_battery_cell_is_plain() {
     let mut engine = GameEngine::new_with_test_room();
     let e = &mut engine;
-    let vest =
-        |e: &mut GameEngine, plate, level| outcome(e, VEST, &[of(PLASTIC, 2), of(plate, 4)], level);
+    let vest = |e: &mut GameEngine, plate: u16, level| {
+        outcome(e, VEST, &[plate.into(), PLASTIC.into()], level)
+    };
     let (steel, titanium) = (vest(e, STEEL, 4), vest(e, TITANIUM, 4));
     assert!(get(&titanium, Stat::Mass) < get(&steel, Stat::Mass));
     for sets in [&steel, &titanium] {
@@ -112,13 +104,13 @@ fn armour_goes_by_its_plates_and_a_battery_cell_is_plain() {
     let best = vest(e, TITANIUM, 10);
     assert!(get(&best, Stat::Integrity) > get(&titanium, Stat::Integrity));
 
-    assert_eq!(make(&mut e.ecs, CELL, &[of(3, 1), of(FLUX, 1)], 9), None);
-    let flux = part(e, CAPACITOR, &[of(FLUX, 2), of(ALLOY, 1)], 5);
-    let made = make(&mut e.ecs, CELL, &[flux, of(PLASTIC, 1)], 5);
+    assert_eq!(make(&mut e.ecs, CELL, &[3.into(), FLUX.into()], 9), None);
+    let flux = part(e, CAPACITOR, &[COPPER.into(), FLUX.into()], 5);
+    let made = make(&mut e.ecs, CELL, &[flux, PLASTIC.into()], 5);
     let mut cell = e.defs().new_item(CELL, 1);
     cell.variant = made;
     let record = variant_of(&e.ecs, cell).unwrap();
-    assert_eq!(name_of(&e.ecs, cell), "Flux Weapon Cell");
+    assert_eq!(name_of(&e.ecs, cell), "Copper Weapon Cell");
     assert!(get(&record.sets, Stat::AmmoCap) > PLAIN);
     assert_eq!(record.stat(CraftStat::Capacity), None);
 }

@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use super::{trader, Stage, Trade};
 use crate::game::activity::other as news;
 use crate::game::crafting::grade::{grade_of, graded};
-use crate::game::crafting::{name_of, ItemVariants, VariantId};
+use crate::game::crafting::{ItemVariants, Ware};
 use crate::game::defs::{Defs, TradeDef};
 use crate::game::engine::GameEngine;
 use crate::game::equipment::stock::pile_up_made;
@@ -21,30 +21,6 @@ use crate::game::rng::SimRng;
 use crate::game::schedule::with_grids;
 use crate::game::view::{for_sale, ResourceGroup};
 use crate::game::world::Item;
-
-/// What is traded: things of one kind that are all the same.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub struct Ware {
-    pub item: u16,
-    pub variant: Option<VariantId>,
-}
-
-impl Ware {
-    fn of(item: &Item) -> Self {
-        Self {
-            item: item.item_type_id,
-            variant: item.variant,
-        }
-    }
-}
-
-/// What is just any of its kind.
-impl From<u16> for Ware {
-    fn from(item: u16) -> Self {
-        let variant = None;
-        Self { item, variant }
-    }
-}
 
 /// Some of a ware a trader has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -154,13 +130,9 @@ fn view(world: &World, grids: &Grids) -> Option<TradeView> {
     let row = |ware: Ware| {
         let def = defs.item(ware.item).filter(|d| d.value > 0)?;
         let worth = defs.crafting.worth(def.value, grade(ware));
-        let item = Item {
-            variant: ware.variant,
-            ..defs.new_item(ware.item, 1)
-        };
         Some(TradeRow {
             ware,
-            name: name_of(world, item),
+            name: ware.name(world),
             group: ResourceGroup::of(defs, ware.item),
             ours: ours.get(&ware).copied().unwrap_or(0),
             theirs: theirs(ware).map_or(0, |g| g.count.into()),

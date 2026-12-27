@@ -65,15 +65,6 @@ pub(super) fn put(engine: &mut GameEngine, (x, y): (u16, u16), kind: u16, count:
     engine.spawn_with_id((Position::primary(x, y), item));
 }
 
-/// `count` sheets put in.
-fn steel(count: u16) -> Feedstock {
-    Feedstock {
-        item: STEEL,
-        variant: None,
-        count,
-    }
-}
-
 /// How many of `kind` there are, on the floor or carried.
 pub(super) fn count(engine: &GameEngine, kind: u16) -> u16 {
     let stacks = read::with::<Item>(&engine.ecs).filter(|(_, i)| i.item_type_id == kind);
@@ -88,9 +79,15 @@ fn in_front(engine: &GameEngine, kind: u16) -> u16 {
     there.map(|(_, i)| i.stack_count).sum()
 }
 
-fn its(engine: &mut GameEngine) -> Fabricating {
+pub(super) fn its(engine: &mut GameEngine) -> Fabricating {
     let found = engine.base_level_mut().fabricators.get(&AT);
     found.cloned().unwrap_or_default()
+}
+
+/// What is queued: which recipe, and how many runs.
+pub(super) fn queue(engine: &mut GameEngine) -> Vec<(u16, u16)> {
+    let queue = its(engine).queue.into_iter();
+    queue.map(|o| (o.recipe, o.runs)).collect()
 }
 
 /// Tick until `done`, for at most `most` ticks.
@@ -190,7 +187,7 @@ fn it_draws_the_recipes_power_while_it_makes_it() {
         engine.tick();
     }
     assert_eq!(demand(&engine), 16);
-    engine.clear_fabrication(at(), COIL);
+    engine.set_fabrication_runs(at(), 0, 0);
     engine.queue_fabrication(at(), MACHINE_PARTS, 1);
     for _ in 0..=SUPPLY_LOOK_TICKS + 2 {
         engine.tick();
@@ -211,7 +208,7 @@ fn clearing_lets_go_of_what_is_on_its_way() {
     put(&mut engine, (10, 9), COPPER, 5);
     engine.queue_fabrication(at(), COIL, 5);
     until(&mut engine, 100, |e| claims(e) == 1);
-    engine.clear_fabrication(at(), COIL);
+    engine.set_fabrication_runs(at(), 0, 0);
     engine.tick();
     engine.tick();
     assert_eq!(claims(&engine), 0);
@@ -230,11 +227,11 @@ fn clearing_gives_back_what_is_in_it() {
     let said = status(engine.grids(), engine.defs(), at());
     let needs = Status::Needs {
         recipe: MACHINE_PARTS,
-        item: CABLE,
+        ware: CABLE.into(),
         count: 2,
     };
     assert_eq!(said, Some(needs));
-    engine.clear_fabrication(at(), MACHINE_PARTS);
+    engine.set_fabrication_runs(at(), 0, 0);
     engine.tick();
     assert_eq!(in_front(&engine, STEEL), 2);
     assert_eq!(its(&mut engine), Fabricating::default());
@@ -270,7 +267,7 @@ fn what_there_are_materials_for_goes_first() {
     engine.queue_fabrication(at(), MACHINE_PARTS, 1);
     engine.queue_fabrication(at(), COIL, 1);
     until(&mut engine, 400, |e| in_front(e, CABLE) == 5);
-    assert_eq!(its(&mut engine).queue, [(MACHINE_PARTS, 1)]);
+    assert_eq!(queue(&mut engine), [(MACHINE_PARTS, 1)]);
 }
 
 #[test]
@@ -302,9 +299,12 @@ fn broken_it_leaves_what_is_in_it() {
     let mut engine = room(2);
     let level = engine.base_level_mut();
     let half = Fabricating {
-        queue: vec![(MACHINE_PARTS, 1)],
-        making: Some(MACHINE_PARTS),
-        loaded: vec![steel(2)],
+        making: Some(Run {
+            recipe: MACHINE_PARTS,
+            fill: vec![STEEL.into(), CABLE.into()],
+            maker: Maker::Anyone,
+        }),
+        loaded: vec![2, 0],
         ..Fabricating::default()
     };
     level.fabricators.insert(AT, half);
@@ -326,11 +326,11 @@ fn orders_are_held_to_what_there_is() {
     for _ in 0..3 {
         engine.queue_fabrication(at(), COIL, 60);
     }
-    assert_eq!(its(&mut engine).queue, [(COIL, MOST_RUNS)]);
+    assert_eq!(queue(&mut engine), [(COIL, MOST_RUNS)]);
     engine.keep_fabricated(at(), COIL, 9999);
-    assert_eq!(its(&mut engine).keep[&COIL], MOST_KEPT);
+    assert_eq!(its(&mut engine).keep[0].count, MOST_KEPT);
     engine.keep_fabricated(at(), COIL, 0);
-    engine.clear_fabrication(at(), COIL);
+    engine.set_fabrication_runs(at(), 0, 0);
     assert!(engine.base_level_mut().fabricators.is_empty());
 }
 
@@ -359,7 +359,7 @@ fn saves_keep_the_queue_and_the_run() {
     // What a fabricator can't be at is refused.
     let mut state = engine.sim_state();
     let wrong = Fabricating {
-        loaded: vec![steel(1)],
+        loaded: vec![1],
         ..Fabricating::default()
     };
     state.grids[0].levels[0].fabricators.insert(AT, wrong);

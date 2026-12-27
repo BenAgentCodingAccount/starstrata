@@ -2,7 +2,7 @@
 //! and made of it, and where it comes from.
 
 use super::facts::{first_of, thousands, Block};
-use crate::game::defs::{Defs, FabRecipeDef, FabTab, ItemDef};
+use crate::game::defs::{Defs, FabRecipeDef, FabTab, ItemDef, RecipeSlot};
 use crate::game::view::ItemView;
 use crate::render::ui::widgets::{Ink, Rich};
 
@@ -78,7 +78,13 @@ pub fn used_for(defs: &Defs, def: &ItemDef) -> Option<Block> {
     objects.for_each(|d| add(&d.name, &d.cost));
     let made = |cooked: bool| {
         let recipes = defs.fabricator.recipes.iter();
-        let recipes = recipes.filter(|r| costs(&r.inputs) && at_stove(r) == cooked);
+        let recipes = recipes.filter(|r| {
+            let fits = r
+                .slots
+                .iter()
+                .any(|s| defs.slot_refuses(s, def.id).is_none());
+            fits && at_stove(r) == cooked
+        });
         recipes.map(|r| r.name.clone()).collect::<Vec<_>>()
     };
     let refined = defs.refining.recipes.iter().filter(|r| r.input.0 == def.id);
@@ -108,7 +114,11 @@ pub fn made(defs: &Defs, def: &ItemDef) -> Option<Block> {
     let mut out = Block::new("Where it comes from");
     let amount = |&(item, n): &(u16, u16)| format!("{n} {}", defs.item_name(item));
     for r in (defs.fabricator.recipes.iter()).filter(|r| r.output.0 == def.id) {
-        let from = first_of(r.inputs.iter().map(amount).collect(), 6);
+        let slot = |s: &RecipeSlot| match s.exact() {
+            Some(item) => amount(&(item, s.count)),
+            None => format!("{} of {}", s.count, defs.slot_asks(s)),
+        };
+        let from = first_of(r.slots.iter().map(slot).collect(), 6);
         let (at, n) = (if at_stove(r) { "stove" } else { "fabricator" }, r.output.1);
         out.words(Rich::from(format!("{n} at a {at} from ")).ink(Ink::Material, &from));
     }

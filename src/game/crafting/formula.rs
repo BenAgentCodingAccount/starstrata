@@ -1,248 +1,170 @@
 //! Working out what is made: whole numbers only, so that every machine gets
-//! the same. Everything a formula counts is from 0 to [`FULL`], and so is
-//! what comes out.
+//! the same. A stat is from 0 to [`FULL`]: first the best it can be, by what
+//! is in each slot and its grade, then as much of that as the maker's skill
+//! reaches. There is no luck in it.
 
-use super::{Feedstock, Portion};
+use super::{ItemVariants, Ware};
 use crate::game::defs::{
-    CraftingDef, FormulaInput, FormulaTerm, MaterialProps, StatFormula, MAX_SKILL, WHOLE_WEIGHT,
+    scaled, CraftStat, Defs, FormulaInput, FormulaTerm, RecipeSlot, StatFormula, PLAIN,
+    WHOLE_WEIGHT,
 };
 
 /// The most of anything.
 pub const FULL: u32 = 1000;
-
-/// All a formula can count: the materials mixed, and the maker.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Inputs {
-    density: u32,
-    hardness: u32,
-    conductivity: u32,
-    specific_heat: u32,
-    melting_point: u32,
-    malleability: u32,
-    energy_density: u32,
-    /// The maker's skill, as far as it shows.
-    skill: u32,
-    /// What the materials' grades make of all of it, in 1/1000.
-    lift: u32,
-}
+/// How good a component nobody can say anything of is.
+const BOUGHT: u32 = 500;
 
 /// `a / b`, to the nearest.
 fn divided(a: u64, b: u64) -> u32 {
     ((a + b / 2) / b.max(1)) as u32
 }
 
-/// The thermal mass of something of `density` and `specific_heat`, each out
-/// of [`FULL`].
-pub fn thermal_mass(density: u32, specific_heat: u32) -> u32 {
-    divided(u64::from(density) * u64::from(specific_heat), FULL.into())
+/// How good something is at one thing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Outcome {
+    pub stat: CraftStat,
+    /// The most what it is made of allows.
+    pub best: u16,
+    /// What its maker gets out of that.
+    pub reached: u16,
 }
 
-impl Inputs {
-    /// `materials`, each as much as there is of it, in the hands of someone
-    /// at `level`.
-    pub fn new(def: &CraftingDef, materials: &[Portion], level: u8) -> Self {
-        let all: u64 = materials.iter().map(|m| u64::from(m.count)).sum();
-        let mean = |of: fn(&MaterialProps) -> u8| {
-            let each = materials.iter();
-            let sum = each.map(|m| u64::from(of(&m.props)) * u64::from(m.count));
-            divided(sum.sum::<u64>() * u64::from(FULL), all * 100)
-        };
-        let lifts = materials.iter();
-        let lifts = lifts.map(|m| u64::from(def.lift(m.grade)) * u64::from(m.count));
-        let malleability = mean(|p| p.malleability);
-        // What can be shaped well shows what its maker can do.
-        let shows = def.skill_floor * FULL + (FULL - def.skill_floor) * malleability;
-        let level = u64::from(level.min(MAX_SKILL));
-        Self {
-            density: mean(|p| p.density),
-            hardness: mean(|p| p.hardness),
-            conductivity: mean(|p| p.conductivity),
-            specific_heat: mean(|p| p.specific_heat),
-            melting_point: mean(|p| p.melting_point),
-            malleability,
-            energy_density: mean(|p| p.energy_density),
-            skill: divided(level * u64::from(shows), u64::from(MAX_SKILL) * 1000),
-            lift: match all {
-                0 => 1000,
-                all => divided(lifts.sum(), all),
-            },
+/// What there is of what `term` counts in `slot`, filled with `ware`: out of
+/// [`FULL`], more for a good grade. Whether it is known at all comes with it.
+fn counted(defs: &Defs, variants: &ItemVariants, term: &FormulaTerm, ware: Ware) -> (u32, bool) {
+    let (much, lift, known) = match term.of {
+        FormulaInput::Has(prop) => {
+            let props = defs.crafting.material(ware.item).map(|m| &m.props);
+            let much = props.and_then(|p| p.get(prop)).unwrap_or(0);
+            let grade = super::grade::grade_of(variants, ware.variant);
+            (u32::from(much) * 10, defs.crafting.lift(grade), true)
         }
-    }
-
-    /// How much there is of what `term` counts.
-    fn of(&self, term: FormulaTerm) -> u32 {
-        let much = match term.of {
-            FormulaInput::Density => self.density,
-            FormulaInput::Hardness => self.hardness,
-            FormulaInput::Conductivity => self.conductivity,
-            FormulaInput::SpecificHeat => self.specific_heat,
-            FormulaInput::MeltingPoint => self.melting_point,
-            FormulaInput::Malleability => self.malleability,
-            FormulaInput::EnergyDensity => self.energy_density,
-            FormulaInput::ThermalMass => thermal_mass(self.density, self.specific_heat),
-            FormulaInput::CraftSkill => self.skill,
-        };
-        match term.less {
-            true => FULL - much.min(FULL),
-            false => much,
+        FormulaInput::Is(stat) => {
+            let made = ware.variant.and_then(|id| variants.get(id));
+            let good = made.and_then(|r| r.stat(stat)).map(u32::from);
+            (good.unwrap_or(BOUGHT), PLAIN, good.is_some())
         }
-    }
+    };
+    let much = if term.less {
+        FULL - much.min(FULL)
+    } else {
+        much
+    };
+    (scaled(much, lift), known)
+}
 
-    /// What `formula` comes to, never over [`FULL`].
-    pub fn stat(&self, formula: &StatFormula) -> u16 {
-        let parts = formula.from.iter();
-        let sum = parts.map(|&t| u64::from(t.weight) * u64::from(self.of(t)));
-        let sum = sum.sum::<u64>() * u64::from(self.lift);
-        divided(sum, u64::from(WHOLE_WEIGHT) * 1000).min(FULL) as u16
+/// What `formulas` come to for something with `slots` filled with `fill`, in
+/// their order, made by someone at `level`. Nothing where all of it is parts
+/// nobody can say anything of.
+pub fn outcomes(
+    defs: &Defs,
+    variants: &ItemVariants,
+    formulas: &[StatFormula],
+    (slots, fill): (&[RecipeSlot], &[Ware]),
+    level: u8,
+) -> Vec<Outcome> {
+    let reach = defs.crafting.reach(level);
+    let mut any_known = false;
+    let mut of = |formula: &StatFormula| {
+        let each = formula.from.iter().filter_map(|term| {
+            let at = slot_of(defs, slots, term)?;
+            let (much, known) = counted(defs, variants, term, *fill.get(at)?);
+            any_known |= known;
+            Some(u64::from(term.weight) * u64::from(much))
+        });
+        let best = divided(each.sum(), WHOLE_WEIGHT.into()).min(FULL);
+        Outcome {
+            stat: formula.stat,
+            best: best as u16,
+            reached: scaled(best, reach) as u16,
+        }
+    };
+    let all = formulas.iter().map(&mut of).collect();
+    match any_known {
+        true => all,
+        false => Vec::new(),
     }
 }
 
-/// How many of each kind there are in `from`, whatever each is made of.
-pub(super) fn by_kind(from: &[Feedstock]) -> Vec<(u16, u16)> {
-    let mut kinds: Vec<(u16, u16)> = Vec::new();
-    for f in from {
-        match kinds.iter_mut().find(|(kind, _)| *kind == f.item) {
-            Some((_, count)) => *count += f.count,
-            None => kinds.push((f.item, f.count)),
-        }
+/// Which of `slots` is the one `term` is of.
+pub fn slot_of(defs: &Defs, slots: &[RecipeSlot], term: &FormulaTerm) -> Option<usize> {
+    match term.slot.is_empty() {
+        true => (!slots.is_empty()).then_some(0),
+        false => slots.iter().position(|s| defs.slot_name(s) == term.slot),
     }
-    kinds
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::grade::{FINEST, NORMAL};
+    use super::super::grade::{graded, FINEST};
     use super::*;
-    use crate::game::defs::{CraftStat, Defs};
-
-    fn def() -> &'static CraftingDef {
-        &Defs::builtin().crafting
-    }
-
-    fn props(item: u16) -> MaterialProps {
-        def().material(item).unwrap().props
-    }
-
-    fn some(item: u16, count: u16) -> Portion {
-        let (props, grade) = (props(item), NORMAL);
-        Portion {
-            props,
-            grade,
-            count,
-        }
-    }
-
-    fn formula(from: &[(FormulaInput, u32, bool)]) -> StatFormula {
-        let term = |&(of, weight, less)| FormulaTerm { of, weight, less };
-        StatFormula {
-            stat: CraftStat::Integrity,
-            from: from.iter().map(term).collect(),
-        }
-    }
+    use crate::game::GameEngine;
 
     const STEEL: u16 = 4;
-    const PLASTIC: u16 = 117;
+    const TITANIUM: u16 = 99;
+    const COPPER: u16 = 148;
+    const FLUX: u16 = 101;
+    const QUARTZ: u16 = 154;
+    const CAPACITOR: u16 = 141;
+    const CHASSIS: u16 = 146;
 
-    #[test]
-    fn a_stat_is_the_weighted_sum_and_always_the_same() {
-        // Steel: hardness 62, density 70.
-        let inputs = Inputs::new(def(), &[some(STEEL, 4)], 0);
-        let f = formula(&[
-            (FormulaInput::Hardness, 7500, false),
-            (FormulaInput::Density, 2500, true),
-        ]);
-        // 0.75 x 620 + 0.25 x (1000 - 700)
-        assert_eq!(inputs.stat(&f), 540);
-        // The order things are put in or counted in changes nothing.
-        let mix = [some(STEEL, 3), some(PLASTIC, 1)];
-        let other = [mix[1], mix[0]];
-        let turned = StatFormula {
-            from: f.from.iter().rev().copied().collect(),
-            ..f.clone()
-        };
-        let (a, b) = (Inputs::new(def(), &mix, 5), Inputs::new(def(), &other, 5));
-        assert_eq!(a, b);
-        assert_eq!(a.stat(&f), b.stat(&turned));
-        // Three of steel to one of plastic: hardness 50, density 55.5.
-        assert_eq!((a.hardness, a.density), (500, 555));
+    fn come_to(item: u16, fill: &[Ware], level: u8) -> Vec<(CraftStat, u16, u16)> {
+        let (defs, variants) = (Defs::builtin(), ItemVariants::default());
+        let slots = &defs.fabricator.makes(item).unwrap().slots;
+        let formulas = defs.crafting.stats_of(item);
+        let all = outcomes(defs, &variants, formulas, (slots, fill), level);
+        all.iter().map(|o| (o.stat, o.best, o.reached)).collect()
     }
 
     #[test]
-    fn every_product_comes_out_as_pinned() {
-        // Whole numbers only: the same on every machine. Changes with
-        // crafting.ron.
-        let of = |item: u16, made: &[(u16, u16)], level: u8| {
-            let mix: Vec<_> = made.iter().map(|&(i, n)| some(i, n)).collect();
-            let inputs = Inputs::new(def(), &mix, level);
-            let product = def().product(item).unwrap();
-            let stats = product.stats.iter().map(|s| inputs.stat(s));
-            stats.collect::<Vec<_>>()
+    fn a_stat_is_the_weighted_sum_of_what_is_in_its_slots() {
+        // Hardness 62, density 70, melting point 60, thermal mass 25.
+        assert_eq!(
+            come_to(CHASSIS, &[STEEL.into()], 10),
+            [
+                (CraftStat::Integrity, 639, 639),
+                (CraftStat::Lightness, 300, 300),
+                (CraftStat::HeatTolerance, 460, 460),
+            ]
+        );
+        // The core holds the energy, the plates carry it: what one is made
+        // of does nothing to the other.
+        let of = |plates: u16, core: u16| {
+            let all = come_to(CAPACITOR, &[plates.into(), core.into()], 10);
+            (all[0].1, all[1].1)
         };
-        assert_eq!(of(146, &[(4, 4)], 5), PINNED_STEEL);
-        assert_eq!(of(146, &[(99, 4)], 5), PINNED_TITANIUM);
-    }
-    const PINNED_STEEL: [u16; 3] = [573, 315, 442];
-    const PINNED_TITANIUM: [u16; 3] = [559, 526, 475];
-
-    #[test]
-    fn nothing_leaves_the_scale() {
-        let props = MaterialProps {
-            density: 100,
-            hardness: 100,
-            conductivity: 100,
-            specific_heat: 100,
-            melting_point: 100,
-            malleability: 100,
-            energy_density: 100,
-        };
-        let most = Portion {
-            props,
-            grade: FINEST,
-            count: u16::MAX,
-        };
-        let inputs = Inputs::new(def(), &[most; 4], u8::MAX);
-        for s in def().products.iter().flat_map(|p| &p.stats) {
-            assert!(u32::from(inputs.stat(s)) <= FULL);
-        }
-        let all = formula(&[(FormulaInput::CraftSkill, WHOLE_WEIGHT, false)]);
-        assert_eq!(inputs.stat(&all), 1000);
-        assert_eq!(Inputs::new(def(), &[], 10).stat(&all), 400, "of nothing");
+        assert_eq!(of(COPPER, FLUX), (736 + 156, 736 + 96));
+        assert_eq!(of(COPPER, QUARTZ), (304 + 156, 736 + 4));
     }
 
     #[test]
-    fn thermal_mass_takes_both_density_and_specific_heat() {
-        assert_eq!(thermal_mass(700, 350), 245);
-        assert_eq!(thermal_mass(1000, 1000), 1000);
-        assert_eq!(thermal_mass(0, 1000), 0);
-        // Plastic takes far more heat for its mass than steel, but there is
-        // so little of it that a piece of steel soaks up more.
-        let (steel, plastic) = (props(STEEL), props(PLASTIC));
-        assert!(plastic.specific_heat > steel.specific_heat);
-        let f = formula(&[(FormulaInput::ThermalMass, WHOLE_WEIGHT, false)]);
-        let of = |item| Inputs::new(def(), &[some(item, 1)], 0).stat(&f);
-        assert_eq!((of(STEEL), of(PLASTIC)), (245, 91));
+    fn skill_reaches_more_of_the_same_ceiling() {
+        let of = |level| come_to(CHASSIS, &[TITANIUM.into()], level)[1];
+        let (none, some, all) = (of(0), of(5), of(10));
+        assert_eq!((none.1, some.1, all.1), (580, 580, 580));
+        assert_eq!((none.2, some.2, all.2), (377, 479, 580));
+        assert_eq!(of(u8::MAX), all);
     }
 
     #[test]
-    fn a_grade_lifts_all_that_is_made_of_it_and_a_normal_one_nothing() {
-        let f = formula(&[(FormulaInput::Hardness, WHOLE_WEIGHT, false)]);
-        let of = |grade| {
-            let steel = Portion {
-                grade,
-                ..some(STEEL, 1)
-            };
-            Inputs::new(def(), &[steel], 0).stat(&f)
+    fn a_grade_moves_the_ceiling() {
+        let mut engine = GameEngine::new_with_test_room();
+        let mut of = |grade| {
+            let item = STEEL;
+            let variant = graded(&mut engine.ecs, item, grade);
+            let (defs, variants) = (Defs::builtin(), engine.ecs.resource());
+            let slots = &defs.fabricator.makes(CHASSIS).unwrap().slots;
+            let formulas = defs.crafting.stats_of(CHASSIS);
+            let fill = [Ware { item, variant }];
+            outcomes(defs, variants, formulas, (slots, &fill), 10)[1].best
         };
-        assert_eq!((of(1), of(NORMAL), of(FINEST)), (496, 620, 775));
+        assert_eq!((of(1), of(5), of(FINEST)), (240, 300, 375));
     }
 
     #[test]
-    fn skill_shows_more_in_what_can_be_shaped() {
-        let f = formula(&[(FormulaInput::CraftSkill, WHOLE_WEIGHT, false)]);
-        let of = |item, level| Inputs::new(def(), &[some(item, 1)], level).stat(&f);
-        // Copper (88) and flux crystal (6), from 40% of it up.
-        assert_eq!((of(148, 10), of(101, 10)), (928, 436));
-        assert_eq!(of(148, 5), 464);
-        assert_eq!(of(148, 0), 0);
+    fn nothing_goes_over_and_the_unknown_say_nothing() {
+        let tungsten = come_to(CHASSIS, &[152.into()], 10);
+        assert!(tungsten.iter().all(|o| u32::from(o.1) <= FULL));
+        assert_eq!(come_to(85, &[CHASSIS.into(), 142.into()], 10), []);
     }
 }

@@ -4,9 +4,11 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
+use crate::game::crafting::grade::grade_of;
+use crate::game::crafting::{ItemVariants, Ware};
 use crate::game::defs::Defs;
 use crate::game::grid::Grids;
-use crate::game::view::owned_counts;
+use crate::game::view::owned_wares;
 use crate::game::world::Item;
 
 /// What the stack `item` is worth, not counting what is inside it.
@@ -20,10 +22,11 @@ pub fn stack_worth(world: &World, item: Entity) -> u64 {
 
 /// What everything the player owns is worth.
 pub fn wealth(world: &World, grids: &Grids) -> u64 {
-    let counts = owned_counts(world, grids);
-    let of = |id: u16| counts.get(&id).copied().unwrap_or(0);
-    let items = world.resource::<Defs>().items.iter();
-    items
-        .map(|d| u64::from(d.value) * u64::from(of(d.id)))
-        .sum()
+    let (defs, variants) = (world.resource::<Defs>(), world.resource::<ItemVariants>());
+    let worth = |ware: Ware| {
+        let value = defs.item(ware.item).map_or(0, |d| d.value);
+        u64::from(defs.crafting.worth(value, grade_of(variants, ware.variant)))
+    };
+    let all = owned_wares(world, grids).into_iter();
+    all.map(|(ware, n)| worth(ware) * u64::from(n)).sum()
 }

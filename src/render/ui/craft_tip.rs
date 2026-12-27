@@ -17,16 +17,19 @@ pub fn craft_tip(defs: &Defs, kind: u16, into: Option<Into>, note: &str) -> Opti
     let mut rows: Vec<(Rich, Rich)> = Vec::new();
     let title = Rich::inked(defs.item_name(kind), Ink::Material);
     if let Some(material) = crafting.material(kind) {
-        let props = material.props.named().into_iter();
-        rows.extend(props.map(|(name, n)| (name.into(), format!("{n}%").into())));
+        let props = material.props.0.iter();
+        rows.extend(props.map(|(p, n)| (p.name().into(), format!("{n}%").into())));
         let note = note.to_string();
         return Some(Tooltip { title, rows, note });
     }
     let stats = crafting.stats_of(kind);
     let good = |name: &str| Rich::inked(name, Ink::Good);
-    rows.extend(
-        (stats.iter()).map(|formula| (good(formula.stat.name()), formula_text(formula).into())),
-    );
+    rows.extend((stats.iter()).map(|formula| {
+        (
+            good(formula.stat.name()),
+            formula_text(defs, kind, formula).into(),
+        )
+    }));
     if let Some(gear) = crafting.gear(kind) {
         let does = effects_text(defs, &gear.effects, Some(kind));
         rows.extend((does.into_iter()).map(|(stat, how)| (stat.name().into(), how.into())));

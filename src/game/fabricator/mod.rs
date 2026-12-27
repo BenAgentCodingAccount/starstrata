@@ -2,15 +2,17 @@
 //! each is told to. Both work alike; only their recipes differ
 //! ([`FabTab::maker`](crate::game::defs::FabTab::maker)).
 //!
-//! One ([`TileKind::is_fabricator`]) has a queue of recipes with how
-//! many runs of each, and for any recipe a number to keep in stock
-//! ([`orders`]). From those it settles on what to make next ([`plan`]):
-//! the first queued whose materials there are, else what is kept and has
-//! run short. From then until it is made it draws the recipe's power.
+//! One ([`TileKind::is_fabricator`]) has a queue of [`Order`]s, each of a
+//! recipe with what goes into its slots and who makes it, and for any recipe
+//! a number to keep in stock ([`Kept`]). From those it settles on what to
+//! make next ([`plan`]): the first queued there is all for, else what is kept
+//! and has run short. What can't be made for now is passed over until it can.
+//! From then until it is made it draws the recipe's power.
 //!
-//! While it has power, exactly what one run takes is brought to it, one
-//! kind at a time ([`load`]), and once all of it is in someone works at it
-//! ([`WorkingOn`] its tile) from its front. Each tick of that
+//! While it has power, just what was chosen is brought to it, one slot at a
+//! time ([`load`]), never anything in its place, and once all of it is in
+//! someone who may ([`may_make`]) works at it ([`WorkingOn`] its tile) from
+//! its front. Each tick of that
 //! ([`fabricator_system`], after power) gets the run further by their pace;
 //! at the end the materials are used up and what it makes is put down in
 //! front, where crew tidy it away from. Without power whoever works at it
@@ -21,15 +23,15 @@
 //! ([`crate::game::jobs::JobKind::Fabricate`]). The recipes are in
 //! `fabricator.ron`.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use serde::{Deserialize, Serialize};
 
 use crate::game::activity::other;
-use crate::game::crafting::{self, Feedstock, ItemVariants, VariantId};
-use crate::game::defs::{Defs, FabRecipeDef, FabricatorDef, Work};
+use crate::game::crafting::{self, ItemVariants, Ware};
+use crate::game::defs::{Defs, FabRecipeDef, Work};
 use crate::game::equipment::{carried, stock};
 use crate::game::grid::Grids;
 use crate::game::jobs::board::SUPPLY_LOOK_TICKS;
@@ -38,35 +40,37 @@ use crate::game::orders::take_commands;
 use crate::game::schedule::{with_grids, TickCount};
 use crate::game::skills;
 use crate::game::systems::notify;
-use crate::game::view::{owned_counts, owned_makes};
 use crate::game::workplace::{faced, front, has_site, let_go, level_of, workers};
 use crate::game::world::{Item, PlayerCommand, Position, TileKind, WorkingOn};
 
 #[cfg(test)]
 mod component_tests;
+mod order;
 mod orders;
+mod owned;
 mod status;
 #[cfg(test)]
 mod tests;
 
+use order::may_make;
+pub use order::{
+    goodness, has_maker, kind_in, listed_kinds, makers, Kept, Maker, Order, Pick, Run,
+};
 pub use orders::{MOST_KEPT, MOST_RUNS};
+pub use owned::{spoken_for, Owned};
 pub use status::{status, Status};
 
-/// What a fabricator is to make, and the run it is at.
+/// What a fabricator is to make, and the run it is at. SAVE_VERSION 129+.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Fabricating {
-    /// Recipes and how many runs of each, first to last.
-    pub queue: Vec<(u16, u16)>,
-    /// How many of what a recipe makes to keep in stock, by recipe.
-    pub keep: BTreeMap<u16, u16>,
-    /// The one thing the components a recipe takes are to be made of, by
-    /// `(recipe, component)`; of anything where there is none.
-    /// SAVE_VERSION 125+.
-    pub chosen: BTreeMap<(u16, u16), u16>,
-    /// The recipe it makes next, or is making.
-    pub making: Option<u16>,
-    /// What of it is in already, each thing once.
-    pub loaded: Vec<Feedstock>,
+    /// What is to be made, first to last.
+    pub queue: Vec<Order>,
+    /// What to keep in stock, by recipe.
+    pub keep: Vec<Kept>,
+    /// What it makes next, or is making.
+    pub making: Option<Run>,
+    /// How much of that is in each of its slots already; empty without any.
+    pub loaded: Vec<u16>,
     /// The work done on it, in percent of a plain tick, summed.
     pub done: u32,
 }
@@ -75,86 +79,67 @@ pub struct Fabricating {
 pub type Fabricators = BTreeMap<(u16, u16), Fabricating>;
 
 impl Fabricating {
-    /// What `recipe` still lacks: its first input that is not all in.
-    pub fn missing(&self, recipe: &FabRecipeDef) -> Option<(u16, u16)> {
-        recipe.inputs.iter().find_map(|&(item, count)| {
-            let short = count - self.has(item).min(count);
-            (short > 0).then_some((item, short))
+    /// How much is in slot `i`.
+    fn in_slot(&self, i: usize) -> u16 {
+        self.loaded.get(i).copied().unwrap_or(0)
+    }
+
+    /// What its run of `recipe` still lacks: the first slot not full, what
+    /// goes in and how many.
+    pub fn missing(&self, recipe: &FabRecipeDef) -> Option<(usize, Ware, u16)> {
+        let fill = &self.making.as_ref()?.fill;
+        let mut slots = recipe.slots.iter().zip(fill).enumerate();
+        slots.find_map(|(i, (slot, &ware))| {
+            let short = slot.count - self.in_slot(i).min(slot.count);
+            (short > 0).then_some((i, ware, short))
         })
     }
 
-    /// How many of `item` are in, of every variant.
-    fn has(&self, item: u16) -> u16 {
-        let of = self.loaded.iter().filter(|f| f.item == item);
-        of.fold(0, |all, f| all.saturating_add(f.count))
+    /// What is in it: the thing and how many, for each slot with something.
+    fn holds(&self) -> impl Iterator<Item = (Ware, u16)> + '_ {
+        let fill = self.making.iter().flat_map(|run| run.fill.iter().copied());
+        fill.zip(self.loaded.iter().copied()).filter(|h| h.1 > 0)
     }
 
-    /// Whether `variant` of `item` is what `recipe` is to be made with.
-    pub fn suits(
-        &self,
-        variants: &ItemVariants,
-        recipe: u16,
-        (item, variant): (u16, Option<VariantId>),
-    ) -> bool {
-        self.chosen.get(&(recipe, item)).is_none_or(|&material| {
-            let record = variant.and_then(|id| variants.get(id));
-            record.and_then(|r| r.material) == Some(material)
-        })
-    }
-
-    /// Whether something in it is not what was chosen since.
-    fn has_unsuited(&self, variants: &ItemVariants) -> bool {
-        self.making.is_some_and(|id| {
-            let mut loaded = self.loaded.iter();
-            loaded.any(|f| !self.suits(variants, id, (f.item, f.variant)))
-        })
-    }
-
-    /// Whether recipe `id` is asked for.
-    fn wants(&self, id: u16) -> bool {
-        self.keep.contains_key(&id) || self.queue.iter().any(|&(q, _)| q == id)
+    /// Everything it says it is to take, for checking a save.
+    pub(crate) fn wares(&self) -> impl Iterator<Item = Ware> + '_ {
+        let picks = self.queue.iter().flat_map(|o| o.picks.iter().copied());
+        let picks = picks.filter_map(|p| match p {
+            Pick::This(ware) => Some(ware),
+            Pick::Any(_) => None,
+        });
+        picks.chain(self.making.iter().flat_map(|r| r.fill.iter().copied()))
     }
 
     /// Whether a fabricator can be at this at all, for loading a save.
     pub(crate) fn is_valid(&self, defs: &Defs) -> bool {
-        let def: &FabricatorDef = &defs.fabricator;
-        let chosen = |(&(id, item), of): (&(u16, u16), &u16)| {
-            let recipe = def.recipe(id);
-            recipe.is_some_and(|r| r.inputs.iter().any(|i| i.0 == item))
-                && defs.component_materials(item).contains(of)
-        };
-        let known = |id: u16| def.recipe(id).is_some();
-        let queued = |&(id, runs): &(u16, u16)| {
-            let once = self.queue.iter().filter(|q| q.0 == id).count() == 1;
-            known(id) && once && (1..=MOST_RUNS).contains(&runs)
-        };
-        let kept = |(&id, &n): (&u16, &u16)| known(id) && (1..=MOST_KEPT).contains(&n);
-        let begun = match self.making.map(|id| def.recipe(id)) {
+        let queued = |o: &Order| o.is_valid(defs) && o.runs <= MOST_RUNS;
+        let kept = |k: &Kept| k.is_valid(defs) && (1..=MOST_KEPT).contains(&k.count);
+        let begun = match self.making.as_ref() {
             None => self.loaded.is_empty() && self.done == 0,
-            Some(None) => false,
-            Some(Some(recipe)) => {
-                let fits = |f: &Feedstock| {
-                    let same = |l: &&Feedstock| (l.item, l.variant) == (f.item, f.variant);
-                    let once = self.loaded.iter().filter(same).count() == 1;
-                    let mut inputs = recipe.inputs.iter();
-                    let room = inputs.any(|&(k, all)| k == f.item && self.has(k) <= all);
-                    once && f.count > 0 && room
-                };
+            Some(run) => defs.fabricator.recipe(run.recipe).is_some_and(|recipe| {
+                let slots = || recipe.slots.iter();
+                let fits = slots()
+                    .zip(&run.fill)
+                    .all(|(slot, w)| defs.slot_refuses(slot, w.item).is_none());
+                let room = slots().zip(&self.loaded).all(|(slot, &n)| n <= slot.count);
                 let all_in = self.missing(recipe).is_none();
-                self.loaded.iter().all(fits)
+                fits && room
+                    && run.fill.len() == recipe.slots.len()
+                    && (self.loaded.is_empty() || self.loaded.len() == recipe.slots.len())
                     && self.done < recipe.work_ticks * 100
                     && (self.done == 0 || all_in)
-            }
+            }),
         };
-        self.chosen.iter().all(chosen)
-            && self.queue.iter().all(queued)
+        self.queue.iter().all(queued)
             && self.keep.iter().all(kept)
+            && self.keep.windows(2).all(|k| k[0].recipe < k[1].recipe)
             && begun
     }
 
     /// Whether nothing is asked of it and nothing is in it.
     fn is_idle(&self) -> bool {
-        *self == Self::default()
+        self.queue.is_empty() && self.keep.is_empty() && self.loaded.is_empty()
     }
 }
 
@@ -174,37 +159,35 @@ pub fn at_work<'a>(
 ) -> Option<(&'a Fabricating, &'a FabRecipeDef)> {
     let level = level_of(grids, at).filter(|l| runs(l, at.xy()))?;
     let its = level.fabricators.get(&at.xy())?;
-    Some((its, defs.fabricator.recipe(its.making?)?))
+    Some((its, defs.fabricator.recipe(its.making.as_ref()?.recipe)?))
 }
 
 /// What the fabricators of `level` that have something to make draw, in
 /// place of their tile's own draw.
 pub fn draws(level: &Level, defs: &Defs) -> BTreeMap<(u16, u16), u32> {
     let making = level.fabricators.iter().filter_map(|(&at, its)| {
-        let recipe = defs.fabricator.recipe(its.making?)?;
+        let recipe = defs.fabricator.recipe(its.making.as_ref()?.recipe)?;
         Some((at, recipe.power_draw))
     });
     making.collect()
 }
 
-/// How many of the stack `item` the fabricator at `at` takes: what the run
-/// lacks of it; none without power.
+/// How many of the stack `item` the fabricator at `at` takes: what the first
+/// slot for it lacks; none without power.
 pub fn takes(world: &World, grids: &Grids, at: Position, item: Entity) -> u16 {
-    let Some(stack) = world.get::<Item>(item) else {
-        return 0;
-    };
-    let Some((its, recipe)) = at_work(grids, world.resource::<Defs>(), at) else {
-        return 0;
-    };
-    let what = (stack.item_type_id, stack.variant);
-    if !its.suits(world.resource(), recipe.id, what) {
-        return 0;
-    }
-    let mut inputs = recipe.inputs.iter();
-    let wanted = inputs.find(|&&(kind, _)| kind == stack.item_type_id);
-    wanted.map_or(0, |&(kind, count)| {
-        let short = count - its.has(kind).min(count);
-        short.min(stack.stack_count)
+    slot_for(world, grids, at, item).map_or(0, |(_, count)| count)
+}
+
+/// The slot the stack `item` goes into at `at`, and how many of it.
+fn slot_for(world: &World, grids: &Grids, at: Position, item: Entity) -> Option<(usize, u16)> {
+    let stack = world.get::<Item>(item)?;
+    let (its, recipe) = at_work(grids, world.resource::<Defs>(), at)?;
+    let fill = &its.making.as_ref()?.fill;
+    let mut slots = recipe.slots.iter().zip(fill).enumerate();
+    slots.find_map(|(i, (slot, ware))| {
+        let short = slot.count - its.in_slot(i).min(slot.count);
+        let wanted = short > 0 && *ware == Ware::of(stack);
+        wanted.then_some((i, short.min(stack.stack_count)))
     })
 }
 
@@ -213,10 +196,14 @@ pub fn is_ready(grids: &Grids, defs: &Defs, at: Position) -> bool {
     at_work(grids, defs, at).is_some_and(|(its, recipe)| its.missing(recipe).is_none())
 }
 
-/// Whether `who` is skilled enough for what the fabricator at `at` makes.
+/// Whether `who` may work at what the fabricator at `at` makes: skilled
+/// enough, and whom it was given to.
 pub fn is_able(world: &World, grids: &Grids, who: Entity, at: Position) -> bool {
     let making = at_work(grids, world.resource::<Defs>(), at);
-    making.is_some_and(|(_, r)| skills::level(world, who, r.min_skill.0) >= r.min_skill.1)
+    making.is_some_and(|(its, recipe)| {
+        let maker = its.making.as_ref().map_or(Maker::Anyone, |run| run.maker);
+        may_make(world, grids, (who, maker), at, recipe)
+    })
 }
 
 /// The fabricator or stove `who` faces from its front.
@@ -239,7 +226,11 @@ pub fn tend(world: &mut World, grids: &mut Grids, who: Entity, item: Option<Enti
     if is_able(world, grids, who, at) {
         world.entity_mut(who).insert(WorkingOn(at));
     } else {
-        notify(world, who, "It takes more skill than you have");
+        notify(
+            world,
+            who,
+            "This takes someone more skilled, or was given to another",
+        );
     }
     true
 }
@@ -247,11 +238,9 @@ pub fn tend(world: &mut World, grids: &mut Grids, who: Entity, item: Option<Enti
 /// `who` puts what the fabricator at `at` lacks of the stack `item` into
 /// it. Whether anything went in.
 fn load(world: &mut World, grids: &mut Grids, who: Entity, at: Position, item: Entity) -> bool {
-    let count = takes(world, grids, at, item);
-    let Some(&stack) = world.get::<Item>(item) else {
+    let Some((slot, count)) = slot_for(world, grids, at, item) else {
         return false;
     };
-    let (kind, variant) = (stack.item_type_id, stack.variant);
     let mut put = 0;
     while put < count && stock::use_one(world, who, item).is_ok() {
         put += 1;
@@ -261,15 +250,9 @@ fn load(world: &mut World, grids: &mut Grids, who: Entity, at: Position, item: E
     let (Some(its), true) = (its, put > 0) else {
         return false;
     };
-    let same = |f: &&mut Feedstock| (f.item, f.variant) == (kind, variant);
-    match its.loaded.iter_mut().find(same) {
-        Some(has) => has.count += put,
-        None => its.loaded.push(Feedstock {
-            item: kind,
-            variant,
-            count: put,
-        }),
-    }
+    let slots = its.making.as_ref().map_or(0, |run| run.fill.len());
+    its.loaded.resize(slots, 0);
+    its.loaded[slot] += put;
     true
 }
 
@@ -326,16 +309,28 @@ fn fabricate(world: &mut World, grids: &mut Grids, at: Position, owned: Option<&
         give_back(world, at, &mut its);
         return;
     }
-    let told_otherwise = its.making.is_some_and(|id| !its.wants(id));
-    if told_otherwise || its.has_unsuited(world.resource()) {
-        let ahead = front(level, at);
-        give_back(world, ahead, &mut its);
-        its.making = None;
-        let_go(world, at);
+    if !wants(world, &its) {
+        drop_run(world, level, at, &mut its);
     }
-    if let Some(owned) = owned.filter(|_| its.loaded.is_empty()) {
-        its.making = plan(world.resource::<Defs>(), &its, owned);
+    if owned.is_some() && !its.is_idle() {
+        // Another tile of the level may be asked who is about, so it is whole.
+        level.fabricators.insert(at.xy(), its);
+        let next = owned.and_then(|owned| settle(world, grids, at, owned));
+        let Some(level) = grids.get_mut(at.grid).and_then(|g| g.level_mut(at.z)) else {
+            return;
+        };
+        let Some(now) = level.fabricators.remove(&at.xy()) else {
+            return;
+        };
+        its = now;
+        if let Some(run) = next {
+            drop_run(world, level, at, &mut its);
+            its.making = Some(run);
+        }
     }
+    let Some(level) = grids.get_mut(at.grid).and_then(|g| g.level_mut(at.z)) else {
+        return;
+    };
     if work(world, level, at, &mut its) {
         finish(world, level, at, &mut its);
     }
@@ -344,73 +339,131 @@ fn fabricate(world: &mut World, grids: &mut Grids, at: Position, owned: Option<&
     }
 }
 
-/// What the player owns to make things from, and of what is made.
-pub(crate) struct Owned {
-    kinds: HashMap<u16, u32>,
-    makes: HashMap<(u16, u16), u32>,
-}
-
-impl Owned {
-    pub(crate) fn now(world: &World, grids: &Grids) -> Self {
-        Self {
-            kinds: owned_counts(world, grids),
-            makes: owned_makes(world, grids),
-        }
-    }
-
-    /// How many of item kind `item` there are.
-    pub(crate) fn of(&self, item: u16) -> u32 {
-        self.kinds.get(&item).copied().unwrap_or(0)
-    }
-
-    /// How many of `item` there are that recipe `id` may be made with, as
-    /// `its` orders have it.
-    pub(crate) fn for_recipe(&self, its: &Fabricating, id: u16, item: u16) -> u32 {
-        match its.chosen.get(&(id, item)) {
-            Some(&of) => self.makes.get(&(item, of)).copied().unwrap_or(0),
-            None => self.of(item),
-        }
-    }
-
-    /// How many of what `recipe` makes there are: of a thing as good as
-    /// what it is made of, those made mostly of the same.
-    pub(crate) fn made_by(&self, defs: &Defs, recipe: &FabRecipeDef) -> u32 {
-        let item = recipe.output.0;
-        match recipe.material(defs) {
-            Some(material) => self.makes.get(&(item, material)).copied().unwrap_or(0),
-            None => self.of(item),
-        }
-    }
-}
-
-/// What a fabricator told `its` orders makes next: the first queued recipe
-/// there are the materials for (what is `owned` counts, claimed or not),
-/// or, with none in the queue, the first kept one that has run short and
-/// there are the materials for. With materials for none of them, the first.
-fn plan(defs: &Defs, its: &Fabricating, owned: &Owned) -> Option<u16> {
-    let short = |(&id, &target): (&u16, &u16)| {
-        let made = owned.made_by(defs, defs.fabricator.recipe(id)?);
-        (made < u32::from(target)).then_some(id)
+/// Whether what it is making is still asked for; true with nothing.
+fn wants(world: &World, its: &Fabricating) -> bool {
+    let Some(run) = &its.making else {
+        return true;
     };
-    let mut asked: Vec<u16> = its.queue.iter().map(|&(id, _)| id).collect();
-    if asked.is_empty() {
-        asked.extend(its.keep.iter().filter_map(short));
-    }
-    let can = |id: &&u16| {
-        let recipe = defs.fabricator.recipe(**id);
-        recipe.is_some_and(|r| {
-            let has = |&(i, n): &(u16, u16)| owned.for_recipe(its, r.id, i) >= u32::from(n);
-            r.inputs.iter().all(has)
+    let (defs, variants) = (world.resource::<Defs>(), world.resource::<ItemVariants>());
+    let slots = defs.fabricator.recipe(run.recipe).map(|r| &r.slots[..]);
+    let on_lists = |k: &Kept| {
+        let mut all = run.fill.iter().zip(&k.lists).zip(slots.unwrap_or(&[]));
+        all.all(|((&ware, list), slot)| {
+            !defs.slot_asks_which(slot) || list.contains(&kind_in(defs, variants, ware))
         })
     };
-    asked.iter().find(can).or(asked.first()).copied()
+    let kept = |k: &Kept| (k.recipe, k.maker) == (run.recipe, run.maker) && on_lists(k);
+    its.queue.iter().any(|o| o.is_for(run)) || its.keep.iter().any(kept)
+}
+
+/// Let go of the run it is at, what is in it put down in front.
+fn drop_run(world: &mut World, level: &Level, at: Position, its: &mut Fabricating) {
+    give_back(world, front(level, at), its);
+    if its.making.take().is_some() {
+        let_go(world, at);
+    }
+}
+
+/// What the fabricator at `at` turns to in place of what it is at, with what
+/// there is `owned`; `None` to go on with that. It leaves a run it can't
+/// finish for one it can, never one it can.
+fn settle(world: &World, grids: &Grids, at: Position, owned: &Owned) -> Option<Run> {
+    let its = level_of(grids, at)?.fabricators.get(&at.xy())?;
+    let defs = world.resource::<Defs>();
+    if let Some(run) = its.making.as_ref().filter(|_| !its.loaded.is_empty()) {
+        let recipe = defs.fabricator.recipe(run.recipe)?;
+        let mut all = owned.clone();
+        its.holds().for_each(|(ware, n)| all.with(ware, n));
+        let order = Order {
+            recipe: run.recipe,
+            runs: 1,
+            picks: run.fill.iter().map(|&w| Pick::This(w)).collect(),
+            maker: run.maker,
+        };
+        if can_make(world, grids, at, &order, recipe, &all).is_ok() {
+            return None;
+        }
+        return plan(world, grids, at, its, owned).ok();
+    }
+    let next = plan(world, grids, at, its, owned).map_or_else(|first| first, Some);
+    next.filter(|next| its.making.as_ref() != Some(next))
+}
+
+/// The next run of `order` at `at`, or what is in its way.
+fn can_make(
+    world: &World,
+    grids: &Grids,
+    at: Position,
+    order: &Order,
+    recipe: &FabRecipeDef,
+    owned: &Owned,
+) -> Result<Run, Stuck> {
+    let run = order.next_run(recipe, world.resource(), owned);
+    let run = run.map_err(Stuck::Slot)?;
+    match has_maker(world, grids, order.maker, at, recipe) {
+        true => Ok(run),
+        false => Err(Stuck::NoMaker),
+    }
+}
+
+/// Why something can't be made for now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stuck {
+    /// There is too little for this slot.
+    Slot(usize),
+    /// Nobody there is to make it.
+    NoMaker,
+}
+
+/// What is in the way of `order` at `at`, with what there is `owned`.
+pub fn stuck(
+    world: &World,
+    grids: &Grids,
+    at: Position,
+    order: &Order,
+    owned: &Owned,
+) -> Option<Stuck> {
+    let recipe = world.resource::<Defs>().fabricator.recipe(order.recipe)?;
+    can_make(world, grids, at, order, recipe, owned).err()
+}
+
+/// What the fabricator at `at` told `its` orders makes next: the first
+/// queued there is all for (what is `owned` counts, claimed or not), or, with
+/// none in the queue that can be made, the first kept that has run short and
+/// can. With nothing it can make, the first of them, as an error.
+fn plan(
+    world: &World,
+    grids: &Grids,
+    at: Position,
+    its: &Fabricating,
+    owned: &Owned,
+) -> Result<Run, Option<Run>> {
+    let (defs, variants) = (world.resource::<Defs>(), world.resource::<ItemVariants>());
+    let short = |k: &&Kept| {
+        let recipe = defs.fabricator.recipe(k.recipe);
+        recipe.is_some_and(|r| owned.of(r.output.0) < u32::from(k.count))
+    };
+    let kept = its.keep.iter().filter(short);
+    let kept = kept.map(|k| k.order(defs, variants, owned));
+    let mut first = None;
+    for order in its.queue.iter().cloned().chain(kept) {
+        let Some(recipe) = defs.fabricator.recipe(order.recipe) else {
+            continue;
+        };
+        if let Ok(run) = can_make(world, grids, at, &order, recipe, owned) {
+            return Ok(run);
+        }
+        first.get_or_insert_with(|| order.wished_run());
+    }
+    Err(first)
 }
 
 /// Put what is in it down at `to`.
 fn give_back(world: &mut World, to: Position, its: &mut Fabricating) {
-    for f in std::mem::take(&mut its.loaded) {
-        stock::pile_up_made(world, to, (f.item, f.variant), f.count);
+    for (ware, count) in its.holds() {
+        stock::pile_up_made(world, to, (ware.item, ware.variant), count);
     }
+    its.loaded.clear();
     its.done = 0;
 }
 
@@ -421,7 +474,8 @@ fn work(world: &mut World, level: &Level, at: Position, its: &mut Fabricating) -
         return false;
     }
     let defs = world.resource::<Defs>();
-    let recipe = its.making.and_then(|id| defs.fabricator.recipe(id));
+    let making = its.making.as_ref();
+    let recipe = making.and_then(|run| defs.fabricator.recipe(run.recipe));
     let ready = recipe.filter(|r| runs(level, at.xy()) && its.missing(r).is_none());
     let Some((skill, all)) = ready.map(|r| (r.min_skill.0, r.work_ticks * 100)) else {
         let_go(world, at);
@@ -437,20 +491,18 @@ fn work(world: &mut World, level: &Level, at: Position, its: &mut Fabricating) -
 /// down in front, as good as they and the best of those working at it were
 /// ([`crafting::make`]).
 fn finish(world: &mut World, level: &Level, at: Position, its: &mut Fabricating) {
-    let defs = world.resource::<Defs>();
-    let Some(recipe) = its.making.and_then(|id| defs.fabricator.recipe(id)) else {
+    let Some(run) = its.making.take() else {
         return;
     };
-    let (id, made, skill, xp) = (
-        recipe.id,
-        recipe.output,
-        recipe.min_skill.0,
-        recipe.xp_reward,
-    );
+    let defs = world.resource::<Defs>();
+    let Some(recipe) = defs.fabricator.recipe(run.recipe) else {
+        return;
+    };
+    let (made, skill, xp) = (recipe.output, recipe.min_skill.0, recipe.xp_reward);
     let crew = workers(world, at);
     let levels = crew.iter().map(|&who| skills::level(world, who, skill));
     let level_of_best = levels.max().unwrap_or(0);
-    let variant = crafting::make(world, made.0, &its.loaded, level_of_best);
+    let variant = crafting::make(world, made.0, &run.fill, level_of_best);
     stock::pile_up_made(world, front(level, at), (made.0, variant), made.1);
     if let Some(&who) = crew.first() {
         let one = Item {
@@ -465,6 +517,5 @@ fn finish(world: &mut World, level: &Level, at: Position, its: &mut Fabricating)
     }
     its.loaded.clear();
     its.done = 0;
-    its.making = None;
-    its.ran(id);
+    its.ran(&run);
 }

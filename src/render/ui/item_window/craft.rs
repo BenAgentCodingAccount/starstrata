@@ -2,9 +2,8 @@
 //! why (`crafting.ron`).
 
 use super::facts::Block;
-use crate::game::crafting::formula::thermal_mass;
 use crate::game::crafting::grade;
-use crate::game::defs::{Defs, FormulaInput, ItemDef, StatOverrides};
+use crate::game::defs::{Defs, ItemDef, Prop, StatOverrides};
 use crate::game::view::crafting::formula_text;
 use crate::game::view::crafting::{effects_text, percent, terms_text, used_in};
 use crate::game::view::ItemView;
@@ -22,10 +21,14 @@ pub fn product(defs: &Defs, def: &ItemDef, view: Option<&ItemView>) -> Option<Bl
     let mut out = Block::new(title);
     for formula in stats {
         let good = made.and_then(|m| m.stat(formula.stat)).map(u32::from);
-        out.words(equation(formula.stat.name(), good, &formula_text(formula)));
+        out.words(equation(
+            formula.stat.name(),
+            good,
+            &formula_text(defs, def.id, formula),
+        ));
     }
     for (name, how) in terms_text(defs, stats) {
-        out.words(format!("{name} = {how}"));
+        out.words(format!("{name} {how}"));
     }
     out.some()
 }
@@ -65,7 +68,7 @@ pub fn goes_into(defs: &Defs, def: &ItemDef) -> Option<Block> {
 /// What it is like as a material, each number out of 100.
 pub fn material(defs: &Defs, def: &ItemDef, view: Option<&ItemView>) -> Option<Block> {
     let material = defs.crafting.material(def.id)?;
-    let props = material.props;
+    let props = &material.props;
     let mut out = Block::new("As a material, out of 100");
     if let Some(view) = view.filter(|_| material.graded) {
         let grade = view.made.as_ref().and_then(|m| m.grade);
@@ -75,14 +78,11 @@ pub fn material(defs: &Defs, def: &ItemDef, view: Option<&ItemView>) -> Option<B
             format!("{grade}, {}", grade::word(grade)),
         );
     }
-    for (name, n) in props.named() {
-        out.fact(name, n.to_string());
+    for (prop, n) in &props.0 {
+        out.fact(prop.name(), n.to_string());
     }
-    let whole = |n: u8| u32::from(n) * 10;
-    let heat = thermal_mass(whole(props.density), whole(props.specific_heat));
-    out.fact(
-        FormulaInput::ThermalMass.name(),
-        ((heat + 5) / 10).to_string(),
-    );
+    if let Some(n) = props.get(Prop::ThermalMass) {
+        out.fact(Prop::ThermalMass.name(), n.to_string());
+    }
     out.some()
 }

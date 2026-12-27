@@ -15,7 +15,7 @@ use super::{by_id, JobAssignment, JobKind, Load};
 use crate::game::blueprint::{blocks, try_promote_blueprint, unclaimed_missing, Blueprint};
 use crate::game::construction::ConstructionSite;
 use crate::game::crafting::parts::{machine_built, worth};
-use crate::game::crafting::ItemVariants;
+use crate::game::crafting::{ItemVariants, Ware};
 use crate::game::defs::FuelDef;
 use crate::game::fabricator;
 use crate::game::grid::Grids;
@@ -360,7 +360,6 @@ fn fabricate_jobs(
     stacks: Option<&FreeStacks>,
 ) -> Vec<JobKind> {
     let defs = world.resource::<Defs>();
-    let variants: &ItemVariants = world.resource();
     let mut open: Vec<Position> = Vec::new();
     for grid in grids.iter().filter(|g| g.owner.is_player()) {
         for (z, level) in grid.levels.iter() {
@@ -381,22 +380,11 @@ fn fabricate_jobs(
         let (its, recipe) = fabricator::at_work(grids, defs, at)?;
         let load = match its.missing(recipe) {
             None => None,
-            Some((kind, count)) => {
-                let stacks = stacks?;
-                let (source, item) = match defs.crafting.product(kind) {
-                    None => stacks.nearest(kind, at)?,
-                    // The best there is, of what was chosen.
-                    Some(_) => {
-                        let gear = defs.crafting.gear(recipe.output.0);
-                        let effects = gear.map_or(&[][..], |g| &g.effects);
-                        let rank = |i: &Item| {
-                            let what = (i.item_type_id, i.variant);
-                            let suits = what.0 == kind && its.suits(variants, recipe.id, what);
-                            suits.then(|| worth(variants, effects, kind, i.variant))
-                        };
-                        best_item(world, grids, rank, at, false)?
-                    }
-                };
+            Some((_, ware, count)) => {
+                // Only on a tick that looks, and only what was chosen.
+                stacks?;
+                let rank = |i: &Item| (Ware::of(i) == ware).then_some(0);
+                let (source, item) = best_item(world, grids, rank, at, false)?;
                 Some(Load {
                     source,
                     item,

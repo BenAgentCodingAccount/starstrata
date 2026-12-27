@@ -51,6 +51,8 @@ pub(super) struct UiState {
     /// around it).
     pub inventory: InventoryPanel,
     pub view: ViewToggles,
+    /// What was made last, and of what.
+    pub last_made: super::screens::LastMade,
     /// The world as last read from the engine. Between ticks, whoever
     /// changes the world has it forgotten (`GraphicsApp::update`).
     pub world: starstrata::render::snapshot::SnapshotCache,

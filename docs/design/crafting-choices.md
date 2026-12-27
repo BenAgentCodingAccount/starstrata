@@ -86,4 +86,14 @@ and reach, variants, the table and the preview know nothing of which family.
   told apart on stacks, in trade and in the resource readout. Stockpiles do not
   choose by grade yet.
 
-Still to come, one PR each: slots and one recipe per item; the fabricator's window; the build prompt; changing parts.
+- **Slots.** One recipe for each item, with slots that ask by numbers, for a
+  component or for an exact thing (`src/game/defs/recipe_slots.rs`). Formulas
+  say which slot each number is of. Material and grade set the ceiling, the
+  maker's level how much of it is reached (`least_reach`).
+- **The fabricator's window** (`src/render/ui/fabricator/`), with orders, makers,
+  the queue and ranked lists (`src/game/fabricator/order.rs`). The table
+  (`src/render/ui/choice_table.rs`, `src/game/view/choices.rs`) knows nothing of
+  fabricators, for the build prompt to use. Rows for what could be made come
+  with that.
+
+Still to come, one PR each: the build prompt; changing parts.

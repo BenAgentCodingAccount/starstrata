@@ -15,6 +15,7 @@ mod action_bar;
 pub mod activity;
 mod build;
 mod build_palette;
+mod choice_table;
 pub mod console;
 mod craft_tip;
 mod death;
@@ -33,6 +34,7 @@ mod prompt;
 mod rect;
 mod resource_counter;
 pub mod shape;
+pub mod sheet;
 mod ship;
 mod skills;
 pub mod suit;
@@ -49,11 +51,15 @@ pub use activity::{
 };
 pub use build::*;
 pub use build_palette::*;
+pub use choice_table::{sorted, SortBy, TableHit, TableState};
 pub use craft_tip::craft_tip;
 pub use death::*;
 pub use debug_menu::*;
 pub use escape::*;
-pub use fabricator::{fabricator_elements, fabricator_hit, recipes_in, FabHit};
+pub use fabricator::{
+    fabricator_area, fabricator_sheet, line_of, listed, FabArea, FabField, FabHit, FabWindow,
+    RankedKind, QUEUE_LINES,
+};
 pub use helm::*;
 pub use icons::ItemIcons;
 pub use inventory::*;

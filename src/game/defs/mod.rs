@@ -59,6 +59,7 @@ mod pipes;
 mod power;
 mod protection;
 mod reagents;
+mod recipe_slots;
 mod refining;
 mod repair;
 mod sectors;
@@ -84,8 +85,8 @@ pub use blood_bag::BloodBagDef;
 pub use build_menu::{BuildCategory, BuildGroup, BuildThing, Buildable};
 pub use characters::{CharacterDef, Who};
 pub use crafting::{
-    combined, main_input, CraftMaterialDef, CraftStat, CraftingDef, EffectDef, FormulaInput,
-    FormulaTerm, GearDef, Host, MachineDef, MaterialProps, ProductDef, StatFormula, WHOLE_WEIGHT,
+    combined, CraftMaterialDef, CraftStat, CraftingDef, EffectDef, FormulaInput, FormulaTerm,
+    GearDef, GradeDef, Host, MachineDef, ProductDef, Prop, Props, StatFormula, WHOLE_WEIGHT,
 };
 pub use crops::{CropDef, CropsDef, TrayDef};
 pub use encumbrance::EncumbranceDef;
@@ -121,6 +122,7 @@ pub use pipes::{MoverDef, PipesDef};
 pub use power::{BatteryDef, FaultDef};
 pub use protection::Protection;
 pub use reagents::ReagentDef;
+pub use recipe_slots::{Bound, RecipeSlot, Takes};
 pub use refining::{RecipeDef, RefiningDef};
 pub use repair::RepairDef;
 pub use sectors::{DerelictDef, LootDef, SectorsDef, SiteKindDef, Span, SurvivorsDef};

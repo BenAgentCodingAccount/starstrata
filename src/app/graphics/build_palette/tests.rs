@@ -81,7 +81,7 @@ fn a_machine_is_planned_with_the_parts_chosen_in_its_details() {
     };
     assert_eq!(row(&p, &s), "none");
     let mut said = Vec::new();
-    for _ in 0..4 {
+    while said.last().is_none_or(|s| s != "none") && said.len() < 20 {
         act(&mut p, &mut s, CLICK, Some(PaletteHit::Part(0)));
         said.push(row(&p, &s));
     }

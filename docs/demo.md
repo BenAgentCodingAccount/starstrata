@@ -268,25 +268,30 @@ Its numbers are in `assets/defs/refining.ron`.
 
 A **fabricator** makes parts, components, ammunition, weapons, dressings, medicines, suits and tools, so the station can go on after the starting stock is gone. The station has one in engineering, at (76, 97). To build another: 6 steel sheets, 4 cable coils and 2 machine parts (build palette, Doors & Power).
 
-| Tab | Makes | From |
+| Group | Makes | From |
 |---|---|---|
-| **Parts** | cable coils, machine parts, plastic sheets, batteries | copper for cable coils, steel for parts; a fuel canister for 5 plastic sheets; refined alloy for batteries |
-| **Circuits** | circuit boards, capacitors, scanning modules, laser emitters | copper, refined alloy or cut flux crystals, with a little of something else |
-| **Fittings** | micro-manipulators, matter bins, chassis | steel, refined titanium, refined alloy or plastic |
-| **Ammo** | pistol and rifle rounds, shotgun shells, loaded magazines, weapon cells | steel and the rounds; a cut flux crystal and a battery for a cell |
-| **Weapons** | pistols, shotguns, rifles, laser rifles, weapon cells, armour vests | a chassis and other components; plastic and steel or refined titanium for a vest |
+| **Parts** | cable coils, machine parts, plastic sheets, batteries | copper or another good conductor for coils, steel for parts; a fuel canister for 5 plastic sheets |
+| **Circuits** | circuit boards, capacitors, scanning modules, laser emitters | a conductor and something that isolates, or a crystal |
+| **Fittings** | micro-manipulators, matter bins, chassis | any metal hard enough |
+| **Ammo** | pistol and rifle rounds, shotgun shells, loaded magazines | any metal hard enough and the rounds |
+| **Weapons** | pistols, shotguns, rifles, laser rifles, weapon cells, armour vests | a chassis and other components; metal and plastic for a vest |
 | **Dressings** | gauze, sutures, bruise packs, ointment, burn mesh | plastic, some with ice, steel or refined titanium |
 | **Medicines** | pills, epinephrine medipens, saline-glucose, peridaxon | ice and plastic; a cut flux crystal for peridaxon |
-| **Suits** | EVA suits and helmets, oxygen tanks, gas masks, gloves, security helmets | plastic and refined titanium, or steel for a helmet |
+| **Suits** | EVA suits and helmets, oxygen tanks, gas masks, gloves, security helmets | plastic and refined titanium, or metal for a helmet |
 | **Tools** | wrenches, screwdrivers, crowbars, welding tools, flashlights, toolbelts | steel, some with parts, plastic or a battery |
 
-- **Tabs:** click one, or step through them with the left and right arrow keys. A dot marks a tab with something queued or kept.
-- **Say what to make:** click it, from the free camera or with someone possessed (or face it and press **E**). Each recipe shows what a run takes and how much of that you have, what is short in amber. **+1** and **+5** queue runs, **Clear** takes them off again; **Keep** with − and + has it made whenever you own fewer than that.
-- **Crew do the rest.** They bring exactly what a run takes, one kind at a time, and one of them works at its front until it is made and lies there, to be tidied away. Anyone brings things; working at it takes the skill. The queue goes in order, but what there are no materials for waits.
-- **Components** (Circuits and Fittings) come out as good as what they are made of and the skill of whoever makes them: a titanium chassis is light, an alloy one stands heat. *What it is* in the inventory's item menu shows the numbers and what counts towards each; on a material it shows what that is like. Only those exactly alike go on one stack, and **Keep** counts only those of the same material.
-- **Guns and armour** come out as good as their parts and whoever makes them: harder, straighter, lighter, or worse with poor ones. The best component there is goes in; click one in a recipe to have only those of steel, of titanium and so on. Rest the mouse on a component or a name to see how its numbers come about, and click a name for all about it.
+- **Open it:** click it, from the free camera or with someone possessed (or face it and press **E**). Pick what to make at the left; the search box finds it by name.
+- **Choose what it is made of.** The cards at the top are its slots. Click one and the table shows everything that fits: how many you have free, how far away the nearest is, its grade and the numbers that count for that slot. The best number is green, the worst red. Click a heading to sort. What doesn't fit is grey at the bottom and says why.
+- **See what comes out** at the right, before it is made: the green bar is what the maker gets out of it, the rest of the bar what these materials could give a master. Material and grade set the most there is, skill how much of it is reached. There is no luck.
+- **Who makes it:** the best you have, and only they do it. The arrows change that to anyone skilled enough, or to one person.
+- **Add to queue:** − and +, or click the number and type. The queue along the bottom shows five lines and scrolls: change the number, move a line up or down, or take it out with the red cross. A line that can't be made now turns amber and says why; the fabricator goes on with the next and comes back to it.
+- **Keep in stock** has it made whenever you own fewer than that. **Made of…** lists which materials may be used for it, in order: the first there is enough of is taken, and never one that isn't ticked.
+- **Keys:** up and down go through the items, left and right through the slots, **Enter** adds to the queue, **Esc** closes. What you chose last is chosen again.
+- **Crew do the rest.** They bring just what was chosen, one slot at a time, and the maker works at its front until it is made and lies there, to be tidied away. Anyone brings things.
+- **Components** (Circuits and Fittings) come out as good as what they are made of and the skill of whoever makes them: a titanium chassis is light, a tungsten one stands heat. Only those exactly alike go on one stack.
+- **Guns and armour** come out as good as their parts and whoever makes them: harder, straighter, lighter, or worse with poor ones. Rest the mouse on a component to see how its numbers come about; click the name at the right for all about what you are making.
 - **Better machines:** a refinery, battery bank, laser turret or reactor takes components as parts. Right-click it, or its building site, and pick **Fit a part...**, or face it possessed with the part in hand. Or plan it with them: in the build window, click a row under **Better parts** for the best there is or one material. The old part comes out, and taking the machine down gives its parts back. Its console says what they do.
-- **Cleared** with things in it, it puts them back out in front.
+- **Taken out of the queue** with things in it already, it puts them back out in front.
 - **Skill:** parts, ammunition and suits go by Engineering, dressings and medicines by Medicine, tools by Construction; the finer things take a higher level.
 - **Power:** it draws 2 with nothing to make, and 12 to 30 by what it makes. Without power it waits, and keeps what is in it.
 
@@ -294,7 +299,7 @@ Its recipes are in `assets/defs/fabricator.ron`; materials and what counts towar
 
 ### Cooking
 
-The galley's **stove**, at (80, 80), turns crops into meals. To build another: 4 steel sheets, 2 cable coils and 1 machine part (build window, Production). It works just like a fabricator: click it to choose what to cook or keep ready, and crew bring the crops and cook. It starts out keeping some of each dish ready.
+The galley's **stove**, at (80, 80), turns crops into meals. To build another: 4 steel sheets, 2 cable coils and 1 machine part (build window, Production). It has the same window as a fabricator: click it to choose what to cook or keep ready, and crew bring the crops and cook. It starts out keeping some of each dish ready.
 
 | Dish | From | Takes hunger off | For a while |
 |---|---|---|---|

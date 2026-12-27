@@ -82,8 +82,8 @@ pub(super) fn check_variants(state: &SimState) -> Result<(), LoadError> {
     let levels = state.grids.iter().flat_map(|g| &g.levels);
     let loaded = levels
         .flat_map(|l| l.fabricators.values())
-        .flat_map(|f| &f.loaded)
-        .map(|f| (f.item, f.variant));
+        .flat_map(|f| f.wares())
+        .map(|w| (w.item, w.variant));
     let levels = state.grids.iter().flat_map(|g| &g.levels);
     let refining = levels.flat_map(|l| l.refining.values());
     let refining = refining.map(|r| (r.ore, r.variant));
