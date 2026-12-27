@@ -63,12 +63,12 @@ pub struct HelmView {
 const CONTACTS: usize = 5;
 
 /// `(x, y)` as degrees clockwise from up (y is down).
-fn way(x: i64, y: i64) -> u16 {
+pub(super) fn way(x: i64, y: i64) -> u16 {
     let degrees = (x as f64).atan2(-y as f64).to_degrees().round();
     (degrees as i32).rem_euclid(360) as u16
 }
 
-fn degrees(angle: u16) -> u16 {
+pub(super) fn degrees(angle: u16) -> u16 {
     (u32::from(angle) * 360 / 65536) as u16
 }
 

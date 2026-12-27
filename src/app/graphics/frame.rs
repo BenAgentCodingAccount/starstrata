@@ -32,6 +32,7 @@ pub(super) fn compose_frame(
     // A grid whose tree's up just changed swings to it.
     let now = std::time::Instant::now();
     ui.reorient.apply(&mut snapshot, now);
+    ui.landing.apply(&mut snapshot, engine, now);
     ui.shots.apply(&mut snapshot, engine, blend, now);
     ui.flames.apply(&mut snapshot, engine, now);
     ui.drilling.apply(&mut snapshot, engine, now);
@@ -89,6 +90,8 @@ pub(super) fn compose_frame(
         let doll = starstrata::render::health_hud::health_doll(&view, size, ui.target);
         snapshot.ui.extend(doll);
     }
+    let suit = super::suit_panel::elements(engine, backend, handler, ui);
+    snapshot.ui.extend(suit);
     // The helm's display, under what someone opens.
     let helm = super::helm_panel::elements(engine, backend, handler, ui);
     snapshot.ui.extend(helm);

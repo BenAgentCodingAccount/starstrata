@@ -10,6 +10,7 @@ use crate::game::defs::{Defs, HitboxDef};
 use crate::game::grid::TRANSFORM_UNITS_PER_TILE as TILE;
 use crate::game::medical::{is_lying, Body, BodyPart};
 use crate::game::read;
+use crate::game::spacewalk::drift::Drifting;
 use crate::game::world::{Heading, PersistId, Position};
 
 /// Someone a shot could hit.
@@ -41,6 +42,57 @@ pub fn people(world: &World) -> Vec<Person> {
         })
         .collect();
     out.sort_unstable_by_key(|p| p.id);
+    out
+}
+
+/// Someone adrift a shot could hit: their figure stands on a grid of their
+/// own, of the one tile [`Drifting::pose`] gives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Floating {
+    /// `at` is that tile, on no real grid.
+    pub person: Person,
+    pub body: Drifting,
+}
+
+impl Floating {
+    /// Where the way from `start` to `end` (in their sector, over a tick)
+    /// meets them. `still`: they have moved already.
+    pub fn meet(
+        &self,
+        def: &HitboxDef,
+        (start, end): (Point, Point),
+        aimed: i64,
+        still: bool,
+    ) -> Option<Meeting> {
+        let now = self.body.pose(65536);
+        let before = if still { now } else { self.body.pose(0) };
+        let path = Path {
+            a: before.from_parent(start.0, start.1),
+            b: now.from_parent(end.0, end.1),
+        };
+        self.person.meet(def, &path, aimed)
+    }
+}
+
+/// Everyone adrift with a body, in `PersistId` order.
+pub fn floating(world: &World) -> Vec<Floating> {
+    let mut out: Vec<Floating> = read::with::<Drifting>(world)
+        .filter(|(e, _)| e.contains::<Body>())
+        .filter_map(|(e, body)| {
+            let person = Person {
+                entity: e.id(),
+                id: e.get::<PersistId>()?.0,
+                at: Position::primary(0, 0),
+                heading: e.get::<Heading>().copied().unwrap_or_default(),
+                lying: false,
+            };
+            Some(Floating {
+                person,
+                body: *body,
+            })
+        })
+        .collect();
+    out.sort_unstable_by_key(|f| f.person.id);
     out
 }
 

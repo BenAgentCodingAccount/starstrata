@@ -5,10 +5,10 @@ use bevy_ecs::world::World;
 
 use super::catching::motion;
 use super::drift::Drifting;
-use super::{covered_tile, holds, is_outside};
+use super::{covered_tile, holds, is_outside, is_suited};
 use crate::game::defs::Defs;
 use crate::game::grid::{Grids, TRANSFORM_UNITS_PER_TILE as TILE};
-use crate::game::medical::{Lying, Treating};
+use crate::game::medical::{Body, Lying, Treating};
 use crate::game::pull::Pulling;
 use crate::game::trig::rotate;
 use crate::game::world::{Path, Piloting, Position, TileKind, WorkingOn};
@@ -90,6 +90,12 @@ pub(super) fn push_off(world: &mut World, grids: &Grids, who: Entity, way: (i8, 
     }
     if let Some(mut facing) = world.get_mut::<crate::game::heading::Heading>(who) {
         *facing = facing.turned(turns);
+    }
+    // A sealed suit opens its tank by itself out there.
+    if is_suited(world, who) {
+        if let Some(mut body) = world.get_mut::<Body>(who) {
+            body.internals = true;
+        }
     }
     world
         .entity_mut(who)

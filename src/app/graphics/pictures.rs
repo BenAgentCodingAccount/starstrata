@@ -69,9 +69,8 @@ fn plant(s: &mut Shown) {
     cam.set_position(80.0, 96.0);
 }
 
-/// Push the player off the station's hull in a suit, turning for `turns`
-/// ticks.
-fn push_off(s: &mut Shown, turns: usize) {
+/// Dress the player in an EVA suit and helmet with a full tank.
+fn suit_up(s: &mut Shown) {
     use starstrata::game::equipment::{EquipSlot, Equipment, ItemPlace};
     use starstrata::game::world::{PersistId, PlayerCommand as C};
     let who = s.engine.player().unwrap();
@@ -98,6 +97,14 @@ fn push_off(s: &mut Shown, turns: usize) {
             s.engine.tick();
         }
     }
+}
+
+/// Push the player off the station's hull in a suit, turning for `turns`
+/// ticks.
+pub(super) fn push_off(s: &mut Shown, turns: usize) {
+    use starstrata::game::world::PlayerCommand as C;
+    let who = s.engine.player().unwrap();
+    suit_up(s);
     let west = starstrata::game::demo_scene::STATION_MIN_X - 1;
     s.engine
         .ecs
@@ -577,7 +584,7 @@ impl Shown {
         on.unwrap_or_else(|| panic!("{text} is drawn"))
     }
 
-    fn compose(&mut self) -> RenderSnapshot {
+    pub fn compose(&mut self) -> RenderSnapshot {
         // Scenes change the world as they like.
         self.ui.world.forget();
         frame::compose_frame(
@@ -644,7 +651,7 @@ fn item_window(s: &mut Shown, kind: u16) {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 102] = [
+const SCENES: [Scene; 104] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -786,6 +793,20 @@ const SCENES: [Scene; 102] = [
     ("adrift", |s| push_off(s, 0)),
     // Turned with the suit's thrusters.
     ("adrift-turned", |s| push_off(s, 5)),
+    // In a suit indoors, and holding on outside.
+    ("suit-inside", |s| {
+        suit_up(s);
+        glue::settle_camera(&mut s.backend, &s.engine);
+    }),
+    ("suit-hull", |s| {
+        let who = s.engine.player().unwrap();
+        suit_up(s);
+        let west = starstrata::game::demo_scene::STATION_MIN_X - 1;
+        let at = Position::primary(west, 88);
+        s.engine.ecs.entity_mut(who).insert(at);
+        s.engine.tick();
+        glue::settle_camera(&mut s.backend, &s.engine);
+    }),
     // Robbers after what is worth most.
     ("robbers", |s| {
         s.free();

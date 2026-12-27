@@ -38,6 +38,7 @@ mod item_flow_tests;
 #[cfg(feature = "graphics")]
 pub mod job_bars;
 #[cfg(feature = "graphics")]
+pub mod landing;
 pub mod lighting;
 pub mod medical_text;
 #[cfg(feature = "graphics")]

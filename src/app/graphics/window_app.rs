@@ -229,13 +229,14 @@ impl ApplicationHandler for GraphicsApp {
             event_loop.exit();
             return;
         };
-        // A grid glides between ticks, or swings to a new up, or a shot
+        // A grid or someone adrift glides between ticks, or swings to a new up, or a shot
         // flies, or something burns, or held keys move the camera, or the picture moves on its
         // own (the reactor's distortion). Paused, grids stand still.
         let until_tick = self.clock.until_next(Duration::ZERO);
         let gliding = panning
-            || (until_tick.is_some() && self.engine.grids().iter().any(|g| g.moving()))
+            || (until_tick.is_some() && self.engine.glides())
             || self.ui.reorient.swinging()
+            || self.ui.landing.swinging()
             || self.ui.shots.animating(Instant::now())
             || self.ui.flames.animating()
             || self.ui.drilling.animating()

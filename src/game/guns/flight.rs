@@ -3,7 +3,8 @@
 //! A [`Projectile`] is an entity in world space, on a world level, with no
 //! `Position`: it belongs to no grid. Each tick it moves its speed along
 //! its exact line and is checked against everything on that stretch, on
-//! every grid it crosses: people by their figure ([`super::figure`]), tiles
+//! every grid it crosses: people by their figure ([`super::figure`]), those
+//! adrift between grids too, tiles
 //! and objects whose kind stops shots. The nearest one ends it; else it
 //! flies on until its range does.
 //!
@@ -17,7 +18,7 @@ use bevy_ecs::query::{QueryState, With};
 use bevy_ecs::world::World;
 use serde::{Deserialize, Serialize};
 
-use super::figure::{people, Person};
+use super::figure::{floating, people, Floating, Person};
 use super::path::{Path, Point, END};
 use super::trace::{self, ShotEnd, ShotTrace};
 use super::weapon::Weapon;
@@ -73,6 +74,8 @@ pub struct Projectile {
 /// before it may have dropped someone.
 struct Targets {
     people: Vec<Person>,
+    /// Those adrift, on no grid.
+    floating: Vec<Floating>,
     /// Tiles under objects that stop shots.
     objects: Vec<Position>,
 }
@@ -87,6 +90,7 @@ impl Targets {
             .collect();
         Self {
             people: people(world),
+            floating: floating(world),
             objects,
         }
     }
@@ -96,6 +100,8 @@ impl Targets {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Obstacle {
     Person(Person, BodyPart),
+    /// Someone adrift.
+    Floating(Entity, BodyPart),
     /// A tile, or an object on it; with the tile before it on its grid.
     Tile(Position, Option<Position>),
 }
@@ -157,10 +163,7 @@ fn first_on(
     let (lo, hi) = ((-TILE, -TILE), ((w + 1) * TILE, (h + 1) * TILE));
     path.inside(lo, hi)?;
 
-    let left = (shot.aim - shot.flown).max(-1);
-    let pace = shot.pace().max(1);
-    let aimed = i128::from(left) * i128::from(END) / i128::from(pace);
-    let aimed = aimed.min(i128::from(END) * 2) as i64;
+    let aimed = shot.aimed_t();
     let person = targets
         .people
         .iter()
@@ -203,13 +206,18 @@ fn first_met(
 ) -> Option<(i64, Obstacle)> {
     let defs = world.resource::<Defs>();
     let targets = Targets::gather(world);
-    grids
-        .in_sector(shot.sector)
-        .filter_map(|grid| {
-            let (before, now) = poses(grids, grid, still);
-            first_on(defs, &targets, shot, (grid, before, now), way)
-        })
-        .min_by_key(|(t, _)| *t)
+    let on_grids = grids.in_sector(shot.sector).filter_map(|grid| {
+        let (before, now) = poses(grids, grid, still);
+        first_on(defs, &targets, shot, (grid, before, now), way)
+    });
+    let here = |f: &&Floating| {
+        (f.body.sector, f.body.z) == (shot.sector, shot.level) && f.person.id != shot.shooter
+    };
+    let adrift = targets.floating.iter().filter(here).filter_map(|f| {
+        let met = f.meet(&defs.hitbox, way, shot.aimed_t(), still)?;
+        Some((met.t, Obstacle::Floating(f.person.entity, met.part)))
+    });
+    on_grids.chain(adrift).min_by_key(|(t, _)| *t)
 }
 
 /// Whom `shot` would strike if it flew straight to the middle of the tile it
@@ -225,6 +233,7 @@ pub(crate) fn first_struck(world: &World, grids: &Grids, shot: &Projectile) -> O
     let end = (shot.at.0 + probe.step.0, shot.at.1 + probe.step.1);
     match first_met(world, grids, &probe, (shot.at, end), true)?.1 {
         Obstacle::Person(person, _) => Some(person.entity),
+        Obstacle::Floating(who, _) => Some(who),
         Obstacle::Tile(..) => None,
     }
 }
@@ -238,6 +247,15 @@ impl Projectile {
             meant: self.meant,
             from: self.from,
         }
+    }
+
+    /// Where on this tick's way the place it was aimed at is, as a `t` of
+    /// the way.
+    fn aimed_t(&self) -> i64 {
+        let left = (self.aim - self.flown).max(-1);
+        let pace = self.pace().max(1);
+        let aimed = i128::from(left) * i128::from(END) / i128::from(pace);
+        aimed.min(i128::from(END) * 2) as i64
     }
 
     /// How far it flies each tick.
@@ -285,6 +303,7 @@ pub(super) fn fly(world: &mut World, grids: &mut Grids, entity: Entity, still: b
         fired: still.then_some(shot.from),
         end: match stop {
             Some((_, Obstacle::Person(person, _))) => Some(ShotEnd::Person(person.at)),
+            Some((_, Obstacle::Floating(..))) => Some(ShotEnd::Adrift),
             Some((_, Obstacle::Tile(at, _))) => Some(ShotEnd::Tile(at)),
             None => spent.then_some(ShotEnd::Spent),
         },
@@ -321,6 +340,11 @@ fn land(
         Obstacle::Person(person, part) => {
             strike(world, &shot.told(), person.entity, part, def);
             Some(person.at)
+        }
+        // What it leaves behind is lost in space.
+        Obstacle::Floating(who, part) => {
+            strike(world, &shot.told(), who, part, def);
+            None
         }
         Obstacle::Tile(at, before) => {
             // An object on it takes the shot and is never harmed.

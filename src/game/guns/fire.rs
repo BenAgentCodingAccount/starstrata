@@ -165,9 +165,8 @@ pub(crate) fn leaving(
 
 /// `shot` is fired: it flies its first tick now.
 pub(crate) fn let_fly(world: &mut World, grids: &mut Grids, shot: Projectile) {
-    let meant = shot
-        .aimed
-        .and_then(|at| someone_on(world, at, shot.shooter));
+    let on_it = |at| someone_on(world, at, shot.shooter);
+    let meant = shot.meant.or_else(|| shot.aimed.and_then(on_it));
     let shot = spawn_with_id(world, Projectile { meant, ..shot });
     fly(world, grids, shot, true);
 }

@@ -34,6 +34,7 @@ mod resource_counter;
 pub mod shape;
 mod ship;
 mod skills;
+pub mod suit;
 mod system_map;
 pub mod theme;
 mod tile_window;

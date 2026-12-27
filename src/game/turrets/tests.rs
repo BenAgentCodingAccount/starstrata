@@ -202,13 +202,82 @@ fn it_shoots_the_nearest_and_the_standing_before_the_lying() {
     let order = |engine: &mut GameEngine| {
         with_grids(&mut engine.ecs, |world, grids| {
             let at = Position::primary(TURRET.0, TURRET.1);
-            let found = targets(world, grids, at, GridOwner::Player);
+            let marks = marks(world, grids, &everyone(world), at);
+            let found = targets(world, grids, &marks, at, GridOwner::Player);
             found.into_iter().map(|f| f.who).collect::<Vec<_>>()
         })
     };
     assert_eq!(order(&mut engine), [lying, near, far]);
     engine.ecs.get_mut::<Body>(lying).unwrap().knocked_ticks = 1000;
     assert_eq!(order(&mut engine), [near, far, lying]);
+}
+
+/// `who` drifts in space `(x, y)` tiles from the hall's corner.
+fn cast_off(engine: &mut GameEngine, who: Entity, at: (i64, i64), v: (i64, i64)) {
+    crate::game::spacewalk::test_kit::adrift_at(engine, who, at, v);
+}
+
+#[test]
+fn it_shoots_a_raider_adrift_and_none_of_its_own() {
+    let (mut engine, _) = hall();
+    let raider = foe(&mut engine, FOE);
+    cast_off(&mut engine, raider, (6, -7), (3000, 500));
+    engine.tick();
+    let shot = fired(&engine);
+    assert_eq!(shot.len(), 1);
+    assert_eq!(shot[0].end, Some(ShotEnd::Adrift));
+    // More than a tick of space does.
+    let damage = engine.ecs.get::<Body>(raider).unwrap().damage();
+    assert!(damage > 500, "{damage}");
+    // Out of range, on another level, in another sector, or dead: nothing.
+    let spare = |change: fn(&mut GameEngine, Entity)| {
+        let (mut engine, _) = hall();
+        let who = foe(&mut engine, FOE);
+        cast_off(&mut engine, who, (6, -7), (0, 0));
+        change(&mut engine, who);
+        shooting_ticks(&mut engine, 10).is_empty()
+    };
+    use crate::game::spacewalk::drift::Drifting;
+    assert!(!spare(|_, _| {}));
+    assert!(spare(
+        |e, who| e.ecs.get_mut::<Drifting>(who).unwrap().y -= 9 * TILE
+    ));
+    assert!(spare(|e, who| e.ecs.get_mut::<Drifting>(who).unwrap().z = 1));
+    assert!(spare(|e, who| {
+        e.ecs.get_mut::<Drifting>(who).unwrap().sector = crate::game::sector::SectorId(1)
+    }));
+    assert!(spare(
+        |e, who| e.ecs.get_mut::<Body>(who).unwrap().dead = true
+    ));
+    assert!(spare(|e, who| {
+        e.ecs.entity_mut(who).insert(Allegiance(GridOwner::Player));
+    }));
+}
+
+#[test]
+fn a_friend_adrift_in_the_line_of_fire_stops_it() {
+    let (mut engine, _) = hall();
+    let raider = foe(&mut engine, FOE);
+    cast_off(&mut engine, raider, (4, -8), (0, 0));
+    assert!(!shooting_ticks(&mut engine, 10).is_empty());
+    let (mut engine, _) = hall();
+    let raider = foe(&mut engine, FOE);
+    cast_off(&mut engine, raider, (4, -8), (0, 0));
+    crew(&mut engine, 9, 9);
+    let friend = crew_entity_at(&mut engine, 9, 9).unwrap();
+    cast_off(&mut engine, friend, (4, -5), (0, 0));
+    assert!(shooting_ticks(&mut engine, 10).is_empty());
+}
+
+#[test]
+fn a_wall_hides_someone_adrift() {
+    let (mut engine, _) = hall();
+    for x in 0..24 {
+        set(&mut engine, (x, 0), TileKind::Wall);
+    }
+    let raider = foe(&mut engine, FOE);
+    cast_off(&mut engine, raider, (6, -7), (0, 0));
+    assert!(shooting_ticks(&mut engine, 10).is_empty());
 }
 
 #[test]

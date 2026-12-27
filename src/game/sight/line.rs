@@ -68,20 +68,35 @@ fn clear(defs: &Defs, level: &Level, a: (u16, u16), b: (u16, u16)) -> bool {
 /// grid there on the line between their middles. Off a grid's map there is
 /// nothing to stop it. The same both ways, as [`in_sight`] is.
 pub fn in_sight_across(defs: &Defs, grids: &Grids, a: Position, b: Position) -> bool {
-    let level = grids.world_level(a);
-    let sector = grids.sector_of(a.grid);
-    if level.is_none() || level != grids.world_level(b) || sector != grids.sector_of(b.grid) {
+    if grids.world_level(a) != grids.world_level(b)
+        || grids.sector_of(a.grid) != grids.sector_of(b.grid)
+    {
         return false;
     }
-    let clear = |from: Position, to: Position| {
-        let (Some(start), Some(end)) = (grids.middle_of(from), grids.middle_of(to)) else {
-            return false;
-        };
-        grids
-            .in_sector(sector)
-            .all(|grid| !hidden_by(defs, grid, level, (start, end), (from, to)))
+    grids
+        .middle_of(b)
+        .is_some_and(|point| in_sight_of(defs, grids, a, point, Some(b)))
+}
+
+/// Whether `point` of the sector is in sight of tile `a`, at its world
+/// level: someone adrift, on no tile, or the middle of tile `on`.
+pub fn in_sight_of(
+    defs: &Defs,
+    grids: &Grids,
+    a: Position,
+    point: (i64, i64),
+    on: Option<Position>,
+) -> bool {
+    let level = grids.world_level(a);
+    let (Some(_), Some(from)) = (level, grids.middle_of(a)) else {
+        return false;
     };
-    clear(a, b) || clear(b, a)
+    let clear = |line: ((i64, i64), (i64, i64))| {
+        grids
+            .in_sector(grids.sector_of(a.grid))
+            .all(|grid| !hidden_by(defs, grid, level, line, (Some(a), on)))
+    };
+    clear((from, point)) || clear((point, from))
 }
 
 /// Whether a tile of `grid` on world level `level` other than `ends` hides
@@ -91,7 +106,7 @@ fn hidden_by(
     grid: &Grid,
     level: Option<i16>,
     (start, end): ((i64, i64), (i64, i64)),
-    ends: (Position, Position),
+    ends: (Option<Position>, Option<Position>),
 ) -> bool {
     let z = level.and_then(|l| l.checked_sub(grid.transform.level));
     let Some((z, level)) = z.and_then(|z| Some((z, grid.level(z)?))) else {
@@ -115,8 +130,8 @@ fn hidden_by(
         };
         let at = Position::new(grid.id, x, y, z);
         map.in_bounds(x, y)
-            && at != ends.0
-            && at != ends.1
+            && Some(at) != ends.0
+            && Some(at) != ends.1
             && tile_opacity(defs, map, x, y) == OPAQUE
     })
 }

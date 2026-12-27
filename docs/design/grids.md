@@ -300,6 +300,19 @@ data cables through ports.
   thrusters, or later a jetpack (`DriveKind::Jetpack`, which no item gives yet).
 - **The sector's edge** stops them (`on_sector_edge`, a stub: later a rescue
   grid of their own on the `SectorMap`).
+- **Shooting them.** Shots test each one's figure on a one-tile frame of their
+  own (`guns/figure.rs`, `Floating`), swept over the tick as grids are. Turrets
+  aim at points of the sector, so at people on tiles and adrift alike, and
+  every shooter's line of fire counts friends adrift
+  (`ai/line_of_fire.rs`). Crew and raiders do not aim at them yet.
+- **Breathing.** They are in no air at all, as on a Space tile
+  (`medical/exposure.rs`). A sealed suit opens its tank on a push.
+- **The suit's panel.** `SuitView` (`view/suit.rs`) lists the suit's modules and
+  how each stands; `render/ui/suit/` draws whatever it lists. A jetpack or
+  combat armour needs its flag set there and its command in
+  `app/graphics/suit_panel/`.
+- **Landing.** Caught, the view swings to the hull's up as after a dock
+  (`render/landing.rs`).
 - **Seeing them.** The view stays on the grid they left while it is there, with
   the camera on them and their old up at the top. Each is drawn as a layer of
   one tile (`GridLayers::adrift`); there is no grid for them in the simulation.
