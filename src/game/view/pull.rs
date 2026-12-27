@@ -2,6 +2,7 @@
 
 use bevy_ecs::entity::Entity;
 
+use crate::game::crafting::name_of;
 use crate::game::engine::GameEngine;
 use crate::game::read;
 use crate::game::world::{Item, PersistId};
@@ -13,7 +14,7 @@ impl GameEngine {
         let id = crate::game::pull::pulling(&self.ecs, who)?;
         let (thing, _) = read::with::<PersistId>(&self.ecs).find(|(_, p)| p.0 == id)?;
         let name = if let Some(item) = thing.get::<Item>() {
-            self.defs().item_name(item.item_type_id).to_string()
+            name_of(&self.ecs, *item)
         } else {
             self.person_name(thing.id())
         };

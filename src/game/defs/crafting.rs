@@ -1,0 +1,334 @@
+//! What materials are like and how what is made of them comes out
+//! (`crafting.ron`, [`crate::game::crafting`]). Not `materials.ron`: that is
+//! the makes of tiles.
+
+use std::collections::BTreeSet;
+
+use serde::{Deserialize, Serialize};
+
+use super::Defs;
+
+/// What the weights of a formula add up to: one is a hundredth of a percent.
+pub const WHOLE_WEIGHT: u32 = 10_000;
+
+/// What a material is like, each from 0 to 100.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct MaterialProps {
+    /// How heavy it is for its size.
+    pub density: u8,
+    /// How well it stands up to blows and wear.
+    pub hardness: u8,
+    /// How well it carries current and heat.
+    pub conductivity: u8,
+    /// The heat a given mass of it soaks up.
+    pub specific_heat: u8,
+    /// The heat it stands before it fails.
+    pub melting_point: u8,
+    /// How easily it is shaped.
+    pub malleability: u8,
+    /// The energy it holds.
+    pub energy_density: u8,
+}
+
+impl MaterialProps {
+    /// Each with its name.
+    pub fn named(&self) -> [(&'static str, u8); 7] {
+        [
+            (FormulaInput::Density.name(), self.density),
+            (FormulaInput::Hardness.name(), self.hardness),
+            (FormulaInput::Conductivity.name(), self.conductivity),
+            (FormulaInput::SpecificHeat.name(), self.specific_heat),
+            (FormulaInput::MeltingPoint.name(), self.melting_point),
+            (FormulaInput::Malleability.name(), self.malleability),
+            (FormulaInput::EnergyDensity.name(), self.energy_density),
+        ]
+    }
+
+    /// Whether none is over 100.
+    pub fn is_valid(&self) -> bool {
+        self.named().iter().all(|&(_, n)| n <= 100)
+    }
+}
+
+/// An item kind as a material.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CraftMaterialDef {
+    /// The kind (`items.ron` id).
+    pub item: u16,
+    /// What a thing made of it is called: "Steel" Chassis.
+    pub name: String,
+    pub props: MaterialProps,
+}
+
+/// What a formula counts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum FormulaInput {
+    Density,
+    Hardness,
+    Conductivity,
+    SpecificHeat,
+    MeltingPoint,
+    Malleability,
+    EnergyDensity,
+    /// Density and specific heat together.
+    ThermalMass,
+    /// The maker's level in the recipe's skill, as far as it shows.
+    CraftSkill,
+}
+
+impl FormulaInput {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Density => "Density",
+            Self::Hardness => "Hardness",
+            Self::Conductivity => "Conductivity",
+            Self::SpecificHeat => "Specific heat",
+            Self::MeltingPoint => "Melting point",
+            Self::Malleability => "Malleability",
+            Self::EnergyDensity => "Energy density",
+            Self::ThermalMass => "Thermal mass",
+            Self::CraftSkill => "Craft skill",
+        }
+    }
+}
+
+/// One input of a formula and how much it counts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FormulaTerm {
+    pub of: FormulaInput,
+    /// Out of [`WHOLE_WEIGHT`].
+    pub weight: u32,
+    /// Whether little of it is the better.
+    #[serde(default)]
+    pub less: bool,
+}
+
+/// What can be better or worse about something made.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum CraftStat {
+    Integrity,
+    HeatTolerance,
+    Lightness,
+    Capacity,
+    Precision,
+    Speed,
+    Efficiency,
+    ChargeRate,
+    Sensitivity,
+    Power,
+    Focus,
+}
+
+impl CraftStat {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Integrity => "Integrity",
+            Self::HeatTolerance => "Heat tolerance",
+            Self::Lightness => "Lightness",
+            Self::Capacity => "Capacity",
+            Self::Precision => "Precision",
+            Self::Speed => "Speed",
+            Self::Efficiency => "Efficiency",
+            Self::ChargeRate => "Charge rate",
+            Self::Sensitivity => "Sensitivity",
+            Self::Power => "Power",
+            Self::Focus => "Focus",
+        }
+    }
+}
+
+/// How one stat comes about.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StatFormula {
+    pub stat: CraftStat,
+    pub from: Vec<FormulaTerm>,
+}
+
+/// An item kind that comes out as good as what it is made of.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProductDef {
+    /// The kind (`items.ron` id).
+    pub item: u16,
+    pub stats: Vec<StatFormula>,
+}
+
+/// `crafting.ron`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CraftingDef {
+    /// How much of a maker's skill shows in a material that can't be
+    /// shaped, in 1/1000.
+    pub skill_floor: u32,
+    pub materials: Vec<CraftMaterialDef>,
+    pub products: Vec<ProductDef>,
+}
+
+impl CraftingDef {
+    /// Item kind `item` as a material, if it is one.
+    pub fn material(&self, item: u16) -> Option<&CraftMaterialDef> {
+        self.materials.iter().find(|m| m.item == item)
+    }
+
+    /// How item kind `item` comes out, if that depends on what it is made of.
+    pub fn product(&self, item: u16) -> Option<&ProductDef> {
+        self.products.iter().find(|p| p.item == item)
+    }
+}
+
+/// Of the `(kind, count)`s something is made from, the kind there is the most
+/// of: what it is said to be made of.
+pub fn main_input(inputs: impl IntoIterator<Item = (u16, u16)>) -> Option<u16> {
+    let most = inputs
+        .into_iter()
+        .max_by_key(|&(kind, count)| (count, std::cmp::Reverse(kind)));
+    most.map(|(kind, _)| kind)
+}
+
+impl Defs {
+    /// The name of item kind `item` made mostly of `material`: "Steel
+    /// Chassis".
+    pub fn made_name(&self, item: u16, material: Option<u16>) -> String {
+        let name = self.item_name(item);
+        match material.and_then(|m| self.crafting.material(m)) {
+            Some(material) => format!("{} {name}", material.name),
+            None => name.to_string(),
+        }
+    }
+
+    /// `crafting.ron`: see its header.
+    pub(super) fn validate_crafting(&self) -> Result<(), String> {
+        let def = &self.crafting;
+        if def.skill_floor > 1000 {
+            return Err("crafting.ron: skill_floor is over 1000".into());
+        }
+        let mut seen = BTreeSet::new();
+        for m in &def.materials {
+            let known = self.item(m.item).is_some() && seen.insert(m.item);
+            if !known || m.name.is_empty() || !m.props.is_valid() {
+                return Err(format!(
+                    "crafting.ron: material {} needs an item of its own, a name and numbers \
+                     up to 100",
+                    m.item
+                ));
+            }
+        }
+        let mut seen = BTreeSet::new();
+        for p in &def.products {
+            let what = format!("crafting.ron: {}", self.item_name(p.item));
+            if self.item(p.item).is_none() || !seen.insert(p.item) || p.stats.is_empty() {
+                return Err(format!("{what} is unknown, given twice or has no stats"));
+            }
+            let stats: BTreeSet<_> = p.stats.iter().map(|s| s.stat).collect();
+            if stats.len() != p.stats.len() {
+                return Err(format!("{what} has a stat twice"));
+            }
+            for s in &p.stats {
+                check_formula(s).map_err(|why| format!("{what}, {:?}: {why}", s.stat))?;
+            }
+            self.check_makes(p.item)
+                .map_err(|why| format!("{what}: {why}"))?;
+        }
+        Ok(())
+    }
+
+    /// The recipes of product `item`: there is one, each only of materials,
+    /// with more of one than of any other, and no two of the same one.
+    fn check_makes(&self, item: u16) -> Result<(), String> {
+        let recipes = self.fabricator.recipes.iter();
+        let mut mains = BTreeSet::new();
+        for r in recipes.filter(|r| r.output.0 == item) {
+            if let Some((bad, _)) =
+                (r.inputs.iter()).find(|i| self.crafting.material(i.0).is_none())
+            {
+                return Err(format!("{} takes {bad}, which is no material", r.name));
+            }
+            let most = r.inputs.iter().map(|i| i.1).max();
+            let mains_here = r.inputs.iter().filter(|i| Some(i.1) == most).count();
+            if mains_here != 1 || !mains.insert(main_input(r.inputs.iter().copied())) {
+                return Err(format!(
+                    "{} needs more of one material than of the others, and one no other \
+                     recipe for it is mostly of",
+                    r.name
+                ));
+            }
+        }
+        match mains.is_empty() {
+            true => Err("nothing makes it".into()),
+            false => Ok(()),
+        }
+    }
+}
+
+/// Whether `formula` is one: something counts, each thing once, and all of it
+/// adds up.
+fn check_formula(formula: &StatFormula) -> Result<(), &'static str> {
+    let inputs: BTreeSet<_> = formula.from.iter().map(|t| t.of).collect();
+    if inputs.len() != formula.from.len() {
+        return Err("counts something twice");
+    }
+    if formula.from.iter().any(|t| t.weight == 0) {
+        return Err("counts something for nothing");
+    }
+    let whole: u64 = formula.from.iter().map(|t| u64::from(t.weight)).sum();
+    if whole != u64::from(WHOLE_WEIGHT) {
+        return Err("its weights don't add up to 10000");
+    }
+    let bad_skill = |t: &FormulaTerm| t.less && t.of == FormulaInput::CraftSkill;
+    match formula.from.iter().any(bad_skill) {
+        true => Err("is better for less skill"),
+        false => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn check(change: impl FnOnce(&mut Defs)) -> Result<(), String> {
+        let mut defs = Defs::builtin().clone();
+        change(&mut defs);
+        defs.validate_crafting()
+    }
+
+    #[test]
+    fn what_makes_no_sense_is_refused() {
+        assert_eq!(check(|_| ()), Ok(()));
+        assert!(check(|d| d.crafting.skill_floor = 1001).is_err());
+        assert!(check(|d| d.crafting.materials[0].props.hardness = 101).is_err());
+        assert!(check(|d| d.crafting.materials[0].item = 9999).is_err());
+        assert!(
+            check(|d| d.crafting.materials[1].item = 4).is_err(),
+            "twice"
+        );
+        let first = |d: &mut Defs, f: fn(&mut StatFormula)| f(&mut d.crafting.products[0].stats[0]);
+        assert!(check(|d| first(d, |s| s.from[0].weight += 1)).is_err());
+        assert!(check(|d| first(d, |s| s.from.clear())).is_err());
+        assert!(check(|d| first(d, |s| s.from[1].of = s.from[0].of)).is_err());
+        assert!(check(|d| first(d, |s| s.from[1].less = true)).is_err());
+    }
+
+    #[test]
+    fn a_products_recipes_are_of_materials_and_each_mostly_of_its_own() {
+        let recipe = |d: &mut Defs, f: fn(&mut Vec<(u16, u16)>)| {
+            let recipes = d.fabricator.recipes.iter_mut();
+            let mut boards = recipes.filter(|r| r.output.0 == 140);
+            f(&mut boards.next().unwrap().inputs);
+        };
+        assert!(check(|d| recipe(d, |i| i[0].0 = 1)).is_err(), "wrenches");
+        assert!(check(|d| recipe(d, |i| i[1].1 = i[0].1)).is_err(), "even");
+        assert!(
+            check(|d| recipe(d, |i| i[0].0 = 100)).is_err(),
+            "as the other"
+        );
+        assert!(check(|d| d.fabricator.recipes.retain(|r| r.output.0 != 140)).is_err());
+    }
+
+    #[test]
+    fn every_ore_and_material_in_stock_is_described() {
+        let defs = Defs::builtin();
+        let used = defs.refining.recipes.iter();
+        for item in used.flat_map(|r| [r.input.0, r.output.0]) {
+            let known = defs.crafting.material(item).is_some();
+            assert!(known, "{}", defs.item_name(item));
+        }
+    }
+}

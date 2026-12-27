@@ -417,7 +417,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for loose items' spots on their tiles.
 /// Updated for drifting's numbers in spacewalk.ron (nothing moved).
 /// Updated for raids in suits, two numbers in threats.ron (nothing moved).
-const DEMO_SCENE_HASH_1000: u64 = 2060334288305216686;
+/// Updated for components: crafting.ron, new items and recipes, and each
+/// item saying whether it is a variant.
+const DEMO_SCENE_HASH_1000: u64 = 4164126867106503269;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -678,7 +680,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for loose items' spots on their tiles.
 /// Updated for drifting's numbers in spacewalk.ron (nothing moved).
 /// Updated for raids in suits, two numbers in threats.ron (nothing moved).
-const DEMO_CREW_HASH_3000: u64 = 3547163363139532702;
+/// Updated for components: crafting.ron, new items and recipes, and each
+/// item saying whether it is a variant.
+const DEMO_CREW_HASH_3000: u64 = 5899338900298641935;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -923,6 +927,7 @@ fn load_old_version_fails_with_version_error() {
         first_free_grid: Default::default(),
         raids: Default::default(),
         trade: Default::default(),
+        item_variants: Default::default(),
         alarm: false,
         system_map: Default::default(),
         input_buffer: vec![],

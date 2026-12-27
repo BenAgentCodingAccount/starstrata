@@ -5,6 +5,7 @@
 
 use bevy_ecs::world::EntityRef;
 
+use crate::game::crafting::name_of;
 use crate::game::engine::GameEngine;
 use crate::game::grid::GridId;
 use crate::game::read::with;
@@ -69,7 +70,7 @@ pub use people::{Condition, PersonInView, RosterEntry};
 pub use pipes::{EndView, GasView, WaterView};
 pub use power::{GeneratorView, LightLoad};
 pub(crate) use resources::for_sale;
-pub(crate) use resources::owned_counts;
+pub(crate) use resources::{owned_counts, owned_makes};
 pub use resources::{Amount, ResourceCategory, ResourceGroup, ResourceRow};
 pub use scan::{InjuryView, PartScan, ScanView};
 pub use signals::{WireView, WiredView};
@@ -290,7 +291,7 @@ impl GameEngine {
             if *pos == player_pos {
                 let space =
                     crate::game::equipment::rules::pickup_room(&self.ecs, player, entity.id());
-                let name = self.defs().item_name(item.item_type_id).to_string();
+                let name = name_of(&self.ecs, *item);
                 rows.push(GroundItemRow {
                     id: persist_id.0,
                     name,

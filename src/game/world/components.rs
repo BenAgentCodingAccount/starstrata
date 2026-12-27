@@ -188,6 +188,9 @@ pub struct Item {
     pub stack_count: u16,
     /// Maximum stack size for this item type.
     pub max_stack: u16,
+    /// How it differs from the plain item of its kind, if it does
+    /// ([`crate::game::crafting`]).
+    pub variant: Option<crate::game::crafting::VariantId>,
 }
 
 impl Item {
@@ -196,13 +199,18 @@ impl Item {
             item_type_id,
             stack_count: stack_count.min(max_stack),
             max_stack,
+            variant: None,
         }
     }
 
+    /// Whether it and `other` are the same thing: only that goes on one
+    /// stack.
+    pub fn is_same(&self, other: &Item) -> bool {
+        (self.item_type_id, self.variant) == (other.item_type_id, other.variant)
+    }
+
     pub fn can_stack_with(&self, other: &Item) -> bool {
-        self.item_type_id == other.item_type_id
-            && self.stack_count < self.max_stack
-            && other.stack_count > 0
+        self.is_same(other) && self.stack_count < self.max_stack && other.stack_count > 0
     }
 
     pub fn space_remaining(&self) -> u16 {

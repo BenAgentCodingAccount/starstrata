@@ -157,4 +157,12 @@
     (item: 79, class: "Organ", about: "A pair of lungs, for someone whose own have given up."),
     (item: 80, class: "Organ", about: "A liver. It cleans the blood, given the chance and a new owner."),
     (item: 81, class: "Organ", about: "A stomach. Not the sort of thing you want near the kitchen."),
+    // Components
+    (item: 140, class: "Component", about: "The thinking part of a machine, etched and soldered by hand. The better its metal carries current, the less it wastes."),
+    (item: 141, class: "Component", about: "Soaks up charge and lets it go all at once. Crystal holds more of it, and plain alloy fills faster."),
+    (item: 142, class: "Component", about: "Tiny fingers that never shake. They want a hard metal, a light one and a patient maker."),
+    (item: 143, class: "Component", about: "An eye for things people can't see. It is only as sharp as the crystal inside it and whoever cut it."),
+    (item: 144, class: "Component", about: "Squeezes light out of flux crystal and into a line. Getting rid of the heat is the hard part."),
+    (item: 145, class: "Component", about: "Holds loose material and feeds it out evenly. Thin, light walls leave more room, but dent sooner."),
+    (item: 146, class: "Component", about: "The frame everything else is bolted to. Steel is cheap, titanium is light, and alloy shrugs off heat."),
 ]

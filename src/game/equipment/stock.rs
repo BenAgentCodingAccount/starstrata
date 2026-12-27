@@ -9,6 +9,7 @@ use super::carried::{carried, count_kind, find};
 use super::moves::{despawn_tree, drop_dependents, lift, Source};
 use super::rules::{pick_up, pick_up_in_hand};
 use super::{Location, Refusal};
+use crate::game::crafting::VariantId;
 use crate::game::defs::Defs;
 use crate::game::spawn_with_id;
 use crate::game::world::{Item, PersistId, Position};
@@ -97,9 +98,20 @@ pub fn hand(world: &mut World, who: Entity, at: Position, kind: u16, count: u16)
 /// it lying there first (lowest `PersistId` first; none claimed for a job, left alone,
 /// burning or scorched), then in new ones.
 pub fn pile_up(world: &mut World, at: Position, kind: u16, count: u16) {
+    pile_up_made(world, at, (kind, None), count);
+}
+
+/// [`pile_up`] of `count` of `kind` that are `variant`: only onto stacks of
+/// the same.
+pub fn pile_up_made(
+    world: &mut World,
+    at: Position,
+    (kind, variant): (u16, Option<VariantId>),
+    count: u16,
+) {
     let mut stacks: Vec<(u64, Entity)> = crate::game::read::with::<Item>(world)
         .filter(|(e, item)| {
-            item.item_type_id == kind
+            (item.item_type_id, item.variant) == (kind, variant)
                 && e.get::<Position>() == Some(&at)
                 && !e.contains::<crate::game::reservations::ReservedFor>()
                 && !e.contains::<crate::game::left_alone::LeftAlone>()
@@ -117,7 +129,11 @@ pub fn pile_up(world: &mut World, at: Position, kind: u16, count: u16) {
             left -= more;
         }
     }
-    put_down(world, at, kind, left);
+    for stack in put_down(world, at, kind, left) {
+        if let Some(mut item) = world.get_mut::<Item>(stack) {
+            item.variant = variant;
+        }
+    }
 }
 
 /// Make `count` new items of `kind` on the ground at `at`, in stacks of at

@@ -4,6 +4,7 @@ use bevy_ecs::entity::Entity;
 
 use super::Fallen;
 use crate::game::construction::{ConstructionSite, SiteAction};
+use crate::game::crafting::name_of;
 use crate::game::engine::GameEngine;
 use crate::game::equipment::{outside, Location};
 use crate::game::grid::TRANSFORM_UNITS_PER_TILE;
@@ -223,7 +224,7 @@ impl GameEngine {
         Some(TileItem {
             id: self.ecs.get::<PersistId>(item)?.0,
             kind: stack.item_type_id,
-            name: self.defs().item_name(stack.item_type_id).to_string(),
+            name: name_of(&self.ecs, *stack),
             within: None,
             left_alone: self.ecs.get::<LeftAlone>(item).is_some(),
             count: stack.stack_count,

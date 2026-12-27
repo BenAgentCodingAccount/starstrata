@@ -128,6 +128,7 @@ fn item_record(i: &Item) -> ItemRecord {
         item_type_id: i.item_type_id,
         stack_count: i.stack_count,
         max_stack: i.max_stack,
+        variant: i.variant,
     }
 }
 
@@ -144,6 +145,7 @@ fn item_from(r: &ItemRecord) -> Result<Item, String> {
         item_type_id: r.item_type_id,
         stack_count: r.stack_count.min(r.max_stack),
         max_stack: r.max_stack,
+        variant: r.variant,
     })
 }
 

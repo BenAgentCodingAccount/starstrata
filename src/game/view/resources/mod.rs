@@ -26,6 +26,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use crate::game::allegiance::allegiance_of;
+use crate::game::crafting::variant_of;
 use crate::game::engine::GameEngine;
 use crate::game::equipment::{carried, outside, Contents};
 use crate::game::grid::{Grids, TRANSFORM_UNITS_PER_TILE as TILE};
@@ -123,6 +124,23 @@ pub fn owned_counts(world: &World, grids: &Grids) -> HashMap<u16, u32> {
     each_stack(world, grids, |stack| {
         if let Some(item) = world.get::<Item>(stack.item) {
             *counts.entry(item.item_type_id).or_default() += u32::from(item.stack_count);
+        }
+    });
+    counts
+}
+
+/// How many of each made thing the player owns, by its kind and the kind it
+/// is mostly made of ([`crate::game::crafting`]). Lookups only.
+pub fn owned_makes(world: &World, grids: &Grids) -> HashMap<(u16, u16), u32> {
+    let mut counts = HashMap::new();
+    each_stack(world, grids, |stack| {
+        let item = world.get::<Item>(stack.item);
+        let Some(item) = item.filter(|i| i.variant.is_some()) else {
+            return;
+        };
+        if let Some(material) = variant_of(world, *item).and_then(|r| r.material) {
+            let made = (item.item_type_id, material);
+            *counts.entry(made).or_default() += u32::from(item.stack_count);
         }
     });
     counts

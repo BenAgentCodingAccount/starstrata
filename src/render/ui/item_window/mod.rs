@@ -5,6 +5,7 @@
 mod body;
 mod combat;
 mod compare;
+mod craft;
 mod facts;
 mod uses;
 
@@ -72,7 +73,7 @@ impl ItemSheet {
             text.map_or(String::new(), |t| of(t).clone())
         };
         Self {
-            name: defs.item_name(kind).to_string(),
+            name: view.map_or_else(|| defs.item_name(kind).into(), |v| v.row.name.clone()),
             class: words(|t| &t.class),
             about: words(|t| &t.about),
             picture: icons.get(kind),

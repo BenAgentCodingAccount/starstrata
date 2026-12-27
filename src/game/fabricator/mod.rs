@@ -28,6 +28,7 @@ use bevy_ecs::world::World;
 use serde::{Deserialize, Serialize};
 
 use crate::game::activity::other;
+use crate::game::crafting::{self, Feedstock};
 use crate::game::defs::{Defs, FabRecipeDef, FabricatorDef, Work};
 use crate::game::equipment::{carried, stock};
 use crate::game::grid::Grids;
@@ -37,10 +38,12 @@ use crate::game::orders::take_commands;
 use crate::game::schedule::{with_grids, TickCount};
 use crate::game::skills;
 use crate::game::systems::notify;
-use crate::game::view::owned_counts;
+use crate::game::view::{owned_counts, owned_makes};
 use crate::game::workplace::{faced, front, has_site, let_go, level_of, workers};
 use crate::game::world::{Item, PlayerCommand, Position, TileKind, WorkingOn};
 
+#[cfg(test)]
+mod component_tests;
 mod orders;
 mod status;
 #[cfg(test)]
@@ -58,8 +61,8 @@ pub struct Fabricating {
     pub keep: BTreeMap<u16, u16>,
     /// The recipe it makes next, or is making.
     pub making: Option<u16>,
-    /// What of it is in already: `(item kind, count)`, each kind once.
-    pub loaded: Vec<(u16, u16)>,
+    /// What of it is in already, each thing once.
+    pub loaded: Vec<Feedstock>,
     /// The work done on it, in percent of a plain tick, summed.
     pub done: u32,
 }
@@ -76,10 +79,10 @@ impl Fabricating {
         })
     }
 
-    /// How many of `item` are in.
+    /// How many of `item` are in, of every variant.
     fn has(&self, item: u16) -> u16 {
-        let found = self.loaded.iter().find(|&&(kind, _)| kind == item);
-        found.map_or(0, |&(_, count)| count)
+        let of = self.loaded.iter().filter(|f| f.item == item);
+        of.fold(0, |all, f| all.saturating_add(f.count))
     }
 
     /// Whether recipe `id` is asked for.
@@ -99,9 +102,12 @@ impl Fabricating {
             None => self.loaded.is_empty() && self.done == 0,
             Some(None) => false,
             Some(Some(recipe)) => {
-                let fits = |&(kind, n): &(u16, u16)| {
-                    let once = self.loaded.iter().filter(|l| l.0 == kind).count() == 1;
-                    once && n > 0 && recipe.inputs.iter().any(|&(k, all)| k == kind && n <= all)
+                let fits = |f: &Feedstock| {
+                    let same = |l: &&Feedstock| (l.item, l.variant) == (f.item, f.variant);
+                    let once = self.loaded.iter().filter(same).count() == 1;
+                    let mut inputs = recipe.inputs.iter();
+                    let room = inputs.any(|&(k, all)| k == f.item && self.has(k) <= all);
+                    once && f.count > 0 && room
                 };
                 let all_in = self.missing(recipe).is_none();
                 self.loaded.iter().all(fits)
@@ -204,9 +210,10 @@ pub fn tend(world: &mut World, grids: &mut Grids, who: Entity, item: Option<Enti
 /// it. Whether anything went in.
 fn load(world: &mut World, grids: &mut Grids, who: Entity, at: Position, item: Entity) -> bool {
     let count = takes(world, grids, at, item);
-    let Some(kind) = world.get::<Item>(item).map(|i| i.item_type_id) else {
+    let Some(&stack) = world.get::<Item>(item) else {
         return false;
     };
+    let (kind, variant) = (stack.item_type_id, stack.variant);
     let mut put = 0;
     while put < count && stock::use_one(world, who, item).is_ok() {
         put += 1;
@@ -216,9 +223,14 @@ fn load(world: &mut World, grids: &mut Grids, who: Entity, at: Position, item: E
     let (Some(its), true) = (its, put > 0) else {
         return false;
     };
-    match its.loaded.iter_mut().find(|(k, _)| *k == kind) {
-        Some((_, has)) => *has += put,
-        None => its.loaded.push((kind, put)),
+    let same = |f: &&mut Feedstock| (f.item, f.variant) == (kind, variant);
+    match its.loaded.iter_mut().find(same) {
+        Some(has) => has.count += put,
+        None => its.loaded.push(Feedstock {
+            item: kind,
+            variant,
+            count: put,
+        }),
     }
     true
 }
@@ -255,7 +267,7 @@ pub fn fabricator_system(world: &mut World) {
         let tick = world.get_resource::<TickCount>().map_or(0, |t| t.0);
         let plans = tick.is_multiple_of(SUPPLY_LOOK_TICKS);
         // What there is to make things from, counted once for all of them.
-        let owned = plans.then(|| owned_counts(world, grids));
+        let owned = plans.then(|| Owned::now(world, grids));
         for at in busy {
             fabricate(world, grids, at, owned.as_ref());
         }
@@ -264,12 +276,7 @@ pub fn fabricator_system(world: &mut World) {
 
 /// A tick of the fabricator at `at`; with what there is, `owned`, it may
 /// settle on something else to make.
-fn fabricate(
-    world: &mut World,
-    grids: &mut Grids,
-    at: Position,
-    owned: Option<&HashMap<u16, u32>>,
-) {
+fn fabricate(world: &mut World, grids: &mut Grids, at: Position, owned: Option<&Owned>) {
     let Some(level) = grids.get_mut(at.grid).and_then(|g| g.level_mut(at.z)) else {
         return;
     };
@@ -298,15 +305,44 @@ fn fabricate(
     }
 }
 
+/// What the player owns to make things from, and of what is made.
+pub(crate) struct Owned {
+    kinds: HashMap<u16, u32>,
+    makes: HashMap<(u16, u16), u32>,
+}
+
+impl Owned {
+    pub(crate) fn now(world: &World, grids: &Grids) -> Self {
+        Self {
+            kinds: owned_counts(world, grids),
+            makes: owned_makes(world, grids),
+        }
+    }
+
+    /// How many of item kind `item` there are.
+    pub(crate) fn of(&self, item: u16) -> u32 {
+        self.kinds.get(&item).copied().unwrap_or(0)
+    }
+
+    /// How many of what `recipe` makes there are: of a thing as good as
+    /// what it is made of, those made mostly of the same.
+    pub(crate) fn made_by(&self, defs: &Defs, recipe: &FabRecipeDef) -> u32 {
+        let item = recipe.output.0;
+        match recipe.material(defs) {
+            Some(material) => self.makes.get(&(item, material)).copied().unwrap_or(0),
+            None => self.of(item),
+        }
+    }
+}
+
 /// What a fabricator told `its` orders makes next: the first queued recipe
 /// there are the materials for (what is `owned` counts, claimed or not),
 /// or, with none in the queue, the first kept one that has run short and
 /// there are the materials for. With materials for none of them, the first.
-fn plan(defs: &Defs, its: &Fabricating, owned: &HashMap<u16, u32>) -> Option<u16> {
-    let have = |item: u16| owned.get(&item).copied().unwrap_or(0);
+fn plan(defs: &Defs, its: &Fabricating, owned: &Owned) -> Option<u16> {
     let short = |(&id, &target): (&u16, &u16)| {
-        let made = defs.fabricator.recipe(id)?.output.0;
-        (have(made) < u32::from(target)).then_some(id)
+        let made = owned.made_by(defs, defs.fabricator.recipe(id)?);
+        (made < u32::from(target)).then_some(id)
     };
     let mut asked: Vec<u16> = its.queue.iter().map(|&(id, _)| id).collect();
     if asked.is_empty() {
@@ -314,15 +350,15 @@ fn plan(defs: &Defs, its: &Fabricating, owned: &HashMap<u16, u32>) -> Option<u16
     }
     let can = |id: &&u16| {
         let recipe = defs.fabricator.recipe(**id);
-        recipe.is_some_and(|r| r.inputs.iter().all(|&(i, n)| have(i) >= u32::from(n)))
+        recipe.is_some_and(|r| r.inputs.iter().all(|&(i, n)| owned.of(i) >= u32::from(n)))
     };
     asked.iter().find(can).or(asked.first()).copied()
 }
 
 /// Put what is in it down at `to`.
 fn give_back(world: &mut World, to: Position, its: &mut Fabricating) {
-    for (kind, count) in std::mem::take(&mut its.loaded) {
-        stock::pile_up(world, to, kind, count);
+    for f in std::mem::take(&mut its.loaded) {
+        stock::pile_up_made(world, to, (f.item, f.variant), f.count);
     }
     its.done = 0;
 }
@@ -347,7 +383,8 @@ fn work(world: &mut World, level: &Level, at: Position, its: &mut Fabricating) -
 }
 
 /// The run is done: the materials are used up, and what it makes is put
-/// down in front.
+/// down in front, as good as they and the best of those working at it were
+/// ([`crafting::make`]).
 fn finish(world: &mut World, level: &Level, at: Position, its: &mut Fabricating) {
     let defs = world.resource::<Defs>();
     let Some(recipe) = its.making.and_then(|id| defs.fabricator.recipe(id)) else {
@@ -359,10 +396,17 @@ fn finish(world: &mut World, level: &Level, at: Position, its: &mut Fabricating)
         recipe.min_skill.0,
         recipe.xp_reward,
     );
-    stock::pile_up(world, front(level, at), made.0, made.1);
     let crew = workers(world, at);
+    let levels = crew.iter().map(|&who| skills::level(world, who, skill));
+    let level_of_best = levels.max().unwrap_or(0);
+    let variant = crafting::make(world, made.0, &its.loaded, level_of_best);
+    stock::pile_up_made(world, front(level, at), (made.0, variant), made.1);
     if let Some(&who) = crew.first() {
-        other::fabricated(world, who, made.0, made.1);
+        let one = Item {
+            variant,
+            ..world.resource::<Defs>().new_item(made.0, 1)
+        };
+        other::fabricated(world, who, one, made.1);
     }
     for who in crew {
         skills::learn(world, who, skill, xp);

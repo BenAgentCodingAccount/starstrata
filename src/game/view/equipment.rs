@@ -5,6 +5,7 @@
 
 use bevy_ecs::entity::Entity;
 
+use crate::game::crafting::name_of;
 use crate::game::engine::GameEngine;
 use crate::game::equipment::carried::{find_by_id, item_mass_g, used_ml};
 use crate::game::equipment::rules::can_move;
@@ -110,7 +111,7 @@ impl GameEngine {
         Some(CarriedRow {
             id: self.ecs.get::<PersistId>(item)?.0,
             kind: it.item_type_id,
-            name: self.defs().item_name(it.item_type_id).to_string(),
+            name: name_of(&self.ecs, *it),
             count: it.stack_count,
             slot,
             inside,
@@ -193,7 +194,7 @@ impl GameEngine {
         let container = outside::container_by_id(&self.ecs, who, id)?;
         let storage = outside::storage_def(&self.ecs, container)?;
         let name = match self.ecs.get::<Item>(container) {
-            Some(it) => self.defs().item_name(it.item_type_id).to_string(),
+            Some(it) => name_of(&self.ecs, *it),
             None => {
                 let tile = crate::game::storage::unit_def(&self.ecs, container)?;
                 tile.name.clone()

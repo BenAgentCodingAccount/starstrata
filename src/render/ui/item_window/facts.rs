@@ -1,7 +1,7 @@
 //! What there is to know of an item kind, in blocks: one for each thing
 //! its kind can be (a gun, food, armour), there only when it is one.
 
-use super::{body, combat, uses};
+use super::{body, combat, craft, uses};
 use crate::game::defs::Defs;
 use crate::game::view::ItemView;
 use crate::render::ui::widgets::Rich;
@@ -158,6 +158,8 @@ pub fn blocks(defs: &Defs, kind: u16, view: Option<&ItemView>) -> Vec<Block> {
         body::surgery(defs, def),
         body::tank(defs, def, view),
         combat::sharp(def),
+        craft::product(defs, def, view),
+        craft::material(defs, def, view),
         uses::storage(defs, def, view),
         uses::used_for(defs, def),
         uses::made(defs, def),

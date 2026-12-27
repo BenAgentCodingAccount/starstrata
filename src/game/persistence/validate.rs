@@ -5,7 +5,7 @@
 
 use std::fmt;
 
-use crate::game::state::SimState;
+use crate::game::state::{ComponentRecord, SimState};
 
 /// Why a save can't be loaded.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,5 +64,31 @@ pub(super) fn check_entities(state: &SimState) -> Result<(), LoadError> {
             )))
         }
         _ => Ok(()),
+    }
+}
+
+/// Checks the variants, and that every item that says it is one, loose or
+/// in a fabricator, is a kind that can be.
+pub(super) fn check_variants(state: &SimState) -> Result<(), LoadError> {
+    let variants = &state.item_variants;
+    if !variants.is_valid(&state.defs) {
+        return Err(bad("a variant of an item can't be, or is there twice"));
+    }
+    let parts = state.entities.iter().flat_map(|e| &e.components);
+    let items = parts.filter_map(|c| match c {
+        ComponentRecord::Item(i) => Some((i.item_type_id, i.variant)),
+        _ => None,
+    });
+    let levels = state.grids.iter().flat_map(|g| &g.levels);
+    let loaded = levels
+        .flat_map(|l| l.fabricators.values())
+        .flat_map(|f| &f.loaded)
+        .map(|f| (f.item, f.variant));
+    match items
+        .chain(loaded)
+        .find(|&(item, v)| !variants.fits(item, v))
+    {
+        Some((item, v)) => Err(bad(format!("an item of type {item} can't be {v:?}"))),
+        None => Ok(()),
     }
 }

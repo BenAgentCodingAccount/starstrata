@@ -118,6 +118,7 @@ impl GameEngine {
         ecs.insert_resource(TickCount(0));
         ecs.insert_resource(TickCommands::default());
         ecs.insert_resource(crate::game::raid::Raids::default());
+        ecs.insert_resource(crate::game::crafting::ItemVariants::default());
         ecs.insert_resource(crate::game::activity::ActivityLog::default());
 
         let mut engine = Self {

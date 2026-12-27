@@ -19,12 +19,12 @@ const PARTS: u16 = 6;
 const COIL: u16 = 1;
 const MACHINE_PARTS: u16 = 2;
 /// The fabricator, facing south.
-const AT: (u16, u16) = (6, 4);
+pub(super) const AT: (u16, u16) = (6, 4);
 const FRONT: (u16, u16) = (6, 5);
 
 /// A 12 x 12 room full of air with a fabricator at [`AT`] under a cable fed by
 /// `reactors`, and nobody in it.
-fn room(reactors: u16) -> GameEngine {
+pub(super) fn room(reactors: u16) -> GameEngine {
     let mut map = TileMap::filled(12, 12, TileKind::Floor);
     for i in 0..12 {
         for (x, y) in [(i, 0), (i, 11), (0, i), (11, i)] {
@@ -45,12 +45,12 @@ fn room(reactors: u16) -> GameEngine {
     engine
 }
 
-fn at() -> Position {
+pub(super) fn at() -> Position {
     Position::primary(AT.0, AT.1)
 }
 
 /// Someone at `(x, y)` who can carry, at `level` in everything.
-fn worker(engine: &mut GameEngine, (x, y): (u16, u16), level: u8) -> Entity {
+pub(super) fn worker(engine: &mut GameEngine, (x, y): (u16, u16), level: u8) -> Entity {
     spawn_crew_at(engine, x, y);
     let who = crew_entity_at(engine, x, y).unwrap();
     let skills = Skills([level; crate::game::defs::SKILL_COUNT]);
@@ -59,13 +59,22 @@ fn worker(engine: &mut GameEngine, (x, y): (u16, u16), level: u8) -> Entity {
     who
 }
 
-fn put(engine: &mut GameEngine, (x, y): (u16, u16), kind: u16, count: u16) {
+pub(super) fn put(engine: &mut GameEngine, (x, y): (u16, u16), kind: u16, count: u16) {
     let item = engine.defs().new_item(kind, count);
     engine.spawn_with_id((Position::primary(x, y), item));
 }
 
+/// `count` sheets put in.
+fn steel(count: u16) -> Feedstock {
+    Feedstock {
+        item: STEEL,
+        variant: None,
+        count,
+    }
+}
+
 /// How many of `kind` there are, on the floor or carried.
-fn count(engine: &GameEngine, kind: u16) -> u16 {
+pub(super) fn count(engine: &GameEngine, kind: u16) -> u16 {
     let stacks = read::with::<Item>(&engine.ecs).filter(|(_, i)| i.item_type_id == kind);
     stacks.map(|(_, i)| i.stack_count).sum()
 }
@@ -84,7 +93,7 @@ fn its(engine: &mut GameEngine) -> Fabricating {
 }
 
 /// Tick until `done`, for at most `most` ticks.
-fn until(engine: &mut GameEngine, most: u32, done: impl Fn(&GameEngine) -> bool) {
+pub(super) fn until(engine: &mut GameEngine, most: u32, done: impl Fn(&GameEngine) -> bool) {
     for _ in 0..most {
         if done(engine) {
             return;
@@ -292,7 +301,7 @@ fn broken_it_leaves_what_is_in_it() {
     let half = Fabricating {
         queue: vec![(MACHINE_PARTS, 1)],
         making: Some(MACHINE_PARTS),
-        loaded: vec![(STEEL, 2)],
+        loaded: vec![steel(2)],
         ..Fabricating::default()
     };
     level.fabricators.insert(AT, half);
@@ -346,7 +355,7 @@ fn saves_keep_the_queue_and_the_run() {
     // What a fabricator can't be at is refused.
     let mut state = engine.sim_state();
     let wrong = Fabricating {
-        loaded: vec![(STEEL, 1)],
+        loaded: vec![steel(1)],
         ..Fabricating::default()
     };
     state.grids[0].levels[0].fabricators.insert(AT, wrong);
