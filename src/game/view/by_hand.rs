@@ -29,9 +29,14 @@ impl GameEngine {
     /// what it is called and its command (for whoever faces it).
     pub fn jobs_by_hand(&self, at: Position) -> Vec<(String, PlayerCommand)> {
         let mut jobs = self.talks_at(at);
-        let Some(who) = self.player().filter(|_| !has_site(&self.ecs, at)) else {
+        let Some(who) = self.player() else {
             return jobs;
         };
+        let fits = self.fits_by_hand(who, at);
+        if has_site(&self.ecs, at) {
+            jobs.extend(fits);
+            return jobs;
+        }
         if let Some(chore) = self.farm_chore(at) {
             jobs.push((chore.label().to_string(), PlayerCommand::Farm));
         }
@@ -48,6 +53,7 @@ impl GameEngine {
             jobs.push(("Work at it".to_string(), work));
         }
         self.loads_by_hand(who, at, &mut jobs);
+        jobs.extend(fits);
         jobs
     }
 

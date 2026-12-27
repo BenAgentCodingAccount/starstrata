@@ -9,6 +9,7 @@ use crate::game::construction::{
     apply_build, apply_material, build_blocks, deconstruct, ConstructionSite, SiteAction,
     Structure, SITE_WORK,
 };
+use crate::game::crafting::parts::{self, InstalledPart};
 use crate::game::engine::PossessedActor;
 use crate::game::equipment::stock;
 use crate::game::grid::Grids;
@@ -200,24 +201,28 @@ fn cancel_site(world: &mut World, actor: Entity) {
         refund_items(world, actor, player_pos, &cost);
     }
 
-    // Remove the site.
+    // Remove the site, and what was fitted into it.
+    let fitted = parts::lift(world, site_entity);
     world.entity_mut(site_entity).despawn();
+    parts::give_back(world, actor, fitted.0);
 }
 
 /// Remove the construction site at `at`, if any, because its tile broke
-/// under it. Returns the cost placing it took, for the caller to put down.
+/// under it. Returns the cost placing it took and the parts fitted into it,
+/// for the caller to put down.
 /// Whoever worked on it stops on their next tick ([`work_system`]).
-pub(crate) fn clear_site(world: &mut World, at: Position) -> Vec<(u16, u16)> {
+pub(crate) fn clear_site(world: &mut World, at: Position) -> (Vec<(u16, u16)>, Vec<InstalledPart>) {
     let mut query = world.query::<(Entity, &Position, &ConstructionSite)>();
     let Some((entity, action)) = query
         .iter(world)
         .find(|(_, pos, _)| **pos == at)
         .map(|(entity, _, site)| (entity, site.action))
     else {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     };
+    let fitted = parts::lift(world, entity);
     world.entity_mut(entity).despawn();
-    action.cost(defs(world)).to_vec()
+    (action.cost(defs(world)).to_vec(), fitted.0)
 }
 
 /// `work_system`: each tick everyone with a [`WorkingOn`] works on the site
@@ -397,12 +402,16 @@ fn work(world: &mut World, grids: &mut Grids, actor: Entity) {
     }
 
     let was = was.unwrap_or_else(|| standing(world, tile_map, site_pos));
+    let fitted = parts::lift(world, site_entity);
     // An object waits too while its floor is broken or gone.
     if let SiteAction::BuildObject(kind) = action {
         if put_up(world, grids, kind, site_pos) {
             activity::finished(world, actor, action, &was);
             world.entity_mut(site_entity).despawn();
             let _ = world.entity_mut(actor).remove::<WorkingOn>();
+            parts::built(world, grids, site_pos, fitted);
+        } else if !fitted.0.is_empty() {
+            world.entity_mut(site_entity).insert(fitted);
         }
         return;
     }
@@ -423,6 +432,7 @@ fn work(world: &mut World, grids: &mut Grids, actor: Entity) {
             action,
         ),
     }
+    parts::built(world, grids, site_pos, fitted);
     let _ = world.entity_mut(actor).remove::<WorkingOn>();
 }
 
@@ -559,8 +569,10 @@ fn remove_object(
     let refund = defs(world)
         .decoration(object.kind)
         .map_or(Vec::new(), |d| d.cost.clone());
+    let fitted = parts::lift(world, object.entity);
     world.entity_mut(object.entity).despawn();
     refund_items(world, actor, player_pos, &refund);
+    parts::give_back(world, actor, fitted.0);
     let mut site_entity = None;
     let mut query = world.query::<(Entity, &Position, &ConstructionSite)>();
     for (entity, pos, _) in query.iter(world) {

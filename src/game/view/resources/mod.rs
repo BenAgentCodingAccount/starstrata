@@ -76,15 +76,15 @@ pub struct ResourceCategory {
 
 /// A stack the player owns, and where it is (its container's or its
 /// carrier's tile).
-struct Stack {
-    item: Entity,
+pub(super) struct Stack {
+    pub(super) item: Entity,
     at: Position,
     stockpiled: bool,
 }
 
 /// Call `f` with every stack the player owns, in no fixed order: only sums
 /// and minimums over them are the same after a load (AGENTS.md Rule #5).
-fn each_stack(world: &World, grids: &Grids, mut f: impl FnMut(Stack)) {
+pub(super) fn each_stack(world: &World, grids: &Grids, mut f: impl FnMut(Stack)) {
     let players = |at: &Position| grids.get(at.grid).is_some_and(|g| g.owner.is_player());
     let lying = |item, at| Stack {
         item,

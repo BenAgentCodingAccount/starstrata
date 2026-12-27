@@ -184,6 +184,10 @@ pub enum PlayerCommand {
     /// Put what it takes of the carried stack with `PersistId` `item` into
     /// the machine faced (`crate::game::stocking`).
     Stock { item: u64 },
+    /// Fit one of the carried stack with `PersistId` `item` into the machine
+    /// faced, or the site of one, in place of what is in its socket
+    /// (`crate::game::crafting::parts`).
+    Fit { item: u64 },
     /// Work at the sensor console faced (`crate::game::sensors`).
     ManSensors,
     /// See to the crops in the tray faced (`crate::game::farming`).

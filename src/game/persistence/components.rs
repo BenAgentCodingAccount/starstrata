@@ -15,6 +15,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::{EntityRef, EntityWorldMut, World};
 
 use crate::game::construction::{ConstructionSite, SiteAction};
+use crate::game::crafting::InstalledParts;
 use crate::game::defs::{Defs, StatOverrides};
 use crate::game::equipment::{Contents, Equipment, StorageUnit};
 use crate::game::grid::{GridId, Grids};
@@ -109,6 +110,7 @@ pub(crate) const CODECS: [Codec; ComponentRecord::KINDS] = [
     codec::<crate::game::spots::Spot>(),
     codec::<crate::game::left_alone::LeftAlone>(),
     codec::<crate::game::spacewalk::drift::Drifting>(),
+    codec::<InstalledParts>(),
 ];
 
 /// Every saved component of `entity`, in [`CODECS`] order.
@@ -360,6 +362,12 @@ impl Persist for crate::game::spacewalk::drift::Drifting {
     }
 }
 
+impl Persist for InstalledParts {
+    fn record(&self, _: &World) -> ComponentRecord {
+        ComponentRecord::InstalledParts(self.clone())
+    }
+}
+
 impl Persist for crate::game::left_alone::LeftAlone {
     fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::LeftAlone
@@ -572,7 +580,7 @@ impl LoadContext<'_> {
 
 impl ComponentRecord {
     /// How many kinds of component a save keeps: the length of `CODECS`.
-    pub const KINDS: usize = 52;
+    pub const KINDS: usize = 53;
 
     /// The variant's place in declaration order, which is its place in
     /// `CODECS` and in an entity's list of records.
@@ -630,6 +638,7 @@ impl ComponentRecord {
             Self::Spot(_) => 49,
             Self::LeftAlone => 50,
             Self::Drifting(_) => 51,
+            Self::InstalledParts(_) => 52,
         }
     }
 
@@ -813,6 +822,9 @@ impl ComponentRecord {
                     strafe: *strafe,
                     turn: *turn,
                 });
+            }
+            Self::InstalledParts(parts) => {
+                entity.insert(parts.clone());
             }
             Self::StatOverrides(overrides) => {
                 entity.insert(overrides.clone());

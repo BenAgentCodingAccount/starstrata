@@ -10,6 +10,7 @@ use bevy_ecs::world::World;
 use super::{item_use, GraceWait, OrderQueue, PawnOrder, GRACE_TICKS};
 use crate::game::blueprint::blocks;
 use crate::game::construction::{ConstructionSite, SiteAction};
+use crate::game::crafting::parts;
 use crate::game::defs::Defs;
 use crate::game::equipment::{carried, outside, rules, stock, ItemPlace, Location, StorageUnit};
 use crate::game::fabricator;
@@ -402,6 +403,10 @@ fn commands_for(
             let room = crate::game::stocking::takes(world.resource(), grids, at, kind);
             (room > 0).then_some(PlayerCommand::Stock { item })?
         }
+        PawnOrder::Fit { item, part, at } => {
+            let item = parts::fetched(world, who, item, part)?;
+            parts::takes(world, grids, at, part).then_some(PlayerCommand::Fit { item })?
+        }
         PawnOrder::ManSensors(at) => {
             crate::game::sensors::is_ready(world, grids, at).then_some(PlayerCommand::ManSensors)?
         }
@@ -648,7 +653,7 @@ pub(crate) fn stands(world: &World, grids: &Grids, order: &PawnOrder) -> Vec<Sta
             vec![(at, None)]
         }
         // Beside any tile of the object, facing it.
-        PawnOrder::Refuel { .. } => {
+        PawnOrder::Refuel { .. } | PawnOrder::Fit { .. } => {
             let tiles = crate::game::objects::site_tiles(world, at);
             tiles
                 .iter()

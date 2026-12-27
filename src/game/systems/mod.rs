@@ -174,11 +174,7 @@ pub(crate) fn producers(world: &World) -> Vec<crate::game::power::Producer> {
     let defs = world.resource::<crate::game::defs::Defs>();
     let mut all: Vec<(Position, u16, u32)> = crate::game::read::with::<Decoration>(world)
         .filter_map(|(entity, d)| {
-            let output = crate::game::defs::StatOverrides::u32_or(
-                entity.get(),
-                crate::game::defs::Stat::PowerOutput,
-                defs.power_output(d.kind),
-            );
+            let output = crate::game::power::output_of(entity.get(), defs.power_output(d.kind));
             // Out of fuel, it puts out nothing.
             let output = if crate::game::power::fuel::is_out(world, entity.id()) {
                 0

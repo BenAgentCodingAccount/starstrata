@@ -187,6 +187,9 @@ impl Readout {
                 main: !on,
             });
         }
+        if let Some(parts) = &view.parts {
+            out.notes.extend(parts.lines().into_iter().map(Rich::from));
+        }
         let later = std::mem::take(&mut out.later);
         out.keys.extend(later);
         out

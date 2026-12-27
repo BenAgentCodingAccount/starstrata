@@ -22,7 +22,6 @@ pub(super) fn seen(world: &World, grids: &Grids, at: Position) -> bool {
 }
 
 fn by_turret(defs: &Defs, grids: &Grids, at: Position) -> bool {
-    let range = i64::from(defs.turret().range_tiles);
     grids.iter().filter(|g| g.owner.is_player()).any(|grid| {
         grid.levels.iter().any(|(z, level)| {
             let turret =
@@ -30,7 +29,7 @@ fn by_turret(defs: &Defs, grids: &Grids, at: Position) -> bool {
             level.power.powered.iter().filter(turret).any(|&(x, y)| {
                 let from = Position::new(grid.id, x, y, z);
                 let near = crate::game::ai::offset(grids, from, at).is_some_and(|(dx, dy)| {
-                    let reach = range * crate::game::grid::TRANSFORM_UNITS_PER_TILE;
+                    let reach = crate::game::turrets::range_of(defs, grids, from);
                     dx.abs() <= reach && dy.abs() <= reach
                 });
                 near && in_sight_across(defs, grids, from, at)

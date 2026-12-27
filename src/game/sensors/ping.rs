@@ -32,7 +32,7 @@ pub fn ping_check(level: &Level, defs: &Defs, (x, y): (u16, u16)) -> Result<(), 
         return Err("Cooling down");
     }
     let spike = defs.sensors.ping().map_or(0, |p| p.power_spike);
-    if spare(level, defs, (x, y)) < spike {
+    if spare(level, (x, y)) < spike {
         return Err("Not enough spare power: build battery banks");
     }
     Ok(())
@@ -40,15 +40,12 @@ pub fn ping_check(level: &Level, defs: &Defs, (x, y): (u16, u16)) -> Result<(), 
 
 /// What the network of tile `(x, y)` could give for a tick on top of what
 /// is asked of it: what its reactors have over, and what its batteries can.
-fn spare(level: &Level, defs: &Defs, (x, y): (u16, u16)) -> u32 {
+fn spare(level: &Level, (x, y): (u16, u16)) -> u32 {
     let network = level.power.tiles.network_of(x, y);
     let Some(net) = network.and_then(|n| level.power.networks.get(n)) else {
         return 0;
     };
-    let battery = defs.battery();
-    let banks = net.storage.checked_div(battery.capacity).unwrap_or(0);
-    let stored = net.stored.min(banks * battery.max_discharge_rate);
-    (net.supply + stored).saturating_sub(net.demand)
+    (net.supply + net.ready).saturating_sub(net.demand)
 }
 
 /// Whether what a save says of a level's radars can be.

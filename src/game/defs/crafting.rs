@@ -2,11 +2,12 @@
 //! (`crafting.ron`, [`crate::game::crafting`]). Not `materials.ron`: that is
 //! the makes of tiles.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use super::Defs;
+use super::{Defs, Stat, PLAIN};
+use crate::game::world::TileKind;
 
 /// What the weights of a formula add up to: one is a hundredth of a percent.
 pub const WHOLE_WEIGHT: u32 = 10_000;
@@ -152,6 +153,64 @@ pub struct ProductDef {
     pub stats: Vec<StatFormula>,
 }
 
+/// What parts can be fitted into.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Host {
+    /// A machine that is a tile of this kind.
+    Tile(TileKind),
+    /// An object of this decoration kind.
+    Object(u16),
+}
+
+/// What how good a part is does for what it is in: a multiplier from `low`,
+/// where the part has none of `from`, evenly up or down to `high`, where it
+/// has all there is. Both in 1/1000. A plain part changes nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EffectDef {
+    pub stat: Stat,
+    /// The item kind of the part.
+    pub part: u16,
+    pub from: CraftStat,
+    pub low: u32,
+    pub high: u32,
+}
+
+impl EffectDef {
+    /// The multiplier with `good` out of 1000 of what it goes by.
+    pub fn at(&self, good: u16) -> u32 {
+        let good = u64::from(good.min(1000));
+        let sum = u64::from(self.low) * (1000 - good) + u64::from(self.high) * good;
+        ((sum + 500) / 1000) as u32
+    }
+}
+
+/// A machine that parts can be fitted into, one of each kind.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MachineDef {
+    pub host: Host,
+    /// The item kinds that go in, each a product.
+    pub parts: Vec<u16>,
+    pub effects: Vec<EffectDef>,
+}
+
+/// What `effects` come to, by stat in order, with parts that are as good as
+/// `good` says; `None` there is a part that changes nothing. Leaves out what
+/// is not changed.
+pub fn combined(
+    effects: &[EffectDef],
+    good: impl Fn(&EffectDef) -> Option<u16>,
+) -> BTreeMap<Stat, i64> {
+    let mut all: BTreeMap<Stat, u32> = BTreeMap::new();
+    for effect in effects {
+        if let Some(good) = good(effect) {
+            let so_far = all.entry(effect.stat).or_insert(PLAIN);
+            *so_far = super::scaled(*so_far, effect.at(good));
+        }
+    }
+    all.retain(|_, m| *m != PLAIN);
+    all.into_iter().map(|(s, m)| (s, i64::from(m))).collect()
+}
+
 /// `crafting.ron`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CraftingDef {
@@ -160,6 +219,7 @@ pub struct CraftingDef {
     pub skill_floor: u32,
     pub materials: Vec<CraftMaterialDef>,
     pub products: Vec<ProductDef>,
+    pub machines: Vec<MachineDef>,
 }
 
 impl CraftingDef {
@@ -171,6 +231,11 @@ impl CraftingDef {
     /// How item kind `item` comes out, if that depends on what it is made of.
     pub fn product(&self, item: u16) -> Option<&ProductDef> {
         self.products.iter().find(|p| p.item == item)
+    }
+
+    /// What can be fitted into `host`, if anything.
+    pub fn machine(&self, host: Host) -> Option<&MachineDef> {
+        self.machines.iter().find(|m| m.host == host)
     }
 }
 
@@ -227,7 +292,47 @@ impl Defs {
             self.check_makes(p.item)
                 .map_err(|why| format!("{what}: {why}"))?;
         }
+        for (i, m) in def.machines.iter().enumerate() {
+            let parts: BTreeSet<_> = m.parts.iter().collect();
+            let known = match m.host {
+                Host::Tile(_) => true,
+                Host::Object(kind) => self.decoration(kind).is_some(),
+            };
+            let fine = known
+                && def.machines[..i].iter().all(|other| other.host != m.host)
+                && !m.parts.is_empty()
+                && parts.len() == m.parts.len()
+                && m.effects.iter().all(|e| parts.contains(&e.part));
+            if !fine {
+                return Err(format!(
+                    "crafting.ron: machine {:?} is unknown, given twice, or has no parts, one \
+                     twice or an effect of another",
+                    m.host
+                ));
+            }
+            self.check_effects(&m.effects)
+                .map_err(|why| format!("crafting.ron: machine {:?}: {why}", m.host))?;
+        }
         Ok(())
+    }
+
+    /// Whether each of `effects` goes by a stat its part has, and makes
+    /// something.
+    fn check_effects(&self, effects: &[EffectDef]) -> Result<(), String> {
+        let bad = effects.iter().find(|e| {
+            let product = self.crafting.product(e.part);
+            let has = product.is_some_and(|p| p.stats.iter().any(|s| s.stat == e.from));
+            let sane = [e.low, e.high].iter().all(|m| (1..=10_000).contains(m));
+            !has || !sane || !e.stat.is_multiplier()
+        });
+        match bad {
+            Some(e) => Err(format!(
+                "{:?} of {} needs a stat that has, a multiplier and numbers from 1 to 10000",
+                e.stat,
+                self.item_name(e.part)
+            )),
+            None => Ok(()),
+        }
     }
 
     /// The recipes of product `item`: there is one, each only of materials,

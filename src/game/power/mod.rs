@@ -21,7 +21,7 @@ mod tiles;
 
 pub use tiles::TileNetworks;
 
-use crate::game::defs::BatteryDef;
+use crate::game::defs::{BatteryDef, Stat, StatOverrides};
 use crate::game::grid::Grids;
 use battery::Banks;
 
@@ -81,6 +81,8 @@ pub struct NetworkPower {
     pub stored: u32,
     /// The most its batteries hold; 0 with none.
     pub storage: u32,
+    /// What its batteries could give in the next tick.
+    pub ready: u32,
     /// What its batteries took this tick, or below 0 what they gave.
     pub flow: i64,
 }
@@ -527,11 +529,10 @@ type PoweredConsumer = (usize, u16, u16, Option<Heading>);
 /// holds afterwards ([`battery::settle`]).
 fn allocate(
     parts: &[&Network],
-    def: BatteryDef,
-    charges: &[u32],
+    banks: &[(BatteryDef, u32)],
 ) -> (NetworkPower, Vec<PoweredConsumer>, Vec<u32>) {
     let supply: u32 = parts.iter().map(|n| n.supply).sum();
-    let ready: u32 = charges.iter().map(|&c| battery::can_give(def, c)).sum();
+    let ready: u32 = banks.iter().map(|&(d, c)| battery::can_give(d, c)).sum();
     let budget = supply.saturating_add(ready);
     let mut running: u32 = 0;
     let mut demand: u32 = 0;
@@ -551,9 +552,11 @@ fn allocate(
             }
         }
     }
-    let after = battery::settle(def, charges, supply, demand, running);
-    let sum = |list: &[u32]| list.iter().map(|&c| u64::from(c)).sum::<u64>();
-    let (before, stored) = (sum(charges), sum(&after));
+    let after = battery::settle(banks, supply, demand, running);
+    let before: u64 = banks.iter().map(|&(_, c)| u64::from(c)).sum();
+    let stored: u64 = after.iter().map(|&c| u64::from(c)).sum();
+    let holds: u64 = banks.iter().map(|&(d, _)| u64::from(d.capacity)).sum();
+    let left = banks.iter().zip(&after);
     let whole = |n: u64| u32::try_from(n).unwrap_or(u32::MAX);
     let totals = NetworkPower {
         supply,
@@ -561,7 +564,8 @@ fn allocate(
         machines,
         powered_machines,
         stored: whole(stored),
-        storage: whole(u64::from(def.capacity) * charges.len() as u64),
+        storage: whole(holds),
+        ready: left.map(|(&(d, _), &c)| battery::can_give(d, c)).sum(),
         flow: stored as i64 - before as i64,
     };
     (totals, powered, after)
@@ -571,7 +575,7 @@ fn allocate(
 pub fn status_of(networks: &GridNetworks) -> PowerStatus {
     let mut status = PowerStatus::new();
     for net in &networks.nets {
-        let (totals, powered, _) = allocate(&[net], BatteryDef::default(), &[]);
+        let (totals, powered, _) = allocate(&[net], &[]);
         status.networks.push(totals);
         for (_, x, y, wall) in powered {
             status.record(x, y, wall);
@@ -579,6 +583,20 @@ pub fn status_of(networks: &GridNetworks) -> PowerStatus {
     }
     status.sort();
     status
+}
+
+/// What something draws that by its definition draws `base`, with `its` own
+/// stats.
+pub fn draw_of(its: Option<&StatOverrides>, base: u32) -> u32 {
+    let base = StatOverrides::u32_or(its, Stat::PowerDraw, base);
+    StatOverrides::scaled(its, Stat::PowerDrawMult, base)
+}
+
+/// What something puts out that by its definition puts out `base`, with
+/// `its` own stats.
+pub fn output_of(its: Option<&StatOverrides>, base: u32) -> u32 {
+    let base = StatOverrides::u32_or(its, Stat::PowerOutput, base);
+    StatOverrides::scaled(its, Stat::PowerOutputMult, base)
 }
 
 /// Computes `PowerStatus` for the given tile map.
@@ -696,13 +714,16 @@ pub fn share_across(grids: &[&GridNetworks], joins: &[(NetRef, NetRef)], banks: 
             .flat_map(|(&j, net)| net.batteries.iter().map(move |&at| (j, at)))
             .map(|(j, at)| (ids[j].0, at))
             .collect();
-        let held: Vec<u32> = cells
+        let held: Vec<(BatteryDef, u32)> = cells
             .iter()
-            .map(|&(g, at)| banks.charges.get(g).and_then(|c| c.get(&at)).copied())
-            .map(Option::unwrap_or_default)
+            .map(|&(g, at)| {
+                let charge = banks.charges.get(g).and_then(|c| c.get(&at)).copied();
+                (banks.def_of(g, at), charge.unwrap_or_default())
+            })
             .collect();
-        let (totals, powered, after) = allocate(&parts, banks.def, &held);
-        let changed = cells.iter().zip(held.iter().zip(&after));
+        let (totals, powered, after) = allocate(&parts, &held);
+        let before = held.iter().map(|(_, charge)| charge);
+        let changed = cells.iter().zip(before.zip(&after));
         charges.extend(
             changed
                 .filter(|(_, (was, now))| was != now)

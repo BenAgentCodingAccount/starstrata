@@ -99,6 +99,16 @@ pub fn fabricated(world: &mut World, who: Entity, made: Item, count: u16) {
     did(world, who, Topic::Other, text);
 }
 
+/// `who` fitted `part` into a machine.
+pub fn fitted(world: &mut World, who: Entity, part: Item) {
+    let name = full_name(world, who);
+    let text = format!(
+        "{name} fitted {}{PLACE}",
+        a(&crafting::name_of(world, part))
+    );
+    did(world, who, Topic::Other, text);
+}
+
 /// `who` took `stack` off `from`.
 pub fn looted(world: &mut World, who: Entity, from: Entity, stack: Entity) {
     let (name, whose) = (full_name(world, who), full_name(world, from));

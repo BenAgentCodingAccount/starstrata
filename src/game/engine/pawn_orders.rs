@@ -102,7 +102,7 @@ impl GameEngine {
             .count()
     }
 
-    fn give(&mut self, who: Entity, order: PawnOrder, append: bool) -> bool {
+    pub(crate) fn give(&mut self, who: Entity, order: PawnOrder, append: bool) -> bool {
         if append {
             self.order(who, order)
         } else {

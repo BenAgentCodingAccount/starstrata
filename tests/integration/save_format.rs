@@ -246,6 +246,7 @@ fn sample_commands() -> Vec<PlayerCommand> {
         PlayerCommand::Refine { item: Some(6) },
         PlayerCommand::Fabricate { item: Some(6) },
         PlayerCommand::Stock { item: 7 },
+        PlayerCommand::Fit { item: 7 },
         PlayerCommand::ManSensors,
         PlayerCommand::Farm,
         PlayerCommand::Loot {
@@ -879,7 +880,35 @@ fn sample_overrides() -> starstrata::game::StatOverrides {
     let mut o = starstrata::game::StatOverrides::default();
     o.set(starstrata::game::Stat::PowerOutput, 30);
     o.set(starstrata::game::Stat::PowerDraw, 4);
+    use starstrata::game::Stat as S;
+    for stat in [
+        S::SpeedMult,
+        S::PowerDrawMult,
+        S::PowerOutputMult,
+        S::WasteOutputMult,
+        S::FaultChanceMult,
+        S::FuelBurnMult,
+        S::BatteryCapacity,
+        S::BatteryChargeRate,
+        S::BatteryDischargeRate,
+        S::Range,
+        S::Damage,
+        S::SpreadMult,
+        S::Mass,
+        S::AmmoCap,
+        S::Integrity,
+    ] {
+        o.set(stat, 1100);
+    }
     o
+}
+
+/// A part that is `sample_variant`.
+fn sample_part() -> starstrata::game::crafting::InstalledPart {
+    starstrata::game::crafting::InstalledPart {
+        item: 146,
+        variant: Some(starstrata::game::crafting::VariantId(0)),
+    }
 }
 
 /// A made thing with every stat there is and a mineral's numbers.
@@ -1103,6 +1132,12 @@ fn sample_state() -> SimState {
                 )]
                 .into_iter()
                 .collect(),
+                installed_parts: [(
+                    (2, 4),
+                    starstrata::game::crafting::InstalledParts(vec![sample_part()]),
+                )]
+                .into_iter()
+                .collect(),
                 tile_damage: [((2, 4), 30)].into_iter().collect(),
                 tile_wrecks: [(
                     (1, 4),
@@ -1294,6 +1329,8 @@ fn sample_components() -> Vec<ComponentRecord> {
             from: starstrata::game::world::Position::primary(1, 1),
             aimed: Some(starstrata::game::world::Position::primary(2, 1)),
             meant: Some(5),
+            damage: 1000,
+            range: 1200,
         }),
         ComponentRecord::Orders(sample_orders(), true),
         ComponentRecord::GraceWait(15),
@@ -1353,6 +1390,9 @@ fn sample_components() -> Vec<ComponentRecord> {
             left_grid: Some((starstrata::game::GridId(1), 7)),
             left_cleared: true,
         }),
+        ComponentRecord::InstalledParts(starstrata::game::crafting::InstalledParts(vec![
+            sample_part(),
+        ])),
         ComponentRecord::Looting(starstrata::game::looting::Looting {
             from: 2,
             wanted: vec![3],
@@ -1407,6 +1447,11 @@ fn sample_orders() -> Vec<starstrata::game::pawn_orders::PawnOrder> {
         PawnOrder::Refine { item: None, at },
         PawnOrder::Fabricate { item: None, at },
         PawnOrder::Stock { item: 7, at },
+        PawnOrder::Fit {
+            item: 7,
+            part: sample_part(),
+            at,
+        },
         PawnOrder::ManSensors(at),
         PawnOrder::Farm(at),
         PawnOrder::Attack { who: 3, at },
@@ -1761,6 +1806,11 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // `SimState::item_variants`, `Fabricating::loaded` with variants,
     // `crafting.ron`).
     (123, 0x1dc618d2ed39880d),
+    // 124: parts in machines and sites (`LevelRecord::installed_parts`,
+    // `ComponentRecord::InstalledParts`, `PlayerCommand::Fit`,
+    // `PawnOrder::Fit`), a shot's own damage and range (`Projectile`), what
+    // parts do (`crafting.ron`'s `machines`), more `Stat`s.
+    (124, 0xcc123ab2566dfa93),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

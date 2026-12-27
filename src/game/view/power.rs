@@ -110,11 +110,13 @@ impl GameEngine {
             .map(|(p, kind)| {
                 let (w, h) = crate::game::objects::size(defs, kind);
                 let load = load_of(&level.power, level.power.tiles.network_of(p.x, p.y));
+                let object = crate::game::objects::object_at(&self.ecs, p);
+                let its = object.and_then(|o| self.ecs.get(o.entity));
                 GeneratorView {
                     x: p.x,
                     y: p.y,
                     size: (u16::from(w), u16::from(h)),
-                    output: defs.power_output(kind),
+                    output: crate::game::power::output_of(its, defs.power_output(kind)),
                     load_permille: load,
                 }
             })

@@ -177,6 +177,9 @@ impl LookScreen {
         }
         let mut lines = seen_lines(look, false);
         let title = lines.remove(0);
+        if let Some(parts) = &look.parts {
+            lines.extend(parts.lines());
+        }
         if let Some(label) = use_label(look) {
             lines.push(format!("Left click: {label}"));
         }

@@ -18,7 +18,7 @@ use super::{network_at, NetworkPower};
 use crate::game::allegiance::allegiance_of;
 use crate::game::atmosphere::COOL_EVERY;
 use crate::game::construction::SiteAction;
-use crate::game::defs::{Defs, FaultDef, Skill};
+use crate::game::defs::{scaled, Defs, FaultDef, Skill, Stat, StatOverrides};
 use crate::game::grid::{GridOwner, Grids};
 use crate::game::medical::Body;
 use crate::game::objects::{footprint, object_at};
@@ -108,7 +108,9 @@ fn chance_ppm(world: &World, grids: &Grids, reactor: &Reactor, def: &FaultDef) -
     let at = reactor.at;
     let load = network_at(grids, at).map_or(0, NetworkPower::load_permille);
     let minded = u64::from(engineering_near(world, grids, at, def.crew_reach));
-    let chance = u64::from(def.chance_ppm) * u64::from(load) / 1000 / (1 + minded);
+    let own = StatOverrides::mult(world.get(reactor.entity), Stat::FaultChanceMult);
+    let base = scaled(def.chance_ppm, own);
+    let chance = u64::from(base) * u64::from(load) / 1000 / (1 + minded);
     u32::try_from(chance).unwrap_or(u32::MAX)
 }
 
@@ -151,8 +153,10 @@ fn go_wrong(world: &mut World, grids: &mut Grids, reactor: &Reactor, def: &Fault
     }
 }
 
-/// Warm the air on every tile beside `reactor` by `heat`.
+/// Warm the air on every tile beside `reactor` by `heat`, less where its
+/// chassis soaks some up.
 fn warm(world: &World, grids: &mut Grids, reactor: &Reactor, heat: u32) {
+    let heat = StatOverrides::scaled(world.get(reactor.entity), Stat::WasteOutputMult, heat);
     let tiles = tiles_beside(world.resource::<Defs>(), reactor.kind, reactor.at);
     let level = grids
         .get_mut(reactor.at.grid)

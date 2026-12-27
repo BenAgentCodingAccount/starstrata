@@ -3,11 +3,10 @@
 use bevy_ecs::system::Local;
 use bevy_ecs::world::World;
 
-use crate::game::defs::BatteryDef;
-use crate::game::defs::{Defs, Stat, StatOverrides};
+use crate::game::defs::{BatteryDef, Defs};
 use crate::game::grid::{GridId, Grids};
-use crate::game::power::battery::{Banks, Charges};
-use crate::game::power::{join_all, NetRef, Shared};
+use crate::game::power::battery::{own_of, Banks, Charges};
+use crate::game::power::{draw_of, join_all, NetRef, Shared};
 use crate::game::schedule::with_grids;
 use crate::game::systems::producers;
 use crate::game::world::TileKind;
@@ -155,14 +154,9 @@ impl PowerState {
                             if kind == TileKind::MiningModule && !grid.mining_on {
                                 return 0;
                             }
-                            StatOverrides::u32_or(
-                                level.tile_override(x, y),
-                                Stat::PowerDraw,
-                                demands
-                                    .get(&(x, y))
-                                    .copied()
-                                    .unwrap_or(defs.tile(kind).power_draw),
-                            )
+                            let its = level.tile_override(x, y);
+                            let draw = demands.get(&(x, y)).copied();
+                            draw_of(its, draw.unwrap_or(defs.tile(kind).power_draw))
                         },
                         |kind| defs.fixture(kind).power_draw,
                     );
@@ -207,8 +201,11 @@ impl PowerState {
             // Every level still holds the status written when it was shared.
             return;
         }
+        let levels = grids.iter().flat_map(|g| g.levels.iter());
+        let own: Vec<_> = levels.map(|(_, l)| own_of(l, battery)).collect();
         let banks = Banks {
             def: battery,
+            own: &own,
             charges: &charges,
         };
         let result = crate::game::power::share_across(&nets, &joins, &banks);
@@ -283,6 +280,7 @@ pub fn power_system(world: &mut World, mut state: Local<PowerState>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::defs::{Stat, StatOverrides};
     use crate::game::test_support::*;
 
     /// A cable line at y = 5 (x 2..=6) with a reactor below (4, 6) and three

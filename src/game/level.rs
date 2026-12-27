@@ -56,6 +56,9 @@ pub struct Level {
     /// What each fabricator is to make and what is in it, by `(x, y)`
     /// ([`crate::game::fabricator`]). Saved.
     pub fabricators: crate::game::fabricator::Fabricators,
+    /// The parts in its machines, by `(x, y)`
+    /// ([`crate::game::crafting::parts`]). Saved.
+    pub installed_parts: crate::game::crafting::parts::TileParts,
     /// The active radars that ping or cool down, by `(x, y)`
     /// ([`crate::game::sensors`]). Saved.
     pub radars: crate::game::sensors::Radars,
@@ -118,6 +121,7 @@ impl Level {
             melters: BTreeMap::new(),
             trays: BTreeMap::new(),
             fabricators: BTreeMap::new(),
+            installed_parts: BTreeMap::new(),
             radars: BTreeMap::new(),
             fittings: BTreeMap::new(),
             wired: BTreeMap::new(),

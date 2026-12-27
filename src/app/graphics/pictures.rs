@@ -659,8 +659,27 @@ fn item_window(s: &mut Shown, kind: u16) {
     s.ui.screens.open(screen);
 }
 
+/// The possessed gets a `kind` made of `of` by a master.
+fn hand_part(engine: &mut GameEngine, (kind, of): (u16, &[(u16, u16)])) -> u64 {
+    use starstrata::game::crafting::{make, Feedstock};
+    let from: Vec<Feedstock> = of
+        .iter()
+        .map(|&(item, count)| Feedstock {
+            item,
+            variant: None,
+            count,
+        })
+        .collect();
+    let variant = make(&mut engine.ecs, kind, &from, 10);
+    let mut item = engine.defs().new_item(kind, 1);
+    item.variant = variant;
+    let at = engine.player_position().unwrap();
+    let item = engine.spawn_with_id((at, item));
+    engine.persist_id(item).unwrap()
+}
+
 /// Every window, and how to come to it.
-const SCENES: [Scene; 108] = [
+const SCENES: [Scene; 110] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -1061,6 +1080,38 @@ const SCENES: [Scene; 108] = [
         );
     }),
     ("battery", |s| s.machine(TileKind::Battery, |_, _| {})),
+    ("machine-parts", |s| {
+        use starstrata::game::world::PlayerCommand;
+        s.machine(TileKind::Refinery, |engine, _| {
+            for part in [(142, &[(99, 2), (5, 1)][..]), (140, &[(100, 2), (117, 1)])] {
+                let item = hand_part(engine, part);
+                let count = 1;
+                engine.enqueue(PlayerCommand::PickUp { item, count });
+                engine.tick();
+                engine.enqueue(PlayerCommand::Fit { item });
+                engine.tick();
+            }
+        });
+    }),
+    ("fit-a-part", |s| {
+        let at = Position::primary(90, 99);
+        let level = s.engine.base_level_mut();
+        level
+            .tile_map
+            .set_tile(at.x, at.y, TileKind::Refinery)
+            .unwrap();
+        for part in [
+            (142, &[(99, 2), (5, 1)][..]),
+            (140, &[(100, 2), (117, 1)]),
+            (145, &[(117, 3), (4, 1)]),
+        ] {
+            hand_part(&mut s.engine, part);
+        }
+        s.free();
+        let on = s.on(at);
+        s.click(on, true);
+        s.pick_row("Fit a part...");
+    }),
     ("refinery", |s| {
         s.machine(TileKind::Refinery, |engine, at| {
             let level = engine.grids_mut().get_mut(at.grid).unwrap();

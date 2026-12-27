@@ -178,6 +178,9 @@ pub enum ComponentRecord {
     LeftAlone,
     /// `Drifting`: who is adrift in open space, and how. SAVE_VERSION 121+.
     Drifting(crate::game::spacewalk::drift::Drifting),
+    /// `InstalledParts`: what is fitted into an object or a site.
+    /// SAVE_VERSION 124+.
+    InstalledParts(crate::game::crafting::InstalledParts),
 }
 
 /// Record of a character's `Equipment`.
@@ -278,6 +281,8 @@ pub struct LevelRecord {
     /// What each fabricator is to make and what is in it, by `(x, y)`.
     /// SAVE_VERSION 82+.
     pub fabricators: crate::game::fabricator::Fabricators,
+    /// The parts in its machines, by `(x, y)`. SAVE_VERSION 124+.
+    pub installed_parts: crate::game::crafting::parts::TileParts,
     /// The active radars that ping or cool down, by `(x, y)`.
     /// SAVE_VERSION 84+.
     pub radars: crate::game::sensors::Radars,
@@ -422,6 +427,7 @@ mod tests {
                     melters: Default::default(),
                     trays: Default::default(),
                     fabricators: Default::default(),
+                    installed_parts: Default::default(),
                     radars: Default::default(),
                     fittings: Default::default(),
                     wired: Default::default(),

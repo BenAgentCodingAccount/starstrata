@@ -3,7 +3,7 @@
 //! body scanner.
 
 use crate::game::atmosphere::Gas;
-use crate::game::defs::{Stat, StatOverrides};
+use crate::game::defs::StatOverrides;
 use crate::game::engine::GameEngine;
 use crate::game::equipment::carried::active_stack;
 use crate::game::front::Access;
@@ -11,7 +11,8 @@ use crate::game::look::{network_at, LookNetwork};
 use crate::game::medical::{lying_on, Reagent};
 use crate::game::objects::object_at;
 use crate::game::power::fault::ReactorFault;
-use crate::game::power::fuel::{self, burn_permille, fuel_of};
+use crate::game::power::fuel::{self, burn_permille, fuel_of, lasts};
+use crate::game::power::{battery, draw_of, output_of};
 use crate::game::refining;
 use crate::game::workplace::level_of;
 use crate::game::world::{Heading, PersistId, Position, TileKind};
@@ -121,6 +122,8 @@ pub struct MachineView {
     pub draw: u32,
     pub powered: bool,
     pub network: Option<LookNetwork>,
+    /// What is fitted into it, for one with sockets.
+    pub parts: Option<super::PartsView>,
 }
 
 impl GameEngine {
@@ -138,7 +141,7 @@ impl GameEngine {
             (None, TileKind::Battery) => {
                 let is = MachineIs::Battery {
                     charge: level.batteries.get(&(x, y)).copied().unwrap_or(0),
-                    capacity: defs.battery().capacity,
+                    capacity: battery::of_tile(level, defs.battery(), (x, y)).capacity,
                     flow: network.map_or(0, |n| level.power.networks[n.index].flow),
                 };
                 (defs.tile(kind).name.clone(), is)
@@ -203,7 +206,7 @@ impl GameEngine {
             _ => return None,
         };
         let its = level.tile_override(x, y);
-        let draw = StatOverrides::u32_or(its, Stat::PowerDraw, defs.tile(kind).power_draw);
+        let draw = draw_of(its, defs.tile(kind).power_draw);
         Some(MachineView {
             name,
             is,
@@ -211,6 +214,7 @@ impl GameEngine {
             draw,
             powered: level.power.powered.binary_search(&(x, y)).is_ok(),
             network,
+            parts: self.parts_view(at),
         })
     }
 
@@ -241,15 +245,14 @@ impl GameEngine {
         let object = object_at(&self.ecs, at)?;
         let (defs, who) = (self.defs(), object.entity);
         let its = self.ecs.get::<StatOverrides>(who);
-        let output = StatOverrides::u32_or(its, Stat::PowerOutput, defs.power_output(object.kind));
+        let output = output_of(its, defs.power_output(object.kind));
         if output == 0 {
             return None;
         }
         let fuel = fuel_of(&self.ecs, who).map(|(left, def)| FuelView {
             left,
             most: def.capacity,
-            lasts: (left * 1000)
-                .checked_div(def.burn_per_tick * burn_permille(self.grids(), at, &def)),
+            lasts: lasts(left, &def, burn_permille(self.grids(), at, &def), its),
             low: left < def.warn_below,
         });
         let is = MachineIs::Reactor {

@@ -70,6 +70,7 @@ pub fn core_systems() -> Vec<SystemConfigs> {
         one(crate::game::refining::tend_system),
         one(crate::game::fabricator::tend_system),
         one(crate::game::stocking::stock_system),
+        one(crate::game::crafting::parts::fit_system),
         one(crate::game::sensors::tend_system),
         one(crate::game::farming::tend_system),
         // Debug boarding (F7) runs right after movement, before work.

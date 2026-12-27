@@ -34,6 +34,7 @@ use bevy_ecs::world::World;
 
 use crate::game::blueprint::cancel_blueprint;
 use crate::game::construction::{deconstruct, is_built};
+use crate::game::crafting::parts::{self, InstalledPart};
 use crate::game::defs::Defs;
 use crate::game::equipment::{despawn_tree, stock};
 use crate::game::grid::{Grid, Grids};
@@ -68,6 +69,9 @@ pub fn collapse_system(world: &mut World) {
     on.sort_unstable();
     on.dedup();
     with_grids(world, |world, grids| {
+        for &at in &changed {
+            parts::tile_changed(world, grids, at);
+        }
         for id in on {
             let here = changed.iter().filter(|p| p.grid == id);
             let near: Vec<Position> = here.flat_map(|&p| touching(p)).collect();
@@ -98,6 +102,8 @@ struct Fallen {
     from: Position,
     /// What it was built from.
     parts: Vec<(u16, u16)>,
+    /// What was fitted into it.
+    fitted: Vec<InstalledPart>,
     /// What lay on it, lifted off the map.
     loose: Vec<Entity>,
 }
@@ -126,6 +132,7 @@ fn collapse(world: &mut World, grids: &mut Grids, falls: &[Position]) {
             for (item, count) in tile.parts {
                 stock::put_down(world, to, item, count);
             }
+            parts::put_down(world, to, tile.fitted);
         }
     }
     if let Some(&at) = falls.first() {
@@ -141,8 +148,9 @@ fn take_apart(world: &mut World, grids: &mut Grids, at: Position) -> Fallen {
     for blueprint in blueprints_on(world, &[at]) {
         cancel_blueprint(world, blueprint);
     }
-    let mut parts = clear_site(world, at);
+    let (mut parts, mut fitted) = clear_site(world, at);
     if let Some(object) = object_at(world, at) {
+        fitted.extend(parts::lift(world, object.entity).0);
         let cost = world.resource::<Defs>().decoration(object.kind);
         parts.extend(cost.map_or(Vec::new(), |d| d.cost.clone()));
         world.despawn(object.entity);
@@ -157,6 +165,7 @@ fn take_apart(world: &mut World, grids: &mut Grids, at: Position) -> Fallen {
         return Fallen {
             from: at,
             parts,
+            fitted,
             loose: Vec::new(),
         };
     };
@@ -176,9 +185,11 @@ fn take_apart(world: &mut World, grids: &mut Grids, at: Position) -> Fallen {
         world.entity_mut(item).remove::<Position>();
     }
     parts.extend(settle_changed_tile(world, map, at));
+    fitted.extend(parts::lift_loose(world.resource::<Defs>(), level, at));
     Fallen {
         from: at,
         parts,
+        fitted,
         loose,
     }
 }

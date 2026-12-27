@@ -148,7 +148,7 @@ fn a_ping_needs_a_radar_with_power_that_has_cooled_down() {
     assert_eq!(ping(&engine).check, Err(NO_POWER));
     engine.tick();
     for net in &mut engine.base_level_mut().power.networks {
-        (net.supply, net.stored) = (net.demand + 79, 0);
+        (net.supply, net.stored, net.ready) = (net.demand + 79, 0, 0);
     }
     assert!(ping(&engine).check.is_err(), "one short");
     for net in &mut engine.base_level_mut().power.networks {

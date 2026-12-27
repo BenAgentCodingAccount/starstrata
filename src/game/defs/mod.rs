@@ -84,8 +84,8 @@ pub use blood_bag::BloodBagDef;
 pub use build_menu::{BuildCategory, BuildGroup, BuildThing, Buildable};
 pub use characters::{CharacterDef, Who};
 pub use crafting::{
-    main_input, CraftMaterialDef, CraftStat, CraftingDef, FormulaInput, FormulaTerm, MaterialProps,
-    ProductDef, StatFormula, WHOLE_WEIGHT,
+    combined, main_input, CraftMaterialDef, CraftStat, CraftingDef, EffectDef, FormulaInput,
+    FormulaTerm, Host, MachineDef, MaterialProps, ProductDef, StatFormula, WHOLE_WEIGHT,
 };
 pub use crops::{CropDef, CropsDef, TrayDef};
 pub use encumbrance::EncumbranceDef;
@@ -442,6 +442,67 @@ pub enum Stat {
     PowerOutput,
     /// A tile's power draw.
     PowerDraw,
+    /// This and all below are multipliers, in 1/1000 of what it is by its
+    /// definition ([`StatOverrides::scaled`]). How fast it works.
+    SpeedMult,
+    PowerDrawMult,
+    PowerOutputMult,
+    /// The gas and heat it gives off.
+    WasteOutputMult,
+    FaultChanceMult,
+    FuelBurnMult,
+    BatteryCapacity,
+    BatteryChargeRate,
+    BatteryDischargeRate,
+    /// How far it reaches.
+    Range,
+    Damage,
+    /// How far off a shot may go: less is better.
+    SpreadMult,
+    Mass,
+    /// The rounds or charge it holds.
+    AmmoCap,
+    /// What it stands, or turns aside.
+    Integrity,
+}
+
+impl Stat {
+    /// Whether an override of it multiplies the definition's number, rather
+    /// than taking its place.
+    pub fn is_multiplier(self) -> bool {
+        !matches!(self, Self::PowerOutput | Self::PowerDraw)
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::PowerOutput | Self::PowerOutputMult => "Power output",
+            Self::PowerDraw | Self::PowerDrawMult => "Power draw",
+            Self::SpeedMult => "Speed",
+            Self::WasteOutputMult => "Waste gas and heat",
+            Self::FaultChanceMult => "Risk of faults",
+            Self::FuelBurnMult => "Fuel burnt",
+            Self::BatteryCapacity => "Capacity",
+            Self::BatteryChargeRate => "Charging",
+            Self::BatteryDischargeRate => "Discharging",
+            Self::Range => "Range",
+            Self::Damage => "Damage",
+            Self::SpreadMult => "Spread",
+            Self::Mass => "Weight",
+            Self::AmmoCap => "Shots held",
+            Self::Integrity => "Protection",
+        }
+    }
+}
+
+/// A multiplier that changes nothing.
+pub const PLAIN: u32 = 1000;
+
+/// `base` times `permille` thousandths, to the nearest; something never
+/// becomes nothing.
+pub fn scaled(base: u32, permille: u32) -> u32 {
+    let much = (u64::from(base) * u64::from(permille) + 500) / 1000;
+    let least = u64::from(base > 0 && permille > 0);
+    u32::try_from(much.max(least)).unwrap_or(u32::MAX)
 }
 
 /// The stats one instance has that differ from its definition. Empty for
@@ -469,6 +530,20 @@ impl StatOverrides {
             Some(v) => u32::try_from(v.max(0)).unwrap_or(u32::MAX),
             None => default,
         }
+    }
+
+    /// The multiplier `stat`, in 1/1000: [`PLAIN`] without an override.
+    pub fn mult(overrides: Option<&StatOverrides>, stat: Stat) -> u32 {
+        Self::u32_or(overrides, stat, PLAIN)
+    }
+
+    /// `base` with the multiplier `stat` applied.
+    pub fn scaled(overrides: Option<&StatOverrides>, stat: Stat, base: u32) -> u32 {
+        scaled(base, Self::mult(overrides, stat))
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
     }
 }
 
