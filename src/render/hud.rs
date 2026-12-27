@@ -79,10 +79,18 @@ pub fn overlay_badge(text: String, win_w: u32) -> UiElement {
 /// What the player is doing, under the level badge in a window `win_w`
 /// wide: "Lying down" while they rest and "Pulling <name>" (`pulling`), a
 /// line each. `None` when there is nothing to say.
-pub fn doing_badge(resting: bool, pulling: Option<&str>, win_w: u32) -> Option<UiElement> {
+pub fn doing_badge(
+    resting: bool,
+    rested: Option<u8>,
+    pulling: Option<&str>,
+    win_w: u32,
+) -> Option<UiElement> {
     let mut lines = Vec::new();
     if resting {
-        lines.push("Lying down".to_string());
+        lines.push(match rested {
+            Some(pct) => format!("Sleeping, {pct}% rested"),
+            None => "Lying down".to_string(),
+        });
     }
     if let Some(name) = pulling {
         lines.push(format!("Pulling {name}"));

@@ -42,6 +42,7 @@ pub(super) fn elements(
         let pulled = engine.pulled_by(player).map(|(_, name)| name);
         out.extend(doing_badge(
             engine.resting(player),
+            engine.rest_of(player).map(|r| r.pct),
             pulled.as_deref(),
             width,
         ));

@@ -21,6 +21,7 @@ use crate::game::medical::Body;
 use crate::game::people::people;
 use crate::game::routine::Phase;
 use crate::game::schedule::TickCount;
+use crate::game::sleep::is_spent;
 use crate::game::test_room::Crew;
 use crate::game::world::PersistId;
 
@@ -64,16 +65,17 @@ pub fn slot(world: &World, who: Entity) -> Slot {
     }
 }
 
-/// Whether `who` takes jobs at this hour.
+/// Whether `who` takes jobs now: it is their shift, and they are fit for it
+/// ([`is_spent`]).
 pub fn is_on_shift(world: &World, who: Entity) -> bool {
-    slot(world, who) == Slot::Work
+    slot(world, who) == Slot::Work && !is_spent(world, who)
 }
 
 /// Where `who`'s routine has them at this hour.
 pub fn phase(world: &World, who: Entity) -> Phase {
-    match slot(world, who) {
-        Slot::Work => Phase::Work,
-        Slot::Sleep | Slot::Free => Phase::Home,
+    match is_on_shift(world, who) {
+        true => Phase::Work,
+        false => Phase::Home,
     }
 }
 

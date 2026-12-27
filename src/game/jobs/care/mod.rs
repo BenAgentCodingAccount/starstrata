@@ -10,6 +10,7 @@
 mod apply;
 mod assign;
 mod carry_out;
+pub(crate) use carry_out::{walk, Walk};
 mod places;
 mod supplies;
 
@@ -25,6 +26,7 @@ use crate::game::medical::hunger::{appetite, Appetite};
 use crate::game::medical::surgery::{open_on, OperationKind};
 use crate::game::medical::{is_lying, Body, BodyPart, DamageKind, IvLine, Organ, Stage};
 use crate::game::read;
+use crate::game::sleep::is_asleep;
 use crate::game::test_room::Crew;
 use crate::game::world::PersistId;
 
@@ -127,7 +129,9 @@ pub(crate) fn wants(world: &World, who: Entity) -> Vec<Remedy> {
             out.push(Remedy::HealOrgan(organ));
         }
     }
-    if is_lying(world, who) && appetite(world, who) >= Appetite::Hungry {
+    // Nobody is fed in their sleep.
+    let abed = is_lying(world, who) && !is_asleep(world, who);
+    if abed && appetite(world, who) >= Appetite::Hungry {
         out.push(Remedy::Feed);
     }
     out

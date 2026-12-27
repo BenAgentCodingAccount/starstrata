@@ -20,6 +20,8 @@ pub enum Cause {
     Hot,
     Fire,
     Body,
+    Tired,
+    WornOut,
     RawMeal,
     PlainMeal,
     FineMeal,
@@ -29,10 +31,11 @@ pub enum Cause {
     Joined,
     LetOut,
     TalkedDown,
+    SleptOnFloor,
 }
 
 impl Cause {
-    pub const ALL: [Cause; 20] = [
+    pub const ALL: [Cause; 23] = [
         Self::Hungry,
         Self::Weak,
         Self::Starving,
@@ -44,6 +47,8 @@ impl Cause {
         Self::Hot,
         Self::Fire,
         Self::Body,
+        Self::Tired,
+        Self::WornOut,
         Self::RawMeal,
         Self::PlainMeal,
         Self::FineMeal,
@@ -53,6 +58,7 @@ impl Cause {
         Self::Joined,
         Self::LetOut,
         Self::TalkedDown,
+        Self::SleptOnFloor,
     ];
 
     /// Whether it is about the last meal: only one of these at a time.

@@ -1,10 +1,13 @@
-//! Telling people which hours to keep ([`crate::game::clock`]).
+//! Telling people which hours to keep ([`crate::game::clock`]) and which
+//! bunk is theirs ([`crate::game::sleep`]).
 
 use bevy_ecs::entity::Entity;
 
 use super::GameEngine;
 use crate::game::clock::{Schedule, Slot, HOURS};
 use crate::game::persist_index::by_id;
+use crate::game::sleep;
+use crate::game::world::Position;
 
 impl GameEngine {
     /// Whoever of the player's people is `id`.
@@ -22,6 +25,16 @@ impl GameEngine {
         };
         self.ecs.entity_mut(who).insert(Schedule(hours));
         true
+    }
+
+    /// Give the bunk at `at` to the person `id`; whoever had it gets theirs.
+    /// Whether there are both.
+    pub fn give_bunk(&mut self, at: Position, id: u64) -> bool {
+        let who = self.ours(id).filter(|_| sleep::is_bunk(self.grids(), at));
+        if let Some(who) = who {
+            sleep::give_bunk(&mut self.ecs, at, who);
+        }
+        who.is_some()
     }
 
     /// Have the person `id` spend `hour` of each day on `slot`.

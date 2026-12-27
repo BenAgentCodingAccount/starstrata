@@ -376,6 +376,10 @@ fn plan(world: &mut World, crew: &mut QueryState<CrewIds, Planned>) {
             // and breathes from their tank where the air is bad.
             crate::game::medical::gear::shut_visor(world, grids, entity);
             flee::mind_internals(world, grids, entity);
+            // Asleep they stay so until something gets them up.
+            if crate::game::sleep::sleeps_on(world, grids, entity) {
+                continue;
+            }
             // Being treated they hold still, but for orders.
             let ordered = world.get::<crate::game::pawn_orders::OrderQueue>(entity);
             if ordered.is_none() && crate::game::medical::treatment::is_treated(world, entity) {
@@ -421,6 +425,10 @@ fn plan(world: &mut World, crew: &mut QueryState<CrewIds, Planned>) {
             }
             // The alarm keeps them from it too.
             if !broken && crate::game::defence::stand_to(world, grids, entity) {
+                continue;
+            }
+            // Then to bed, when it is time.
+            if !broken && crate::game::sleep::turn_in(world, grids, entity) {
                 continue;
             }
             // Read routine into locals to avoid holding &mut world across accesses.

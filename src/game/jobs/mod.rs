@@ -31,7 +31,7 @@ use crate::game::{equipment::rules, skills, spacewalk, Defs};
 
 mod arms;
 pub mod board;
-mod care;
+pub(crate) mod care;
 mod carried;
 pub mod dispatch;
 mod firefight;
@@ -420,7 +420,7 @@ fn in_hazard(world: &World, grids: &Grids, who: Entity, here: Position, at: Posi
 }
 
 /// Whether the air at `at` would hurt `who`: never someone with no body.
-fn hurt_by_air(world: &World, grids: &Grids, who: Entity, at: Position) -> bool {
+pub(crate) fn hurt_by_air(world: &World, grids: &Grids, who: Entity, at: Position) -> bool {
     world.get::<crate::game::medical::Body>(who).is_some() && is_hazard_tile(world, grids, who, at)
 }
 

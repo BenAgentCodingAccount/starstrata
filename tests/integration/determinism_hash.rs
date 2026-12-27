@@ -422,7 +422,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for recipes with slots (SAVE_VERSION 129): fabricators are told
 /// what goes into each and who makes it.
 /// Updated because crew keep hours by the ship's clock (day.ron), not 300-tick phases.
-const DEMO_SCENE_HASH_1000: u64 = 2151672702908551048;
+/// tiredness and sleep in the definitions (day.ron, mood.ron)
+const DEMO_SCENE_HASH_1000: u64 = 1901145205127883214;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -688,7 +689,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for recipes with slots (SAVE_VERSION 129): fabricators are told
 /// what goes into each and who makes it.
 /// Updated because crew keep hours by the ship's clock (day.ron), not 300-tick phases.
-const DEMO_CREW_HASH_3000: u64 = 12119093944148630607;
+/// tiredness and sleep in the definitions (day.ron, mood.ron)
+const DEMO_CREW_HASH_3000: u64 = 11694488023782758629;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

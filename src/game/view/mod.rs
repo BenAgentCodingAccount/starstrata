@@ -80,6 +80,7 @@ pub use power::{GeneratorView, LightLoad};
 pub(crate) use resources::for_sale;
 pub(crate) use resources::owned_wares;
 pub use resources::{Amount, ResourceCategory, ResourceGroup, ResourceRow};
+pub use rest::RestView;
 pub use scan::{InjuryView, PartScan, ScanView};
 pub use schedule::ScheduleRow;
 pub use signals::{WireView, WiredView};

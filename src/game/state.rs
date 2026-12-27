@@ -187,6 +187,8 @@ pub enum ComponentRecord {
     MadeOf(crate::game::building::MadeOf),
     /// `Schedule`: the hours a person keeps. SAVE_VERSION 132+.
     Schedule(crate::game::clock::Schedule),
+    /// `Rest`: how rested a person is, and their bunk. SAVE_VERSION 133+.
+    Rest(crate::game::sleep::Rest),
 }
 
 /// Record of a character's `Equipment`.

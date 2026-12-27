@@ -116,6 +116,7 @@ pub(crate) const CODECS: [Codec; ComponentRecord::KINDS] = [
     codec::<VisorOpen>(),
     codec::<MadeOf>(),
     codec::<crate::game::clock::Schedule>(),
+    codec::<crate::game::sleep::Rest>(),
 ];
 
 /// Every saved component of `entity`, in [`CODECS`] order.
@@ -414,6 +415,12 @@ impl Persist for crate::game::clock::Schedule {
     }
 }
 
+impl Persist for crate::game::sleep::Rest {
+    fn record(&self, _: &World) -> ComponentRecord {
+        ComponentRecord::Rest(self.clone())
+    }
+}
+
 impl Persist for crate::game::mood::Mood {
     fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::Mood(self.clone())
@@ -605,7 +612,7 @@ impl LoadContext<'_> {
 
 impl ComponentRecord {
     /// How many kinds of component a save keeps: the length of `CODECS`.
-    pub const KINDS: usize = 56;
+    pub const KINDS: usize = 57;
 
     /// The variant's place in declaration order, which is its place in
     /// `CODECS` and in an entity's list of records.
@@ -667,6 +674,7 @@ impl ComponentRecord {
             Self::VisorOpen => 53,
             Self::MadeOf(_) => 54,
             Self::Schedule(_) => 55,
+            Self::Rest(_) => 56,
         }
     }
 
@@ -829,6 +837,9 @@ impl ComponentRecord {
             }
             Self::Schedule(schedule) => {
                 entity.insert(*schedule);
+            }
+            Self::Rest(rest) => {
+                entity.insert(rest.clone());
             }
             Self::Mood(mood) => {
                 entity.insert(mood.clone());

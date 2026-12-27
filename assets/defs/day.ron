@@ -10,6 +10,14 @@
 //                hours; 24 in all. Work: they take jobs. Free: they look after
 //                themselves. Sleep: they keep to their quarters. Orders,
 //                fires, the hurt and the alarm come before all of it.
+//   rest:        every `every` ticks someone up loses `tire` of their rest, in
+//                thousandths of a percent, and someone asleep in a bed gains
+//                `sleep`; on the floor floor_pct percent of that, possessed
+//                possessed_pct. In the hours for it they go to bed once below
+//                bed_below percent. Those hours over, they get up from up_from
+//                on. Tired below tired_below and worn out below worn_below
+//                (mood.ron); below spent_below they take no work and sleep
+//                whatever the hour.
 (
     hour_ticks: 600,
     starts_at: 7,
@@ -19,4 +27,16 @@
         (name: "Night", wakes: 22),
     ],
     pattern: [(Free, 1), (Work, 11), (Free, 4), (Sleep, 8)],
+    rest: (
+        every: 10,
+        tire: 83,
+        sleep: 167,
+        floor_pct: 85,
+        possessed_pct: 200,
+        bed_below: 90,
+        up_from: 30,
+        tired_below: 15,
+        worn_below: 5,
+        spent_below: 2,
+    ),
 )

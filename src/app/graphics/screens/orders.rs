@@ -184,6 +184,10 @@ fn give(
             }
             Some("Orders cancelled".to_string())
         }
+        OrderChoice::GiveBunk(id) => {
+            engine.give_bunk(at, id);
+            Some(format!("{} sleeps here now", row.label))
+        }
         OrderChoice::Switch(on) => {
             engine.switch_machine(at, on);
             None

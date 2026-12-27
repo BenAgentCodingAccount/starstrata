@@ -4,7 +4,8 @@
 to work speed, the crew list's bars and the Mood page; breakdowns
 (`breakdown.rs`), their alerts and the mark by the head; talking someone down
 (`talk.rs`). Left out: binges on medicine (they only eat). **Of step 2** there
-are the ship's clock and people's schedules (`src/game/clock/`, `day.ron`).
+are the ship's clock and people's schedules (`src/game/clock/`, `day.ron`), and
+tiredness, sleep and bunks (`src/game/sleep/`).
 Steps 2 to 5 are planned. Decided with the user on 2026-12-26. Entries
 marked *(default)* were filled in when this was written; the user has not been
 asked about them.

@@ -42,6 +42,8 @@
         (cause: Hot, points: -6, words: "Too hot"),
         (cause: Fire, points: -10, words: "Fire close by"),
         (cause: Body, points: -10, words: "A body left lying"),
+        (cause: Tired, points: -5, words: "Tired"),
+        (cause: WornOut, points: -15, words: "Worn out"),
         (cause: RawMeal, points: -3, words: "Ate something raw", secs: 600),
         (cause: PlainMeal, points: 4, words: "Had a cooked meal", secs: 600),
         (cause: FineMeal, points: 8, words: "Had a fine meal", secs: 900),
@@ -51,6 +53,7 @@
         (cause: Joined, points: 8, words: "Someone was rescued and joined", secs: 900),
         (cause: LetOut, points: 20, words: "Let it all out", secs: 900),
         (cause: TalkedDown, points: 10, words: "Was talked down", secs: 900),
+        (cause: SleptOnFloor, points: -6, words: "Slept on the floor", secs: 900),
     ],
     breakdown: (
         below: 15,
