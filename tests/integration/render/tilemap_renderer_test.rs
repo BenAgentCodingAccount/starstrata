@@ -26,12 +26,12 @@ fn make_snapshot(w: u32, h: u32) -> RenderSnapshot {
         player_facing: None,
         tick_count: 0,
         debug_text: String::new(),
-        entities: vec![],
+        entities: vec![].into(),
         ui: Vec::new(),
         tile_states: vec![].into(),
         inventory: vec![],
         ground_items: vec![],
-        crew: vec![],
+        crew: vec![].into(),
         power: PowerView::default(),
         atmos: AtmosView::default(),
         atmos_overlay: AtmosOverlayMode::default(),
@@ -50,7 +50,7 @@ fn make_snapshot(w: u32, h: u32) -> RenderSnapshot {
         see_depth: Vec::new().into(),
         roofs: Vec::new().into(),
         laid: Default::default(),
-        below: Vec::new(),
+        below: Vec::new().into(),
     }
 }
 

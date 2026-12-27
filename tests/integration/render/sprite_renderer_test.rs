@@ -104,12 +104,13 @@ fn sprite_renderer_draw_renders_registered_sprite() {
             heading: Heading::S,
             footprint: (1, 1),
             layers: SpriteLayers::NONE,
-        }],
+        }]
+        .into(),
         ui: Vec::new(),
         tile_states: vec![].into(),
         inventory: vec![],
         ground_items: vec![],
-        crew: vec![],
+        crew: vec![].into(),
         power: PowerView::default(),
         atmos: AtmosView::default(),
         atmos_overlay: AtmosOverlayMode::default(),
@@ -128,7 +129,7 @@ fn sprite_renderer_draw_renders_registered_sprite() {
         see_depth: Vec::new().into(),
         roofs: Vec::new().into(),
         laid: Default::default(),
-        below: Vec::new(),
+        below: Vec::new().into(),
     };
 
     assert!(renderer.draw(&snapshot, &camera, &mut fb).is_ok());
@@ -172,12 +173,13 @@ fn sprite_renderer_draws_magenta_for_unregistered_sprite() {
             heading: Heading::S,
             footprint: (1, 1),
             layers: SpriteLayers::NONE,
-        }],
+        }]
+        .into(),
         ui: Vec::new(),
         tile_states: vec![].into(),
         inventory: vec![],
         ground_items: vec![],
-        crew: vec![],
+        crew: vec![].into(),
         power: PowerView::default(),
         atmos: AtmosView::default(),
         atmos_overlay: AtmosOverlayMode::default(),
@@ -196,7 +198,7 @@ fn sprite_renderer_draws_magenta_for_unregistered_sprite() {
         see_depth: Vec::new().into(),
         roofs: Vec::new().into(),
         laid: Default::default(),
-        below: Vec::new(),
+        below: Vec::new().into(),
     };
 
     assert!(renderer.draw(&snapshot, &camera, &mut fb).is_ok());
@@ -272,12 +274,13 @@ fn sprite_renderer_draws_west_as_mirrored_east() {
             heading: Heading::E,
             footprint: (1, 1),
             layers: SpriteLayers::NONE,
-        }],
+        }]
+        .into(),
         ui: Vec::new(),
         tile_states: vec![].into(),
         inventory: vec![],
         ground_items: vec![],
-        crew: vec![],
+        crew: vec![].into(),
         power: PowerView::default(),
         atmos: AtmosView::default(),
         atmos_overlay: AtmosOverlayMode::default(),
@@ -296,7 +299,7 @@ fn sprite_renderer_draws_west_as_mirrored_east() {
         see_depth: Vec::new().into(),
         roofs: Vec::new().into(),
         laid: Default::default(),
-        below: Vec::new(),
+        below: Vec::new().into(),
     };
 
     assert!(renderer.draw(&snapshot, &camera, &mut fb).is_ok());
@@ -333,7 +336,8 @@ fn sprite_renderer_draws_west_as_mirrored_east() {
             heading: Heading::W,
             footprint: (1, 1),
             layers: SpriteLayers::NONE,
-        }],
+        }]
+        .into(),
         ..snapshot
     };
 

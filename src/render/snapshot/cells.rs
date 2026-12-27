@@ -1,4 +1,5 @@
-//! [`Cells`]: a list shared by every copy of it until one is changed.
+//! [`Cells`]: a list shared by every copy of it until one is changed, and
+//! [`Shared`]: the same for any one thing.
 
 use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
@@ -81,6 +82,47 @@ impl<T: Clone> DerefMut for Cells<T> {
     }
 }
 
+impl<'a, T: Clone> IntoIterator for &'a mut Cells<T> {
+    type Item = &'a mut T;
+    type IntoIter = std::slice::IterMut<'a, T>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter_mut()
+    }
+}
+
+/// A thing that costs nothing to copy: copies share it, and changing one
+/// (which any `&mut` use of it counts as) gives that one its own first.
+/// Copies that still share it are equal at once.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Shared<T: Eq>(Arc<T>);
+
+impl<T: Eq> Clone for Shared<T> {
+    fn clone(&self) -> Self {
+        Shared(Arc::clone(&self.0))
+    }
+}
+
+impl<T: Eq> From<T> for Shared<T> {
+    fn from(thing: T) -> Self {
+        Shared(Arc::new(thing))
+    }
+}
+
+impl<T: Eq> Deref for Shared<T> {
+    type Target = T;
+
+    fn deref(&self) -> &T {
+        &self.0
+    }
+}
+
+impl<T: Eq + Clone> DerefMut for Shared<T> {
+    fn deref_mut(&mut self) -> &mut T {
+        Arc::make_mut(&mut self.0)
+    }
+}
+
 impl<'a, T> IntoIterator for &'a Cells<T> {
     type Item = &'a T;
     type IntoIter = std::slice::Iter<'a, T>;
@@ -93,6 +135,15 @@ impl<'a, T> IntoIterator for &'a Cells<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_shared_thing_changed_in_one_copy_stays_in_the_other() {
+        let a = Shared::from(vec![1, 2]);
+        let mut b = a.clone();
+        assert!(a == b && std::ptr::eq(&*a, &*b));
+        b.push(3);
+        assert_eq!((a.len(), b.len()), (2, 3));
+    }
 
     #[test]
     fn a_copy_is_the_same_until_it_is_changed() {
