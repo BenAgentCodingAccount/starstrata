@@ -139,9 +139,11 @@ pub fn core_systems() -> Vec<SystemConfigs> {
         // Floors left hanging come down once every tile has changed.
         // Falling runs last of what moves anything, so whatever ends the tick
         // over a hole drops.
-        // Then the activity log writes down what the tick brought.
+        // Then what was put down this tick gets its spot on its tile, and
+        // the activity log writes down what the tick brought.
         one(crate::game::collapse::collapse_system),
         one(fall_system),
+        one(crate::game::spots::spot_system),
         one(crate::game::activity::activity_system),
     ]
 }

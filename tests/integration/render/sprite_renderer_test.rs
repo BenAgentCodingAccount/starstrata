@@ -94,6 +94,7 @@ fn sprite_renderer_draw_renders_registered_sprite() {
         tick_count: 0,
         debug_text: String::new(),
         entities: vec![RenderEntity {
+            spot: Default::default(),
             lying: false,
             sprite: 1,
             glyph: '?',
@@ -161,6 +162,7 @@ fn sprite_renderer_draws_magenta_for_unregistered_sprite() {
         tick_count: 0,
         debug_text: String::new(),
         entities: vec![RenderEntity {
+            spot: Default::default(),
             lying: false,
             sprite: 999,
             glyph: '?',
@@ -260,6 +262,7 @@ fn sprite_renderer_draws_west_as_mirrored_east() {
         tick_count: 0,
         debug_text: String::new(),
         entities: vec![RenderEntity {
+            spot: Default::default(),
             lying: false,
             sprite: 1,
             glyph: '?',
@@ -320,6 +323,7 @@ fn sprite_renderer_draws_west_as_mirrored_east() {
         marks: Vec::new(),
         shots: Vec::new(),
         entities: vec![RenderEntity {
+            spot: Default::default(),
             lying: false,
             sprite: 1,
             glyph: '?',

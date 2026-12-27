@@ -59,6 +59,7 @@ fn fixture_entities(
                 .fixture(fixture.kind, lit)
                 .map(|sprite| RenderEntity {
                     lying: false,
+                    spot: Default::default(),
                     sprite,
                     glyph: FIXTURE_GLYPH,
                     position: (u32::from(x), u32::from(y)),
@@ -91,9 +92,11 @@ pub fn render_entities_on(engine: &GameEngine, grid: GridId, z: i16) -> Vec<Rend
              gear,
              possessed,
              lying: on_side,
+             spot,
          }| {
             sprites.id(kind).map(|sprite| RenderEntity {
                 lying: on_side,
+                spot,
                 sprite,
                 glyph: match possessed {
                     true => '@',

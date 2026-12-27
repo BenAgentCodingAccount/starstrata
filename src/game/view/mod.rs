@@ -24,6 +24,7 @@ mod farming;
 mod firefighting;
 mod gear;
 mod health;
+mod held;
 mod helm;
 mod load;
 mod machines;
@@ -103,6 +104,8 @@ pub struct Thing {
     pub possessed: bool,
     /// Whether it lies down (a person resting or down); drawn on its side.
     pub lying: bool,
+    /// Where on its tile a loose item lies.
+    pub spot: crate::game::spots::Spot,
 }
 
 /// An item lying loose that has burnt some.
@@ -191,6 +194,7 @@ impl GameEngine {
                     gear: gear(&entity),
                     possessed: self.player() == Some(entity.id()),
                     lying: crate::game::medical::is_lying(&self.ecs, entity.id()),
+                    spot: Default::default(),
                 });
             }
         }
@@ -204,6 +208,7 @@ impl GameEngine {
                     gear: Gear::NONE,
                     possessed: false,
                     lying: false,
+                    spot: Default::default(),
                 });
             }
         }
@@ -217,6 +222,7 @@ impl GameEngine {
                     gear: Gear::NONE,
                     possessed: false,
                     lying: false,
+                    spot: entity.get().copied().unwrap_or_default(),
                 });
             }
         }

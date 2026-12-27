@@ -148,7 +148,7 @@ impl Placed<'_> {
         let scale = (def.size_tiles.0 / sw).min(def.size_tiles.1 / sh);
         let (w, h) = (sw * scale, sh * scale);
         // Off screen whatever its turn: the foot is further than its size.
-        let reach = w.max(h);
+        let reach = w.max(h * def.anchor.1.max(1.0));
         if foot_x + reach <= l || foot_x - reach >= r || foot_y + reach <= t || foot_y - reach >= b
         {
             return None;
@@ -201,7 +201,10 @@ fn on_side(quad: &mut Quad, up: Pose, foot: (f32, f32), (w, h): (f32, f32)) {
 /// of its tiles and lands on their new bottom. The footprint's sides along
 /// `up` are those of the nearest quarter turn.
 pub fn foot_point(entity: &RenderEntity, pose: Pose, up: Pose) -> (f32, f32) {
-    let (x, y) = (entity.position.0 as f32, entity.position.1 as f32);
+    let (x, y) = (
+        entity.position.0 as f32 + entity.spot.in_tiles().0,
+        entity.position.1 as f32 + entity.spot.in_tiles().1,
+    );
     let (w, h) = (
         f32::from(entity.footprint.0.max(1)),
         f32::from(entity.footprint.1.max(1)),

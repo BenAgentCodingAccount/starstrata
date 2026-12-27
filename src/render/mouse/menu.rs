@@ -3,7 +3,7 @@
 
 use super::order_menu::stack;
 use super::*;
-use crate::game::view::Fallen;
+use crate::game::view::{Fallen, TileItem};
 use crate::render::input::StarstrataInput;
 use crate::render::ui::{with_key, Anchor, MenuAction, MenuLook, MenuState, UiElement};
 
@@ -57,9 +57,14 @@ pub enum MenuChoice {
     LookThrough(u64),
     /// Take `item`, or everything, off the fallen person `from`.
     Loot { from: u64, item: Option<u64> },
+    /// Put what is held (`item`) down at this point, in tiles.
+    PutDown { item: u64, on: Point },
     /// The detailed look window.
     Look,
 }
+
+/// A point of the world, in 1/64 tiles.
+pub type Point = (i32, i32);
 
 /// The row that shows what lies under the floor.
 pub(super) const UNDER_FLOOR: &str = "Look under the floor";
@@ -266,6 +271,23 @@ impl ContextMenu {
         let at = self.rows.len().saturating_sub(1);
         self.rows.splice(at..at, rows);
         self.menu = MenuState::new(self.rows.len());
+        self
+    }
+
+    /// Add the row for putting `held` down at the point it was opened at,
+    /// before Detailed look.
+    pub fn with_put_down(mut self, held: Option<(TileItem, (f32, f32))>) -> Self {
+        if let Some((item, on)) = held {
+            let fine = |v: f32| (v * 64.0).floor() as i32;
+            let choice = MenuChoice::PutDown {
+                item: item.id,
+                on: (fine(on.0), fine(on.1)),
+            };
+            let at = self.rows.len().saturating_sub(1);
+            let label = format!("Put down {} here", stack(&item.name, item.count));
+            self.rows.insert(at, (label, choice));
+            self.menu = MenuState::new(self.rows.len());
+        }
         self
     }
 
@@ -539,6 +561,10 @@ pub fn apply_choice(choice: &MenuChoice, look: &TileLook, player: PlayerAt) -> C
                 hook: *hook,
             };
             beside(player, x, y, enqueue(command))
+        }
+        MenuChoice::PutDown { item, on } => {
+            let tiles = |v: i32| v as f32 / 64.0;
+            super::put_down(*item, (tiles(on.0), tiles(on.1)), player)
         }
         MenuChoice::Loot { from, item } => {
             let command = PlayerCommand::Loot {

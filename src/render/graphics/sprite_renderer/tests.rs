@@ -60,6 +60,7 @@ fn sprite_centered_on_tile_center() {
         tick_count: 0,
         debug_text: String::new(),
         entities: vec![RenderEntity {
+            spot: Default::default(),
             lying: false,
             sprite: 2,
             glyph: '?',
@@ -151,6 +152,7 @@ fn sprite_matches_tilemap_renderer_alignment() {
         tick_count: 0,
         debug_text: String::new(),
         entities: vec![RenderEntity {
+            spot: Default::default(),
             lying: false,
             sprite: 2,
             glyph: '?',
@@ -235,6 +237,7 @@ fn player_at_room_center_aligned() {
         tick_count: 0,
         debug_text: String::new(),
         entities: vec![RenderEntity {
+            spot: Default::default(),
             lying: false,
             sprite: 2,
             glyph: '?',
@@ -315,6 +318,7 @@ fn sprite_16x16_at_zoom_8_fits_one_tile() {
         tick_count: 0,
         debug_text: String::new(),
         entities: vec![RenderEntity {
+            spot: Default::default(),
             lying: false,
             sprite: 1,
             glyph: '?',
@@ -420,6 +424,7 @@ fn sprite_16x16_at_zoom_32_fits_one_tile() {
         tick_count: 0,
         debug_text: String::new(),
         entities: vec![RenderEntity {
+            spot: Default::default(),
             lying: false,
             sprite: 1,
             glyph: '?',
@@ -514,6 +519,7 @@ fn sprite_non_square_16x8_fits_one_tile() {
         tick_count: 0,
         debug_text: String::new(),
         entities: vec![RenderEntity {
+            spot: Default::default(),
             lying: false,
             sprite: 1,
             glyph: '?',
@@ -628,6 +634,7 @@ fn sprite_16x24_at_zoom_16_stands_on_tile_bottom() {
         tick_count: 0,
         debug_text: String::new(),
         entities: vec![RenderEntity {
+            spot: Default::default(),
             lying: false,
             sprite: 1,
             glyph: '?',
@@ -711,6 +718,7 @@ fn draw_one_entity_at_origin(renderer: &SpriteRenderer, sprite: SpriteId) -> Fra
         tick_count: 0,
         debug_text: String::new(),
         entities: vec![RenderEntity {
+            spot: Default::default(),
             lying: false,
             sprite,
             glyph: '?',
@@ -827,6 +835,7 @@ fn sprite_32x32_at_zoom_8_size_2x2_anchor_quarter_center() {
         tick_count: 0,
         debug_text: String::new(),
         entities: vec![RenderEntity {
+            spot: Default::default(),
             lying: false,
             sprite: 1,
             glyph: '?',
@@ -917,6 +926,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
         tick_count: 0,
         debug_text: String::new(),
         entities: vec![RenderEntity {
+            spot: Default::default(),
             lying: false,
             sprite: 1,
             glyph: '?',
@@ -976,6 +986,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
         tick_count: 0,
         debug_text: String::new(),
         entities: vec![RenderEntity {
+            spot: Default::default(),
             lying: false,
             sprite: 1,
             glyph: '?',
@@ -1044,6 +1055,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
         tick_count: 0,
         debug_text: String::new(),
         entities: vec![RenderEntity {
+            spot: Default::default(),
             lying: false,
             sprite: 1,
             glyph: '?',
@@ -1103,6 +1115,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
         tick_count: 0,
         debug_text: String::new(),
         entities: vec![RenderEntity {
+            spot: Default::default(),
             lying: false,
             sprite: 1,
             glyph: '?',
@@ -1186,6 +1199,7 @@ fn draw_order_y_sort_within_layer() {
         debug_text: String::new(),
         entities: vec![
             RenderEntity {
+                spot: Default::default(),
                 lying: false,
                 sprite: 1,
                 glyph: '?',
@@ -1197,6 +1211,7 @@ fn draw_order_y_sort_within_layer() {
                 layers: SpriteLayers::NONE,
             },
             RenderEntity {
+                spot: Default::default(),
                 lying: false,
                 sprite: 2,
                 glyph: '?',

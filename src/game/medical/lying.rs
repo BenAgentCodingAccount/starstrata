@@ -87,6 +87,7 @@ pub fn allowed_lying(command: &PlayerCommand) -> bool {
         | C::Rest { .. }
         | C::PickUp { .. }
         | C::Drop { .. }
+        | C::Place { .. }
         | C::MoveItem { .. }
         | C::SwapHands
         | C::ToggleInternals

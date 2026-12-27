@@ -582,7 +582,7 @@ fn build_tab(s: &mut Shown, name: &str) {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 90] = [
+const SCENES: [Scene; 91] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -1223,6 +1223,26 @@ const SCENES: [Scene; 90] = [
         let at = s.engine.player_position().unwrap();
         let on = s.on(at);
         s.click(on, true);
+    }),
+    // Things put on a table by clicking, and what else can be done there.
+    ("table", |s| {
+        use starstrata::game::world::{Item, TileKind};
+        let me = s.engine.player_position().unwrap();
+        let at = me.with_xy(me.x + 1, me.y);
+        let map = s.engine.tile_map_mut();
+        map.set_tile(at.x, at.y, TileKind::Table).unwrap();
+        for kind in [1, 2, 85] {
+            s.engine.spawn_with_id((at, Item::new(kind, 1, 1)));
+        }
+        // The same, one by one, by hand on the floor.
+        let floor = me.with_xy(me.x + 1, me.y + 1);
+        for kind in [18, 53] {
+            s.engine.spawn_with_id((floor, Item::new(kind, 1, 1)));
+        }
+        s.engine.tick();
+        s.compose();
+        let on = s.on(at);
+        s.click((on.0 + 28, on.1 + 28), true);
     }),
     // Taking off a fallen raider's clothes, and what they still have.
     ("loot", |s| {

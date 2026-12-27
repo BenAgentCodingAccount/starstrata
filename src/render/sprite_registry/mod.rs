@@ -47,6 +47,9 @@ pub enum SpriteShape {
     Character,
     /// One tile.
     OneTile,
+    /// A loose item: smaller than its tile, in the middle of it, so several
+    /// lie side by side (`crate::game::spots`).
+    Item,
     /// An object over its footprint `(w, h)`: `w` tiles right of its tile
     /// and `h` up.
     Footprint(u8, u8),
@@ -166,7 +169,7 @@ impl<'a> SpriteRegistry<'a> {
             id: GENERIC_ITEM,
             key: GENERIC_ITEM_KEY,
             suffix: "",
-            shape: SpriteShape::OneTile,
+            shape: SpriteShape::Item,
             heading: HeadingDef::default(),
             fallback: None,
             label: None,
@@ -194,7 +197,7 @@ impl<'a> SpriteRegistry<'a> {
                 id: self.first_item() + i as SpriteId,
                 key: &d.sprite,
                 suffix: "",
-                shape: SpriteShape::OneTile,
+                shape: SpriteShape::Item,
                 heading: HeadingDef::default(),
                 fallback: Some(GENERIC_ITEM),
                 label: label_tint(defs, d),

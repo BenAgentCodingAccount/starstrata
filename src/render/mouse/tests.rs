@@ -349,3 +349,27 @@ fn the_menu_offers_a_repair_with_its_cost() {
     assert_eq!(labels.len(), 1);
     assert!(labels[0].contains("1 Steel Sheet"), "{labels:?}");
 }
+
+#[test]
+fn what_is_held_goes_down_where_the_click_was() {
+    let me = PlayerAt {
+        x: 5,
+        y: 5,
+        facing: Heading::E,
+    };
+    let spot = crate::game::spots::Spot { x: -16, y: 16 };
+    let place = PlayerCommand::Place {
+        item: 7,
+        dx: 1,
+        dy: 0,
+        spot,
+    };
+    let ClickEffect::Enqueue { commands, message } = put_down(7, (6.25, 5.75), me) else {
+        panic!("a command");
+    };
+    assert_eq!((commands, message), (vec![place], None));
+    let ClickEffect::Enqueue { message, .. } = put_down(7, (9.5, 5.5), me) else {
+        panic!("a command");
+    };
+    assert_eq!(message, Some(TOO_FAR));
+}

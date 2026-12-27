@@ -168,9 +168,7 @@ impl GameEngine {
             at,
             name: defs.tile_name_at(map, at.x, at.y)?.to_string(),
             standable,
-            floor: standable
-                && !kind.is_machine()
-                && !matches!(kind, TileKind::Door | TileKind::Airlock),
+            floor: self.can_put_down_on(at),
             open_floor,
             unit: storage::unit_at(&self.ecs, at).map(|unit| self.container_name(unit)),
             items,

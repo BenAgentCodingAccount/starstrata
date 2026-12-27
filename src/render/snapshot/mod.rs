@@ -79,6 +79,8 @@ pub struct RenderEntity {
     pub layers: SpriteLayers,
     /// Whether it lies down: drawn turned a quarter, on its side.
     pub lying: bool,
+    /// Where on its tile it is drawn.
+    pub spot: crate::game::spots::Spot,
 }
 
 impl RenderEntity {
