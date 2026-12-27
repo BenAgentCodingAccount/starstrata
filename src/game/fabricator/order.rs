@@ -75,6 +75,8 @@ pub struct Run {
     /// What goes into each slot, in the recipe's order.
     pub fill: Vec<Ware>,
     pub maker: Maker,
+    /// The plan (by `PersistId`) that waits for it.
+    pub plan: Option<u64>,
 }
 
 /// So many runs of a recipe, all alike.
@@ -85,19 +87,24 @@ pub struct Order {
     /// What goes into each slot, in the recipe's order.
     pub picks: Vec<Pick>,
     pub maker: Maker,
+    /// The plan (by `PersistId`) that waits for what it makes: with that
+    /// gone, so is this.
+    pub plan: Option<u64>,
 }
 
 impl Order {
     /// Whether `run` is one of these.
     pub fn is_for(&self, run: &Run) -> bool {
         let fits = |(pick, ware): (&Pick, &Ware)| pick.takes(*ware);
-        (self.recipe, self.maker, self.picks.len()) == (run.recipe, run.maker, run.fill.len())
+        (self.recipe, self.maker, self.picks.len(), self.plan)
+            == (run.recipe, run.maker, run.fill.len(), run.plan)
             && self.picks.iter().zip(&run.fill).all(fits)
     }
 
     /// Whether the two differ in nothing but how many.
     pub(super) fn is_like(&self, other: &Self) -> bool {
-        (self.recipe, &self.picks, self.maker) == (other.recipe, &other.picks, other.maker)
+        (self.recipe, &self.picks, self.maker, self.plan)
+            == (other.recipe, &other.picks, other.maker, other.plan)
     }
 
     /// The next run, if there is all it takes. When not, the first slot there
@@ -136,6 +143,7 @@ impl Order {
             recipe: self.recipe,
             fill,
             maker: self.maker,
+            plan: self.plan,
         }
     }
 
@@ -191,6 +199,7 @@ impl Kept {
             runs: 1,
             picks: picks.collect(),
             maker: self.maker,
+            plan: None,
         }
     }
 

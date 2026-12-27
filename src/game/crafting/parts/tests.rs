@@ -4,9 +4,10 @@
 use super::*;
 use crate::game::atmosphere::Atmosphere;
 use crate::game::attack::Attack;
-use crate::game::crafting::VariantRecord;
+use crate::game::crafting::{ItemVariants, VariantRecord, Ware};
 use crate::game::defs::{CraftStat, PLAIN};
 use crate::game::equipment::Equipment;
+use crate::game::fabricator::Pick;
 use crate::game::medical::DamageKind;
 use crate::game::power::fuel::ReactorFuel;
 use crate::game::read;
@@ -16,6 +17,8 @@ use crate::game::world::{Decoration, Item, PersistId, SubfloorKind};
 use crate::game::GameEngine;
 
 const BOARD: u16 = 140;
+const STEEL: u16 = 4;
+const TITANIUM: u16 = 99;
 const CAPACITOR: u16 = 141;
 const MANIPULATOR: u16 = 142;
 const CHASSIS: u16 = 146;
@@ -68,11 +71,20 @@ fn made(engine: &mut GameEngine, kind: u16, good: u16) -> InstalledPart {
     }
 }
 
+/// The stack of `part` that `who` carries.
+fn carried_id(engine: &GameEngine, who: Entity, part: InstalledPart) -> u64 {
+    let all = crate::game::equipment::carried::carried(&engine.ecs, who);
+    let same = all
+        .iter()
+        .find(|c| as_part(&engine.ecs, c.item) == Some(part));
+    engine.persist_id(same.expect("in hand").item).unwrap()
+}
+
 /// `who` gets `part` and fits it into what they face.
 fn fits(engine: &mut GameEngine, who: Entity, part: InstalledPart) {
     let here = *engine.ecs.get::<Position>(who).unwrap();
     stock::give_made(&mut engine.ecs, who, here, (part.item, part.variant), 1);
-    let id = fetched(&engine.ecs, who, u64::MAX, part).expect("in hand");
+    let id = carried_id(engine, who, part);
     engine.enqueue(PlayerCommand::Fit { item: id });
     engine.tick();
 }
@@ -138,7 +150,7 @@ fn a_refinery_draws_and_fouls_less_and_works_faster() {
             item: 97,
             variant: None,
         };
-        let ore = fetched(&engine.ecs, who, u64::MAX, ore).unwrap();
+        let ore = carried_id(&engine, who, ore);
         engine.enqueue(PlayerCommand::Refine { item: Some(ore) });
         engine.tick();
         engine.tick();
@@ -344,23 +356,169 @@ fn what_the_possessed_carries_goes_in_as_they_begin_building() {
     assert_eq!((loose(&engine, parts[1]), loose(&engine, parts[0])), (0, 1));
 }
 
-#[test]
-fn someone_sent_fetches_a_part_and_fits_it() {
-    let (mut engine, _, who) = room(TileKind::Refinery);
+/// The picks that change only the manipulator of the refinery at [`AT`].
+fn with_arm(engine: &GameEngine, arm: InstalledPart) -> Vec<Pick> {
+    let mut picks = engine.build_picks(at(), REFIT);
+    let ware = Ware {
+        item: arm.item,
+        variant: arm.variant,
+    };
+    let slot = picks.iter().position(|p| p.item() == MANIPULATOR).unwrap();
+    picks[slot] = Pick::This(ware);
+    picks
+}
+
+const REFIT: SiteAction = SiteAction::Refit(Host::Tile(TileKind::Refinery));
+
+/// Run until nothing is planned or being worked on at [`AT`].
+fn until_done(engine: &mut GameEngine) {
+    for _ in 0..4000 {
+        let sites = read::with::<ConstructionSite>(&engine.ecs).count();
+        if engine.plan_at(at()).is_none() && sites == 0 {
+            return;
+        }
+        engine.tick();
+    }
+    panic!("not done in time");
+}
+
+/// `who` knows all there is to know, and nobody is them.
+fn skilled(engine: &mut GameEngine, who: Entity) {
     engine.release_player();
-    let part = made(&mut engine, MANIPULATOR, 1000);
+    let skills = crate::game::skills::Skills([10; crate::game::defs::SKILL_COUNT]);
+    engine.ecs.entity_mut(who).insert(skills);
+}
+
+#[test]
+fn crew_change_the_parts_that_were_chosen_and_no_other() {
+    let (mut engine, _, who) = room(TileKind::Refinery);
+    let [old, new] = [0, 1000].map(|good| made(&mut engine, MANIPULATOR, good));
+    let board = made(&mut engine, BOARD, 500);
+    fits(&mut engine, who, old);
+    fits(&mut engine, who, board);
+    skilled(&mut engine, who);
     let on = Position::primary(9, 9);
-    stock::pile_up_made(&mut engine.ecs, on, (part.item, part.variant), 2);
-    let choices = engine.part_choices(at(), &[who], false);
-    assert_eq!(choices.len(), 1);
-    assert_eq!(choices[0].label, "Steel Micro-Manipulator (Speed +70%)");
-    let sent = engine.order_fit(&[who], at(), choices[0].item, false);
-    assert_eq!(sent, Ok(who));
-    for _ in 0..600 {
+    stock::pile_up_made(&mut engine.ecs, on, (new.item, new.variant), 2);
+    assert_eq!(engine.refit_at(at()), Some(REFIT));
+    let picks = with_arm(&engine, new);
+    assert_eq!(engine.place_line(at(), at(), REFIT, None, &picks), 1);
+    until_done(&mut engine);
+    assert_eq!(mult(&engine, Stat::SpeedMult), 1700);
+    assert_eq!((loose(&engine, new), loose(&engine, old)), (1, 1));
+    assert_eq!(loose(&engine, board), 0, "it stayed where it was");
+}
+
+#[test]
+fn the_same_parts_again_are_no_job() {
+    let (mut engine, _, who) = room(TileKind::Refinery);
+    let arm = made(&mut engine, MANIPULATOR, 700);
+    fits(&mut engine, who, arm);
+    engine.release_player();
+    let picks = engine.build_picks(at(), REFIT);
+    assert_eq!(picks, with_arm(&engine, arm));
+    assert_eq!(engine.place_line(at(), at(), REFIT, None, &picks), 0);
+    assert!(engine.plan_at(at()).is_none());
+    // Nor is there one where nothing has sockets.
+    let floor = Position::primary(8, 8);
+    assert_eq!(engine.refit_at(floor), None);
+    assert_eq!(engine.place_line(floor, floor, REFIT, None, &picks), 0);
+}
+
+#[test]
+fn the_possessed_change_parts_with_what_they_carry() {
+    let (mut engine, _, who) = room(TileKind::Refinery);
+    let [old, new] = [0, 1000].map(|good| made(&mut engine, MANIPULATOR, good));
+    fits(&mut engine, who, old);
+    let here = *engine.ecs.get::<Position>(who).unwrap();
+    stock::give_made(&mut engine.ecs, who, here, (new.item, new.variant), 1);
+    let picks = with_arm(&engine, new);
+    engine.enqueue(PlayerCommand::PlaceMade {
+        action: REFIT,
+        facing: None,
+        picks: picks.iter().copied().collect(),
+    });
+    for _ in 0..300 {
         engine.tick();
     }
     assert_eq!(mult(&engine, Stat::SpeedMult), 1700);
-    let view = engine.parts_view(at()).unwrap();
-    assert_eq!(view.does().unwrap(), "Speed +70%");
-    assert!(engine.part_choices(at(), &[who], false).is_empty(), "in it");
+    assert_eq!((loose(&engine, new), loose(&engine, old)), (0, 1));
+}
+
+#[test]
+fn a_part_that_is_missing_is_made_and_then_fitted() {
+    let (mut engine, _, who) = room(TileKind::Refinery);
+    skilled(&mut engine, who);
+    let map = &mut engine.base_level_mut().tile_map;
+    map.set_tile(9, 4, TileKind::Fabricator).unwrap();
+    for (x, y) in [(8, 2), (5, 2), (2, 4)] {
+        engine.spawn_with_id((Position::primary(x, y), Decoration { kind: 1 }));
+    }
+    // The plan waits without a word while someone makes it.
+    let rows = |engine: &GameEngine| {
+        let slots = engine.build_slots(REFIT);
+        let slot = slots
+            .iter()
+            .position(|s| s.which && s.name.contains("Manip"));
+        let slot = slot.expect("a socket for it");
+        (slot, engine.build_choices(at(), REFIT, slot).unwrap())
+    };
+    assert!(rows(&engine).1.orders.is_empty(), "nothing to make it of");
+    for item in [STEEL, TITANIUM, 5, 6, 148, 101, 117] {
+        stock::put_down(&mut engine.ecs, Position::primary(9, 9), item, 10);
+    }
+    let (slot, all) = rows(&engine);
+    let order = all.orders.first().expect("something can be made").clone();
+    let like = engine.would_make(at(), &order).expect("known beforehand");
+    let mut orders = vec![None; engine.build_slots(REFIT).len()];
+    orders[slot] = Some(order);
+    let picks = engine.build_picks(at(), REFIT);
+    let spot = (at(), at());
+    assert_eq!(engine.plan_made(spot, REFIT, None, (&picks, &orders)), 1);
+    let (_, _, waits) = engine.plan_picks(at()).unwrap();
+    assert_eq!(waits, orders, "reopened, it is as it was");
+    until_done(&mut engine);
+    let fitted = fitted_at(&engine.ecs, engine.grids(), at()).expect("fitted");
+    let arm = fitted.get(MANIPULATOR).expect("the one made");
+    let variants = engine.ecs.resource::<ItemVariants>();
+    let is = variants.get(arm.variant.unwrap()).expect("one of a kind");
+    assert_eq!(is.material, like.material);
+    for &(stat, n) in &like.stats {
+        assert_eq!(is.stat(stat), Some(n), "{stat:?} as it was shown");
+    }
+}
+
+#[test]
+fn what_is_ordered_goes_when_its_plan_does() {
+    let (mut engine, _, who) = room(TileKind::Refinery);
+    skilled(&mut engine, who);
+    let map = &mut engine.base_level_mut().tile_map;
+    map.set_tile(9, 4, TileKind::Fabricator).unwrap();
+    for item in [STEEL, TITANIUM, 5, 6, 148, 101, 117] {
+        stock::put_down(&mut engine.ecs, Position::primary(9, 9), item, 10);
+    }
+    let slots = engine.build_slots(REFIT).len();
+    let slot = (0..slots).find(|&i| {
+        let all = engine.build_choices(at(), REFIT, i);
+        all.is_some_and(|all| !all.orders.is_empty())
+    });
+    let slot = slot.expect("something can be made");
+    let all = engine.build_choices(at(), REFIT, slot).unwrap();
+    let mut orders = vec![None; slots];
+    orders[slot] = Some(all.orders[0].clone());
+    let picks = engine.build_picks(at(), REFIT);
+    let spot = (at(), at());
+    assert_eq!(engine.plan_made(spot, REFIT, None, (&picks, &orders)), 1);
+    let queued = |e: &GameEngine| {
+        let all = e.base_level().fabricators.values();
+        all.map(|f| f.queue.len()).sum::<usize>()
+    };
+    assert_eq!(queued(&engine), 1);
+    // Chosen again, it is not ordered twice.
+    assert!(engine.choose_materials(at(), &picks, &orders));
+    assert_eq!(queued(&engine), 1);
+    engine.cancel_in(at(), at());
+    for _ in 0..100 {
+        engine.tick();
+    }
+    assert_eq!(queued(&engine), 0);
 }

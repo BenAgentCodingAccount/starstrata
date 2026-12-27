@@ -4,7 +4,7 @@
 use super::{FabHit, FabWindow, HEAD_H};
 use crate::game::fabricator::Pick;
 use crate::game::view::{FabRecipe, FabSlot};
-use crate::render::ui::choice_table::{choice_table, ranked_line};
+use crate::render::ui::choice_table::{choice_table, ranked_line, TableHit};
 use crate::render::ui::sheet::Sheet;
 use crate::render::ui::widgets::{boxed, heading};
 use crate::render::ui::{theme, Align, ItemIcons, Rect, UiElement};
@@ -77,7 +77,7 @@ pub(super) fn draw(
     };
     sheet.ui.extend(heading(head, &words));
     let chosen = of.picks.get(of.slot).and_then(|(pick, _)| match *pick {
-        Pick::This(ware) => Some(ware),
+        Pick::This(ware) => Some(TableHit::Take(ware)),
         Pick::Any(_) => None,
     });
     if let Some(choices) = &of.choices {

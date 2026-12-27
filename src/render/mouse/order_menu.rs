@@ -31,8 +31,6 @@ pub enum OrderChoice {
     Arm(bool),
     /// An order for the closest who can do it.
     Order(PawnOrder),
-    /// Fit one of the stack with this `PersistId` into the machine there.
-    Fit(u64),
     /// Show this page.
     Page(usize),
     /// The detailed look window.
@@ -51,6 +49,8 @@ pub enum OrderChoice {
     WireRule,
     /// Choose anew what the plan there is to be made of.
     Materials,
+    /// Choose other parts for the machine there.
+    Parts,
     /// Switch the machine there on or off, at once.
     Switch(bool),
     /// Take back the orders of everyone selected.
@@ -258,7 +258,13 @@ impl Rows<'_> {
             });
         }
         self.site_rows(tile, &mut pages);
-        self.fit_rows(tile, &mut pages);
+        if self.engine.refit_at(tile.at).is_some() {
+            pages[0].rows.push(OrderRow {
+                label: super::menu::PARTS.to_string(),
+                able: true,
+                choice: OrderChoice::Parts,
+            });
+        }
         for item in &tile.items {
             pages[0].rows.push(self.pick_up(tile.at, item, "Pick up "));
         }
@@ -444,17 +450,6 @@ impl Rows<'_> {
             }
         }
         add_page(pages, "Build".to_string(), builds);
-    }
-
-    /// The parts that could go into the machine there.
-    fn fit_rows(&self, tile: &OrderTile, pages: &mut Vec<Page>) {
-        let choices = self.engine.part_choices(tile.at, &self.closest, false);
-        let rows = choices.into_iter().map(|c| OrderRow {
-            label: c.label,
-            able: !self.closest.is_empty(),
-            choice: OrderChoice::Fit(c.item),
-        });
-        add_page(pages, "Fit a part".to_string(), rows.collect());
     }
 
     fn pick_up(&self, from: Position, item: &TileItem, verb: &str) -> OrderRow {

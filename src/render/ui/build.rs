@@ -18,6 +18,9 @@ pub fn build_hint(command: &crate::game::world::PlayerCommand) -> Option<String>
             | crate::game::construction::SiteAction::RepairObject(_) => {
                 Some("Repairing… stand still (moving pauses, E resumes)".to_string())
             }
+            crate::game::construction::SiteAction::Refit(_) => {
+                Some("Changing parts… stand still (moving pauses, E resumes)".to_string())
+            }
             crate::game::construction::SiteAction::Deconstruct
             | crate::game::construction::SiteAction::Unmount { .. }
             | crate::game::construction::SiteAction::TakeUp(_) => {

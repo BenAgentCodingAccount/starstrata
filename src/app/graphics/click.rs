@@ -5,7 +5,7 @@ use starstrata::game::GameEngine;
 use starstrata::render::mouse::ClickEffect;
 
 use super::build_palette::BuildPalette;
-use super::screens::{MachineScreen, TileScreen, UnderFloorScreen};
+use super::screens::{MachineScreen, MaterialScreen, TileScreen, UnderFloorScreen};
 use super::state::UiState;
 
 /// Apply `effect`, the result of a click on tile `(x, y)`.
@@ -39,6 +39,13 @@ pub(super) fn apply_click(
         ClickEffect::WireRule => {
             let at = Position::new(engine.view_grid().id, x, y, engine.view_z());
             ui.screens.open(MachineScreen::open_rule(engine, at));
+        }
+        ClickEffect::Parts { face } => {
+            let at = Position::new(engine.view_grid().id, x, y, engine.view_z());
+            if let Some((dx, dy)) = face {
+                engine.enqueue(PlayerCommand::Face { dx, dy });
+            }
+            ui.screens.open(MaterialScreen::refit(engine, at, None));
         }
         ClickEffect::Build { face } => open_build_at(engine, (x, y), face, ui),
         ClickEffect::OpenContainer(id) => ui.inventory.open_container(id),

@@ -303,6 +303,7 @@ fn broken_it_leaves_what_is_in_it() {
             recipe: MACHINE_PARTS,
             fill: vec![STEEL.into(), CABLE.into()],
             maker: Maker::Anyone,
+            plan: None,
         }),
         loaded: vec![2, 0],
         ..Fabricating::default()

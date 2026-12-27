@@ -58,6 +58,15 @@ impl TableState {
 pub enum TableHit {
     Sort(SortBy),
     Take(Ware),
+    /// Have one made: this one of [`Choices::orders`].
+    Make(usize),
+}
+
+impl TableHit {
+    /// What a click on `row` does.
+    pub fn of(row: &Choice) -> Self {
+        row.order.map_or(Self::Take(row.ware), Self::Make)
+    }
 }
 
 /// Its lines in order: what doesn't fit always comes last.
@@ -126,7 +135,7 @@ pub fn choice_table<H: Copy>(
     sheet: &mut Sheet<H>,
     r: Rect,
     all: &Choices,
-    (icons, chosen, state): (&ItemIcons, Option<Ware>, TableState),
+    (icons, chosen, state): (&ItemIcons, Option<TableHit>, TableState),
     hit: impl Fn(TableHit) -> H,
 ) {
     let graded = all.rows.iter().any(|row| row.grade.is_some());
@@ -170,8 +179,8 @@ pub fn choice_table<H: Copy>(
         let fits = choice.refused.is_none();
         let cell = |x, w| Rect::new(x, row.y, w, row.h as i32).inset(3, 0);
         if fits {
-            let on = chosen == Some(choice.ware);
-            sheet.row(row, on, hit(TableHit::Take(choice.ware)));
+            let does = TableHit::of(choice);
+            sheet.row(row, chosen == Some(does), hit(does));
         }
         if let Some(sprite) = icons.get(choice.ware.item) {
             let tint = (!fits).then_some((96, 104, 116));
@@ -198,6 +207,7 @@ pub fn choice_table<H: Copy>(
         for &(_, w, by) in &heads {
             let (words, color): (String, Rgba) = match by {
                 SortBy::Grade => (choice.grade.map_or("–".into(), |g| g.to_string()), plain),
+                SortBy::Have if choice.order.is_some() => ("make".into(), theme::ACCENT_EDGE),
                 SortBy::Have if there => (choice.have.to_string(), plain),
                 SortBy::Have => ("none".to_string(), theme::WARN),
                 SortBy::Near => (choice.near.map_or("–".into(), |n| format!("{n} m")), plain),
@@ -270,6 +280,7 @@ mod tests {
             near,
             numbers: vec![Some(n)],
             refused: (!fits).then(|| "too soft".to_string()),
+            order: None,
         }
     }
 
@@ -285,6 +296,7 @@ mod tests {
                 choice(3, 2, Some(3), 600, true),
                 choice(4, 99, Some(1), 990, false),
             ],
+            orders: Vec::new(),
         }
     }
 

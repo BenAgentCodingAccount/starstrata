@@ -137,11 +137,12 @@ impl GameEngine {
         }
         plans.sort_unstable_by_key(|p| p.0);
         let owned = Owned::now(&self.ecs, self.grids());
-        let short = |need: &Need| match need.pick {
-            Pick::This(ware) => !need.coming && owned.of_ware(ware) < u32::from(need.count),
+        let short = |bp: Entity, need: &Need| match need.pick {
+            _ if need.coming => self.order_for(bp, need.of).is_none(),
+            Pick::This(ware) => owned.of_ware(ware) < u32::from(need.count),
             Pick::Any(_) => false,
         };
-        let waits = |bp| missing(&self.ecs, bp).iter().any(short);
+        let waits = |bp| missing(&self.ecs, bp).iter().any(|need| short(bp, need));
         plans.into_iter().find(|p| waits(p.1)).map(|p| p.2)
     }
 

@@ -72,7 +72,7 @@ pub use load::LoadView;
 pub use medicine::MedicineView;
 pub use mood::{MoodBand, MoodMark, MoodSheet, MoodState, ThoughtRow};
 pub use order_tile::{OrderTile, StoredItems, TileItem};
-pub use parts::{change_text, Fitted, PartChoice, PartsView, Socket};
+pub use parts::{change_text, Fitted, PartsView, Socket};
 pub use people::{Condition, PersonInView, RosterEntry};
 pub use pipes::{EndView, GasView, WaterView};
 pub use power::{GeneratorView, LightLoad};

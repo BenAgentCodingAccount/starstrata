@@ -11,7 +11,7 @@ use crate::game::crafting::grade::{grade_of, NORMAL};
 use crate::game::crafting::{ItemVariants, Ware};
 use crate::game::defs::{Bound, Defs, EffectDef, FormulaInput, RecipeSlot, StatFormula, Takes};
 use crate::game::engine::GameEngine;
-use crate::game::fabricator::{spoken_for, Owned};
+use crate::game::fabricator::{spoken_for, Order, Owned};
 use crate::game::grid::TRANSFORM_UNITS_PER_TILE as TILE;
 use crate::game::world::{Item, Position};
 
@@ -38,6 +38,8 @@ pub struct Choice {
     pub numbers: Vec<Option<u16>>,
     /// Why it doesn't go in, if so.
     pub refused: Option<String>,
+    /// It is still to be made: by this one of [`Choices::orders`].
+    pub order: Option<usize>,
 }
 
 /// All that could go into a slot, and what is told of it.
@@ -45,6 +47,8 @@ pub struct Choice {
 pub struct Choices {
     pub columns: Vec<Column>,
     pub rows: Vec<Choice>,
+    /// What to tell a fabricator for the rows that are still to be made.
+    pub orders: Vec<Order>,
 }
 
 /// What counts of what goes into slot `i` of `slots`: by `formulas`, by the
@@ -106,32 +110,37 @@ fn number(defs: &Defs, variants: &ItemVariants, column: &Column, ware: Ware) -> 
 }
 
 impl GameEngine {
-    /// How far each thing the player owns in the sector of `at` is from
-    /// there: the nearest of each, in tiles in a straight line, a level
-    /// counting as many as it is high.
-    fn distances(&self, at: Position) -> BTreeMap<Ware, u32> {
+    /// How far `to` is from `at`, in tiles in a straight line, a level
+    /// counting as many as it is high; `None` in another sector.
+    pub(super) fn tiles_to(&self, at: Position, to: Position) -> Option<u32> {
         const LEVEL: i64 = 10;
-        let mut near: BTreeMap<Ware, u32> = BTreeMap::new();
-        let Some(home) = self.grids().get(at.grid) else {
-            return near;
-        };
+        let home = self.grids().get(at.grid)?;
+        let grid = self
+            .grids()
+            .get(to.grid)
+            .filter(|g| g.sector == home.sector)?;
         let middle = |v: u16| i64::from(v) * TILE + TILE / 2;
+        let pose = grid.transform.relative_to(&home.transform);
+        let (x, y) = pose.to_parent(middle(to.x), middle(to.y));
+        let (dx, dy) = ((x - middle(at.x)) / TILE, (y - middle(at.y)) / TILE);
+        let up = i64::from(grid.transform.level) + i64::from(to.z)
+            - i64::from(home.transform.level)
+            - i64::from(at.z);
+        let flat = (dx * dx + dy * dy).unsigned_abs().isqrt();
+        Some((flat + (up.abs() * LEVEL).unsigned_abs()) as u32)
+    }
+
+    /// How far each thing the player owns in the sector of `at` is from
+    /// there: the nearest of each.
+    fn distances(&self, at: Position) -> BTreeMap<Ware, u32> {
+        let mut near: BTreeMap<Ware, u32> = BTreeMap::new();
         each_stack(&self.ecs, self.grids(), |stack| {
             let item = self.ecs.get::<Item>(stack.item);
-            let grid = self.grids().get(stack.at.grid);
-            let (Some(item), Some(grid)) = (item, grid.filter(|g| g.sector == home.sector)) else {
+            let Some((item, far)) = item.zip(self.tiles_to(at, stack.at)) else {
                 return;
             };
-            let pose = grid.transform.relative_to(&home.transform);
-            let (x, y) = pose.to_parent(middle(stack.at.x), middle(stack.at.y));
-            let (dx, dy) = ((x - middle(at.x)) / TILE, (y - middle(at.y)) / TILE);
-            let up = i64::from(grid.transform.level) + i64::from(stack.at.z)
-                - i64::from(home.transform.level)
-                - i64::from(at.z);
-            let flat = (dx * dx + dy * dy).unsigned_abs().isqrt();
-            let far = flat + (up.abs() * LEVEL).unsigned_abs();
             let best = near.entry(Ware::of(item)).or_insert(u32::MAX);
-            *best = (*best).min(far as u32);
+            *best = (*best).min(far);
         });
         near
     }
@@ -149,26 +158,34 @@ impl GameEngine {
         all
     }
 
+    /// `have` of `ware` as a row told by `columns`.
+    pub(super) fn choice(&self, columns: &[Column], ware: Ware, have: u32) -> Choice {
+        let (defs, variants) = (self.defs(), self.ecs.resource::<ItemVariants>());
+        let of = ware.material(defs, variants).filter(|&m| m != ware.item);
+        let graded = defs.crafting.material(ware.item).is_some_and(|m| m.graded);
+        let numbers = columns.iter().map(|c| number(defs, variants, c, ware));
+        Choice {
+            ware,
+            name: defs.made_name(ware.item, of),
+            grade: graded.then(|| grade_of(variants, ware.variant)),
+            have,
+            near: None,
+            numbers: numbers.collect(),
+            refused: None,
+            order: None,
+        }
+    }
+
     /// All that could go into `slot` of something at `at`, told by `columns`.
     pub fn slot_choices(&self, at: Position, slot: &RecipeSlot, columns: Vec<Column>) -> Choices {
-        let (defs, variants) = (self.defs(), self.ecs.resource::<ItemVariants>());
+        let defs = self.defs();
         let owned = Owned::now(&self.ecs, self.grids());
         let (spoken, near) = (self.spoken(&owned), self.distances(at));
         let row = |ware: Ware, have: u32, refused: Option<String>| Choice {
-            ware,
-            name: defs.made_name(
-                ware.item,
-                ware.material(defs, variants).filter(|&m| m != ware.item),
-            ),
-            grade: (defs.crafting.material(ware.item).is_some_and(|m| m.graded))
-                .then(|| grade_of(variants, ware.variant)),
             have: have.saturating_sub(spoken.get(&ware).copied().unwrap_or(0)),
             near: near.get(&ware).copied(),
-            numbers: columns
-                .iter()
-                .map(|c| number(defs, variants, c, ware))
-                .collect(),
             refused,
+            ..self.choice(&columns, ware, 0)
         };
         let kinds = defs.slot_kinds(slot);
         let fits = kinds.iter().flat_map(|&kind| owned.wares_of(kind));
@@ -189,6 +206,10 @@ impl GameEngine {
                 all
             }));
         }
-        Choices { columns, rows }
+        Choices {
+            columns,
+            rows,
+            orders: Vec::new(),
+        }
     }
 }

@@ -12,6 +12,7 @@
 //! reports on.
 
 use crate::game::construction::Structure;
+use crate::game::defs::Host;
 use crate::game::defs::MaterialId;
 use crate::game::world::{FixtureKind, SubfloorKind, TileKind};
 
@@ -34,6 +35,8 @@ pub enum PlayerActionKind {
     Repair(TileKind, Option<MaterialId>),
     /// Repairing the faulty object (decoration) of this kind.
     RepairObject(u16),
+    /// Changing parts of this machine.
+    Refit(Host),
     /// Hanging a wall fixture of this kind.
     Mount(FixtureKind),
     /// Taking down a wall fixture of this kind.

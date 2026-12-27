@@ -108,5 +108,16 @@ and reach, variants, the table and the preview know nothing of which family.
   shows, and right-clicking the plan asks again. Refineries, battery banks, laser
   turrets and reactors take their components.
 
-Still to come, one PR each: ordering a missing part from the build prompt;
-changing the parts of machines that stand.
+- **A missing part made to order.** Under a component, the prompt lists one row
+  for each material it could be made of now (`add_makeable` in
+  `src/game/view/build_choices.rs`), with the numbers it would come out with
+  from the best maker at the nearest fabricator. Choosing one queues it there
+  (`GameEngine::plan_made`); the plan waits for it and takes the very one that
+  was made. The order names its plan (`Order::plan`) and goes when the plan does.
+- **Changing parts of a machine that stands** is a job like any other
+  (`SiteAction::Refit`), with the same prompt: right-click the machine, or press
+  CHANGE PARTS in its window, possessed or not. The part in it is the first
+  row. Only what is changed is fetched and fitted; the old part is put down
+  beside the machine. The machine stands still while someone works on it.
+
+Still to come, when wanted: stockpiles that choose by grade.

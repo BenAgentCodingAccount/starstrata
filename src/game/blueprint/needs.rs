@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use super::{blueprint_of, claimed, free_claims, staged, Blueprint, Claimed};
 use crate::game::building::MadeOf;
 use crate::game::construction::SiteAction;
+use crate::game::crafting::parts::fitted_at;
 use crate::game::crafting::parts::{InstalledPart, InstalledParts};
 use crate::game::crafting::Ware;
 use crate::game::defs::Defs;
@@ -18,6 +19,7 @@ use crate::game::equipment::stock;
 use crate::game::fabricator::Pick;
 use crate::game::grid::Grids;
 use crate::game::objects::object_at;
+use crate::game::persist_index::by_id;
 use crate::game::read;
 use crate::game::workplace::level_of;
 use crate::game::world::{Item, PersistId, Position};
@@ -29,6 +31,7 @@ pub struct Need {
     pub of: u16,
     /// What was chosen for it. Nothing else will do.
     pub pick: Pick,
+    /// None for a component that is in the machine already.
     pub count: u16,
     /// Whether it is a component to be built in.
     pub part: bool,
@@ -40,7 +43,7 @@ pub struct Need {
 impl Need {
     /// Whether it can be, for loading a save.
     pub(super) fn is_sane(&self, defs: &Defs) -> bool {
-        defs.item(self.pick.item()).is_some() && self.count > 0
+        defs.item(self.pick.item()).is_some() && (self.count > 0 || self.part)
     }
 }
 
@@ -60,7 +63,11 @@ pub fn usual(world: &World, grids: &Grids, at: Position, action: SiteAction) -> 
     let need = |ask: crate::game::building::Ask| Need {
         of: ask.of,
         pick: Pick::Any(made.map_or(ask.of, |m| m.ware(ask.of).item)),
-        count: ask.slot.count,
+        // Nothing is changed unasked.
+        count: match action {
+            SiteAction::Refit(_) => 0,
+            _ => ask.slot.count,
+        },
         part: ask.part,
         coming: false,
     };
@@ -88,28 +95,80 @@ pub fn affords(world: &World, who: Entity, needs: &[Need]) -> bool {
     })
 }
 
+/// Have `needs`, of `action` at `at`, be of `picks`: of a machine's parts
+/// only those it has not. [`Pick::Any`] leaves a socket as it is. Those
+/// numbered in `coming` are still to be made, whatever is picked.
+pub fn set_picks(
+    world: &World,
+    grids: &Grids,
+    (at, action): (Position, SiteAction),
+    needs: &mut [Need],
+    (picks, coming): (&[Pick], &[usize]),
+) {
+    let refit = matches!(action, SiteAction::Refit(_));
+    let now = fitted_at(world, grids, at).filter(|_| refit);
+    let is_in = |ware: Ware| {
+        let part = now.and_then(|parts| parts.get(ware.item));
+        part.is_some_and(|p| p.variant == ware.variant)
+    };
+    for (i, (need, &pick)) in needs.iter_mut().zip(picks).enumerate() {
+        (need.pick, need.coming) = (pick, false);
+        if need.part && coming.contains(&i) {
+            (need.pick, need.coming, need.count) = (Pick::Any(need.of), true, 1);
+        } else if refit {
+            let change = matches!(pick, Pick::This(ware) if !is_in(ware));
+            need.count = u16::from(change);
+        }
+    }
+}
+
 /// Have the blueprint `bp` take `picks`, one for each thing it asks for in
 /// their order ([`Defs::build_asks`]). What was brought and is not wanted
-/// any more is freed where it lies. Whether they were taken.
-pub fn choose(world: &mut World, bp: Entity, picks: &[Pick]) -> bool {
-    let Some(id) = world.get::<PersistId>(bp).map(|p| p.0) else {
-        return false;
-    };
-    let Some(mut blueprint) = world.get_mut::<Blueprint>(bp) else {
+/// any more is freed where it lies. New parts that are none take the plan
+/// away. Whether they were taken.
+pub fn choose(
+    world: &mut World,
+    grids: &Grids,
+    bp: Entity,
+    (picks, coming): (&[Pick], &[usize]),
+) -> bool {
+    let Some((id, at, blueprint)) = blueprint_of(world, bp) else {
         return false;
     };
     if blueprint.needs.len() != picks.len() {
         return false;
     }
-    let mut changed = false;
-    for (need, &pick) in blueprint.needs.iter_mut().zip(picks) {
-        changed |= need.pick != pick || need.coming;
-        (need.pick, need.coming) = (pick, false);
+    let (action, mut needs) = (blueprint.action, blueprint.needs.clone());
+    set_picks(world, grids, (at, action), &mut needs, (picks, coming));
+    if matches!(action, SiteAction::Refit(_)) && needs.iter().all(|n| n.count == 0) {
+        super::cancel_blueprint(world, bp);
+        return false;
     }
-    if changed {
-        free_claims(world, id);
+    if let Some(mut blueprint) = world.get_mut::<Blueprint>(bp) {
+        if blueprint.needs != needs {
+            blueprint.needs = needs;
+            free_claims(world, id);
+        }
     }
     true
+}
+
+/// Whether the plan with `PersistId` `id` waits for an `item` to be made.
+pub fn awaits(world: &World, id: u64, item: u16) -> bool {
+    let plan = by_id(world, id).and_then(|bp| world.get::<Blueprint>(bp));
+    plan.is_some_and(|b| b.needs.iter().any(|n| n.coming && n.of == item))
+}
+
+/// `ware` was made for the plan with `PersistId` `id`: that is what it is to
+/// be of.
+pub fn came(world: &mut World, id: u64, ware: Ware) {
+    let Some(mut plan) = by_id(world, id).and_then(|bp| world.get_mut::<Blueprint>(bp)) else {
+        return;
+    };
+    let mut needs = plan.needs.iter_mut();
+    if let Some(need) = needs.find(|n| n.coming && n.of == ware.item) {
+        (need.pick, need.coming) = (Pick::This(ware), false);
+    }
 }
 
 /// `needs` less what `there` is, each thing counted once.

@@ -92,6 +92,7 @@ fn place_site(
     if !crate::game::objects::site_options_at(world, &level.tile_map, here).contains(&command)
         && !fixture_options.contains(&command)
         && !crate::game::subfloor::under_cover(&level.tile_map, tx, ty, command)
+        && parts::refit_at(world, grids, here) != Some(command)
     {
         return;
     }
@@ -142,16 +143,18 @@ fn place_site(
         None => blueprint::usual(world, grids, here, command),
     };
     if picks.len() == needs.len() {
-        for (need, &pick) in needs.iter_mut().zip(picks) {
-            (need.pick, need.coming) = (pick, false);
-        }
+        blueprint::set_picks(world, grids, (here, command), &mut needs, (picks, &[]));
+    }
+    needs.retain(|n| n.count > 0);
+    if needs.is_empty() && matches!(command, SiteAction::Refit(_)) {
+        return; // it has all of that
     }
     if !blueprint::affords(world, actor, &needs) {
         if !picks.is_empty() {
             let plan =
                 waiting.or_else(|| blueprint::place_turned(world, grids, here, command, turned));
             if let Some(plan) = plan {
-                blueprint::choose(world, plan, picks);
+                blueprint::choose(world, grids, plan, (picks, &[]));
             }
         }
         return;
@@ -425,7 +428,8 @@ fn work(world: &mut World, grids: &mut Grids, actor: Entity) {
         | SiteAction::Unmount { .. }
         | SiteAction::Lay(_)
         | SiteAction::TakeUp(_)
-        | SiteAction::RepairObject(_) => false,
+        | SiteAction::RepairObject(_)
+        | SiteAction::Refit(_) => false,
     };
 
     let tiles = tiles_of(defs(world), action, site_pos);
@@ -566,8 +570,8 @@ fn finish_site(
         SiteAction::RepairObject(_) => {
             crate::game::power::fault::mend_at(world, player_pos.with_xy(wx, wy));
         }
-        // Put up in `work`, with the whole grid at hand.
-        SiteAction::BuildObject(_) => {}
+        // Done in `work`, with the whole grid at hand.
+        SiteAction::BuildObject(_) | SiteAction::Refit(_) => {}
         SiteAction::Deconstruct => {
             let result = deconstruct(defs(world), tile_map, wx, wy, below);
             // Refund the cost: inventory first, overflow dropped on the

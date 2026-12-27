@@ -21,6 +21,7 @@ fn queue_of(engine: &mut GameEngine, recipe: u16, of: &[u16], runs: u16) {
         runs,
         picks: of.iter().map(|&k| Pick::This(k.into())).collect(),
         maker: Maker::Best,
+        plan: None,
     };
     engine.order_fabrication(at(), order);
 }
@@ -132,6 +133,7 @@ fn only_the_maker_it_is_given_to_makes_it() {
         runs: 1,
         picks: vec![Pick::This(STEEL.into())],
         maker,
+        plan: None,
     };
     let poor_id = engine.persist_id(poor).unwrap();
     engine.order_fabrication(at(), order(Maker::This(poor_id)));
@@ -218,6 +220,7 @@ fn a_materials_variant_goes_in_and_comes_back_out_as_it_was() {
         runs: 1,
         picks: vec![Pick::This(Ware::of(&sheets))],
         maker: Maker::Best,
+        plan: None,
     };
     engine.order_fabrication(at(), order);
     let loaded = |e: &GameEngine| {
@@ -296,6 +299,7 @@ fn a_gun_is_made_of_the_components_chosen() {
         runs: 1,
         picks: vec![Pick::This(titanium), Pick::This(arm)],
         maker: Maker::Best,
+        plan: None,
     };
     engine.order_fabrication(at(), order);
     until(&mut engine, 600, |e| stacks(e, CHASSIS).len() == 1);

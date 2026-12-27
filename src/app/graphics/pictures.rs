@@ -785,8 +785,31 @@ fn hand_part(engine: &mut GameEngine, part: (u16, &[u16])) -> u64 {
     engine.persist_id(item).unwrap()
 }
 
+/// A refinery in the open with a poor manipulator in it, which the player
+/// put there.
+fn refinery_with_a_part(s: &mut Shown) -> Position {
+    use starstrata::game::world::{Heading, PlayerCommand};
+    let at = Position::primary(90, 99);
+    let map = &mut s.engine.base_level_mut().tile_map;
+    map.set_tile(at.x, at.y, TileKind::Refinery).unwrap();
+    let player = s.engine.player().unwrap();
+    let beside = (Position::primary(at.x, at.y + 1), Heading::N);
+    s.engine.ecs.entity_mut(player).insert(beside);
+    let item = hand_part(&mut s.engine, (142, &[4, 148]));
+    let count = 1;
+    for command in [
+        PlayerCommand::PickUp { item, count },
+        PlayerCommand::Fit { item },
+    ] {
+        s.engine.enqueue(command);
+        s.engine.tick();
+    }
+    assert!(s.engine.parts_view(at).unwrap().does().is_some(), "fitted");
+    at
+}
+
 /// Every window, and how to come to it.
-const SCENES: [Scene; 122] = [
+const SCENES: [Scene; 123] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -1201,20 +1224,24 @@ const SCENES: [Scene; 122] = [
             }
         });
     }),
-    ("fit-a-part", |s| {
-        let at = Position::primary(90, 99);
-        let level = s.engine.base_level_mut();
-        level
-            .tile_map
-            .set_tile(at.x, at.y, TileKind::Refinery)
-            .unwrap();
+    ("change-parts", |s| {
+        let at = refinery_with_a_part(s);
         for part in [(142, &[99, 148][..]), (140, &[148, 117]), (145, &[117, 4])] {
             hand_part(&mut s.engine, part);
         }
         s.free();
         let on = s.on(at);
         s.click(on, true);
-        s.pick_row("Fit a part...");
+        s.pick_row("Change its parts...");
+    }),
+    ("make-a-part", |s| {
+        let at = refinery_with_a_part(s);
+        s.free();
+        let on = s.on(at);
+        s.click(on, true);
+        s.pick_row("Change its parts...");
+        let row = s.find("make");
+        s.click(row, false);
     }),
     ("refinery", |s| {
         s.machine(TileKind::Refinery, |engine, at| {
