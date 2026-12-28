@@ -46,6 +46,12 @@ impl GameEngine {
             || !self.flung_in_view().is_empty()
     }
 
+    /// How `who` looks by themselves, facing `heading`, at tile `(0, 0)`.
+    pub fn person_alone(&self, who: Entity, heading: Heading) -> Option<Thing> {
+        let who = self.ecs.get_entity(who)?;
+        Some(self.person_thing(&who, (0, 0), heading))
+    }
+
     /// Everyone adrift in the sector and at the world level in view, by
     /// `PersistId`.
     pub fn adrift_in_view(&self) -> Vec<AdriftBody> {

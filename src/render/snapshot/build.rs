@@ -94,6 +94,18 @@ pub fn afloat(engine: &GameEngine, t: u32) -> Option<Afloat> {
     })
 }
 
+/// `thing` alone on a layer of one tile of space, not posed yet.
+pub(crate) fn person_layer(engine: &GameEngine, thing: crate::game::view::Thing) -> GridLayer {
+    GridLayer {
+        pose: GridTransform::IDENTITY,
+        snapshot: RenderSnapshot::open_space(render_things(engine, vec![thing])).into(),
+        sprite_up: 0,
+        id: GridId(0),
+        tile_up: 0,
+        tile_fade: None,
+    }
+}
+
 /// The snapshot with no grid posed yet ([`pose_grids`]): all that stays as
 /// it is until the next tick. The grids' ground is `kept` from the last
 /// one where no tile changed.
@@ -135,15 +147,7 @@ pub(super) fn build_unposed(engine: &GameEngine, kept: &mut GroundCache) -> Rend
         adrift: engine
             .adrift_in_view()
             .into_iter()
-            .map(|them| GridLayer {
-                pose: GridTransform::IDENTITY,
-                snapshot: RenderSnapshot::open_space(render_things(engine, vec![them.thing]))
-                    .into(),
-                sprite_up: 0,
-                id: GridId(0),
-                tile_up: 0,
-                tile_fade: None,
-            })
+            .map(|them| person_layer(engine, them.thing))
             .collect(),
         flung: flung_layers(engine),
         ..GridLayers::default()

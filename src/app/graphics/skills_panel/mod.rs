@@ -274,8 +274,8 @@ pub(super) fn elements(
 }
 
 /// The box it has when open.
-pub(super) fn rect(engine: &GameEngine, backend: &RenderBackend, ui: &UiState) -> Rect {
-    panel_rect(&view(engine, ui), win(backend))
+pub(super) fn rect(backend: &RenderBackend) -> Rect {
+    panel_rect(win(backend))
 }
 
 /// Whether framebuffer pixel `fb` is on the tab or the open panel.
@@ -288,7 +288,7 @@ pub(super) fn covers(
     let (x, y) = (fx as i32, fy as i32);
     let w = win(backend);
     let on_tab = has_tab(engine) && skills_tab_rect(w).contains(x, y);
-    on_tab || (ui.skills.open && panel_rect(&view(engine, ui), w).contains(x, y))
+    on_tab || (ui.skills.open && panel_rect(w).contains(x, y))
 }
 
 /// Take `input` if it is a click on the tab or the open panel: the tab
@@ -317,13 +317,13 @@ pub(super) fn click(
     let w = win(backend);
     if has_tab(engine) && skills_tab_rect(w).contains(px, py) {
         ui.skills.toggle();
-    } else if close_button(rect(engine, backend, ui)).contains(px, py) {
+    } else if close_button(rect(backend)).contains(px, py) {
         ui.skills.open = false;
         ui.skills.patient = None;
     } else if let Some(id) = chooser_at(&view(engine, ui), w, (px, py)) {
         ui.skills.pick = Some(id);
         (ui.skills.pick_for, ui.skills.sure) = (None, None);
-    } else if let Some(page) = page_at(&view(engine, ui), w, (px, py)) {
+    } else if let Some(page) = page_at(w, (px, py)) {
         ui.skills.page = page;
         (ui.skills.pick_for, ui.skills.sure) = (None, None);
     } else if let Some(spot) = health_at(&view(engine, ui), w, (px, py)) {

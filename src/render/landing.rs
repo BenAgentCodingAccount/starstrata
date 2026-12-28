@@ -1,21 +1,39 @@
-//! Landing: when the possessed person catches hold of a hull after drifting,
-//! the view swings from the up they drifted by to the hull's, and glides
+//! Landing: whoever catches hold of a hull after drifting turns and slides
+//! onto their tile ([`bodies`]). For the possessed the view goes along: it swings from the up they drifted by to the hull's, and glides
 //! from where they were onto their tile, instead of jumping. So it does to
 //! where their head points, when they start to fly.
 //!
-//! The same time and easing as a dock's ([`crate::render::reorient`]).
+//! The same easing as a dock's ([`crate::render::reorient`]), a little slower.
 //! Presentation only: the simulation never sees any of this.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use bevy_ecs::entity::Entity;
 
+use crate::game::world::Position;
 use crate::game::{GameEngine, TRANSFORM_UNITS_PER_TILE as TILE};
-use crate::render::reorient::{eased, REORIENT_TIME};
+use crate::render::reorient::eased;
 use crate::render::snapshot::{Afloat, RenderSnapshot};
+
+mod bodies;
+
+/// How long it takes.
+const LAND_TIME: Duration = Duration::from_millis(700);
 
 /// Farther than anyone reaches for a hold, they were put there: no glide.
 const FARTHEST: i64 = 4 * TILE;
+
+/// What is left at `now` of `whole`, since `start`.
+fn left(whole: i64, start: Instant, now: Instant) -> i64 {
+    let gone = eased(now.saturating_duration_since(start), LAND_TIME);
+    (whole as f64 * f64::from(1.0 - gone)).round() as i64
+}
+
+/// The middle of the tile `at`, in its grid's space.
+fn centre_of(at: Position) -> (i64, i64) {
+    let centre = |v: u16| i64::from(v) * TILE + TILE / 2;
+    (centre(at.x), centre(at.y))
+}
 
 /// Someone adrift, as last shown.
 #[derive(Debug, Clone, Copy)]
@@ -40,14 +58,13 @@ struct Swing {
 impl Swing {
     /// What is still to make up at `now`: the turn, and how far off.
     fn left(&self, now: Instant) -> (u16, (i64, i64)) {
-        let left = 1.0 - eased(now.saturating_duration_since(self.start));
-        let part = |v: i64| (v as f64 * f64::from(left)).round() as i64;
+        let part = |v: i64| left(v, self.start, now);
         let turn = part(self.turn.into()) as u16;
         (turn, (part(self.off.0), part(self.off.1)))
     }
 
     fn over(&self, now: Instant) -> bool {
-        now.saturating_duration_since(self.start) >= REORIENT_TIME
+        now.saturating_duration_since(self.start) >= LAND_TIME
     }
 }
 
@@ -56,14 +73,16 @@ impl Swing {
 pub struct Landing {
     adrift: Option<Seen>,
     swing: Option<Swing>,
+    bodies: bodies::Bodies,
 }
 
 impl Landing {
     /// Note where someone adrift is, or swing the view of someone who just
     /// landed. After [`crate::render::reorient::Reorient::apply`].
     pub fn apply(&mut self, snapshot: &mut RenderSnapshot, engine: &GameEngine, now: Instant) {
+        self.bodies.apply(snapshot, engine, now);
         let Some(who) = engine.player() else {
-            self.clear();
+            (self.adrift, self.swing) = (None, None);
             return;
         };
         let grids = &mut snapshot.grids;
@@ -101,11 +120,10 @@ impl Landing {
             return;
         }
         let Some(at) = engine.player_position() else {
-            self.clear();
+            (self.adrift, self.swing) = (None, None);
             return;
         };
-        let centre = |v: u16| i64::from(v) * TILE + TILE / 2;
-        let centre = (centre(at.x), centre(at.y));
+        let centre = centre_of(at);
         let turn = grids.view_turn();
         if let Some(seen) = self.adrift.take().filter(|s| s.who == who) {
             let was = grids.world_pose.to_parent(seen.at.0, seen.at.1);
@@ -133,10 +151,10 @@ impl Landing {
         }
     }
 
-    /// Whether the view still swings: the window keeps drawing frames until
+    /// Whether the view or anyone still swings: the window keeps drawing frames until
     /// this is false.
     pub fn swinging(&self) -> bool {
-        self.swing.is_some()
+        self.swing.is_some() || self.bodies.gliding()
     }
 
     /// Forget everyone, as when another game is loaded.
@@ -189,11 +207,11 @@ mod tests {
                 "no jump"
             );
             assert!(landing.swinging());
-            let (half, at) = frame(&mut landing, &engine, t0, 210);
+            let (half, at) = frame(&mut landing, &engine, t0, 360);
             let gone = i32::from(half as i16) * 2 - i32::from(turn as i16);
             assert!(gone.abs() < 4, "half way, the short way round");
             assert!(place.1 < at.1 && at.1 < f32::from(HOLD.1) + 1.5);
-            let (turn, at) = frame(&mut landing, &engine, t0, 450);
+            let (turn, at) = frame(&mut landing, &engine, t0, 750);
             assert_eq!(turn, 0);
             assert_eq!(at, (f32::from(HOLD.0) + 0.5, f32::from(HOLD.1) + 1.5));
             assert!(!landing.swinging());
@@ -212,9 +230,9 @@ mod tests {
         assert_eq!(up(&mut landing, &engine, 0), 0);
         give(&mut engine, C::ToggleSuitRcs { on: true });
         assert_eq!(up(&mut landing, &engine, 10), 0, "no jump");
-        let half = up(&mut landing, &engine, 210);
+        let half = up(&mut landing, &engine, 360);
         assert!((0x1000..0x2000).contains(&half), "{half:x}");
-        assert_eq!(up(&mut landing, &engine, 450), 0x3000);
+        assert_eq!(up(&mut landing, &engine, 750), 0x3000);
         assert!(!landing.swinging());
         let turn = C::SteerDrift {
             thrust: 0,
@@ -224,14 +242,14 @@ mod tests {
         give(&mut engine, turn);
         let head = engine.player_adrift().unwrap().heading_angle;
         assert_ne!(head, 0x3000);
-        assert_eq!(up(&mut landing, &engine, 500), head, "at once, as they do");
+        assert_eq!(up(&mut landing, &engine, 800), head, "at once, as they do");
         assert!(!landing.swinging());
         // Off, it stays where it is while they turn on.
         give(&mut engine, C::ToggleSuitRcs { on: false });
-        let still = up(&mut landing, &engine, 700);
+        let still = up(&mut landing, &engine, 900);
         engine.tick();
         assert_ne!(engine.player_adrift().unwrap().heading_angle, still);
-        assert_eq!(up(&mut landing, &engine, 800), still);
+        assert_eq!(up(&mut landing, &engine, 1000), still);
     }
 
     #[test]

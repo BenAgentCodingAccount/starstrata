@@ -29,6 +29,8 @@ mod tests;
 mod text;
 
 pub use crate::game::view::{CrewDebug, GroundItemRow};
+#[cfg(feature = "graphics")]
+pub(crate) use build::person_layer;
 pub use build::{
     afloat, build_snapshot, build_snapshot_blended, drop_row, faced_site_menu, faced_tile,
     inventory_rows, see_depths, tick_blend,

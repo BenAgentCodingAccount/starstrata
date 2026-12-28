@@ -7,14 +7,13 @@ use super::super::{filled, theme, Align, Rect, UiElement};
 use crate::game::clock::{Slot, HOURS};
 use crate::game::view::ScheduleRow;
 
-/// How wide the panel is with this page open.
-pub const WIDE: u32 = 780;
 /// From the page's top to the first row.
 const HEAD: i32 = theme::BUTTON_H + 12;
-/// How far apart the rows are.
+/// How far apart the rows are, and at least with many of them.
 const LINE: i32 = 34;
-const SHIFT_W: i32 = 78;
-const CELL_W: i32 = 14;
+const LEAST_LINE: i32 = 26;
+const SHIFT_W: i32 = 72;
+const CELL_W: i32 = 13;
 const CELL_H: i32 = 22;
 /// Between the names, the shifts and the hours.
 const GAP: i32 = 10;
@@ -50,9 +49,9 @@ pub fn slot_color(slot: Slot) -> theme::Rgba {
     }
 }
 
-/// How tall the page is with `rows` people on it.
-pub(super) fn height(rows: usize) -> i32 {
-    HEAD + rows.max(1) as i32 * LINE
+/// How far apart `rows` rows are on `page`.
+fn line(page: Rect, rows: usize) -> i32 {
+    ((page.h as i32 - HEAD) / rows.max(1) as i32).clamp(LEAST_LINE, LINE)
 }
 
 /// Where the hours begin on `page`.
@@ -60,8 +59,8 @@ fn hours_from(page: Rect) -> i32 {
     page.right() - HOURS as i32 * CELL_W
 }
 
-fn row_top(page: Rect, i: usize) -> i32 {
-    page.y + HEAD + i as i32 * LINE
+fn row_top(page: Rect, rows: usize, i: usize) -> i32 {
+    page.y + HEAD + i as i32 * line(page, rows)
 }
 
 /// Everything to click on `page`, and where.
@@ -73,16 +72,22 @@ pub(super) fn spots(view: &ScheduleView, page: Rect) -> Vec<(ScheduleSpot, Rect)
     };
     let mut out: Vec<_> = Slot::ALL.into_iter().enumerate().map(brush).collect();
     let hours = hours_from(page);
+    let tall = line(page, view.rows.len());
     let shifts = hours - GAP - view.shifts.len() as i32 * (SHIFT_W + 4);
     for (i, row) in view.rows.iter().enumerate() {
-        let y = row_top(page, i);
+        let y = row_top(page, view.rows.len(), i);
         for s in 0..view.shifts.len() {
             let x = shifts + s as i32 * (SHIFT_W + 4);
-            let r = Rect::new(x, y, SHIFT_W, LINE - 6);
+            let r = Rect::new(x, y, SHIFT_W, tall - 6);
             out.push((ScheduleSpot::Shift(row.id, s), r));
         }
         for h in 0..HOURS {
-            let r = Rect::new(hours + h as i32 * CELL_W, y + 3, CELL_W, CELL_H);
+            let r = Rect::new(
+                hours + h as i32 * CELL_W,
+                y + (tall - 6 - CELL_H) / 2,
+                CELL_W,
+                CELL_H,
+            );
             out.push((ScheduleSpot::Hour(row.id, h as u8), r));
         }
     }
@@ -103,13 +108,18 @@ pub(super) fn schedule_page(
         let r = Rect::new(hours + h * CELL_W, page.y + 10, 3 * CELL_W, 18);
         out.push(label(r, Align::Left, small, dim, format!("{h:02}")));
     }
-    let tall = view.rows.len() as i32 * LINE - 4;
+    let tall = view.rows.len() as i32 * line(page, view.rows.len()) - 4;
     let now = hours + i32::from(view.hour) * CELL_W;
     let mark = Rect::new(now - 1, page.y + HEAD - 2, CELL_W + 1, tall);
     out.push(filled(mark, theme::TEXT));
     for (i, row) in view.rows.iter().enumerate() {
         let wide = hours - GAP - view.shifts.len() as i32 * (SHIFT_W + 4) - page.x;
-        let name = Rect::new(page.x, row_top(page, i), wide - 6, LINE - 6);
+        let name = Rect::new(
+            page.x,
+            row_top(page, view.rows.len(), i),
+            wide - 6,
+            line(page, view.rows.len()) - 6,
+        );
         let color = theme::TEXT;
         out.push(label(
             name,

@@ -12,13 +12,9 @@ use crate::game::medical::{Abilities, MedicalOrder, Organ};
 use crate::game::view::{BodySheet, OrderRow, PartRow, SocketRow};
 use crate::render::medical_text::organ_name;
 
-/// How wide the panel is with this page.
-pub(super) const WIDE: u32 = 640;
-const LINE: i32 = 26;
+const LINE: i32 = 24;
 const ABILITIES_H: i32 = 50;
 const HEAD: i32 = 26;
-/// The most orders shown; the rest are told by number.
-const ORDERS: usize = 4;
 /// How many parts show at once.
 const PARTS: usize = 11;
 
@@ -71,12 +67,6 @@ pub struct HealthView {
     pub parts: Option<PartsView>,
     /// Asked once whether to take out what they can't live without.
     pub sure: Option<Organ>,
-}
-
-/// How tall the page is.
-pub(super) fn height(view: &HealthView) -> i32 {
-    let orders = view.body.orders.len().clamp(1, ORDERS + 1) as i32;
-    ABILITIES_H + Organ::COUNT as i32 * LINE + 10 + LINE + 6 + orders * LINE
 }
 
 /// Whether taking `organ` out of `body` kills.
@@ -347,7 +337,13 @@ fn orders(sheet: &mut Sheet<HealthSpot>, body: &BodySheet, r: Rect) {
         let words = "Nothing. Surgeons do what is ordered here, one after another.";
         sheet.note(line(0), Align::Left, theme::TEXT_DIM, words);
     }
-    for (i, row) in body.orders.iter().take(ORDERS).enumerate() {
+    // The rest are told by number.
+    let room = ((r.bottom() - from.y) / LINE - 1).max(2) as usize;
+    let shown = match body.orders.len() {
+        n if n <= room => n,
+        _ => room - 1,
+    };
+    for (i, row) in body.orders.iter().take(shown).enumerate() {
         let at = line(i);
         let side = at.h as i32;
         let cancel = Rect::new(at.right() - side, at.y, side, side);
@@ -361,8 +357,8 @@ fn orders(sheet: &mut Sheet<HealthSpot>, body: &BodySheet, r: Rect) {
         sheet.note(words, Align::Right, color, why);
         sheet.button(cancel, "×", Look::Normal, Some(HealthSpot::Cancel(i)));
     }
-    if let Some(more) = body.orders.len().checked_sub(ORDERS).filter(|&n| n > 0) {
-        let at = line(ORDERS);
+    if let Some(more) = body.orders.len().checked_sub(shown).filter(|&n| n > 0) {
+        let at = line(shown);
         let words = format!("{more} more after these");
         let more: UiElement = label(at, Align::Left, theme::SMALL, theme::TEXT_DIM, words);
         sheet.ui.push(more);
