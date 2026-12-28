@@ -18,7 +18,11 @@ pub(super) fn open(ui: &UiState) -> [bool; PANELS] {
 }
 
 /// Where each open one is.
-fn rects(engine: &GameEngine, backend: &RenderBackend, ui: &UiState) -> [Option<Rect>; PANELS] {
+pub(super) fn rects(
+    engine: &GameEngine,
+    backend: &RenderBackend,
+    ui: &UiState,
+) -> [Option<Rect>; PANELS] {
     [
         ui.inventory.rect(engine, backend),
         ui.skills

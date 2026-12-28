@@ -1,13 +1,12 @@
 //! The free camera's bar along the bottom of the window: tool buttons
 //! (build, mass deconstruct, cancel), then a tab for each grid; above them
-//! a chip for each of the player's people, with a dot for how they are;
-//! above those, a pill for each alert ([`crate::game::view::Alert`]).
+//! a chip for each of the player's people, with a dot for how they are.
 //! Each group starts a row of its own, wrapping when the window is too
 //! narrow. Laid out, drawn and hit-tested here from a [`BarModel`]; what a
 //! click does is the window game's.
 
 use crate::game::grid::GridId;
-use crate::game::view::{AlertKind, Condition, MoodBand};
+use crate::game::view::{Condition, MoodBand};
 use crate::render::ui::widgets::{self, boxed, label, Look};
 use crate::render::ui::{mood_color, theme, Align, Rect, UiElement, PRODUCTION_TAB, SKILLS_TAB};
 
@@ -43,8 +42,6 @@ pub enum BarButton {
     /// is on their mind.
     Mood(u64),
     Grid(GridId),
-    /// An alert pill, by its place in [`BarModel::alerts`].
-    Alert(usize),
     /// Opens or closes the skills panel (K).
     Skills,
     /// Opens or closes the resource readout's menu (R).
@@ -81,7 +78,6 @@ pub struct BarModel {
     pub crew: Vec<CrewChip>,
     /// `(grid, name, in view)`.
     pub grids: Vec<(GridId, String, bool)>,
-    pub alerts: Vec<AlertKind>,
     /// Whether the skills panel is open (its button lit).
     pub skills_open: bool,
     /// Whether the resource readout's menu is open (its button lit).
@@ -92,47 +88,6 @@ pub struct BarModel {
     pub ship: bool,
     /// Whether a trader is docked.
     pub trader: bool,
-}
-
-/// The text on an alert's pill.
-pub fn alert_label(kind: AlertKind) -> &'static str {
-    match kind {
-        AlertKind::Fire => "FIRE",
-        AlertKind::ReactorFault => "REACTOR FAULT",
-        AlertKind::LowFuel => "LOW FUEL",
-        AlertKind::Vacuum => "VACUUM",
-        AlertKind::LowOxygen => "LOW OXYGEN",
-        AlertKind::HighCo2 => "HIGH CO2",
-        AlertKind::LowFood => "LOW FOOD",
-        AlertKind::Hunger => "HUNGER",
-        AlertKind::NearBreakdown => "NEAR BREAKDOWN",
-        AlertKind::Breakdown => "BREAKDOWN",
-        AlertKind::NoMaterials => "NO MATERIALS",
-        AlertKind::Hostiles => "HOSTILES",
-        AlertKind::RaidComing => "RAID COMING",
-        AlertKind::CrewDown => "CREW DOWN",
-    }
-}
-
-/// How an alert's pill looks: red for what kills now, amber for what will
-/// if nobody sees to it.
-pub fn alert_look(kind: AlertKind) -> Look {
-    match kind {
-        AlertKind::Fire
-        | AlertKind::ReactorFault
-        | AlertKind::Vacuum
-        | AlertKind::LowOxygen
-        | AlertKind::Hunger
-        | AlertKind::Breakdown
-        | AlertKind::Hostiles
-        | AlertKind::CrewDown => Look::Danger,
-        AlertKind::NearBreakdown
-        | AlertKind::RaidComing
-        | AlertKind::LowFuel
-        | AlertKind::HighCo2
-        | AlertKind::LowFood
-        | AlertKind::NoMaterials => Look::Caution,
-    }
 }
 
 /// A tool's name and its key.
@@ -184,7 +139,7 @@ pub fn condition_color(condition: Condition) -> theme::Rgba {
     }
 }
 
-/// The bar's groups, bottom row first: tools and grid tabs, crew, alerts.
+/// The bar's groups, bottom row first: tools and grid tabs, crew.
 fn groups(model: &BarModel) -> Vec<Vec<Item>> {
     let tools = [BarTool::Build, BarTool::Deconstruct, BarTool::Cancel].map(|t| {
         let (text, key) = tool_label(t);
@@ -220,9 +175,6 @@ fn groups(model: &BarModel) -> Vec<Vec<Item>> {
         mood: c.mood.map(|(points, band)| (c.id, points, band)),
         ..Item::new(BarButton::Crew(c.id), &c.name, Look::on(c.selected))
     });
-    let alerts = model.alerts.iter().enumerate();
-    let alerts = alerts
-        .map(|(i, &kind)| Item::new(BarButton::Alert(i), alert_label(kind), alert_look(kind)));
     vec![
         tools
             .into_iter()
@@ -232,7 +184,6 @@ fn groups(model: &BarModel) -> Vec<Vec<Item>> {
             .chain(tabs)
             .collect(),
         crew.collect(),
-        alerts.collect(),
     ]
 }
 

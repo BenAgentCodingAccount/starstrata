@@ -59,9 +59,17 @@ pub struct Options {
     /// at (set there too).
     #[serde(default = "default_menu_size")]
     pub menu_size: u32,
+    /// Whether a serious alert drops the game to 1x (set in the alerts
+    /// window).
+    #[serde(default = "default_slow_on_alert")]
+    pub slow_on_alert: bool,
     /// What the resource readout shows (set in its menu). A table: last.
     #[serde(default)]
     pub resources: ResourcePrefs,
+}
+
+fn default_slow_on_alert() -> bool {
+    true
 }
 
 fn default_menu_size() -> u32 {
@@ -95,6 +103,7 @@ impl Default for Options {
             software_render: false,
             start_zoom: default_start_zoom(),
             menu_size: default_menu_size(),
+            slow_on_alert: default_slow_on_alert(),
             resources: ResourcePrefs::default(),
         }
     }
@@ -167,6 +176,11 @@ impl Options {
         })
     }
 
+    /// Set whether a serious alert slows the game, the same way.
+    pub fn save_slow_on_alert(path: &Path, on: bool) -> std::io::Result<()> {
+        Self::change(path, |options| options.slow_on_alert = on)
+    }
+
     /// Set what the resource readout shows, the same way.
     pub fn save_resources(path: &Path, resources: &ResourcePrefs) -> std::io::Result<()> {
         Self::change(path, |options| options.resources = resources.clone())
@@ -216,6 +230,7 @@ mod tests {
             software_render: true,
             start_zoom: 150,
             menu_size: 125,
+            slow_on_alert: true,
             resources: ResourcePrefs::default(),
         };
         options.save(&path).unwrap();
@@ -257,6 +272,7 @@ mod tests {
             software_render: false,
             start_zoom: 100,
             menu_size: 100,
+            slow_on_alert: true,
             resources: ResourcePrefs::default(),
         };
         options.save(&path).unwrap();

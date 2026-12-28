@@ -887,6 +887,7 @@ fn sample_defs() -> starstrata::game::Defs {
         morale: starstrata::game::Defs::builtin().morale,
         traits: starstrata::game::Defs::builtin().traits.clone(),
         sounds: starstrata::game::Defs::builtin().sounds.clone(),
+        alerts: starstrata::game::Defs::builtin().alerts.clone(),
         sectors: starstrata::game::Defs::builtin().sectors.clone(),
         refining: starstrata::game::Defs::builtin().refining.clone(),
         fabricator: starstrata::game::Defs::builtin().fabricator.clone(),
@@ -1049,6 +1050,31 @@ fn sample_log() -> starstrata::game::activity::ActivityLog {
         at: Some(starstrata::game::world::Position::primary(1, 1)),
     });
     log
+}
+
+/// An alert log with one that goes on and one that is over.
+fn sample_alerts() -> starstrata::game::alert_log::AlertLog {
+    use starstrata::game::alert_log::{AlertLog, Case};
+    let case = Case {
+        number: 1,
+        kind: starstrata::game::defs::AlertKind::Fire,
+        what: "Station".to_string(),
+        who: Some(1),
+        at: starstrata::game::world::Position::primary(1, 1),
+        began: 1,
+        seen: 2,
+        ended: None,
+    };
+    let over = Case {
+        number: 0,
+        ended: Some(2),
+        ..case.clone()
+    };
+    AlertLog {
+        open: vec![case],
+        past: [over].into(),
+        count: 2,
+    }
 }
 
 /// Build a sample `SimState` by hand with every `Option` set to `Some` and
@@ -1286,6 +1312,7 @@ fn sample_state() -> SimState {
         item_variants: vec![sample_variant()].into(),
         alarm: true,
         activity: sample_log(),
+        alerts: sample_alerts(),
         system_map: starstrata::game::sector::SectorMap::generate(
             &starstrata::game::Defs::builtin().sectors,
             1,
@@ -1933,6 +1960,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // (`Traits`, `Encounter`, `TurnedBack`), `morale.ron`, `traits.ron`,
     // `sounds.ron`.
     (135, 0xf31aa195c607ec93),
+    // 136: the alert log (`SimState::alerts`), `alerts.ron`.
+    (136, 0xd82d63b376c1ab9c),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

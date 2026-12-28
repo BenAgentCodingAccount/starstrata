@@ -14,7 +14,6 @@
 //!   quick clicks possess them. The mood along its bottom selects them too, and
 //!   opens the skills and mood panel at what is on their mind.
 //! - A grid tab points the view at that grid ([`GameEngine::look_at_grid`]).
-//! - An alert pill points the view at where it is.
 
 use std::time::Instant;
 
@@ -27,20 +26,10 @@ use starstrata::render::{RenderBackend, StarstrataInput};
 
 use super::build_mode::BuildTool;
 use super::build_palette::BuildPalette;
-use super::glue::{look_at, start_camera, window_to_fb};
+use super::glue::{start_camera, window_to_fb};
 use super::state::UiState;
 use super::system_map::SystemMapScreen;
 use crate::app::winit_input::WinitInputHandler;
-
-/// How many ticks the alerts are kept before they are looked for again:
-/// the air's are found tile by tile.
-const ALERT_EVERY: u64 = 10;
-
-/// Look for the alerts again when those kept are old.
-pub(super) fn refresh_alerts(engine: &GameEngine, ui: &mut UiState) {
-    let now = engine.tick_count();
-    ui.alerts.refresh(now, ALERT_EVERY, || engine.alerts());
-}
 
 /// What the bar shows now.
 pub(super) fn model(engine: &GameEngine, ui: &UiState) -> BarModel {
@@ -79,7 +68,6 @@ pub(super) fn model(engine: &GameEngine, ui: &UiState) -> BarModel {
         tool,
         crew: crew.collect(),
         grids: grids.collect(),
-        alerts: ui.alerts.get().iter().map(|a| a.kind).collect(),
         skills_open: ui.skills.open,
         resources_open: ui.resources.menu.open,
         alarm: engine.alarm(),
@@ -221,12 +209,6 @@ fn press(
             if engine.look_at_grid(grid) {
                 start_camera(backend, engine);
             }
-        }
-        BarButton::Alert(i) => {
-            let Some(alert) = ui.alerts.get().get(i).copied() else {
-                return;
-            };
-            look_at(alert.at, engine, backend);
         }
     }
 }

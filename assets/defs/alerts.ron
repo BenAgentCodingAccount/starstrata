@@ -1,0 +1,23 @@
+// The alerts (docs/design/alerts.md), in the order they are shown in.
+//
+//   name:   what the card says
+//   deadly: red, not amber: it kills now
+//   slows:  when one turns up the game drops to 1x (a setting turns that off)
+//   again:  dismissed, it comes back after this many seconds while it lasts
+//   advice: what to do about it
+[
+    (kind: Hostiles, name: "Hostiles", deadly: true, slows: true, again: 45, advice: "Raise the alarm (U) to arm those who can fight, or send people after them yourself."),
+    (kind: Fire, name: "Fire", deadly: true, slows: true, again: 45, advice: "Crew bring fire extinguishers on their own. See that there are some, and that the way is clear."),
+    (kind: Vacuum, name: "Vacuum", deadly: true, slows: true, again: 45, advice: "Mend the hole in the hull. Close the doors round it so the rest keeps its air."),
+    (kind: ReactorFault, name: "Reactor fault", deadly: true, slows: true, again: 60, advice: "It leaks heat until an engineer repairs it."),
+    (kind: LowOxygen, name: "Low oxygen", deadly: true, slows: false, again: 60, advice: "Let air in from the pipes, or build an oxygen generator."),
+    (kind: CrewDown, name: "Crew down", deadly: true, slows: false, again: 120, advice: "Someone has to get them to a medical bed and treat them."),
+    (kind: Hunger, name: "Hunger", deadly: true, slows: false, again: 120, advice: "They need food they can reach: a stove with ingredients, or anything edible."),
+    (kind: Breakdown, name: "Breakdown", deadly: true, slows: false, again: 120, advice: "It passes by itself. Someone possessed can talk them round."),
+    (kind: RaidComing, name: "Raid coming", deadly: false, slows: false, again: 60, advice: "Arm your fighters and keep the others away from the airlocks."),
+    (kind: HighCo2, name: "High CO2", deadly: false, slows: false, again: 120, advice: "The scrubbers can't keep up, have no power, or are too far off."),
+    (kind: LowFuel, name: "Low fuel", deadly: false, slows: false, again: 120, advice: "Mine ice and refine it into fuel canisters. Crew load them."),
+    (kind: LowFood, name: "Low food", deadly: false, slows: false, again: 300, advice: "Plant more trays, or cook what there is."),
+    (kind: NearBreakdown, name: "Near breakdown", deadly: false, slows: false, again: 300, advice: "Their mood page says what weighs on them."),
+    (kind: NoMaterials, name: "No materials", deadly: false, slows: false, again: 300, advice: "Something planned waits for what there is too little of."),
+]

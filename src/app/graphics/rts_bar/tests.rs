@@ -1,12 +1,9 @@
 //! Tests of the bar's clicks: tools taken in hand and put away, chips that
-//! select and possess, grid tabs and alert pills that move the view and
+//! select and possess, grid tabs that move the view and
 //! nobody in it, and no bar while someone is possessed.
 
 use super::*;
-use starstrata::game::atmosphere::GasMix;
 use starstrata::game::grid::GridId;
-use starstrata::game::view::AlertKind;
-use starstrata::game::world::Position;
 use starstrata::render::rts_bar::button_rect;
 use starstrata::render::terminal::TerminalRenderer;
 
@@ -126,36 +123,4 @@ fn a_chip_selects_and_two_quick_clicks_possess() {
     };
     assert!(!click(at, &mut engine, &mut backend, &handler, &mut ui));
     assert!(elements(&engine, &mut backend, &handler, &ui).is_empty());
-}
-
-#[test]
-fn an_alert_pill_points_the_view_where_it_is() {
-    let (mut engine, mut backend, handler, mut ui) = setup();
-    // The lower deck's air gone at one tile.
-    let at = Position::new(GridId::PRIMARY, 80, 95, -1);
-    let deck = engine.grids_mut().primary_mut().level_mut(-1).unwrap();
-    deck.atmos.set_mix(at.x, at.y, GasMix::empty()).unwrap();
-    refresh_alerts(&engine, &mut ui);
-    assert_eq!(model(&engine, &ui).alerts, [AlertKind::Vacuum]);
-    assert_eq!(engine.view_z(), 0);
-    let pill = BarButton::Alert(0);
-    assert!(press_on(pill, &mut engine, &mut backend, &handler, &mut ui));
-    assert_eq!((engine.view_grid().id, engine.view_z()), (at.grid, -1));
-}
-
-#[test]
-fn alerts_are_looked_for_again_only_every_few_ticks() {
-    let (mut engine, _, _, mut ui) = setup();
-    refresh_alerts(&engine, &mut ui);
-    // One of ours knocked down for a while.
-    let who = engine.roster()[1].who;
-    let body = engine.ecs.get_mut::<starstrata::game::medical::Body>(who);
-    body.unwrap().knocked_ticks = 500;
-    refresh_alerts(&engine, &mut ui);
-    assert!(model(&engine, &ui).alerts.is_empty(), "kept");
-    for _ in 0..ALERT_EVERY {
-        engine.tick();
-    }
-    refresh_alerts(&engine, &mut ui);
-    assert_eq!(model(&engine, &ui).alerts, [AlertKind::CrewDown]);
 }

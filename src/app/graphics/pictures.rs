@@ -808,32 +808,56 @@ fn refinery_with_a_part(s: &mut Shown) -> Position {
     at
 }
 
+/// Several things go wrong at once.
+fn trouble(s: &mut Shown) {
+    s.compose();
+    use bevy_ecs::entity::Entity;
+    use starstrata::game::medical::{Body, BodyPart};
+    use starstrata::game::power::fuel::{fuel_of, ReactorFuel};
+    use starstrata::game::world::Decoration;
+    // One hurt, one down; the fuel almost gone.
+    let ids: Vec<u64> = s.engine.roster().iter().map(|r| r.id).collect();
+    for (id, brute, knocked) in [(ids[1], 5500, 0), (ids[2], 0, 900)] {
+        let who = s.engine.body_by_id(id).unwrap();
+        let mut body = s.engine.ecs.get_mut::<Body>(who).unwrap();
+        body.parts[BodyPart::Chest.index()].brute = brute;
+        body.knocked_ticks = knocked;
+    }
+    let mut objects = s.engine.ecs.query::<(Entity, &Decoration)>();
+    let all: Vec<Entity> = objects.iter(&s.engine.ecs).map(|(e, _)| e).collect();
+    for e in all {
+        if fuel_of(&s.engine.ecs, e).is_some() {
+            s.engine.ecs.entity_mut(e).insert(ReactorFuel(900));
+        }
+    }
+    for _ in 0..10 {
+        s.engine.tick();
+    }
+}
+
+/// [`trouble`], seen by the free camera.
+fn alerts(s: &mut Shown) {
+    s.free();
+    trouble(s);
+}
+
 /// Every window, and how to come to it.
-const SCENES: [Scene; 131] = [
+const SCENES: [Scene; 134] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
-    ("alerts", |s| {
-        use bevy_ecs::entity::Entity;
-        use starstrata::game::medical::{Body, BodyPart};
-        use starstrata::game::power::fuel::{fuel_of, ReactorFuel};
-        use starstrata::game::world::Decoration;
-        s.free();
-        // One hurt, one down; the fuel almost gone.
-        let ids = s.ui.selection.ids().to_vec();
-        for (id, brute, knocked) in [(ids[1], 5500, 0), (ids[2], 0, 900)] {
-            let who = s.engine.body_by_id(id).unwrap();
-            let mut body = s.engine.ecs.get_mut::<Body>(who).unwrap();
-            body.parts[BodyPart::Chest.index()].brute = brute;
-            body.knocked_ticks = knocked;
-        }
-        let mut objects = s.engine.ecs.query::<(Entity, &Decoration)>();
-        let all: Vec<Entity> = objects.iter(&s.engine.ecs).map(|(e, _)| e).collect();
-        for e in all {
-            if fuel_of(&s.engine.ecs, e).is_some() {
-                s.engine.ecs.entity_mut(e).insert(ReactorFuel(900));
-            }
-        }
-        s.engine.tick();
+    ("alerts", alerts),
+    ("alerts-pointed", |s| {
+        alerts(s);
+        let edge = s.backend.width() as i32 - 60;
+        s.point((edge, 120));
+    }),
+    ("alerts-possessed", |s| {
+        trouble(s);
+    }),
+    ("alerts-window", |s| {
+        alerts(s);
+        let screen = super::alerts_panel::AlertsScreen::open(&s.engine, &s.ui);
+        s.ui.screens.push(screen);
     }),
     ("alarm", |s| {
         s.free();

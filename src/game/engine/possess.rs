@@ -220,6 +220,11 @@ impl GameEngine {
         crate::game::names::full_name(&self.ecs, who)
     }
 
+    /// What goes wrong and what did ([`crate::game::alert_log`]).
+    pub fn alert_log(&self) -> &crate::game::alert_log::AlertLog {
+        self.ecs.resource()
+    }
+
     /// The activity log ([`crate::game::activity`]).
     pub fn activity(&self) -> &crate::game::activity::ActivityLog {
         self.ecs.resource()

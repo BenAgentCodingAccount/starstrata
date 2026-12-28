@@ -13,6 +13,7 @@
 
 mod action_bar;
 pub mod activity;
+mod alerts;
 mod build;
 mod build_palette;
 mod choice_table;
@@ -51,6 +52,7 @@ pub use action_bar::*;
 pub use activity::{
     activity_elements, activity_hit, activity_rect, first_end, ActivityView, LogHit, LogLine, Room,
 };
+pub use alerts::*;
 pub use build::*;
 pub use build_palette::*;
 pub use choice_table::{sorted, SortBy, TableHit, TableState};
