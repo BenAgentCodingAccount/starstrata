@@ -2,8 +2,8 @@
 //! the buttons that let air in and launch it.
 
 use super::console::{frame, open_over};
-use super::widgets::{self, boxed, button, label, Look};
-use super::{theme, Align, Rect, UiElement};
+use super::widgets::{self, button, label, table_row, Look};
+use super::{filled, theme, Align, Rect, UiElement};
 use crate::game::shipyard::launch::{Check, ShipView};
 
 const W: i32 = 520;
@@ -85,9 +85,10 @@ pub fn ship_elements(
     };
     out.push(label(top, Align::Left, theme::BODY, theme::TEXT_DIM, words));
     for (i, check) in (0..).zip(&view.checks) {
-        let r = Rect::new(x, top.bottom() + i * ROW_H, wide, ROW_H - 6);
+        let r = Rect::new(x, top.bottom() + i * ROW_H, wide, ROW_H);
         let (mark, color, edge) = marks(check);
-        out.push(boxed(r, theme::WELL, edge));
+        out.extend(table_row(r, i as usize, false, false));
+        out.push(filled(Rect::new(r.x, r.y, 3, r.h as i32 - 1), edge));
         let col = |x: i32, w: i32| Rect::new(r.x + x, r.y, w, r.h as i32);
         let what = col(12, 110);
         out.push(label(

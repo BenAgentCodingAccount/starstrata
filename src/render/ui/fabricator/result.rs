@@ -7,9 +7,11 @@ use crate::game::fabricator::Maker;
 use crate::game::view::crafting::percent;
 use crate::game::view::{Expected, FabRecipe};
 use crate::render::ui::sheet::Sheet;
-use crate::render::ui::widgets::{bar, heading, Look};
-use crate::render::ui::{filled, theme, Align, ItemIcons, Rect, UiElement};
+use crate::render::ui::widgets::{bar, heading, slot, Look};
+use crate::render::ui::{filled, theme, Align, ItemIcons, Rect};
 
+/// The well with the picture of what comes out.
+const PICTURE: i32 = 46;
 const LINE: i32 = 22;
 const STAT_H: i32 = 36;
 /// How many each step of keeping in stock is, in runs.
@@ -22,28 +24,21 @@ pub(super) fn draw(
     icons: &ItemIcons,
 ) {
     let line = |y: i32, h: i32| Rect::new(r.x, y, r.w as i32, h);
-    let title = line(r.y, 30);
-    if let Some(sprite) = icons.get(recipe.item) {
-        sheet.ui.push(UiElement::Sprite {
-            x: r.x,
-            y: r.y,
-            size: 30,
-            sprite,
-            tint: None,
-        });
-    }
+    let title = line(r.y, PICTURE);
+    let picture = Rect::new(r.x, r.y, PICTURE, PICTURE);
+    sheet.ui.extend(slot(picture, icons.get(recipe.item), None));
     let name = match recipe.makes {
         1 => recipe.name.clone(),
         n => format!("{} ×{n}", recipe.name),
     };
-    let words = Rect::new(r.x + 38, r.y, r.w as i32 - 38, 30);
+    let words = Rect::new(r.x + PICTURE + 10, r.y, r.w as i32 - PICTURE - 10, PICTURE);
     let color = match sheet.hovers(title) {
         true => theme::HOLO_BRIGHT,
         false => theme::TEXT,
     };
     sheet.say(words, Align::Left, color, name);
     sheet.spot(title, FabHit::About(recipe.item));
-    let mut y = title.bottom() + 4;
+    let mut y = title.bottom() + 8;
     for stat in &of.preview.stats {
         expected(sheet, line(y, STAT_H), stat);
         y += STAT_H;
@@ -78,8 +73,14 @@ pub(super) fn draw(
 
     // The rest stands at the bottom, where it stays put.
     let kept = recipe.kept.as_ref().map_or(0, |k| k.count);
-    let mut y = r.bottom() - (HEAD_H + 32) - (32 + 40 + 6) - (HEAD_H + 30 + 6);
-    sheet.ui.extend(heading(line(y, HEAD_H), "Made by"));
+    let mut y = r.bottom() - (HEAD_H + 36 + 38 + 34 + 14) - (HEAD_H + 30 + 6);
+    // What is made now and what is kept in stock, each on a ground of its own.
+    let ground = |y: i32, h: i32| filled(line(y, h).inset(-8, 0), theme::ZEBRA);
+    sheet.ui.push(ground(y - 2, HEAD_H + 36 + 38 + 34 + 8));
+    sheet
+        .ui
+        .push(ground(y + HEAD_H + 36 + 38 + 34 + 12, HEAD_H + 30 + 10));
+    sheet.ui.extend(heading(line(y, HEAD_H), "Make now"));
     y += HEAD_H;
     maker(sheet, line(y, 30), (of, recipe));
     y += 36;
@@ -98,7 +99,7 @@ pub(super) fn draw(
         m => format!("Add to queue, makes {}", u32::from(m) * u32::from(n)),
     };
     sheet.button(line(y, 34), &add, Look::On, Some(FabHit::Add));
-    y += 40;
+    y += 34 + 14;
     sheet.ui.extend(heading(line(y, HEAD_H), "Keep in stock"));
     y += HEAD_H;
     let step = recipe.makes * KEEP_RUNS;

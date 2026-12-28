@@ -11,6 +11,7 @@ fn view(groups: &[usize]) -> PaletteView {
         name: format!("Thing {i}"),
         line: "1 Steel Sheet".into(),
         icon: Some(1),
+        short: i == 1,
     };
     let names = ["Structure", "Power & Light", "Orders"];
     PaletteView {

@@ -12,6 +12,7 @@ pub use tooltip::Tooltip;
 use super::shape::Shape;
 use super::theme::{self, Rgba};
 use super::{mono_text_width, Align, Dept, Face, Rect, UiElement};
+use crate::render::snapshot::SpriteId;
 
 /// How a button (or tab, chip or row) looks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -456,7 +457,7 @@ pub fn figure(r: Rect, name: &str, value: &str, unit: &str) -> (Vec<UiElement>, 
 pub fn table_row(r: Rect, i: usize, on: bool, hovered: bool) -> Vec<UiElement> {
     let fill = match (on, hovered) {
         (true, true) => theme::ACCENT_HOVER,
-        (true, false) => theme::ACCENT,
+        (true, false) => theme::ACCENT_ROW,
         (false, true) => theme::SURFACE,
         (false, false) if i.is_multiple_of(2) => theme::ZEBRA,
         _ => theme::WINDOW,
@@ -464,6 +465,19 @@ pub fn table_row(r: Rect, i: usize, on: bool, hovered: bool) -> Vec<UiElement> {
     let under = Rect::new(r.x, r.bottom() - 1, r.w as i32, 1);
     let mut out = vec![super::filled(r, fill), super::filled(under, theme::EDGE)];
     out.extend(on.then(|| on_bar(r, 0)));
+    out
+}
+
+/// A thing's picture in a square well.
+pub fn slot(r: Rect, sprite: Option<SpriteId>, tint: Option<(u8, u8, u8)>) -> Vec<UiElement> {
+    let mut out = vec![boxed(r, theme::WELL, theme::EDGE)];
+    out.extend(sprite.map(|sprite| UiElement::Sprite {
+        x: r.x + 3,
+        y: r.y + 3,
+        size: r.w.saturating_sub(6),
+        sprite,
+        tint,
+    }));
     out
 }
 

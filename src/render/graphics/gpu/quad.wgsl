@@ -299,8 +299,10 @@ fn glow_shine(in: VertexOut) -> f32 {
 }
 
 // The soft shadow at the foot of anything that blocks light, for a point
-// `g` on a tile that does not: 1 away from it, darker within a third of a
-// tile of a blocking side or corner. 1 everywhere with effects off.
+// `g` on a tile that does not: 1 away from it, a thin dark line right at a
+// blocking side or corner and a faint shade out to under half a tile. The
+// nearest one alone counts, so a corner is no darker than a wall. 1
+// everywhere with effects off.
 fn wall_shade(g: vec2<f32>, origin: vec2<i32>) -> f32 {
     if (!effects_on()) {
         return 1.0;
@@ -311,9 +313,8 @@ fn wall_shade(g: vec2<f32>, origin: vec2<i32>) -> f32 {
     if (blocks(textureLoad(light_tex, at, 0).a)) {
         return 1.0;
     }
-    let reach = 0.32;
-    // Distance to each side, and to each corner, of the tile.
-    var occ = 0.0;
+    // How near the nearest is: sides first, then corners.
+    var near = 1.0;
     let sides = array<vec3<f32>, 4>(
         vec3<f32>(-1.0, 0.0, f.x),
         vec3<f32>(1.0, 0.0, 1.0 - f.x),
@@ -323,8 +324,7 @@ fn wall_shade(g: vec2<f32>, origin: vec2<i32>) -> f32 {
     for (var i = 0u; i < 4u; i = i + 1u) {
         let s = sides[i];
         if (blocks(textureLoad(light_tex, at + vec2<i32>(s.xy), 0).a)) {
-            let k = 1.0 - smoothstep(0.0, reach, s.z);
-            occ = max(occ, k);
+            near = min(near, s.z);
         }
     }
     let corners = array<vec2<f32>, 4>(
@@ -337,11 +337,12 @@ fn wall_shade(g: vec2<f32>, origin: vec2<i32>) -> f32 {
         let c = corners[i];
         if (blocks(textureLoad(light_tex, at + vec2<i32>(c), 0).a)) {
             let to = (c * 0.5 + 0.5) - f;
-            let k = 1.0 - smoothstep(0.0, reach, length(to));
-            occ = max(occ, k);
+            near = min(near, length(to));
         }
     }
-    return 1.0 - occ * 0.3;
+    let shade = 1.0 - smoothstep(0.0, 0.44, near);
+    let line = 1.0 - smoothstep(0.0, 0.09, near);
+    return 1.0 - shade * shade * 0.24 - line * 0.1;
 }
 
 // Light at `g` as smooth_light gives it, dimmed while it flickers.

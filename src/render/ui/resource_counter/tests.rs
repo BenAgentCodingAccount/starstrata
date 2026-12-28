@@ -93,7 +93,7 @@ fn a_category_not_listed_is_one_line_for_all_of_it() {
     assert_eq!(rows.last(), Some(&medical), "no line for a kind of it");
     let drawn = readout_elements(&all, &prefs, &ItemIcons::default(), LOW, None);
     let said = texts(&drawn);
-    for want in ["Medical items", "13 (12 free)", "Steel Sheet"] {
+    for want in ["Medical items", "13", "12 free", "Steel Sheet"] {
         assert!(said.contains(&want), "{want} in {said:?}");
     }
     prefs.cycle_item(MED + 1);
@@ -145,14 +145,14 @@ fn rows_say_how_many_and_how_many_are_free() {
     let mut prefs = ResourcePrefs::default();
     let drawn = readout_elements(&all(), &prefs, &ItemIcons::default(), LOW, None);
     let said = texts(&drawn);
-    for want in ["Stockpiled", "Steel Sheet", "42 (30 free)", "3"] {
+    for want in ["STOCKPILED", "Steel Sheet", "42", "30 free", "3"] {
         assert!(said.contains(&want), "{want} in {said:?}");
     }
     assert!(!said.contains(&"Cable Coil"));
     prefs.count_owned = true;
     let drawn = readout_elements(&all(), &prefs, &ItemIcons::default(), LOW, None);
     let said = texts(&drawn);
-    for want in ["All owned", "50 (38 free)", "Cable Coil"] {
+    for want in ["ALL OWNED", "50", "38 free", "Cable Coil"] {
         assert!(said.contains(&want), "{want} in {said:?}");
     }
     prefs.collapsed = true;
@@ -179,9 +179,9 @@ fn ore_fuel_and_what_is_spoken_for_look_different() {
     let said: Vec<_> = drawn.iter().flat_map(UiElement::inked).collect();
     let want = [
         (Ink::Material, "Steel Sheet"),
-        (Ink::Good, "(30 free)"),
+        (Ink::Good, "30 free"),
         (Ink::Ore, "Titanium Ore"),
-        (Ink::Warn, "(0 free)"),
+        (Ink::Warn, "0 free"),
         (Ink::Fuel, "Fuel Canister"),
     ];
     assert_eq!(said, want);

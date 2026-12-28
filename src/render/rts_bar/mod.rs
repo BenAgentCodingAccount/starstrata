@@ -8,7 +8,9 @@
 use crate::game::grid::GridId;
 use crate::game::view::{Condition, MoodBand};
 use crate::render::ui::widgets::{self, label, Look};
-use crate::render::ui::{mood_color, theme, Align, Rect, UiElement, PRODUCTION_TAB, SKILLS_TAB};
+use crate::render::ui::{
+    filled, mood_color, theme, Align, Rect, UiElement, PRODUCTION_TAB, SKILLS_TAB,
+};
 
 /// Space to the window's edges and between rows.
 const MARGIN: u32 = theme::SCREEN_MARGIN as u32;
@@ -18,6 +20,8 @@ const GAP: u32 = theme::GAP as u32;
 const APART: i32 = 18;
 /// How tall each button is.
 const HEIGHT: u32 = 38;
+/// The strip behind the buttons.
+const BACKING: theme::Rgba = (13, 15, 23, 170);
 /// The crew chips' dot.
 const DOT: u32 = 10;
 
@@ -238,6 +242,27 @@ pub fn bar_top(model: &BarModel, win_w: u32, win_h: u32) -> u32 {
     top.map_or(win_h, |y| y.max(0) as u32)
 }
 
+/// What the buttons stand on: a see-through strip behind each row, no wider
+/// than the row, and a hairline between two kinds of button.
+fn backing(placed: &[(Item, Rect)]) -> Vec<UiElement> {
+    // Two rows' strips meet and never overlap.
+    let pad = GAP as i32 / 2;
+    let mut out = Vec::new();
+    for row in placed.chunk_by(|a, b| a.1.y == b.1.y) {
+        let (first, last) = (row[0].1, row[row.len() - 1].1);
+        let wide = last.right() - first.x + 2 * pad;
+        let high = HEIGHT as i32 + 2 * pad;
+        let strip = Rect::new(first.x - pad, first.y - pad, wide, high);
+        out.push(filled(strip, BACKING));
+        let apart = row.iter().skip(1).filter(|(item, _)| item.apart);
+        out.extend(apart.map(|(_, r)| {
+            let x = r.x - (APART + GAP as i32) / 2;
+            filled(Rect::new(x, r.y + 6, 1, HEIGHT as i32 - 12), theme::EDGE)
+        }));
+    }
+    out
+}
+
 /// Every button's box, in a window `win_w` by `win_h`.
 pub fn bar_rects(model: &BarModel, win_w: u32, win_h: u32) -> Vec<Rect> {
     let all = placed(model, win_w, win_h).into_iter();
@@ -271,8 +296,9 @@ pub fn bar_elements(
     cursor: Option<(i32, i32)>,
 ) -> Vec<UiElement> {
     let under = cursor.and_then(|at| button_at(model, win_w, win_h, at));
-    let mut out = Vec::new();
-    for (item, r) in placed(model, win_w, win_h) {
+    let placed = placed(model, win_w, win_h);
+    let mut out = backing(&placed);
+    for (item, r) in placed {
         let on_mood = item
             .mood
             .is_some_and(|m| under == Some(BarButton::Mood(m.0)));

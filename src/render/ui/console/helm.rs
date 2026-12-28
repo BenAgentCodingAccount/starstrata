@@ -6,7 +6,8 @@ use crate::game::thrust::Push;
 use crate::game::view::{HelmContact, HelmView};
 use crate::render::ui::shape::{Kind, Shape};
 use crate::render::ui::theme::Rgba;
-use crate::render::ui::{theme, Align, Rect, UiElement};
+use crate::render::ui::widgets::text_width;
+use crate::render::ui::{filled, theme, Align, Rect, UiElement};
 
 /// What the display's buttons do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -166,14 +167,16 @@ fn ring(deck: &mut Deck, view: &HelmView, r: Rect) {
         } else {
             (x - aside - w, Align::Right)
         };
-        deck.text(
-            Rect::new(x, y - h, w, h),
-            align,
-            13,
-            color,
-            contact.name.as_str(),
-        );
         let far = format!("{} tiles", contact.distance);
+        // On a dark back, for the ring lies over walls and floors.
+        let size = |v: i32| (deck.px(v) * 100).max(theme::SMALL as i32) as u32;
+        let named = text_width(&contact.name, size(13));
+        let wide = (named.max(text_width(&far, size(12))) + 10).min(w + 10);
+        let left = if leftwards { x - 5 } else { x + w + 5 - wide };
+        let back = Rect::new(left, y - h - 2, wide, 2 * h + 4);
+        deck.out.push(filled(back, theme::READOUT));
+        let name = Rect::new(x, y - h, w, h);
+        deck.text(name, align, 13, color, contact.name.as_str());
         let dim = match contact.blocks_jump {
             true => theme::LOCK_BRIGHT,
             false => theme::HOLO_DIM,

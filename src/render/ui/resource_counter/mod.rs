@@ -17,22 +17,21 @@ pub use menu::{menu_elements, menu_hit, menu_rows, ResourceMenu, ResourceMenuRow
 pub use prefs::{ItemShown, ResourcePrefs};
 pub use tooltip::readout_tooltip;
 
-use super::widgets::{button, label, readout, row_back, Ink, Look, Rich};
-use super::{filled, theme, Align, ItemIcons, Rect, UiElement};
+use super::widgets::{button, label, readout, row_back, text_width, title_words, Ink, Look, Rich};
+use super::{filled, mono_text_width, theme, Align, ItemIcons, Rect, UiElement};
 use crate::game::view::{Amount, ResourceCategory, ResourceGroup, ResourceRow};
 
 /// The readout's left and top edges.
 const LEFT: i32 = theme::SCREEN_MARGIN;
 const TOP: i32 = theme::SCREEN_MARGIN;
 /// The readout's width.
-const WIDTH: u32 = 300;
-const HEADER_H: i32 = 42;
-const ROW_H: i32 = 28;
+const WIDTH: u32 = 272;
+const HEADER_H: i32 = 34;
+const ROW_H: i32 = 26;
 const PAD: i32 = 12;
 /// The header's buttons, at its right end: the menu's and the collapse
 /// one's.
-const OPTIONS_W: i32 = 84;
-const COLLAPSE_W: i32 = 30;
+const SIDE: i32 = 26;
 /// A kind's picture.
 const ICON: u32 = 24;
 /// How far in a listed kind starts.
@@ -107,13 +106,12 @@ fn header_rect() -> Rect {
 /// The header's collapse button.
 fn collapse_rect() -> Rect {
     let header = header_rect();
-    Rect::new(header.right() - COLLAPSE_W - 7, TOP + 6, COLLAPSE_W, 30)
+    Rect::new(header.right() - SIDE - 6, TOP + 4, SIDE, SIDE)
 }
 
 /// The header's button that opens the menu.
 fn options_rect() -> Rect {
-    let x = collapse_rect().x - OPTIONS_W - 5;
-    Rect::new(x, TOP + 6, OPTIONS_W, 30)
+    Rect::new(collapse_rect().x - SIDE - 4, TOP + 4, SIDE, SIDE)
 }
 
 /// The rows with their boxes, down to `bottom`: what does not fit is
@@ -171,11 +169,22 @@ pub fn amount_text(amount: Amount) -> Rich {
         return all;
     }
     let free = format!("({} free)", amount.available());
-    let ink = match amount.available() {
+    all.plain(" ").ink(free_ink(amount), &free)
+}
+
+/// "30 free" where some are spoken for, else nothing.
+fn free_text(amount: Amount) -> Rich {
+    match amount.reserved {
+        0 => "".into(),
+        _ => Rich::inked(format!("{} free", amount.available()), free_ink(amount)),
+    }
+}
+
+fn free_ink(amount: Amount) -> Ink {
+    match amount.available() {
         0 => Ink::Warn,
         _ => Ink::Good,
-    };
-    all.plain(" ").ink(ink, &free)
+    }
 }
 
 /// The readout drawn, what is under `cursor` brighter.
@@ -203,9 +212,16 @@ pub fn readout_elements(
     let words = Rect::new(LEFT + PAD, TOP, options_rect().x - LEFT - PAD - 4, HEADER_H);
     let mut out = vec![
         readout(back),
-        label(words, Align::Left, 1700, theme::TEXT, title),
+        label(
+            words,
+            Align::Left,
+            theme::HEADING,
+            theme::TEXT_HEADING,
+            title_words(title),
+        ),
     ];
-    out.extend(button(options_rect(), "Options", Look::Normal, on_options));
+    out.extend(button(options_rect(), "", Look::Normal, on_options));
+    out.extend(sliders(options_rect()));
     let on_collapse = under == Some(ReadoutHit::Collapse);
     out.extend(button(collapse_rect(), mark, Look::Normal, on_collapse));
     if !rows.is_empty() {
@@ -220,6 +236,18 @@ pub fn readout_elements(
         out.extend(row_elements(row, r, all, prefs, icons));
     }
     out
+}
+
+/// The sign of the button for what shows: three lines, each with its knob.
+fn sliders(r: Rect) -> impl Iterator<Item = UiElement> {
+    [(0, 9), (1, 3), (2, 7)]
+        .into_iter()
+        .flat_map(move |(i, knob)| {
+            let (x, y) = (r.x + 6, r.y + 7 + i * 5);
+            let line = Rect::new(x, y, r.w as i32 - 12, 1);
+            let knob = Rect::new(x + knob, y - 1, 3, 3);
+            [line, knob].map(|r| filled(r, theme::TEXT))
+        })
 }
 
 /// What one row says, in `r`.
@@ -241,11 +269,18 @@ fn row_elements(
             0 => (name.unmarked(), theme::TEXT_OFF),
             _ => (name, theme::TEXT),
         };
-        let count = amount_text(amount);
-        let count_w = super::widgets::text_width(&count, theme::BODY) + 6;
+        let count = amount.total.to_string();
+        let count_w = mono_text_width(&count, theme::BODY) + 4;
         let end = Rect::new(inner.right() - count_w, r.y, count_w, ROW_H);
-        let start = Rect::new(x, r.y, end.x - x - 6, ROW_H);
+        // The totals stand under one another; what is free of one is before it.
+        let free = free_text(amount);
+        let free_w = text_width(&free, theme::SMALL) + 6;
+        let before = Rect::new(end.x - free_w, r.y, free_w, ROW_H);
+        let start = Rect::new(x, r.y, before.x - x - 2, ROW_H);
         out.push(label(start, Align::Left, theme::BODY, color, name));
+        if !free.is_empty() {
+            out.push(label(before, Align::Right, theme::SMALL, color, free));
+        }
         out.push(label(end, Align::Right, theme::BODY, color, count));
     };
     let icon = |x: i32, item: u16| {

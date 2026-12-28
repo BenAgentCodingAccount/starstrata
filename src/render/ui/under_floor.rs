@@ -3,7 +3,7 @@
 //! it taken up.
 
 use super::console::{frame, open_over};
-use super::widgets::{self, boxed, button, label, Ink, Look, Rich};
+use super::widgets::{self, boxed, button, label, table_row, Ink, Look, Rich};
 use super::{theme, Align, Rect, UiElement};
 use crate::game::look::LookNetwork;
 use crate::game::view::{GasView, LaidThing};
@@ -126,7 +126,7 @@ pub fn under_floor_elements(
     let mut out = frame(panel, "Under the floor", "SUB-0", cursor);
     for (i, thing) in things.iter().enumerate() {
         let r = row(panel, i);
-        out.push(boxed(r, theme::WELL, theme::EDGE));
+        out.extend(table_row(r, i, false, false));
         let (red, green, blue) = thing.color;
         let bar = Rect::new(r.x + 8, r.y + 8, BAR_W, r.h as i32 - 16);
         out.push(boxed(bar, (red, green, blue, 255), theme::EDGE));
