@@ -81,7 +81,8 @@
     (item: 108, class: "Long gun", about: "Throws a spread of pellets. Terrible news up close, and little more than noise across a hangar."),
     (item: 109, class: "Automatic", about: "Empties its magazine in a hurry. It scatters as it goes, so use it close and in short bursts."),
     (item: 110, class: "Sidearm", about: "A brass and walnut laser from another age. Nobody can say how it charges itself, only that it does."),
-    (item: 111, class: "Cutting tool", about: "A mining cutter that throws a short blade of plasma. Meant for walls and hulls, and nobody likes standing in front of it."),
+    (item: 111, class: "Cutting tool", about: "A short blade of plasma. Hold it to a wall or an airlock and it goes through in the end, one cell or so later. Nobody likes standing in front of it."),
+    (item: 167, class: "Explosive", about: "Sticks to a wall and beeps for five seconds. Then there is a hole, and whoever was behind it has other worries."),
     // Ammunition
     (item: 88, class: "Ammunition", about: "A box magazine for the pistol. Load it with pistol rounds by hand when it runs dry."),
     (item: 113, class: "Ammunition", about: "A long magazine for the submachine gun. It takes pistol rounds, and goes through them alarmingly fast."),

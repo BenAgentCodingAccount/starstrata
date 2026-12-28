@@ -99,6 +99,12 @@ pub fn is_arming(world: &World, who: Entity) -> bool {
     encounter.is_some_and(|e| e.reaction == Reaction::Fight && e.search != Search::Over)
 }
 
+/// Whether `who` is too frightened to do anything about an enemy.
+pub fn is_panicking(world: &World, who: Entity) -> bool {
+    let encounter = world.get::<Encounter>(who);
+    encounter.is_some_and(|e| e.reaction == Reaction::Panic)
+}
+
 /// Whether `who` was hurt badly enough to have had enough of fighting.
 pub fn has_had_enough(world: &World, who: Entity) -> bool {
     let encounter = world.get::<Encounter>(who);

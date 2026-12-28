@@ -13,7 +13,7 @@
 use crate::game::atmosphere::holds_air;
 use crate::game::defs::Defs;
 use crate::game::dock::{lets_air_out, open_docked_airlocks, sealed_docked_airlock};
-use crate::game::grid::Grids;
+use crate::game::grid::{GridOwner, Grids};
 use crate::game::heading::Heading;
 use crate::game::medical::hazard::safe_unsuited;
 use crate::game::world::{Position, TileKind, TileState};
@@ -27,15 +27,28 @@ pub fn crew_would_open(grids: &Grids, defs: &Defs, at: Position) -> bool {
             && safe_inside(grids, defs, at))
 }
 
+/// Whether the airlock at `at` is sealed against people of `side`: one of
+/// the player's, and they are enemies. Nobody opens or cycles it for them;
+/// they break in ([`crate::game::breach`]).
+pub fn bars(grids: &Grids, at: Position, side: GridOwner) -> bool {
+    let owner = grids.get(at.grid).map(|g| g.owner);
+    owner.is_some_and(|o| o.is_player() && side.is_hostile_to(o)) && is_sealed(grids, at)
+}
+
 /// Unseal the airlock at `at` if crew would open it (a docked port's with
-/// the port across). Returns what was unsealed, to be sealed again behind
+/// the port across, unless that one [`bars`] people of `side`). Returns what was unsealed, to be sealed again behind
 /// them; empty for anything else.
-pub fn open_for_crew(grids: &mut Grids, defs: &Defs, at: Position) -> Vec<Position> {
+pub fn open_for_crew(
+    grids: &mut Grids,
+    defs: &Defs,
+    at: Position,
+    side: GridOwner,
+) -> Vec<Position> {
     if let Some(link) = grids.docks.link_at(at) {
         if lets_air_out(grids, link) {
             return Vec::new();
         }
-        return open_docked_airlocks(grids, at);
+        return open_docked_airlocks(grids, at, side);
     }
     if !crew_would_open(grids, defs, at) {
         return Vec::new();

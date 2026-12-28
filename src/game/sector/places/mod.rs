@@ -11,14 +11,16 @@ use super::belt::asteroid_belt;
 use super::hulks::{Hulk, BEACON, OUTPOSTS, WRECKS};
 use super::sites::{SectorMap, SectorSite, SiteKind};
 use super::SectorId;
-use crate::game::ai::raiders::{spawn_raider, RAIDER_FACTION};
-use crate::game::defs::{Defs, LootDef};
+use crate::game::ai::raiders::{shoddy, spawn_raider, RAIDER_FACTION};
+use crate::game::crafting::gear::rated;
+use crate::game::defs::{Defs, LootDef, OutpostDef};
+use crate::game::equipment::Contents;
 use crate::game::grid::{GridId, GridOwner, GridTransform, Grids};
 use crate::game::read;
 use crate::game::rng::SimRng;
 use crate::game::storage::put_in;
 use crate::game::trig::rotate;
-use crate::game::world::Position;
+use crate::game::world::{Item, Position};
 
 /// How far from where ships arrive a hull lies, in tiles: clear of the ship
 /// and near enough to fly to.
@@ -104,11 +106,37 @@ fn outpost(world: &mut World, grids: &mut Grids, site: &SectorSite, rng: &mut Si
     if let Some(grid) = grids.get_mut(id) {
         grid.owner = RAIDER_FACTION;
     }
-    let def = world.resource::<Defs>().threats.outpost.clone();
+    let threats = world.resource::<Defs>().threats.clone();
+    let def = threats.outpost;
     fill(world, id, (def.stacks, &def.loot), rng);
+    grade(world, id, &def, rng);
     let guards = rng.range(def.guards.0.into(), def.guards.1.into()) as usize;
     for at in hulk.posts_on(id).take(guards) {
-        spawn_raider(world, at, RAIDER_FACTION);
+        let guard = spawn_raider(world, at, RAIDER_FACTION);
+        shoddy(world, guard, threats.raid.gear, rng);
+    }
+}
+
+/// The guns and armour in the stores of grid `id` are as good as `def` has
+/// them: middling, with a good find among them now and then.
+fn grade(world: &mut World, id: GridId, def: &OutpostDef, rng: &mut SimRng) {
+    for at in units_on(world, id) {
+        let inside = crate::game::storage::unit_at(world, at)
+            .and_then(|unit| world.get::<Contents>(unit))
+            .map_or(Vec::new(), |c| c.0.clone());
+        for stack in inside {
+            let kind = world.get::<Item>(stack).map_or(0, |i| i.item_type_id);
+            if world.resource::<Defs>().crafting.gear(kind).is_none() {
+                continue;
+            }
+            let fine = rng.range(1, 100) <= def.fine_percent.into();
+            let (least, most) = if fine { def.fine_gear } else { def.gear };
+            let good = rng.range(least.into(), most.into()) as u16;
+            let variant = rated(world, kind, good);
+            if let Some(mut item) = world.get_mut::<Item>(stack) {
+                item.variant = variant;
+            }
+        }
     }
 }
 

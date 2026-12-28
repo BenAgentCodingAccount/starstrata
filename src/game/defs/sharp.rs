@@ -1,7 +1,7 @@
 //! Items that hurt (`items.ron`): what a sharp one does to whoever handles
-//! or steps on it ([`crate::game::medical::cuts`]), and the numbers for
-//! hitting and throwing with one, which nothing reads yet
-//! (`docs/design/damage-and-materials.md`, decision 6).
+//! or steps on it ([`crate::game::medical::cuts`]), hitting with one
+//! ([`crate::game::melee`]), and the numbers for throwing one, which nothing
+//! reads yet (`docs/design/damage-and-materials.md`, decision 6).
 
 use serde::{Deserialize, Serialize};
 
@@ -25,6 +25,8 @@ pub struct MeleeDef {
     pub damage: u32,
     /// What kind.
     pub kind: DamageKind,
+    /// Ticks from one blow to the next.
+    pub ticks: u16,
     /// How often, in percent, a hit also cuts its user's bare hand.
     /// Default 0.
     #[serde(default)]

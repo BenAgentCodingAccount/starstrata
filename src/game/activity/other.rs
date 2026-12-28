@@ -6,7 +6,7 @@ use bevy_ecs::world::World;
 use super::build::{a, capital};
 use super::{did, happened, tell, Known, News, Tone, Topic, FROM, PLACE};
 use crate::game::crafting;
-use crate::game::defs::Defs;
+use crate::game::defs::{Defs, Sound};
 use crate::game::grid::{GridId, Grids};
 use crate::game::medical::surgery::SurgeryStep;
 use crate::game::names::full_name;
@@ -277,10 +277,10 @@ pub fn raid_coming(world: &mut World, grids: &Grids, ship: GridId, target: GridI
     sensors(world, Tone::Bad, text, vec![middle]);
 }
 
-/// Raiders are cutting through the wall at `at`.
-pub fn raid_cutting(world: &mut World, grids: &Grids, at: Position) {
+/// Raiders are at the hull at `at` and mean to break through it.
+pub fn raid_breaching(world: &mut World, grids: &Grids, at: Position) {
     let hull = grid_name(grids, at.grid);
-    let text = format!("Raiders are cutting through the hull of {hull}{PLACE}");
+    let text = format!("Raiders are breaking into {hull}{PLACE}");
     sensors(world, Tone::Bad, text, vec![at]);
 }
 
@@ -288,6 +288,22 @@ pub fn raid_cutting(world: &mut World, grids: &Grids, at: Position) {
 pub fn raid_crossing(world: &mut World, grids: &Grids, at: Position) {
     let hull = grid_name(grids, at.grid);
     let text = format!("Raiders in suits are drifting over to {hull}");
+    sensors(world, Tone::Bad, text, vec![at]);
+}
+
+/// Somebody not of the player's was heard breaking in at `at`.
+pub fn breaking_in(world: &mut World, at: Position, sound: Sound) {
+    let text = match sound {
+        Sound::ChargeBeep => format!("Something is beeping{PLACE}: a breaching charge"),
+        _ => format!("Somebody is cutting their way in{PLACE}"),
+    };
+    sensors(world, Tone::Bad, text, vec![at]);
+}
+
+/// A breaching charge went off at `at`.
+pub fn breached(world: &mut World, grids: &Grids, at: Position) {
+    let hull = grid_name(grids, at.grid);
+    let text = format!("A breaching charge went off on {hull}{PLACE}");
     sensors(world, Tone::Bad, text, vec![at]);
 }
 

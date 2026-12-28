@@ -41,7 +41,7 @@ impl ResourceGroup {
             Self::Fuel => "Fuel and batteries",
             Self::Food => "Food",
             Self::Medical => "Medical items",
-            Self::Weapons => "Weapons and ammo",
+            Self::Weapons => "Weapons",
             Self::Tools => "Tools",
             Self::Clothing => "Clothing and gear",
             Self::Other => "Other items",

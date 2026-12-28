@@ -13,7 +13,7 @@ Windows that crack and break under gunfire, machines that break down, and one wi
    - Picking one up, or taking one into a hand, without gloves cuts that hand.
    - Stepping on one without shoes, where there is gravity, cuts a foot. Once per step onto the tile, not while standing there. Crew are cut by the same rule.
    - A cut is a little brute damage with a bleed, through the same hit rule as everything else.
-   - The item's definition carries throwing and melee numbers (including the chance to cut the user's own bare hand), ready for those systems. Nothing reads them yet.
+   - The item's definition carries throwing and melee numbers (including the chance to cut the user's own bare hand), ready for those systems. Melee reads its own (`src/game/melee/`); nothing reads throwing yet.
 7. **Materials.** There is one Window and one Wall, each made of a material from a new `assets/defs/materials.ron`. A material sets the name, toughness, build cost and look. A new variant is one line of data and needs no art.
 8. **Colour.** A material tints the glass and the frame separately and sets how see-through the glass is. The overlays are shared by every material.
 9. **First material:** the reinforced window, darker blue-grey glass that pistol rounds never hurt. Heavier weapons can break it later. Its build menu entry is its own line, beside Window *(default)*.
@@ -31,4 +31,4 @@ One PR each:
 
 ## Later
 
-A material that blocks light (tinted glass); melting shards into glass sheets, and windows costing glass; an improvised spear; throwing; melee; reinforced walls, plasma and tinted glass; crew repairing things; weapons that break reinforced glass.
+A material that blocks light (tinted glass); melting shards into glass sheets, and windows costing glass; an improvised spear; throwing; reinforced walls, plasma and tinted glass; crew repairing things; weapons that break reinforced glass.

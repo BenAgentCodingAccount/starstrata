@@ -64,7 +64,7 @@ pub(super) fn clear(world: &mut World) {
 /// Keep `trace` of a shot this tick. One just fired flies among grids that
 /// have moved already: it is put back to where the grid it came from was,
 /// so that it is drawn leaving the gun as the grid moves.
-pub(super) fn keep(world: &mut World, mut trace: ShotTrace) {
+pub(in crate::game) fn keep(world: &mut World, mut trace: ShotTrace) {
     if trace.fired.is_some() {
         let left = 65536 - i64::from(trace.until);
         let (x, y) = trace.drift;

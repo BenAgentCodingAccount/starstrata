@@ -206,6 +206,10 @@ pub enum ComponentRecord {
     Flung(crate::game::remains::flung::Flung),
     /// `MedicalOrders`: what is to be done to someone. SAVE_VERSION 139+.
     MedicalOrders(crate::game::medical::MedicalOrders),
+    /// `ArmedCharge`: a breaching charge about to go off. SAVE_VERSION 140+.
+    ArmedCharge(crate::game::breach::ArmedCharge),
+    /// `Swing`: ticks until someone can strike again. SAVE_VERSION 140+.
+    Swing(crate::game::melee::Swing),
 }
 
 /// Record of a character's `Equipment`.

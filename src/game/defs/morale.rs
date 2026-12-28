@@ -56,10 +56,14 @@ pub struct MoraleDef {
 pub enum Sound {
     /// Someone calling out to those near.
     Shout,
+    /// A breaching charge about to go off.
+    ChargeBeep,
+    /// A cutter at work in a wall.
+    Cutting,
 }
 
 impl Sound {
-    pub const ALL: [Sound; 1] = [Sound::Shout];
+    pub const ALL: [Sound; 3] = [Sound::Shout, Sound::ChargeBeep, Sound::Cutting];
 }
 
 /// How far a sound carries at best.

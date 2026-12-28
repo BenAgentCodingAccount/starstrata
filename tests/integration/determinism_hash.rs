@@ -432,7 +432,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// crew see to the dead, the alert of a full morgue
 /// the morgue under the medbay, one more reactor and its fuel
 /// Organs in sockets, bionics and what is ordered done to bodies.
-const DEMO_SCENE_HASH_1000: u64 = 4143233484002606058;
+/// Breaching charges, cutters and melee; raiders with poor guns.
+const DEMO_SCENE_HASH_1000: u64 = 4231793813832499958;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -708,7 +709,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// crew see to the dead, the alert of a full morgue
 /// the morgue under the medbay, one more reactor and its fuel
 /// Organs in sockets, bionics and what is ordered done to bodies.
-const DEMO_CREW_HASH_3000: u64 = 2606257537914944049;
+/// Breaching charges, cutters and melee; raiders with poor guns.
+const DEMO_CREW_HASH_3000: u64 = 2692897392887777839;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

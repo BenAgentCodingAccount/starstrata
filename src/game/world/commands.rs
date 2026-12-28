@@ -214,6 +214,13 @@ pub enum PlayerCommand {
     /// Spray the tile `dx`, `dy` off with a fire extinguisher they carry
     /// (`crate::game::fire::extinguish`).
     Spray { dx: i8, dy: i8 },
+    /// Stick a carried breaching charge on the shut tile `at` beside them
+    /// (across a dock too), and set it off. Consumed by
+    /// `breach::breach_system`.
+    PlantCharge { at: crate::game::world::Position },
+    /// Hit the person `who` (a `PersistId`) beside them with what is in the
+    /// active hand. Consumed by `melee::melee_system`.
+    Strike { who: u64 },
     /// Talk the broken-down person `who` (a `PersistId`) beside them round.
     /// Only the possessed do. Consumed by `mood_system`
     /// (`crate::game::mood::talk`).

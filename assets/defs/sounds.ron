@@ -2,4 +2,6 @@
 // nothing between (crate::game::sound works out the rest).
 [
     (sound: Shout, tiles: 10),
+    (sound: ChargeBeep, tiles: 25), // A breaching charge about to go off
+    (sound: Cutting, tiles: 6),     // A plasma cutter in a wall
 ]

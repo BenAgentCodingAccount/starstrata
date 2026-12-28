@@ -107,6 +107,9 @@ pub enum PawnOrder {
     /// Eat the `item` of kind `kind` fetched at `at`, put it on, or treat
     /// themself with it ([`use_of`]).
     Use { item: u64, kind: u16, at: Position },
+    /// Break through the shut tile at `at` with a charge or a cutter they
+    /// carry ([`crate::game::breach`]).
+    Breach { at: Position },
 }
 
 impl PawnOrder {
@@ -121,6 +124,7 @@ impl PawnOrder {
             | Self::Drop { at, .. }
             | Self::Bring { at, .. }
             | Self::Use { at, .. }
+            | Self::Breach { at }
             | Self::CancelSite(at)
             | Self::ManSensors(at)
             | Self::Farm(at)

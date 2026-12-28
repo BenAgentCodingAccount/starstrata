@@ -132,6 +132,9 @@ pub fn core_systems() -> Vec<SystemConfigs> {
         one(crate::game::guns::gun_system),
         one(crate::game::guns::recharge_system),
         one(crate::game::medical::fill_tanks_system),
+        // Blows struck, then breaching charges stuck on and going off.
+        one(crate::game::melee::melee_system),
+        one(crate::game::breach::breach_system),
         // The combat AI decides before crew plan, so those it engages
         // get no job or routine this tick; what it fires goes off next
         // tick (`crate::game::ai`).

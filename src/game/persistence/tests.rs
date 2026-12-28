@@ -1128,6 +1128,12 @@ fn every_saved_component_round_trips_in_codec_order() {
         ComponentRecord::MedicalOrders(crate::game::medical::MedicalOrders(vec![
             crate::game::medical::MedicalOrder::Tend,
         ])),
+        ComponentRecord::ArmedCharge(crate::game::breach::ArmedCharge {
+            item: 167,
+            push: (0, -1),
+            left: 9,
+        }),
+        ComponentRecord::Swing(crate::game::melee::Swing(4)),
     ];
     let _ = item;
     // `Contents` and `Equipment` name other entities and can't sit on one

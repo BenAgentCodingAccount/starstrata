@@ -136,7 +136,12 @@ fn move_crew_member(world: &mut World, grids: &mut Grids, entity: Entity) {
     // side sealed, or one with safe air on both sides): unseal it, as a
     // door is opened, and wait; it is sealed again behind
     // (`crate::game::airlock`).
-    let unsealed = crate::game::airlock::open_for_crew(grids, defs(world), next);
+    let side = crate::game::allegiance::allegiance_of(world, entity);
+    if crate::game::airlock::bars(grids, next, side) {
+        crate::game::breach::order::force(world, grids, entity, next);
+        return;
+    }
+    let unsealed = crate::game::airlock::open_for_crew(grids, defs(world), next, side);
     if !unsealed.is_empty() {
         for port in unsealed {
             remember_door(world, entity, port);

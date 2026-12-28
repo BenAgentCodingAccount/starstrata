@@ -58,7 +58,7 @@ pub fn fight(
     seen: &[Fighter],
     may_move: bool,
 ) {
-    let loaded = stance::gun_in_hand(world, me.who).is_some_and(|g| ammo::can_shoot(world, g));
+    let loaded = stance::shooter_in_hand(world, me.who).is_some_and(|g| ammo::can_shoot(world, g));
     let target = if loaded {
         pick_target(world, grids, fighters, me, seen)
     } else {

@@ -1,11 +1,12 @@
-//! Keys acted on every frame while held: the helm controls, walking,
-//! camera pan and zoom.
+//! Keys and buttons acted on every frame while held: the helm controls,
+//! walking, camera pan and zoom, and a cutter cutting.
 
 use std::time::Duration;
 
 use starstrata::game::world::PlayerCommand;
 use starstrata::game::GameEngine;
 use starstrata::render::graphics::camera::Camera;
+use starstrata::render::mouse::{aim, ClickEffect};
 use starstrata::render::{RenderBackend, StarstrataInput};
 
 use super::camera_mode::{self, CameraMode};
@@ -31,6 +32,7 @@ pub(super) fn apply_held_keys(
     let dt = elapsed.min(LONGEST_STEP).as_secs_f32();
     send_helm_controls(engine, handler, ui);
     steer_adrift(engine, handler, ui);
+    cut_on(engine, backend, handler, ui);
     let dragged = std::mem::take(&mut handler.dragged);
     let mut moving = false;
     // A press nothing walks for is forgotten.
@@ -107,6 +109,34 @@ fn steer_adrift(engine: &mut GameEngine, handler: &WinitInputHandler, ui: &UiSta
             strafe,
             turn,
         });
+    }
+}
+
+/// With the button still down from a click with a cutter, it goes on cutting
+/// at the cursor, each time it is ready.
+fn cut_on(
+    engine: &mut GameEngine,
+    backend: &mut RenderBackend,
+    handler: &WinitInputHandler,
+    ui: &mut UiState,
+) {
+    ui.cutting &= handler.left_down && !ui.screens.any_open();
+    if !ui.cutting || ui.speed() == SimSpeed::Paused || engine.queued_intents() > 0 {
+        return;
+    }
+    let held = engine.player().and_then(|p| engine.stance_of(p));
+    let ready = held.filter(|h| h.cutter && h.ready && h.loaded);
+    let (Some(held), Some((x, y))) = (ready, handler.cursor) else {
+        return;
+    };
+    let (x, y) = window_to_fb(handler, backend, x as i32, y as i32);
+    let Some(point) = camera(backend).map(|cam| cam.screen_to_world(x, y)) else {
+        return;
+    };
+    if let ClickEffect::Enqueue { commands, .. } = aim::shoot(&held, point) {
+        for command in commands {
+            engine.enqueue(command);
+        }
     }
 }
 

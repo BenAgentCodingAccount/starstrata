@@ -130,7 +130,7 @@ fn poses(grids: &Grids, grid: &Grid, still: bool) -> (GridTransform, GridTransfo
 }
 
 /// How far the grid's dock tree moved this tick.
-pub(super) fn drift(grids: &Grids, id: GridId) -> Point {
+pub(in crate::game) fn drift(grids: &Grids, id: GridId) -> Point {
     grids
         .get(grids.docks.root(id))
         .map_or((0, 0), |root| (root.velocity.x, root.velocity.y))

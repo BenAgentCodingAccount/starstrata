@@ -25,6 +25,11 @@ pub struct OutpostDef {
     pub stacks: (u16, u16),
     /// What they may be.
     pub loot: Vec<LootDef>,
+    /// How good the guns and armour among it are, (least, most) out of 1000.
+    pub gear: (u16, u16),
+    /// The same for a good find, and how often one is, in percent.
+    pub fine_gear: (u16, u16),
+    pub fine_percent: u8,
 }
 
 /// How raiders come.
@@ -36,8 +41,12 @@ pub struct RaidDef {
     pub from_tiles: u16,
     /// How far it moves each tick, in 1/65536 tiles.
     pub speed: i64,
-    /// Ticks they take to cut through a wall.
-    pub cut_ticks: u16,
+    /// Ticks they try to break in for at the most.
+    pub breach_ticks: u16,
+    /// How often they bring charges rather than a cutter, in percent.
+    pub charge_percent: u8,
+    /// How good what they carry is, (least, most) out of 1000.
+    pub gear: (u16, u16),
     /// Ticks they stay aboard at the most.
     pub stay_ticks: u16,
     /// How many stacks a robber takes.
@@ -90,6 +99,14 @@ impl Defs {
                  eva_standoff_tiles from 4 to from_tiles"
                 .into());
         }
+        let grades = |(least, most): (u16, u16)| least <= most && most <= 1000;
+        if raid.breach_ticks == 0 || raid.charge_percent > 100 || !grades(raid.gear) {
+            return Err(
+                "threats.ron: raid: breach_ticks above 0, charge_percent at most \
+                 100, gear (least, most) up to 1000"
+                    .into(),
+            );
+        }
         let menace = &self.threats.menace;
         let (least, most) = menace.people;
         if least == 0 || least > most || most > crate::game::raid::MOST {
@@ -109,6 +126,13 @@ impl Defs {
             || !outpost.loot.iter().all(fine)
         {
             return Err("threats.ron: outpost: (least, most), and loot that there is".into());
+        }
+        if !grades(outpost.gear) || !grades(outpost.fine_gear) || outpost.fine_percent > 100 {
+            return Err(
+                "threats.ron: outpost: gear (least, most) up to 1000, fine_percent \
+                 at most 100"
+                    .into(),
+            );
         }
         Ok(())
     }

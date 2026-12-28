@@ -264,6 +264,10 @@ fn sample_commands() -> Vec<PlayerCommand> {
             item: Some(7),
         },
         PlayerCommand::Spray { dx: 2, dy: -1 },
+        PlayerCommand::PlantCharge {
+            at: starstrata::game::world::Position::primary(2, 3),
+        },
+        PlayerCommand::Strike { who: 3 },
         PlayerCommand::TalkDown { who: 3 },
         PlayerCommand::TakeBunk {
             at: starstrata::game::world::Position::primary(2, 3),
@@ -510,6 +514,7 @@ fn sample_defs() -> starstrata::game::Defs {
             melee: Some(starstrata::game::defs::MeleeDef {
                 damage: 8,
                 kind: starstrata::game::medical::DamageKind::Brute,
+                ticks: 8,
                 cuts_user_pct: 50,
             }),
             thrown: Some(starstrata::game::defs::ThrownDef {
@@ -561,7 +566,23 @@ fn sample_defs() -> starstrata::game::Defs {
                     pct: 50,
                 }],
             }),
+            charge: Some(starstrata::game::defs::ChargeDef {
+                fuse_ticks: 50,
+                breach: (600, 400),
+                blast: starstrata::game::defs::ExplosionDef {
+                    radius: 1,
+                    damage: 40,
+                    demolition_pct: 50,
+                    heat: 0,
+                },
+                gas: starstrata::game::defs::HotGas {
+                    gas: starstrata::game::atmosphere::Gas::CO2,
+                    amount: 2_000_000,
+                    temperature: 90_000,
+                },
+            }),
             gun: Some(starstrata::game::defs::GunDef {
+                cutter: true,
                 feed: starstrata::game::defs::GunFeed::Loose { item: 1, holds: 6 },
                 handling: starstrata::game::defs::HandlingChange {
                     one: starstrata::game::defs::HoldChange {
@@ -853,7 +874,9 @@ fn sample_defs() -> starstrata::game::Defs {
                 people: 4,
                 from_tiles: 60,
                 speed: 16384,
-                cut_ticks: 150,
+                breach_ticks: 1200,
+                charge_percent: 50,
+                gear: (100, 350),
                 stay_ticks: 1800,
                 loot_stacks: 3,
                 eva_board_percent: 35,
@@ -877,6 +900,9 @@ fn sample_defs() -> starstrata::game::Defs {
                 guards: (3, 6),
                 stacks: (10, 16),
                 loot: starstrata::game::Defs::builtin().threats.outpost.loot[..1].to_vec(),
+                gear: (300, 550),
+                fine_gear: (650, 750),
+                fine_percent: 8,
             },
         },
         fire: starstrata::game::defs::FireDef {
@@ -1580,6 +1606,12 @@ fn sample_components() -> Vec<ComponentRecord> {
                 item: 9,
             },
         ])),
+        ComponentRecord::ArmedCharge(starstrata::game::breach::ArmedCharge {
+            item: 167,
+            push: (0, -1),
+            left: 9,
+        }),
+        ComponentRecord::Swing(starstrata::game::melee::Swing(4)),
         ComponentRecord::Flung(starstrata::game::remains::flung::Flung {
             sector: starstrata::game::sector::SectorId(1),
             x: 70_000,
@@ -1661,6 +1693,7 @@ fn sample_orders() -> Vec<starstrata::game::pawn_orders::PawnOrder> {
             kind: 4,
             at,
         },
+        PawnOrder::Breach { at },
     ]
 }
 
@@ -2047,6 +2080,12 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // which shots sever; replacing a part and what is ordered done to
     // someone (`ComponentRecord::MedicalOrders`); a thought more.
     (139, 0xd5355c15e41efb30),
+    // 140: breaking in: charges about to go off (`ComponentRecord::ArmedCharge`,
+    // `PlayerCommand::PlantCharge`), `PawnOrder::Breach`, cutters, crafts
+    // clamped on (`DockLink::clamped`, `Stage::Breaching`); hitting people
+    // (`ComponentRecord::Swing`, `PlayerCommand::Strike`); how good the gear of
+    // raiders and outposts is (`threats.ron`).
+    (140, 0x2bac3a9d89beea06),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

@@ -135,6 +135,9 @@ pub struct DockLink {
     /// The child's level 0 in parent levels: child level `z` is parent
     /// level `z + level`. Set so the two ports are on one world level.
     pub level: i16,
+    /// The child holds on to the hull itself: the parent's port may be a
+    /// wall, or a hole where one was. It keeps the air in while it is there.
+    pub clamped: bool,
 }
 
 impl DockLink {
@@ -157,6 +160,7 @@ impl DockLink {
             turn,
             offset: (target.0 - turned.0, target.1 - turned.1),
             level: parent.z.wrapping_sub(child.z),
+            clamped: false,
         }
     }
 
@@ -437,7 +441,7 @@ mod find;
 mod overlap;
 
 pub use airlocks::{lets_air_out, open_docked_airlocks, sealed_docked_airlock};
-pub(crate) use find::join;
+pub(crate) use find::{can_clamp, join};
 pub use find::{dock, drop_broken_links, find_dock, undock};
 
 #[cfg(test)]

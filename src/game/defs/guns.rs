@@ -16,6 +16,11 @@ pub struct GunDef {
     /// Default: nothing.
     #[serde(default)]
     pub handling: super::HandlingChange,
+    /// It cuts what is right in front of it and shoots nothing: each round
+    /// is a bite of `shot` out of the tile beside, or a blow of its `melee`
+    /// to whoever stands there ([`crate::game::breach::cut`]). Default: a gun.
+    #[serde(default)]
+    pub cutter: bool,
     /// Fewest ticks from one shot to the next.
     pub shot_ticks: u16,
     /// What it shoots.

@@ -10,12 +10,15 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use super::{ItemVariants, VariantId, Ware};
+use super::{ItemVariants, VariantId, VariantRecord, Ware};
 use crate::game::defs::{
-    combined, scaled, ArmorRating, CraftStat, EffectDef, GearDef, GunFeed, HandlingDef, ItemDef,
-    Stat, StatOverrides, PLAIN,
+    combined, scaled, ArmorRating, CraftStat, Defs, EffectDef, GearDef, GunFeed, HandlingDef,
+    ItemDef, Stat, StatOverrides, PLAIN,
 };
 use crate::game::world::Item;
+
+/// How far apart in goodness the variants of [`rated`] are.
+const STEP: u16 = 50;
 
 /// The most armour ever takes off a hit past its threshold, in percent.
 const MOST_PCT: u32 = 90;
@@ -37,6 +40,22 @@ pub(super) fn effects(
         variants.get(part.variant?)?.stat(effect.from)
     };
     StatOverrides(combined(&gear.effects, good))
+}
+
+/// The variant of gun or gear `item` that is `good`, out of 1000, in every
+/// way, whoever made it and of whatever. Goes in steps of [`STEP`], so there
+/// are few of them. `None` for what does not come out better or worse.
+pub fn rated(world: &mut World, item: u16, good: u16) -> Option<VariantId> {
+    let good = (good / STEP * STEP).min(1000);
+    let crafting = &world.resource::<Defs>().crafting;
+    let gear = crafting.gear(item)?;
+    let stats = crafting.stats_of(item).iter().map(|f| (f.stat, good));
+    let record = VariantRecord {
+        sets: StatOverrides(combined(&gear.effects, |_| Some(good))),
+        ..VariantRecord::made(item, None, stats.collect())
+    };
+    let mut all = world.get_resource_or_insert_with(ItemVariants::default);
+    Some(all.intern(record))
 }
 
 /// What `variant` multiplies `stat` by, in 1/1000.

@@ -39,6 +39,11 @@ pub struct Stance {
     pub at: Position,
 }
 
+/// The gun in `who`'s active hand, if it shoots: a cutter does not.
+pub fn shooter_in_hand(world: &World, who: Entity) -> Option<Entity> {
+    gun_in_hand(world, who).filter(|&gun| gun_def(world, gun).is_some_and(|g| !g.cutter))
+}
+
 /// The gun in `who`'s active hand.
 pub fn gun_in_hand(world: &World, who: Entity) -> Option<Entity> {
     let equipment = world.get::<Equipment>(who)?;
@@ -131,7 +136,7 @@ pub fn toggle_wield(world: &mut World, who: Entity) -> Result<(), Refusal> {
 }
 
 /// `who` fired: their gun waits `ticks` for the next shot, and kicks.
-pub(super) fn shot(world: &mut World, who: Entity, ticks: u16) {
+pub(in crate::game) fn shot(world: &mut World, who: Entity, ticks: u16) {
     let Some(handling) = gun_in_hand(world, who).and_then(|gun| handling(world, gun)) else {
         return;
     };
