@@ -35,7 +35,7 @@ impl AirTile {
     }
 }
 
-/// The air tiles of a level, as of one [`TileMap::generation`].
+/// The air tiles of a level, as of one [`TileMap::air_generation`].
 #[derive(Debug, Clone, Default)]
 pub(super) struct AirTiles {
     generation: Option<u64>,
@@ -48,10 +48,10 @@ pub(super) struct AirTiles {
 impl AirTiles {
     /// Find them again if `map` has changed since. Returns whether it had.
     pub fn refresh(&mut self, map: &TileMap) -> bool {
-        if self.generation == Some(map.generation()) {
+        if self.generation == Some(map.air_generation()) {
             return false;
         }
-        self.generation = Some(map.generation());
+        self.generation = Some(map.air_generation());
         let (width, height) = (usize::from(map.width()), usize::from(map.height()));
         self.mask.clear();
         self.mask.extend(

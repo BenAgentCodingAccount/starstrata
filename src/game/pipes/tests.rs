@@ -317,3 +317,23 @@ fn a_vent_makes_up_for_missing_oxygen_at_full_pressure() {
     let kpa = engine.base_level().atmos.mix(7, 7).pressure_pa() / 1000;
     assert!((95..=110).contains(&kpa), "{kpa} kPa");
 }
+
+#[test]
+fn a_pump_behind_a_door_draws_from_the_room_only_while_it_is_open() {
+    let mut engine = plant();
+    engine
+        .tile_map_mut()
+        .set_tile(3, 5, TileKind::Door)
+        .unwrap();
+    let from = |engine: &mut GameEngine| {
+        engine.tick();
+        pipes(engine).device_at(0, (4, 5)).expect("the pump").from
+    };
+    assert_eq!(from(&mut engine), End::Shut);
+    for _ in 0..2 {
+        assert!(engine.tile_map_mut().open_closed_door(3, 5));
+        assert_eq!(from(&mut engine), End::Room(3, 5));
+        assert!(engine.tile_map_mut().close_door(3, 5));
+        assert_eq!(from(&mut engine), End::Shut);
+    }
+}

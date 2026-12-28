@@ -55,6 +55,7 @@ struct SharedCache {
 
 /// The inputs and result of a level's last network search.
 struct PowerCache {
+    /// Its tiles' `doorless_generation`.
     generation: u64,
     producers: Vec<crate::game::power::Producer>,
     /// Each tile kind's definition draw, in `TileKind::ALL` order.
@@ -133,7 +134,7 @@ impl PowerState {
                     .filter(|p| p.at.grid == grid.id && p.at.z == z)
                     .copied()
                     .collect();
-                let generation = level.tile_map.generation();
+                let generation = level.tile_map.doorless_generation();
                 let mut demands = crate::game::fabricator::draws(level, defs);
                 demands.extend(crate::game::sensors::draws(level, defs));
                 let fresh = matches!(

@@ -439,6 +439,13 @@ pub struct TileMap {
     /// so consumers (e.g. the power system) can avoid rescanning an
     /// unchanged grid.
     generation: u64,
+    /// How many of those were a door or an airlock opening or shutting.
+    door_changes: u64,
+    /// How many were any other change of a tile's state: something
+    /// switched, or at work.
+    switch_changes: u64,
+    /// Counts what changes where air can go: [`Self::air_generation`].
+    air_generation: u64,
 }
 
 impl TileMap {
@@ -474,6 +481,9 @@ impl TileMap {
             paint: std::collections::BTreeMap::new(),
             wrecks: std::collections::BTreeMap::new(),
             generation: 0,
+            door_changes: 0,
+            switch_changes: 0,
+            air_generation: 0,
         }
     }
 
@@ -502,6 +512,25 @@ impl TileMap {
     /// Consumers can use this to avoid rescanning an unchanged grid.
     pub fn generation(&self) -> u64 {
         self.generation
+    }
+
+    /// [`Self::generation`], but for doors and airlocks, which open and shut
+    /// all the time: for consumers that never ask about one's state.
+    pub fn doorless_generation(&self) -> u64 {
+        self.generation - self.door_changes
+    }
+
+    /// [`Self::generation`], but for every tile's state: for consumers that
+    /// ask only what is built and laid where, and which way it faces.
+    pub fn built_generation(&self) -> u64 {
+        self.generation - self.door_changes - self.switch_changes
+    }
+
+    /// Moves whenever where air can go does: with a tile's kind, or a door
+    /// or an airlock opening or shutting. What is laid under a floor,
+    /// painted on it or switched on it stops no air.
+    pub fn air_generation(&self) -> u64 {
+        self.air_generation
     }
 
     /// Note a change, for consumers comparing [`Self::generation`].
@@ -665,14 +694,23 @@ impl TileMap {
             .is_ok()
     }
 
-    /// Set the dynamic state for a tile.
+    /// Set the dynamic state for a tile. One it is in already is no change.
     pub fn set_state(&mut self, x: u16, y: u16, state: TileState) -> Result<(), &'static str> {
         if !self.in_bounds(x, y) {
             return Err("set_state out of bounds");
         }
         let idx = self.index(x, y);
-        self.states[idx] = Some(state);
+        if self.states[idx].replace(state) == Some(state) {
+            return Ok(());
+        }
         self.generation += 1;
+        match state {
+            TileState::Door { .. } | TileState::Airlock { .. } => {
+                self.door_changes += 1;
+                self.air_generation += 1;
+            }
+            TileState::Machine { .. } | TileState::Working { .. } => self.switch_changes += 1,
+        }
         Ok(())
     }
 
@@ -704,6 +742,7 @@ impl TileMap {
         }
 
         self.generation += 1;
+        self.air_generation += 1;
 
         Ok(())
     }

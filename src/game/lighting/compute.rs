@@ -39,10 +39,10 @@ pub struct LevelLight<'a> {
 #[derive(Debug, Default)]
 pub(super) struct Scratch {
     /// Each level's light so far, row-major.
-    values: Vec<Vec<u8>>,
+    pub values: Vec<Vec<u8>>,
     /// `buckets[v]` holds tiles raised to light `v`, waiting to spread.
     buckets: Vec<Vec<(usize, u16, u16)>>,
-    hue: super::hue::Scratch,
+    pub hue: super::hue::Scratch,
 }
 
 /// The tiles of `map` whose kind glows by itself (`glow` in `tiles.ron`),
@@ -111,25 +111,57 @@ pub fn compute_levels_light(levels: &[LevelLight]) -> Vec<LightMap> {
 
 /// [`compute_levels_light`], written in `scratch`.
 pub(super) fn compute_with(levels: &[LevelLight], scratch: &mut Scratch) -> Vec<LightMap> {
-    let Scratch {
-        values,
-        buckets,
-        hue,
-    } = scratch;
+    let values = &mut scratch.values;
     values.resize_with(levels.len().max(values.len()), Vec::new);
     for (values, l) in values.iter_mut().zip(levels) {
         values.clear();
         values.resize(l.tile_map.cells().0.len(), 0);
     }
+    let found: Vec<Vec<LightSource>> = levels.iter().map(sources).collect();
+    spread(levels, &found, scratch, |_, _| ());
+    let Scratch { values, hue, .. } = scratch;
+    levels
+        .iter()
+        .zip(&*values)
+        .zip(found)
+        .map(|((l, v), s)| {
+            let map = l.tile_map;
+            let hues = super::hue::hues(usize::from(map.width()), v, blocks_of(l), &s, hue);
+            LightMap::from_levels(map.width(), map.height(), v, s, hues)
+        })
+        .collect()
+}
+
+/// Whether the tile at an index of `level` blocks light.
+pub(super) fn blocks_of<'a>(level: &'a LevelLight) -> impl Fn(usize) -> bool + 'a {
+    let (map, width) = (level.tile_map, usize::from(level.tile_map.width()));
+    move |idx| {
+        let (x, y) = ((idx % width) as u16, (idx / width) as u16);
+        blocks_light(level.defs, map, x, y)
+    }
+}
+
+/// Spread the light of `found`, the sources on each of `levels`, over what
+/// is in `scratch` already. `raised` is told of every tile that got
+/// brighter: its level's place in `levels`, and its own there.
+pub(super) fn spread(
+    levels: &[LevelLight],
+    found: &[Vec<LightSource>],
+    scratch: &mut Scratch,
+    mut raised: impl FnMut(usize, usize),
+) {
+    let Scratch {
+        values, buckets, ..
+    } = scratch;
     buckets.resize_with(usize::from(Light::MAX_LIGHT) + 1, Vec::new);
     // Raise tile `(x, y)` of level `li` to `lvl` if that is brighter, and
     // queue it to spread.
-    let raise = |values: &mut [Vec<u8>],
-                 buckets: &mut [Vec<(usize, u16, u16)>],
-                 li: usize,
-                 x: u16,
-                 y: u16,
-                 lvl: u8| {
+    let mut raise = |values: &mut [Vec<u8>],
+                     buckets: &mut [Vec<(usize, u16, u16)>],
+                     li: usize,
+                     x: u16,
+                     y: u16,
+                     lvl: u8| {
         let map = levels[li].tile_map;
         if !map.in_bounds(x, y) || lvl == 0 {
             return;
@@ -138,9 +170,9 @@ pub(super) fn compute_with(levels: &[LevelLight], scratch: &mut Scratch) -> Vec<
         if lvl > values[li][idx] {
             values[li][idx] = lvl;
             buckets[usize::from(lvl)].push((li, x, y));
+            raised(li, idx);
         }
     };
-    let found: Vec<Vec<LightSource>> = levels.iter().map(sources).collect();
     for (li, level_sources) in found.iter().enumerate() {
         for s in level_sources {
             raise(values, buckets, li, s.x, s.y, s.level);
@@ -172,20 +204,6 @@ pub(super) fn compute_with(levels: &[LevelLight], scratch: &mut Scratch) -> Vec<
         }
         buckets[usize::from(lvl)] = batch;
     }
-    levels
-        .iter()
-        .zip(&*values)
-        .zip(found)
-        .map(|((l, v), s)| {
-            let (map, width) = (l.tile_map, usize::from(l.tile_map.width()));
-            let blocks = |idx: usize| {
-                let (x, y) = ((idx % width) as u16, (idx / width) as u16);
-                blocks_light(l.defs, map, x, y)
-            };
-            let hues = super::hue::hues(width, v, blocks, &s, hue);
-            LightMap::from_levels(map.width(), map.height(), v, s, hues)
-        })
-        .collect()
 }
 
 /// Whether `(x, y)` is in a row-major list of openings.
@@ -231,12 +249,7 @@ fn sources(level: &LevelLight) -> Vec<LightSource> {
             add(pos.x, pos.y, light, defs.decoration_light_color(*kind));
         }
     }
-    for (pos, light) in level.lamps {
-        add(pos.x, pos.y, *light, LightColor::WHITE);
-    }
-    if let Some(pos) = level.player {
-        add(pos.x, pos.y, PLAYER_LIGHT, LightColor::WHITE);
-    }
+    sources.extend(super::carried::sources(level.lamps, level.player));
     sources
 }
 

@@ -40,10 +40,15 @@ pub struct Pipes {
     /// Everything that works on them.
     #[serde(skip)]
     pub(crate) devices: Vec<Device>,
-    /// The tiles they were found on: each level's `generation`. Emptied to
-    /// have them found again.
+    /// The tiles they were found on: each level's `built_generation`, or
+    /// its `generation` when any is `by_door`. Emptied to have them found
+    /// again.
     #[serde(skip)]
     seen: Vec<u64>,
+    /// Whether something that moves gas has a door or an airlock behind or
+    /// ahead of it: then the room there comes and goes with the door.
+    #[serde(skip)]
+    by_door: bool,
     /// Every node there is, each with whether it is a riser's: while these
     /// stay, so do the nets, whatever else changes on the tiles.
     #[serde(skip)]
@@ -103,11 +108,16 @@ pub const MOVERS: [TileKind; 5] = [
 /// Find a grid's nets and fittings again if its tiles changed, their gas
 /// kept, and what was in pipes now gone let out.
 fn find_again(defs: &Defs, grid: &mut Grid) {
-    let levels = || grid.levels.iter().map(|(_, l)| l.tile_map.generation());
-    if !grid.pipes.seen.is_empty() && levels().eq(grid.pipes.seen.iter().copied()) {
+    let now = |grid: &Grid| -> Vec<u64> {
+        let of = match grid.pipes.by_door {
+            true => crate::game::world::TileMap::generation,
+            false => crate::game::world::TileMap::built_generation,
+        };
+        grid.levels.iter().map(|(_, l)| of(&l.tile_map)).collect()
+    };
+    if !grid.pipes.seen.is_empty() && now(grid) == grid.pipes.seen {
         return;
     }
-    let seen = levels().collect();
     let def = &defs.pipes;
     for (_, level) in grid.levels.iter_mut() {
         let map = &level.tile_map;
@@ -119,7 +129,8 @@ fn find_again(defs: &Defs, grid: &mut Grid) {
         relay(def, grid, there);
     }
     grid.pipes.devices = fittings::find(def, &grid.levels, &grid.pipes.net_of);
-    grid.pipes.seen = seen;
+    grid.pipes.by_door = fittings::any_by_door(&grid.levels, &grid.pipes.devices);
+    grid.pipes.seen = now(grid);
 }
 
 /// The pipes changed: find the nets again.
