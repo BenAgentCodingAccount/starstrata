@@ -66,6 +66,11 @@ def pictures():
     for h in HEADINGS:
         for f in people.ALL:
             yield f"entities/{f.__name__}_{h}", lambda f=f, h=h: f(h)
+        for f in people.PEOPLE:
+            yield f"entities/{f.__name__}_trunk_{h}", lambda f=f, h=h: f(h, limbs=False)
+        for kind in people.LIMBS:
+            for right, letter in enumerate("lr"):
+                yield f"entities/limbs/{kind}_{letter}_{h}", lambda k=kind, r=right, h=h: people.limb(k, r, h)
         for f in worn.ALL:
             yield f"entities/worn/{f.__name__}_{h}", lambda f=f, h=h: f(h)
         yield f"entities/fixtures/wall_light_{h}", lambda h=h: effects.wall_light(h, True)

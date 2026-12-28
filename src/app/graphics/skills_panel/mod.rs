@@ -10,11 +10,14 @@
 //! Clicks on it are its own.
 
 use starstrata::game::clock::Slot;
+use starstrata::game::medical::{MedicalOrder, Organ};
+use starstrata::game::view::BodySheet;
 use starstrata::game::GameEngine;
 use starstrata::render::ui::widgets::close_button;
 use starstrata::render::ui::{
-    chooser_at, page_at, panel_rect, schedule_at, skills_elements, skills_tab_elements,
-    skills_tab_rect, Page, Rect, ScheduleSpot, ScheduleView, SkillsPanelView, UiElement,
+    chooser_at, health_at, kills, page_at, panel_rect, schedule_at, skills_elements,
+    skills_tab_elements, skills_tab_rect, HealthSpot, HealthView, Page, PartSort, PartsView, Rect,
+    ScheduleSpot, ScheduleView, SkillsPanelView, UiElement,
 };
 use starstrata::render::{RenderBackend, StarstrataInput};
 
@@ -33,6 +36,17 @@ pub(super) struct SkillsPanel {
     brush: Slot,
     /// The left button went down on an hour and is still held.
     painting: bool,
+    /// Whose Health page was asked for by name: a patient who need not be
+    /// selected, one of the dead or an enemy who is down.
+    patient: Option<u64>,
+    /// The socket a part is being chosen for.
+    pick_for: Option<Organ>,
+    sort: PartSort,
+    turned: bool,
+    first: usize,
+    /// Asked once whether to take this out of someone who can't live
+    /// without.
+    sure: Option<Organ>,
 }
 
 impl Default for SkillsPanel {
@@ -43,6 +57,12 @@ impl Default for SkillsPanel {
             page: Page::default(),
             brush: Slot::Sleep,
             painting: false,
+            patient: None,
+            pick_for: None,
+            sort: PartSort::default(),
+            turned: false,
+            first: 0,
+            sure: None,
         }
     }
 }
@@ -51,12 +71,22 @@ impl SkillsPanel {
     /// Open it, or close it when open.
     pub fn toggle(&mut self) {
         self.open = !self.open;
+        self.patient = None;
     }
 
     /// Open it at everyone's hours, or close it when open there.
     pub fn toggle_schedule(&mut self) {
         self.open = !(self.open && self.page == Page::Schedule);
         self.page = Page::Schedule;
+    }
+
+    /// Open it at the Health page of the person `id`.
+    pub fn show_health(&mut self, id: u64) {
+        self.open = true;
+        self.page = Page::Health;
+        self.patient = Some(id);
+        self.pick_for = None;
+        self.sure = None;
     }
 
     /// Open it at the mood of whoever is selected.
@@ -68,9 +98,13 @@ impl SkillsPanel {
 
 /// What the panel shows now.
 pub(super) fn view(engine: &GameEngine, ui: &UiState) -> SkillsPanelView {
-    let ids = match engine.player_id() {
-        Some(id) => vec![id],
-        None => ui.selection.ids().to_vec(),
+    let patient = ui
+        .skills
+        .patient
+        .filter(|&id| engine.body_sheet(id).is_some());
+    let ids = match (patient, engine.player_id()) {
+        (Some(id), _) | (None, Some(id)) => vec![id],
+        (None, None) => ui.selection.ids().to_vec(),
     };
     let people: Vec<(u64, String)> = ids
         .into_iter()
@@ -86,8 +120,69 @@ pub(super) fn view(engine: &GameEngine, ui: &UiState) -> SkillsPanelView {
             let band = engine.mood_band(mood.points);
             Some((mood, band))
         }),
+        health: shown
+            .filter(|_| ui.skills.page == Page::Health)
+            .and_then(|id| health(engine, ui, id)),
         schedule: (ui.skills.page == Page::Schedule).then(|| schedule(engine, ui)),
         people,
+    }
+}
+
+/// The Health page of the person `id`.
+fn health(engine: &GameEngine, ui: &UiState, id: u64) -> Option<HealthView> {
+    let its = &ui.skills;
+    let parts = its.pick_for.map(|organ| {
+        let rows = engine.part_choices(id, organ);
+        PartsView {
+            organ,
+            first: its.first.min(rows.len().saturating_sub(1)),
+            rows,
+            sort: its.sort,
+            turned: its.turned,
+        }
+    });
+    Some(HealthView {
+        body: engine.body_sheet(id)?,
+        parts,
+        sure: its.sure,
+    })
+}
+
+/// A click on `spot` of the Health page of `body`.
+fn click_health(engine: &mut GameEngine, ui: &mut UiState, body: &BodySheet, spot: HealthSpot) {
+    let its = &mut ui.skills;
+    let sure = its.sure.take();
+    match spot {
+        HealthSpot::Tend => {
+            engine.order_care(body.id, MedicalOrder::Tend);
+        }
+        HealthSpot::Extract(organ) => {
+            let order = MedicalOrder::Extract(organ);
+            if let Some(there) = body.orders.iter().position(|o| o.order == order) {
+                engine.cancel_care(body.id, there);
+            } else if kills(body, organ) && sure != Some(organ) {
+                its.sure = Some(organ);
+            } else {
+                engine.order_care(body.id, order);
+            }
+        }
+        HealthSpot::Pick(organ) => {
+            its.pick_for = Some(organ);
+            its.first = 0;
+        }
+        HealthSpot::Back => its.pick_for = None,
+        HealthSpot::Take(item) => {
+            if let Some(organ) = its.pick_for.take() {
+                engine.order_care(body.id, MedicalOrder::Install { organ, item });
+            }
+        }
+        HealthSpot::Sort(by) => {
+            its.turned = its.sort == by && !its.turned;
+            its.sort = by;
+        }
+        HealthSpot::Cancel(place) => {
+            engine.cancel_care(body.id, place);
+        }
     }
 }
 
@@ -119,6 +214,26 @@ pub(super) fn paint(
     let spot = schedule_at(&view(engine, ui), win(backend), at);
     if let Some(ScheduleSpot::Hour(id, hour)) = spot {
         engine.set_hour(id, hour, ui.skills.brush);
+    }
+}
+
+/// The wheel over the open panel scrolls the parts to choose from.
+pub(super) fn wheel(
+    engine: &GameEngine,
+    backend: &RenderBackend,
+    handler: &mut WinitInputHandler,
+    ui: &mut UiState,
+) {
+    let (notches, Some((x, y))) = (handler.wheel, handler.cursor) else {
+        return;
+    };
+    let fb = window_to_fb(handler, backend, x as i32, y as i32);
+    if notches != 0 && ui.skills.open && covers(fb, engine, backend, ui) {
+        let most = view(engine, ui).health.and_then(|h| h.parts);
+        let most = most.map_or(0, |p| p.rows.len().saturating_sub(1));
+        let first = ui.skills.first.saturating_add_signed(-(notches as isize));
+        ui.skills.first = first.min(most);
+        handler.wheel = 0;
     }
 }
 
@@ -204,10 +319,17 @@ pub(super) fn click(
         ui.skills.toggle();
     } else if close_button(rect(engine, backend, ui)).contains(px, py) {
         ui.skills.open = false;
+        ui.skills.patient = None;
     } else if let Some(id) = chooser_at(&view(engine, ui), w, (px, py)) {
         ui.skills.pick = Some(id);
+        (ui.skills.pick_for, ui.skills.sure) = (None, None);
     } else if let Some(page) = page_at(&view(engine, ui), w, (px, py)) {
         ui.skills.page = page;
+        (ui.skills.pick_for, ui.skills.sure) = (None, None);
+    } else if let Some(spot) = health_at(&view(engine, ui), w, (px, py)) {
+        if let Some(health) = view(engine, ui).health {
+            click_health(engine, ui, &health.body, spot);
+        }
     } else if let Some(spot) = schedule_at(&view(engine, ui), w, (px, py)) {
         match spot {
             ScheduleSpot::Brush(slot) => ui.skills.brush = slot,

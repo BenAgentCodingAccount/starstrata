@@ -201,6 +201,68 @@
             (stat: Range, part: 140, from: Efficiency, low: 850, high: 1200),
             (stat: Mass, part: 146, from: Lightness, low: 1300, high: 500),
         ]),
+        // Organs and limbs, which start at 1150 (items.ron): about as good as a
+        // human one if poorly made, half as good again at the very best
+        (item: 161, stats: [
+            (stat: Precision, from: [(of: Is(Precision), weight: 6000), (slot: "Circuit Board", of: Is(Speed), weight: 4000)]),
+        ], effects: [
+            (stat: Function, part: 161, from: Precision, low: 805, high: 1265),
+            (stat: Function, part: 143, from: Sensitivity, low: 825, high: 1160),
+            (stat: NightSight, part: 143, from: Sensitivity, low: 400, high: 1700),
+        ]),
+        (item: 162, stats: [
+            (stat: Speed, from: [(of: Is(Speed), weight: 6000), (slot: "Capacitor", of: Is(ChargeRate), weight: 4000)]),
+        ], effects: [
+            (stat: Function, part: 162, from: Speed, low: 885, high: 1215),
+            (stat: Function, part: 142, from: Precision, low: 700, high: 1345),
+            (stat: Mass, part: 146, from: Lightness, low: 1300, high: 500),
+        ]),
+        (item: 163, stats: [
+            (stat: Speed, from: [(slot: "Micro-Manipulator", of: Is(Speed), weight: 6000), (slot: "Capacitor", of: Is(ChargeRate), weight: 4000)]),
+        ], effects: [
+            (stat: Function, part: 163, from: Speed, low: 885, high: 1215),
+            (stat: Function, part: 146, from: Integrity, low: 775, high: 1160),
+            (stat: Mass, part: 146, from: Lightness, low: 1300, high: 500),
+        ]),
+        (item: 164, stats: [
+            (stat: Efficiency, from: [(of: Is(Integrity), weight: 5000), (slot: "Circuit Board", of: Is(Efficiency), weight: 5000)]),
+        ], effects: [
+            (stat: Function, part: 164, from: Efficiency, low: 860, high: 1170),
+            (stat: Function, part: 141, from: ChargeRate, low: 810, high: 1190),
+        ]),
+        (item: 165, stats: [
+            (stat: Efficiency, from: [(of: Is(Integrity), weight: 5000), (slot: "Micro-Manipulator", of: Is(Speed), weight: 5000)]),
+        ], effects: [
+            (stat: Function, part: 165, from: Efficiency, low: 875, high: 1265),
+            (stat: Function, part: 145, from: Capacity, low: 920, high: 1180),
+        ]),
+        (item: 166, stats: [
+            (stat: Efficiency, from: [(of: Is(Integrity), weight: 4000), (slot: "Circuit Board", of: Is(Efficiency), weight: 6000)]),
+        ], effects: [
+            (stat: Function, part: 166, from: Efficiency, low: 855, high: 1165),
+            (stat: Function, part: 145, from: Capacity, low: 920, high: 1180),
+        ]),
+        // Out of scrap: from 680 to 850
+        (item: 157, stats: [
+            (stat: Precision, from: [(of: Has(Hardness), weight: 6000), (slot: "Wiring", of: Has(Conductivity), weight: 4000)]),
+        ], effects: [
+            (stat: Function, part: 157, from: Precision, low: 800, high: 1130),
+        ]),
+        (item: 158, stats: [
+            (stat: Precision, from: [(of: Has(Hardness), weight: 6000), (slot: "Wiring", of: Has(Conductivity), weight: 4000)]),
+        ], effects: [
+            (stat: Function, part: 158, from: Precision, low: 800, high: 1130),
+        ]),
+        (item: 159, stats: [
+            (stat: Precision, from: [(of: Has(Hardness), weight: 6000), (slot: "Wiring", of: Has(Conductivity), weight: 4000)]),
+        ], effects: [
+            (stat: Function, part: 159, from: Precision, low: 800, high: 1130),
+        ]),
+        (item: 160, stats: [
+            (stat: Precision, from: [(of: Has(Hardness), weight: 6000), (slot: "Wiring", of: Has(Conductivity), weight: 4000)]),
+        ], effects: [
+            (stat: Function, part: 160, from: Precision, low: 800, high: 1130),
+        ]),
         // Weapon Cell
         (item: 89, stats: [], effects: [
             (stat: AmmoCap, part: 141, from: Capacity, low: 700, high: 2000),

@@ -312,6 +312,15 @@ pub fn injury_step_ticks(world: &World, who: Entity) -> u16 {
     world.get::<Body>(who).map_or(0, |b| b.slow_ticks(def))
 }
 
+/// The ticks a step of `ticks` takes `who`, on the legs they have.
+pub fn paced(world: &World, who: Entity, ticks: u16) -> u16 {
+    let Some(body) = world.get::<Body>(who) else {
+        return ticks;
+    };
+    let now = world.get_resource::<TickCount>().map_or(0, |t| t.0);
+    u16::try_from(body.paced(ticks.into(), now)).unwrap_or(u16::MAX)
+}
+
 /// Downed input system: this tick's commands of whoever is down are dropped,
 /// all but the debug hurt and heal (so a test can bring them back), and they
 /// let go of what they pulled. Someone lying by choice keeps only some

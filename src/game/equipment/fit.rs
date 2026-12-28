@@ -9,8 +9,9 @@ use bevy_ecs::world::World;
 use super::carried::{contents, is_within, used_ml};
 use super::outside::storage_def;
 use super::place::Target;
-use super::{EquipSlot, Equipment, Refusal};
+use super::{EquipSlot, Equipment, Hand, Refusal};
 use crate::game::defs::{Defs, ItemDef};
+use crate::game::medical::Body;
 use crate::game::world::Item;
 
 /// The item's component and its kind's definition.
@@ -61,6 +62,14 @@ fn slot_room(
     slot: EquipSlot,
 ) -> Result<u16, Refusal> {
     let equipment = world.get::<Equipment>(who).ok_or(Refusal::NoEquipment)?;
+    let hand = [Hand::Left, Hand::Right]
+        .into_iter()
+        .find(|h| h.slot() == slot);
+    if let (Some(hand), Some(body)) = (hand, world.get::<Body>(who)) {
+        if !body.has_hand(hand == Hand::Left) {
+            return Err(Refusal::NoHand);
+        }
+    }
     let defs = world.resource::<Defs>();
     let other = |s: EquipSlot| equipment.get(s).filter(|&e| e != item);
     if let Some(need) = defs.slot(slot).requires {

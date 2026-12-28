@@ -255,7 +255,8 @@ fn finish(
         .ok_or(MedicineRefusal::NoBody)?;
     let part = wound_care::part_for(&care, &body, part).ok_or(MedicineRefusal::NotNeeded)?;
     use_one(world, who, item).map_err(|_| MedicineRefusal::NotCarried)?;
-    wound_care::apply(&care, &mut body, part);
+    let medical = &world.resource::<Defs>().medical;
+    wound_care::apply(medical, &care, &mut body, part);
     world.entity_mut(patient).insert(body);
     let part = &world.resource::<Defs>().medical.part(part).name;
     let part = part.clone();

@@ -454,6 +454,7 @@ mod blood;
 mod hunger;
 mod iv;
 mod lying;
+mod organs;
 mod reagents;
 mod sleeper;
 mod surgery;

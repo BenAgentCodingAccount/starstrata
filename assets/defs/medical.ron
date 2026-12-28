@@ -10,7 +10,8 @@
 //                (collapsed, getting worse)
 //   dead_at:     at or below this health: dead (so is a destroyed brain)
 //   parts:       (part, name, max_damage): brute plus burn a part takes
-//   organs:      (organ, name, part it sits in, max_damage: it fails here)
+//   organs:      (organ, name, part it sits in, max_damage: it fails here).
+//                A limb is an organ too: its own part, with the same max_damage
 //   slow:        [(from damage, extra ticks per step)], rising
 //   critical_oxy_per_tick: suffocation each tick while critical
 //   max_whole_body: most toxin, and most suffocation, a body holds
@@ -47,6 +48,17 @@
 //   self_treat_permille: treating yourself takes this many thousandths of
 //                the time an item's `ticks` give for treating someone else
 //   lying_step_ticks: extra ticks each step waits while lying down (crawling)
+//   abilities:   what a pair comes to, in 1/1000: the better one counts so
+//                much, the other the rest. One good eye sees 800, a third of
+//                a bionic one's extra is lost, and legs go at nearly the pace
+//                of the worse. heart_felt: how much of a better or worse heart
+//                shows in walking and working (it all does in stamina and
+//                blood)
+//   sever:       a limb is lost only when one hit that can (items.ron
+//                `severs`) gets through to one already hurt this much, in
+//                1/1000 of what it takes. blast_from, blast_permille: the
+//                damage an explosion has to do someone, in hundredths, and its
+//                chance to take a limb so hurt clean off
 //   hunger:      counted in seconds since full, one every `every` ticks; a
 //                meal takes off what it `feeds` (items.ron). Full below
 //                full_below, wants to eat from hungry, from weak each step
@@ -88,11 +100,16 @@
     ],
     organs: [
         (organ: Brain, name: "brain", part: Head, max_damage: 20000),
-        (organ: Eyes, name: "eyes", part: Head, max_damage: 5000),
+        (organ: LeftEye, name: "left eye", part: Head, max_damage: 5000),
+        (organ: RightEye, name: "right eye", part: Head, max_damage: 5000),
         (organ: Heart, name: "heart", part: Chest, max_damage: 10000),
         (organ: Lungs, name: "lungs", part: Chest, max_damage: 10000),
         (organ: Liver, name: "liver", part: Chest, max_damage: 10000),
         (organ: Stomach, name: "stomach", part: Chest, max_damage: 10000),
+        (organ: LeftArm, name: "left arm", part: LeftArm, max_damage: 5000),
+        (organ: RightArm, name: "right arm", part: RightArm, max_damage: 5000),
+        (organ: LeftLeg, name: "left leg", part: LeftLeg, max_damage: 5000),
+        (organ: RightLeg, name: "right leg", part: RightLeg, max_damage: 5000),
     ],
     slow: [(4000, 1), (7000, 2)],
     critical_oxy_per_tick: 5,
@@ -120,6 +137,8 @@
     absorb_per_tick: 10,
     self_treat_permille: 1500,
     lying_step_ticks: 6,
+    abilities: (eyes_best: 800, arms_best: 700, legs_best: 400, heart_felt: 200),
+    sever: (hurt_from: 600, blast_from: 4000, blast_permille: 100),
     hunger: (
         every: 10,
         full_below: 300,

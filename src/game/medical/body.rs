@@ -5,7 +5,7 @@
 use bevy_ecs::component::Component;
 use serde::{Deserialize, Serialize};
 
-use super::{BloodType, BodyPart, DamageKind, Organ, Reagents};
+use super::{Abilities, BloodType, BodyPart, DamageKind, Organ, Reagents, Sockets};
 use crate::game::defs::{Boost, MedicalDef};
 
 /// One body part's damage, in hundredths of a point.
@@ -29,7 +29,8 @@ impl PartDamage {
 pub struct Body {
     /// Each part's brute and burn, in [`BodyPart::ALL`] order.
     pub parts: [PartDamage; BodyPart::COUNT],
-    /// Each organ's damage, in [`Organ::ALL`] order.
+    /// Each organ's damage, in [`Organ::ALL`] order; a limb's is its
+    /// part's, and nothing here.
     pub organs: [u32; Organ::COUNT],
     /// Poisoning, on the whole body.
     pub toxin: u32,
@@ -56,10 +57,13 @@ pub struct Body {
     pub reagents: Reagents,
     /// Swallowed reagents, soaking into the blood.
     pub stomach: Reagents,
-    /// Organs taken out by surgery, in [`Organ::ALL`] order: a missing
-    /// organ is failed and doesn't heal until one is put in.
+    /// The organs and limbs it has ([`super::sockets`]): a missing one is
+    /// failed until one is put in.
     #[serde(default)]
-    pub missing: [bool; Organ::COUNT],
+    pub sockets: Sockets,
+    /// What they come to, kept by [`Body::refresh`].
+    #[serde(default)]
+    pub abilities: Abilities,
     /// Seconds since it was full, eating taking some off ([`super::hunger`]).
     pub hunger: u32,
     /// Starvation, on the whole body: only eating takes it away.
@@ -88,15 +92,18 @@ impl Body {
 
     /// Whether it is as whole as a new body (its blood type aside): no
     /// damage, no lost blood, no bleed, nothing going on (hunger and
-    /// a good meal are no hurt).
+    /// a good meal are no hurt, nor is a limb long gone).
     pub fn is_unhurt(&self) -> bool {
-        *self
-            == Body {
-                blood_type: self.blood_type,
-                hunger: self.hunger,
-                boost: self.boost,
-                ..Body::default()
-            }
+        self.sockets.0[Organ::Heart.index()].is_some()
+            && *self
+                == Body {
+                    blood_type: self.blood_type,
+                    hunger: self.hunger,
+                    boost: self.boost,
+                    sockets: self.sockets,
+                    abilities: self.abilities,
+                    ..Body::default()
+                }
     }
 
     /// A whole body of `blood_type`.
@@ -137,24 +144,32 @@ impl Body {
 
     /// One organ's damage.
     pub fn organ(&self, organ: Organ) -> u32 {
-        self.organs[organ.index()]
+        match organ.limb() {
+            Some(limb) => self.part(limb).total(),
+            None => self.organs[organ.index()],
+        }
     }
 
-    /// Whether `organ` has failed (its damage reached its most).
+    /// Whether `organ` is missing or has failed (its damage reached its
+    /// most).
     pub fn failed(&self, def: &MedicalDef, organ: Organ) -> bool {
-        self.organ(organ) >= def.organ(organ).max_damage
+        self.is_missing(organ) || self.organ(organ) >= def.organ(organ).max_damage
     }
 
     /// How much of `organ` still works, in thousandths.
     pub fn organ_permille(&self, def: &MedicalDef, organ: Organ) -> u32 {
+        if self.is_missing(organ) {
+            return 0;
+        }
         let max = def.organ(organ).max_damage;
         (max.saturating_sub(self.organ(organ)) as u64 * 1000 / max as u64) as u32
     }
 
-    /// The damage that counts against health: every part's brute and burn,
-    /// toxin, suffocation and starvation.
+    /// The damage that counts against health: every part's brute and burn
+    /// (but a limb's that was made), toxin, suffocation and starvation.
     pub fn damage(&self) -> u32 {
-        let parts = self.parts.iter().map(|p| p.total() as u64).sum::<u64>();
+        let flesh = BodyPart::ALL.into_iter().filter(|&p| !self.is_metal(p));
+        let parts = flesh.map(|p| self.part(p).total() as u64).sum::<u64>();
         (parts + self.toxin as u64 + self.oxy as u64 + self.starved as u64).min(i32::MAX as u64)
             as u32
     }
@@ -226,8 +241,19 @@ impl Body {
     }
 
     /// Brute or burn on one part, up to its most. Brute landing past the
-    /// spill point also hurts the part's organs.
+    /// spill point also hurts the part's organs. A limb that is gone takes
+    /// none, and one that was made does not bleed.
     fn hurt_part(&mut self, def: &MedicalDef, part: BodyPart, kind: DamageKind, amount: u32) {
+        if self.is_gone(part) || amount == 0 {
+            return;
+        }
+        self.wound(def, part, kind, amount);
+        if part.socket().is_some() {
+            self.refresh(def);
+        }
+    }
+
+    fn wound(&mut self, def: &MedicalDef, part: BodyPart, kind: DamageKind, amount: u32) {
         let room = def
             .part(part)
             .max_damage
@@ -242,6 +268,9 @@ impl Body {
         p.brute += amount;
         let past = p.brute.saturating_sub(before.max(def.spill.from));
         let spilled = (past as u64 * def.spill.permille as u64 / 1000) as u32;
+        if self.is_metal(part) {
+            return;
+        }
         for organ in def.organs.iter().filter(|o| o.part == part) {
             self.hurt_organ(def, organ.organ, spilled);
         }
@@ -257,22 +286,29 @@ impl Body {
     /// Open a bleed of `amount` on `part`, up to `most` there. Nothing
     /// opens on the dead.
     pub fn open_bleed(&mut self, part: BodyPart, amount: u32, most: u32) {
-        if !self.dead {
+        if !self.dead && !self.is_metal(part) {
             let bleed = &mut self.bleeding[part.index()];
             *bleed = bleed.saturating_add(amount).min(most.max(*bleed));
         }
     }
 
-    /// Damage to one organ, up to its most.
+    /// Damage to one organ (no limb), up to its most.
     pub fn hurt_organ(&mut self, def: &MedicalDef, organ: Organ, amount: u32) {
+        if amount == 0 || self.is_missing(organ) || organ.limb().is_some() {
+            return;
+        }
         let max = def.organ(organ).max_damage;
         let o = &mut self.organs[organ.index()];
         *o = o.saturating_add(amount).min(max);
+        self.refresh(def);
     }
 
-    /// Heal up to `amount` of `kind` on `part` (brute and burn) or the
-    /// whole body.
-    pub fn heal(&mut self, kind: DamageKind, part: BodyPart, amount: u32) {
+    /// Heal up to `amount` of `kind` on `part` (brute and burn, of flesh)
+    /// or the whole body.
+    pub fn heal(&mut self, def: &MedicalDef, kind: DamageKind, part: BodyPart, amount: u32) {
+        if kind.on_parts() && self.is_metal(part) {
+            return;
+        }
         let p = &mut self.parts[part.index()];
         let value = match kind {
             DamageKind::Brute => &mut p.brute,
@@ -281,36 +317,39 @@ impl Body {
             DamageKind::Oxy => &mut self.oxy,
             DamageKind::Stamina => &mut self.stamina,
         };
+        if *value == 0 {
+            return;
+        }
         *value = value.saturating_sub(amount);
+        if kind.on_parts() && part.socket().is_some() {
+            self.refresh(def);
+        }
     }
 
     /// Heal `amount` of `kind`: brute and burn on the part that has the
     /// most of it (the first in [`BodyPart::ALL`] on a tie), the others
     /// on the whole body.
-    pub fn heal_worst(&mut self, kind: DamageKind, amount: u32) {
+    pub fn heal_worst(&mut self, def: &MedicalDef, kind: DamageKind, amount: u32) {
         let part = if kind.on_parts() {
             let of = |p: BodyPart| match kind {
                 DamageKind::Brute => self.part(p).brute,
                 _ => self.part(p).burn,
             };
-            BodyPart::ALL
-                .into_iter()
-                .rev()
-                .max_by_key(|&p| of(p))
-                .unwrap_or_default()
+            let flesh = BodyPart::ALL.into_iter().filter(|&p| !self.is_metal(p));
+            flesh.rev().max_by_key(|&p| of(p)).unwrap_or_default()
         } else {
             BodyPart::Chest
         };
-        self.heal(kind, part, amount);
+        self.heal(def, kind, part, amount);
     }
 
-    /// Mend `amount` of `organ`'s damage.
-    pub fn heal_organ(&mut self, organ: Organ, amount: u32) {
-        if self.missing[organ.index()] {
-            return;
+    /// Mend `amount` of `organ`'s damage, if it grew.
+    pub fn heal_organ(&mut self, def: &MedicalDef, organ: Organ, amount: u32) {
+        let harm = self.organs[organ.index()];
+        if harm > 0 && !self.is_made(organ) {
+            self.organs[organ.index()] = harm.saturating_sub(amount);
+            self.refresh(def);
         }
-        let o = &mut self.organs[organ.index()];
-        *o = o.saturating_sub(amount);
     }
 
     /// What is past its definition's limits, if anything (a save that

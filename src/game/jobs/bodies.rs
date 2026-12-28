@@ -22,6 +22,7 @@ use crate::game::grid::{GridOwner, Grids};
 use crate::game::left_alone::LeftAlone;
 use crate::game::looting::Looting;
 use crate::game::medical::hazard::{safe_in_suit, safe_unsuited};
+use crate::game::medical::orders::orders_of;
 use crate::game::medical::{is_downed, Body};
 use crate::game::pull::Pulling;
 use crate::game::read;
@@ -66,7 +67,8 @@ fn left_to_do(world: &World, grids: &Grids) -> Vec<(u64, Entity, Position)> {
     let mut busy = places::seen_to(world);
     busy.extend(read::with::<Pulling>(world).map(|(_, p)| p.0));
     busy.extend(read::with::<Looting>(world).map(|(_, l)| l.from));
-    all.retain(|(id, ..)| !busy.contains(id));
+    // Whoever a surgeon is still to see waits for that.
+    all.retain(|&(id, who, _)| !busy.contains(&id) && orders_of(world, who).is_empty());
     all
 }
 

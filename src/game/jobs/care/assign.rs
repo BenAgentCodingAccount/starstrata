@@ -6,6 +6,7 @@ use bevy_ecs::world::World;
 
 use super::super::board::SUPPLY_LOOK_TICKS;
 use super::super::{abort, hurt_by_air, JobAssignment, JobKind, JobStage, Load};
+use super::ordered::is_tended;
 use super::places::{better, will_do_here};
 use super::supplies::{off_the_dead, supply, Supply};
 use super::{our_crew, wants, Remedy};
@@ -14,11 +15,14 @@ use crate::game::allegiance::allegiance_of;
 use crate::game::defs::Defs;
 use crate::game::engine::PossessedActor;
 use crate::game::grid::Grids;
+use crate::game::medical::orders;
 use crate::game::medical::treatment::is_treated;
 use crate::game::medical::{is_downed, is_lying, Body, DamageKind, IvLine, Treating};
+use crate::game::medical::{MedicalOrder, MedicalOrders};
 use crate::game::pawn_orders::{steps_to, GraceWait, OrderQueue};
+use crate::game::read;
 use crate::game::schedule::TickCount;
-use crate::game::skills::{may_take, work_level, Work};
+use crate::game::skills::{has_hands, may_take, work_level, Work};
 use crate::game::world::{PersistId, Piloting, Position, WorkingOn};
 
 /// Someone, and the job they get.
@@ -37,12 +41,30 @@ pub(in crate::game::jobs) fn assign(
         return;
     }
     let ours = people.iter().copied();
-    let mut patients: Vec<(Entity, Vec<Remedy>)> = ours
+    let ours: Vec<Entity> = ours
         .filter(|&who| allegiance_of(world, who).is_player())
+        .collect();
+    let tended: Vec<Entity> = ours
+        .iter()
+        .copied()
+        .filter(|&w| is_tended(world, w))
+        .collect();
+    for who in tended {
+        orders::tended(world, who);
+    }
+    // The dead, and enemies who are down, only as ordered.
+    let mut others: Vec<(u64, Entity)> = read::with::<MedicalOrders>(world)
+        .filter(|(e, _)| !ours.contains(&e.id()) && is_lying(world, e.id()))
+        .filter_map(|(e, _)| Some((e.get::<PersistId>()?.0, e.id())))
+        .collect();
+    others.sort_unstable();
+    let everyone = ours.into_iter().chain(others.into_iter().map(|(_, e)| e));
+    let mut patients: Vec<(Entity, Vec<Remedy>)> = everyone
         .map(|who| (who, wants(world, who)))
         .filter(|(_, wants)| !wants.is_empty())
         .collect();
-    patients.sort_by_key(|(who, wants)| (!is_urgent(wants), health(world, *who)));
+    let ordered = |who| orders::orders_of(world, who).contains(&MedicalOrder::Tend);
+    patients.sort_by_key(|(who, wants)| (!is_urgent(wants), !ordered(*who), health(world, *who)));
     for (patient, wants) in patients {
         let given = if is_lying(world, patient) {
             see_to(world, grids, patient, &wants)
@@ -59,7 +81,10 @@ pub(in crate::game::jobs) fn assign(
 /// The worse off, the less.
 fn health(world: &World, who: Entity) -> i32 {
     let def = &world.resource::<Defs>().medical;
-    world.get::<Body>(who).map_or(0, |b| b.health(def))
+    world
+        .get::<Body>(who)
+        .filter(|b| !b.dead)
+        .map_or(i32::MAX, |b| b.health(def))
 }
 
 fn is_urgent(wants: &[Remedy]) -> bool {
@@ -95,6 +120,9 @@ fn see_to(world: &World, grids: &Grids, patient: Entity, wants: &[Remedy]) -> Op
         let off_the_dead = |&w: &Remedy| off_the_dead(world, grids, who, patient, w);
         if let Some(job) = wants.iter().find_map(off_the_dead) {
             return Some((who, job));
+        }
+        if wants.iter().all(|w| matches!(w, Remedy::Ordered(..))) {
+            return None;
         }
         // Nothing to give them: a bed helps the collapsed all the same.
         let bed = better(world, grids, patient, Remedy::Dress(DamageKind::Brute));
@@ -243,6 +271,7 @@ fn can_care(world: &World, grids: &Grids, who: Entity, patient: Entity) -> bool 
     who != patient
         && can_be_sent(world, who)
         && !is_lying(world, who)
+        && has_hands(world, who)
         && allegiance_of(world, who).is_player()
         && may_take(world, who, Work::Treat)
         && !hurt_by_air(world, grids, who, at)

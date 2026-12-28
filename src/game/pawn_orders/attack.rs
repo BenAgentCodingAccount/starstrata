@@ -6,7 +6,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::{path_to, OrderQueue, PawnOrder};
-use crate::game::ai::foes::sees;
+use crate::game::ai::foes::{sees, sight_of};
 use crate::game::allegiance::are_hostile;
 use crate::game::defence::is_armed;
 use crate::game::defs::Defs;
@@ -45,7 +45,7 @@ pub(super) fn pursue(world: &mut World, grids: &Grids, who: Entity, foe: u64) ->
         return false;
     };
     let defs = world.resource::<Defs>();
-    if sees(defs, grids, here, to, defs.handling.ai.sight_tiles) {
+    if sees(defs, grids, here, to, sight_of(world, who)) {
         return true;
     }
     let tick = world.get_resource::<TickCount>().map_or(0, |t| t.0);

@@ -27,6 +27,12 @@ pub fn is_lying(world: &World, who: Entity) -> bool {
     world.get::<Lying>(who).is_some() || super::is_downed(world, who)
 }
 
+/// Whether `who` is low on the floor: lying, or crawling for want of legs.
+pub fn is_prone(world: &World, who: Entity) -> bool {
+    let body = world.get::<super::Body>(who);
+    is_lying(world, who) || body.is_some_and(|b| b.is_legless())
+}
+
 /// `who` lies down (`down`) or gets up. Lying down stops any work, helm
 /// or pull; getting up while down does nothing (they lie still).
 pub fn rest(world: &mut World, who: Entity, down: bool) {

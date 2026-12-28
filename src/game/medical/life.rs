@@ -42,8 +42,8 @@ pub fn live(rules: Rules, body: &mut Body, exposure: &Exposure, bed: Bed, tick: 
 /// A knockdown wears off; stamina comes back.
 fn recover_stamina(def: &MedicalDef, body: &mut Body) {
     body.knocked_ticks = body.knocked_ticks.saturating_sub(1);
-    let regen = def.stamina.regen_per_tick;
-    body.heal(DamageKind::Stamina, BodyPart::Chest, regen);
+    let regen = def.stamina.regen_per_tick * u32::from(body.abilities.pulse) / 1000;
+    body.heal(def, DamageKind::Stamina, BodyPart::Chest, regen);
 }
 
 /// Suffocation: recovered with a good breath (one without too much carbon
@@ -57,7 +57,7 @@ fn breathe(def: &MedicalDef, body: &mut Body, exposure: &Exposure, effects: Effe
     if !exposure.breath_ok {
         body.hurt(def, DamageKind::Oxy, None, b.suffocate_per_tick);
     } else if !critical && !exposure.hypercapnia {
-        body.heal(DamageKind::Oxy, BodyPart::Chest, b.recover_per_tick);
+        body.heal(def, DamageKind::Oxy, BodyPart::Chest, b.recover_per_tick);
     }
     body.hurt(def, DamageKind::Oxy, None, exposure.co2_oxy_per_tick);
     if body.failed(def, Organ::Heart) && !effects.heart_supported {
@@ -81,7 +81,11 @@ fn bleed(def: &MedicalDef, body: &mut Body, tick: u64) {
         }
     }
     if lost == 0 {
-        body.blood_lost = body.blood_lost.saturating_sub(def.blood.regen_per_tick);
+        // A better heart makes more: what is less than one adds up.
+        let made = def.blood.regen_per_tick * u32::from(body.abilities.pulse);
+        let odd = u64::from(made % 1000) > tick * 617 % 1000;
+        let made = made / 1000 + u32::from(odd);
+        body.blood_lost = body.blood_lost.saturating_sub(made);
     }
     let oxy = def.low_blood_oxy(body.blood(def));
     body.hurt(def, DamageKind::Oxy, None, oxy);
@@ -111,9 +115,9 @@ fn organs_at_work(def: &MedicalDef, body: &mut Body) {
     if body.toxin >= def.liver_toxin.from {
         body.hurt_organ(def, Organ::Liver, def.liver_toxin.per_tick);
     }
-    let liver = body.organ_permille(def, Organ::Liver);
+    let liver = u32::from(body.abilities.filter);
     let cleared = def.toxin_clear_per_tick * liver / 1000;
-    body.heal(DamageKind::Toxin, BodyPart::Chest, cleared);
+    body.heal(def, DamageKind::Toxin, BodyPart::Chest, cleared);
 }
 
 /// The bed a body lies in: none, a bunk, or a medical bed (faster).
@@ -135,10 +139,10 @@ fn heal_light_wounds(def: &MedicalDef, body: &mut Body, bed: Bed) {
     for part in BodyPart::ALL {
         let p = body.part(part);
         if p.brute > 0 && p.brute < h.light_below {
-            body.heal(DamageKind::Brute, part, rate);
+            body.heal(def, DamageKind::Brute, part, rate);
         }
         if p.burn > 0 && p.burn < h.light_below {
-            body.heal(DamageKind::Burn, part, rate);
+            body.heal(def, DamageKind::Burn, part, rate);
         }
     }
 }

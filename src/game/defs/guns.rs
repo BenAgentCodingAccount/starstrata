@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{Defs, ItemDef};
 use crate::game::attack::Attack;
-use crate::game::medical::DamageKind;
+use crate::game::medical::{sever::Sever, DamageKind};
 
 /// What makes an item a gun.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -52,6 +52,10 @@ pub struct ShotDef {
     /// 0.
     #[serde(default)]
     pub stagger_ticks: u16,
+    /// Whether it can take a badly hurt limb off, and up to how many tiles
+    /// away. Default: never.
+    #[serde(default)]
+    pub severs: Option<(Sever, u16)>,
     /// The item it is, left where it comes to rest (a foam dart). Default:
     /// nothing.
     #[serde(default)]
@@ -72,6 +76,7 @@ impl ShotDef {
             damage: self.damage,
             kind: self.kind,
             demolition_pct: self.demolition_pct,
+            sever: self.severs.map(|(sever, _)| sever),
         }
     }
 }

@@ -216,6 +216,7 @@ fn the_mood_page_lists_every_thought_and_adds_up_what_does_not_fit() {
             MoodBand::Plain,
         )),
         schedule: None,
+        health: None,
     };
     let texts = |view: &SkillsPanelView| -> Vec<String> {
         let all = skills_elements(view, WIN, None);
@@ -244,7 +245,7 @@ fn the_mood_page_lists_every_thought_and_adds_up_what_does_not_fit() {
     let hidden: i32 = more.split(' ').next().unwrap().parse().unwrap();
     assert!(shown.contains(&format!("{:+}", hidden * -18)));
     // The buttons over the page pick it.
-    let [skills, mood, _] = page_rects(&view, WIN);
+    let [skills, mood, ..] = page_rects(&view, WIN);
     assert_eq!(page_at(&view, WIN, skills.1.centre()), Some(Page::Skills));
     assert_eq!(page_at(&view, WIN, mood.1.centre()), Some(Page::Mood));
 }

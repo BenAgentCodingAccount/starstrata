@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::Defs;
-use crate::game::medical::{DamageKind, Organ, Reagent};
+use crate::game::medical::{DamageKind, OrganKind, Reagent};
 
 /// One reagent's effects.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -24,7 +24,7 @@ pub struct ReagentDef {
     pub heal: Vec<(DamageKind, u32)>,
     /// Organ damage mended each tick.
     #[serde(default)]
-    pub organs: Vec<(Organ, u32)>,
+    pub organs: Vec<(OrganKind, u32)>,
     /// Blood made each tick.
     #[serde(default)]
     pub blood: u32,

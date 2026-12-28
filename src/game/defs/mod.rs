@@ -474,6 +474,10 @@ pub enum Stat {
     AmmoCap,
     /// What it stands, or turns aside.
     Integrity,
+    /// How well an organ or limb does what it is for.
+    Function,
+    /// How well an eye sees in the dark.
+    NightSight,
 }
 
 impl Stat {
@@ -500,6 +504,8 @@ impl Stat {
             Self::Mass => "Weight",
             Self::AmmoCap => "Shots held",
             Self::Integrity => "Protection",
+            Self::Function => "Function",
+            Self::NightSight => "Dark sight",
         }
     }
 }

@@ -31,6 +31,45 @@ const SIZES: [((u32, u32), f32); 3] = [
     ((1280, 720), 1.0),
 ];
 
+/// Someone with a bionic arm and a lost leg, more parts in stock and
+/// operations ordered; their id.
+fn patient(s: &mut Shown) -> u64 {
+    use starstrata::game::crafting::{make, Ware};
+    use starstrata::game::medical::surgery::parts::ware_part;
+    use starstrata::game::medical::{Body, MedicalOrder, Organ};
+    let person = &s.engine.roster()[0];
+    let (id, who) = (person.id, person.who);
+    let def = s.engine.defs().medical.clone();
+    let mut wares = Vec::new();
+    for level in [1, 6, 10] {
+        let fill: Vec<Ware> = [146u16, 142, 141].map(Ware::from).into();
+        let variant = make(&mut s.engine.ecs, 163, &fill, level);
+        wares.push(Ware { item: 163, variant });
+    }
+    wares.extend([Ware::from(159), Ware::from(156), Ware::from(161)]);
+    let at = *s.engine.ecs.get::<Position>(who).unwrap();
+    let mut eye = 0;
+    for ware in wares {
+        let item = starstrata::game::world::Item {
+            variant: ware.variant,
+            ..s.engine.defs().new_item(ware.item, 1)
+        };
+        let item = s.engine.spawn_with_id((at, item));
+        let id = s.engine.ecs.get::<starstrata::game::world::PersistId>(item);
+        eye = id.unwrap().0;
+    }
+    let (_, arm) = ware_part(&s.engine.ecs, 162u16.into()).unwrap();
+    let mut body = s.engine.ecs.get_mut::<Body>(who).unwrap();
+    body.take_out(&def, Organ::LeftLeg);
+    body.install(&def, Organ::RightArm, arm, 1500);
+    s.engine.order_care(id, MedicalOrder::Tend);
+    let organ = Organ::LeftEye;
+    s.engine
+        .order_care(id, MedicalOrder::Install { organ, item: eye });
+    s.engine.order_care(id, MedicalOrder::Extract(Organ::Liver));
+    id
+}
+
 /// Pipes in engineering, seen from the free camera: a pump filling a tank
 /// through a valve, more layers beside them.
 fn plant(s: &mut Shown) {
@@ -909,7 +948,7 @@ fn alerts(s: &mut Shown) {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 141] = [
+const SCENES: [Scene; 143] = [
     ("flying-off", |s| {
         use starstrata::game::ai::raiders::{spawn_raider, RAIDER_FACTION};
         use starstrata::game::remains::flung::Flung;
@@ -1636,6 +1675,20 @@ const SCENES: [Scene; 141] = [
             grew: [Some(s.engine.tick_count()), None, None, None, None],
         };
         s.engine.ecs.entity_mut(who).insert(learnt);
+    }),
+    // A body with a bionic arm, a lost leg and orders waiting.
+    ("health", |s| {
+        s.free();
+        let id = patient(s);
+        s.ui.skills.show_health(id);
+    }),
+    // What there is to put in for the lost leg.
+    ("health-parts", |s| {
+        s.free();
+        let id = patient(s);
+        s.ui.skills.show_health(id);
+        let on = s.find("Put in");
+        s.click(on, false);
     }),
     // What is on someone's mind, from the mood on their chip.
     ("mood", |s| {

@@ -20,6 +20,8 @@ pub enum FabTab {
     Weapons,
     Dressings,
     Medicines,
+    /// Organs and limbs.
+    Implants,
     Suits,
     Tools,
     /// Cooked at a stove: the plain things.
@@ -30,7 +32,7 @@ pub enum FabTab {
 
 impl FabTab {
     /// Every tab, in the order the window shows them.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Parts,
         Self::Circuits,
         Self::Fittings,
@@ -38,6 +40,7 @@ impl FabTab {
         Self::Weapons,
         Self::Dressings,
         Self::Medicines,
+        Self::Implants,
         Self::Suits,
         Self::Tools,
         Self::Basics,

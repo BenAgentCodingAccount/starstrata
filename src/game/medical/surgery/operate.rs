@@ -3,12 +3,13 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use super::{options, steps, Operation, OperationKind, OrganDamage, SurgeryStep};
+use super::{options, parts, steps, Operation, OperationKind, OrganDamage, SurgeryStep};
 use crate::game::defs::Defs;
 use crate::game::equipment::outside::in_reach;
 use crate::game::equipment::Equipment;
 use crate::game::grid::Grids;
-use crate::game::medical::{is_lying, Body, DamageKind, Organ};
+use crate::game::medical::{is_lying, orders, Body, DamageKind, MedicalOrder, Organ};
+use crate::game::mood::{self, Cause};
 use crate::game::read;
 use crate::game::rng::SimRng;
 use crate::game::skills;
@@ -152,14 +153,23 @@ fn finish_step(
 ) {
     match step {
         SurgeryStep::Mend => {
+            let def = world.resource::<Defs>().medical.clone();
             if let Some(mut body) = world.get_mut::<Body>(patient) {
-                body.organs[op.organ.index()] = 0;
+                body.mend(&def, op.organ);
             }
         }
-        SurgeryStep::Extract => extract(world, patient, op.organ),
+        SurgeryStep::Extract => {
+            extract(world, patient, op.kind, op.organ);
+            if op.kind == OperationKind::Remove {
+                orders::done(world, patient, |o| o == MedicalOrder::Extract(op.organ));
+            }
+        }
         SurgeryStep::Implant => {
             if let Some(organ_item) = held {
                 implant(world, who, patient, op.organ, organ_item);
+                let put_in =
+                    |o| matches!(o, MedicalOrder::Install { organ, .. } if organ == op.organ);
+                orders::done(world, patient, put_in);
             }
         }
         _ => {}
@@ -176,42 +186,39 @@ fn finish_step(
 }
 
 /// Take `organ` out of `patient`: it lies beside them as an item keeping
-/// its damage, and the body is without it.
-fn extract(world: &mut World, patient: Entity, organ: Organ) {
-    let defs = world.resource::<Defs>();
-    let medical = defs.medical.clone();
-    let kind = defs
-        .items
-        .iter()
-        .find(|d| d.organ == Some(organ))
-        .map(|d| d.id);
+/// its damage, and the body is without it. A hand that goes lets go.
+fn extract(world: &mut World, patient: Entity, op_kind: OperationKind, organ: Organ) {
+    let medical = world.resource::<Defs>().medical.clone();
     let Some(at) = world.get::<Position>(patient).copied() else {
         return;
     };
     let Some(mut body) = world.get_mut::<Body>(patient) else {
         return;
     };
-    let damage = body.organ(organ);
-    body.missing[organ.index()] = true;
-    body.organs[organ.index()] = medical.organ(organ).max_damage;
+    let Some((part, damage)) = body.take_out(&medical, organ) else {
+        return;
+    };
     body.check_death(&medical);
-    if let Some(kind) = kind {
-        let item = world.resource::<Defs>().new_item(kind, 1);
-        let spawned = crate::game::spawn_with_id(world, (at, item));
-        if damage > 0 {
-            world.entity_mut(spawned).insert(OrganDamage(damage));
-        }
+    parts::lay_out(world, at, organ, part, damage);
+    if part.grown && op_kind == OperationKind::Remove {
+        // Taken from someone to be used: nobody likes that.
+        mood::everyone_remembers(world, Cause::Harvested, None);
     }
+    super::super::sever::let_go(world, patient);
 }
 
 /// Put the held organ item into `patient`, where it was missing.
 fn implant(world: &mut World, who: Entity, patient: Entity, organ: Organ, item: Entity) {
     let damage = world.get::<OrganDamage>(item).map_or(0, |d| d.0);
+    let part = world.get::<Item>(item);
+    let Some((_, part)) = part.and_then(|i| parts::part_of(world, i)) else {
+        return;
+    };
     if crate::game::equipment::stock::use_one(world, who, item).is_err() {
         return;
     }
+    let medical = world.resource::<Defs>().medical.clone();
     if let Some(mut body) = world.get_mut::<Body>(patient) {
-        body.missing[organ.index()] = false;
-        body.organs[organ.index()] = damage;
+        body.install(&medical, organ, part, damage);
     }
 }

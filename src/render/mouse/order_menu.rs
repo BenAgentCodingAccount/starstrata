@@ -52,6 +52,8 @@ pub enum OrderChoice {
     MoveBodies(Vec<u64>),
     /// Set how it goes by the signal wire under it.
     WireRule,
+    /// Open the Health page of this person (`PersistId`).
+    MedicalOrders(u64),
     /// Choose anew what the plan there is to be made of.
     Materials,
     /// Choose other parts for the machine there.
@@ -165,6 +167,20 @@ impl OrderMenu {
                 able: true,
                 choice: OrderChoice::WireRule,
             });
+            self.show(0);
+        }
+        self
+    }
+
+    /// Add a row for the medical orders of each of the `people` there.
+    pub fn with_patients(mut self, people: Vec<(u64, String)>) -> Self {
+        let row = |(id, name): (u64, String)| OrderRow {
+            label: super::menu::medical_label(&name),
+            able: true,
+            choice: OrderChoice::MedicalOrders(id),
+        };
+        if !people.is_empty() {
+            self.pages[0].rows.extend(people.into_iter().map(row));
             self.show(0);
         }
         self

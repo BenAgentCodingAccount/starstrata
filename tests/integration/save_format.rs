@@ -585,6 +585,13 @@ fn sample_defs() -> starstrata::game::Defs {
                     stagger_ticks: 1,
                     drops: Some(1),
                     casing: Some(1),
+                    severs: Some((
+                        starstrata::game::medical::sever::Sever {
+                            from: 5,
+                            permille: 6,
+                        },
+                        7,
+                    )),
                 },
                 pellets: 6,
                 pellet_spread: 5,
@@ -612,7 +619,14 @@ fn sample_defs() -> starstrata::game::Defs {
                 stops_bleeding: true,
                 ticks: 40,
             }),
-            organ: Some(starstrata::game::medical::Organ::Heart),
+            organ: Some(starstrata::game::medical::sockets::OrganItemDef {
+                kind: starstrata::game::medical::OrganKind::Eye,
+                stats: starstrata::game::medical::OrganStats {
+                    works: 900,
+                    night: 1100,
+                },
+                grown: false,
+            }),
             blood_bag: Some(starstrata::game::defs::BloodBagDef {
                 blood_type: starstrata::game::medical::BloodType::ONeg,
                 capacity: 20000,
@@ -1367,11 +1381,11 @@ fn sample_components() -> Vec<ComponentRecord> {
             worn: vec![(starstrata::game::equipment::EquipSlot::Back, 2)],
         }),
         ComponentRecord::StorageUnit,
-        ComponentRecord::Body(starstrata::game::medical::Body {
+        ComponentRecord::Body(Box::new(starstrata::game::medical::Body {
             knocked_ticks: 3,
             internals: true,
             ..Default::default()
-        }),
+        })),
         ComponentRecord::GasTank(starstrata::game::atmosphere::GasMix::standard()),
         ComponentRecord::Medicine(starstrata::game::medical::Reagents::of(&[(
             starstrata::game::medical::Reagent::Dexalin,
@@ -1395,7 +1409,7 @@ fn sample_components() -> Vec<ComponentRecord> {
         }),
         ComponentRecord::Operation(starstrata::game::medical::Operation {
             kind: starstrata::game::medical::OperationKind::Remove,
-            organ: starstrata::game::medical::Organ::Eyes,
+            organ: starstrata::game::medical::Organ::LeftEye,
             done: 2,
         }),
         ComponentRecord::OrganDamage(450),
@@ -1556,6 +1570,16 @@ fn sample_components() -> Vec<ComponentRecord> {
             again: 9,
             laid: true,
         }),
+        ComponentRecord::MedicalOrders(starstrata::game::medical::MedicalOrders(vec![
+            starstrata::game::medical::MedicalOrder::Tend,
+            starstrata::game::medical::MedicalOrder::Extract(
+                starstrata::game::medical::Organ::Liver,
+            ),
+            starstrata::game::medical::MedicalOrder::Install {
+                organ: starstrata::game::medical::Organ::RightArm,
+                item: 9,
+            },
+        ])),
         ComponentRecord::Flung(starstrata::game::remains::flung::Flung {
             sector: starstrata::game::sector::SectorId(1),
             x: 70_000,
@@ -2018,6 +2042,11 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // `PawnOrder::Body`, `Deed::Strip`), `PlayerCommand::ThrowOut`, the alert
     // of a full morgue.
     (138, 0x6b62bbd5f504365e),
+    // 139: a body's organs and limbs in sockets (`Sockets`, `OrganPart`), in
+    // place of its list of organs; what an item puts in (`OrganItemDef`) and
+    // which shots sever; replacing a part and what is ordered done to
+    // someone (`ComponentRecord::MedicalOrders`); a thought more.
+    (139, 0xd5355c15e41efb30),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

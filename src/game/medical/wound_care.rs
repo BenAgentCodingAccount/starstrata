@@ -4,11 +4,14 @@
 //! at if that part needs it, else on the worst part it helps.
 
 use super::{Body, BodyPart, DamageKind};
-use crate::game::defs::WoundCareDef;
+use crate::game::defs::{MedicalDef, WoundCareDef};
 
 /// How much `part` of `body` needs `care` (0: not at all): the damage it
 /// heals there, and a bleed it closes counted high.
 fn need(care: &WoundCareDef, body: &Body, part: BodyPart) -> u32 {
+    if body.is_metal(part) {
+        return 0;
+    }
     let p = body.part(part);
     let damage: u32 = care
         .heal
@@ -43,9 +46,9 @@ pub fn part_for(care: &WoundCareDef, body: &Body, aimed: BodyPart) -> Option<Bod
 
 /// Put `care` on `part`: heal what it heals there, close the bleed if it
 /// does.
-pub fn apply(care: &WoundCareDef, body: &mut Body, part: BodyPart) {
+pub fn apply(def: &MedicalDef, care: &WoundCareDef, body: &mut Body, part: BodyPart) {
     for &(kind, amount) in &care.heal {
-        body.heal(kind, part, amount);
+        body.heal(def, kind, part, amount);
     }
     if care.stops_bleeding {
         body.bleeding[part.index()] = 0;

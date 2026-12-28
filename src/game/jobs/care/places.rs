@@ -22,6 +22,8 @@ type Place = (TileKind, bool);
 fn places(remedy: Remedy) -> &'static [Place] {
     use TileKind::{Bunk, MedicalBed, OperatingTable};
     match remedy {
+        // What can wait is done on a table or a medical bed, or not at all.
+        Remedy::Ordered(..) => &[(OperatingTable, false), (MedicalBed, false)],
         Remedy::Operate(..) => &[(OperatingTable, false), (MedicalBed, false), (Bunk, false)],
         Remedy::Transfuse => &[(MedicalBed, true), (Bunk, true)],
         _ => &[(MedicalBed, false), (Bunk, false)],
@@ -88,5 +90,12 @@ pub(super) fn better(
 /// Whether `remedy` can be given to `patient` where they lie.
 pub(super) fn will_do_here(world: &World, grids: &Grids, patient: Entity, remedy: Remedy) -> bool {
     let at = world.get::<Position>(patient);
-    remedy != Remedy::Transfuse || at.is_some_and(|&at| stand_by(grids, at).is_some())
+    match remedy {
+        Remedy::Transfuse => at.is_some_and(|&at| stand_by(grids, at).is_some()),
+        Remedy::Ordered(..) => {
+            let mut all = places(remedy).iter();
+            at.is_some_and(|&at| all.any(|&place| is_a(grids, at, place)))
+        }
+        _ => true,
+    }
 }

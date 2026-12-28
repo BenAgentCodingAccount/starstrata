@@ -5,7 +5,7 @@ use super::combat::damage_name;
 use super::facts::{decimal, listed, time, Better, Block};
 use crate::game::defs::{Boost, Defs, ItemDef, MedicineKind};
 use crate::game::medical::surgery::SurgeryStep;
-use crate::game::medical::{BloodType, Reagents};
+use crate::game::medical::{BloodType, OrganKind, Reagents};
 use crate::game::view::{CarriedRow, ItemView};
 use crate::render::ui::widgets::{Ink, Rich};
 
@@ -109,9 +109,9 @@ fn contents(out: &mut Block, defs: &Defs, mix: &Reagents) {
             out.fact(label, Rich::inked(heals, Ink::Good));
         }
         if !r.organs.is_empty() {
-            let named = |&(organ, _): &(_, u32)| defs.medical.organ(organ).name.to_lowercase();
+            let named = |&(organ, _): &(OrganKind, u32)| organ.name().to_string();
             let organs: Vec<String> = r.organs.iter().map(named).collect();
-            let whole = organs.len() == defs.medical.organs.len();
+            let whole = organs.len() == OrganKind::ALL.len();
             let organs = if whole {
                 "every organ".into()
             } else {
@@ -204,8 +204,16 @@ pub fn surgery(defs: &Defs, def: &ItemDef) -> Option<Block> {
         out.words("On an operating table. Elsewhere it fails more often.");
     }
     if let Some(organ) = def.organ {
-        let name = defs.medical.organ(organ).name.to_lowercase();
-        out.fact("Replaces", Rich::inked(format!("a {name}"), Ink::BodyPart));
+        let name = organ.kind.name();
+        out.fact("Replaces", Rich::inked(name, Ink::BodyPart));
+        if !organ.grown {
+            let percent = |n: u16| i64::from(n / 10);
+            out.number("Works", percent(organ.stats.works), "%", Better::More);
+            if organ.kind == OrganKind::Eye {
+                out.number("In the dark", percent(organ.stats.night), "%", Better::More);
+            }
+            out.words("Never bleeds or heals. A surgeon mends it.");
+        }
     }
     out.some()
 }

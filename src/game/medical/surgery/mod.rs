@@ -12,6 +12,7 @@
 //! that keeps its damage ([`OrganDamage`]).
 
 mod operate;
+pub mod parts;
 
 pub(crate) use operate::operate_with;
 pub use operate::{operate, SurgeryRefusal};
@@ -69,16 +70,24 @@ pub enum OperationKind {
     Remove,
     /// Put an organ in where one is missing.
     Insert,
+    /// Take the organ there out and put another in, in one go.
+    Replace,
 }
 
 impl OperationKind {
-    /// The operation's own step, between opening and closing.
-    pub fn step(self) -> SurgeryStep {
+    /// The operation's own steps, between opening and closing.
+    pub fn steps(self) -> &'static [SurgeryStep] {
         match self {
-            OperationKind::Repair => SurgeryStep::Mend,
-            OperationKind::Remove => SurgeryStep::Extract,
-            OperationKind::Insert => SurgeryStep::Implant,
+            OperationKind::Repair => &[SurgeryStep::Mend],
+            OperationKind::Remove => &[SurgeryStep::Extract],
+            OperationKind::Insert => &[SurgeryStep::Implant],
+            OperationKind::Replace => &[SurgeryStep::Extract, SurgeryStep::Implant],
         }
+    }
+
+    /// Whether it puts something in.
+    pub fn puts_in(self) -> bool {
+        self.steps().contains(&SurgeryStep::Implant)
     }
 }
 
@@ -100,10 +109,11 @@ pub struct OrganDamage(pub u32);
 pub fn steps(def: &SurgeryDef, kind: OperationKind, organ: Organ) -> Vec<SurgeryStep> {
     use SurgeryStep::*;
     let mut steps = vec![Incise, Clamp, Retract];
-    if def.behind_bone.contains(&organ) {
+    if def.behind_bone.contains(&organ.kind()) {
         steps.push(Saw);
     }
-    steps.extend([kind.step(), Cauterize]);
+    steps.extend(kind.steps());
+    steps.push(Cauterize);
     steps
 }
 
@@ -133,9 +143,12 @@ pub fn options(
         .surgery
         .tool(held.item_type_id)
         .map_or(&[][..], |t| &t.steps[..]);
-    let organ_held = defs.item(held.item_type_id).and_then(|d| d.organ);
+    let organ_held = defs
+        .item(held.item_type_id)
+        .and_then(|d| d.organ)
+        .map(|o| o.kind);
     let does = |step: SurgeryStep, organ: Organ| match step {
-        SurgeryStep::Implant => organ_held == Some(organ),
+        SurgeryStep::Implant => organ_held == Some(organ.kind()),
         _ => tool_steps.contains(&step),
     };
     let Some(open) = open else {
@@ -170,22 +183,25 @@ pub fn options(
 }
 
 /// The operations that make sense on `body`: repair each damaged organ,
-/// take out each one there, put in each one missing.
+/// take out or replace each one there, put in
+/// each one missing.
 fn startable(body: &Body) -> Vec<(OperationKind, Organ)> {
     let mut out = Vec::new();
     for organ in Organ::ALL {
-        let missing = body.missing[organ.index()];
-        if !missing && body.organ(organ) > 0 {
+        if body.is_mended_by_surgery(organ) && body.organ(organ) > 0 {
             out.push((OperationKind::Repair, organ));
         }
     }
     for organ in Organ::ALL {
-        let kind = if body.missing[organ.index()] {
-            OperationKind::Insert
-        } else {
-            OperationKind::Remove
-        };
-        out.push((kind, organ));
+        if body.is_missing(organ) {
+            out.push((OperationKind::Insert, organ));
+            continue;
+        }
+        out.push((OperationKind::Remove, organ));
+        // Nobody wakes up with another's brain.
+        if organ != Organ::Brain {
+            out.push((OperationKind::Replace, organ));
+        }
     }
     out
 }

@@ -106,7 +106,10 @@ impl<'a> SpriteRegistry<'a> {
             ghost: false,
         };
         for (i, d) in defs.items.iter().enumerate() {
-            out.push(gear(self.first_worn() + i as SpriteId, &d.worn_sprite, ""));
+            // A limb is drawn on the body, by its side ([`super::limbs`]).
+            if d.organ.is_none() {
+                out.push(gear(self.first_worn() + i as SpriteId, &d.worn_sprite, ""));
+            }
         }
         for (i, d) in defs.items.iter().enumerate() {
             for (h, suffix) in HELD_SUFFIX.into_iter().enumerate() {

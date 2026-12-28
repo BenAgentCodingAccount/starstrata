@@ -11,6 +11,7 @@ pub fn refusal_text(refusal: Refusal, slot_name: impl Fn(EquipSlot) -> String) -
         Refusal::NoSuchItem => "That is no longer there".to_string(),
         Refusal::ZeroCount => "Nothing to move".to_string(),
         Refusal::AlreadyThere => "It is already there".to_string(),
+        Refusal::NoHand => "No arm there to hold it".to_string(),
         Refusal::SlotTaken => "Something is already there".to_string(),
         Refusal::DoesNotFit => "It doesn't fit there".to_string(),
         Refusal::Needs(slot) => format!("You need to wear something in {} first", slot_name(slot)),

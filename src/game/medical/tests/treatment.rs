@@ -65,7 +65,7 @@ fn wound_care_goes_where_aimed_if_needed_else_to_the_worst_part() {
         wound_care::part_for(&pack, &body, BodyPart::Head),
         Some(BodyPart::RightLeg)
     );
-    wound_care::apply(&pack, &mut body, BodyPart::RightLeg);
+    wound_care::apply(&def, &pack, &mut body, BodyPart::RightLeg);
     assert_eq!(body.part(BodyPart::RightLeg).brute, 1000);
     let gauze = care(GAUZE);
     assert!(
@@ -83,16 +83,16 @@ fn wound_care_goes_where_aimed_if_needed_else_to_the_worst_part() {
         wound_care::part_for(&gauze, &body, BodyPart::Head),
         Some(BodyPart::Chest)
     );
-    wound_care::apply(&gauze, &mut body, BodyPart::Chest);
+    wound_care::apply(&def, &gauze, &mut body, BodyPart::Chest);
     assert!(!body.is_bleeding());
 }
 
 #[test]
 fn treating_yourself_takes_longer_and_then_works() {
     let mut engine = GameEngine::new_demo_scene();
-    hurt(&mut engine, BodyPart::LeftArm, 3000);
+    hurt(&mut engine, BodyPart::LeftLeg, 3000);
     let pack = hold(&mut engine, BRUISE_PACK, 2);
-    treat(&mut engine, pack, BodyPart::LeftArm);
+    treat(&mut engine, pack, BodyPart::LeftLeg);
     let player = engine.player().unwrap();
     let t = *engine.ecs.get::<Treating>(player).expect("under way");
     let def = Defs::builtin();
@@ -103,17 +103,17 @@ fn treating_yourself_takes_longer_and_then_works() {
         action.kind,
         crate::game::PlayerActionKind::Treat(BRUISE_PACK)
     );
-    let before = player_body(&engine).part(BodyPart::LeftArm).brute;
+    let before = player_body(&engine).part(BodyPart::LeftLeg).brute;
     ticks(&mut engine, u32::from(t.total) - 2);
     assert_eq!(
-        player_body(&engine).part(BodyPart::LeftArm).brute,
+        player_body(&engine).part(BodyPart::LeftLeg).brute,
         before,
         "not yet"
     );
     ticks(&mut engine, 3);
     assert!(engine.ecs.get::<Treating>(player).is_none());
     assert!(
-        player_body(&engine).part(BodyPart::LeftArm).brute < 1500,
+        player_body(&engine).part(BodyPart::LeftLeg).brute < 1500,
         "healed"
     );
     let left = engine

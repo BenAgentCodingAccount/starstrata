@@ -41,7 +41,7 @@
     (reagent: Alkysine, color: (235, 130, 180), name: "Alkysine", metabolism: 2, overdose: 3000,
         organs: [(Brain, 10)], overdose_harm: [(Toxin, 5)]),
     (reagent: Imidazoline, color: (60, 200, 200), name: "Imidazoline", metabolism: 2, overdose: 3000,
-        organs: [(Eyes, 10)], overdose_harm: [(Toxin, 5)]),
+        organs: [(Eye, 10)], overdose_harm: [(Toxin, 5)]),
     (reagent: Peridaxon, color: (110, 90, 200), name: "Peridaxon", metabolism: 2, overdose: 1000,
         organs: [(Heart, 5), (Lungs, 5), (Liver, 5), (Stomach, 5)],
         overdose_harm: [(Toxin, 10)]),

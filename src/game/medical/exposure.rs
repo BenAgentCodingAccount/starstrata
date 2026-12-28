@@ -6,7 +6,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::gear::{tank_gas, worn, Worn};
-use super::{Body, Organ};
+use super::Body;
 use crate::game::atmosphere::{Gas, GasMix};
 use crate::game::defs::{Defs, MedicalDef};
 use crate::game::grid::Grids;
@@ -63,7 +63,7 @@ pub fn air_at(grids: &Grids, at: Position) -> GasMix {
 /// Whether `oxygen_pa` of oxygen gives `body` a good breath: cut by how
 /// much of the lungs work, it reaches the least a breath needs.
 fn good_breath(def: &MedicalDef, body: &Body, oxygen_pa: u64) -> bool {
-    let lungs = body.organ_permille(def, Organ::Lungs) as u64;
+    let lungs = u64::from(body.abilities.breath);
     oxygen_pa * lungs / 1000 >= def.breathing.min_oxygen_pa as u64
 }
 

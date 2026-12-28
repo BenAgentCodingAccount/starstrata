@@ -35,15 +35,69 @@ impl BodyPart {
     pub fn index(self) -> usize {
         self as usize
     }
+
+    /// The socket it sits in, for a limb.
+    pub fn socket(self) -> Option<Organ> {
+        match self {
+            BodyPart::Head | BodyPart::Chest => None,
+            BodyPart::LeftArm => Some(Organ::LeftArm),
+            BodyPart::RightArm => Some(Organ::RightArm),
+            BodyPart::LeftLeg => Some(Organ::LeftLeg),
+            BodyPart::RightLeg => Some(Organ::RightLeg),
+        }
+    }
 }
 
-/// An organ, inside a body part (`medical.ron` says which).
+/// What fits a socket: either eye goes left or right.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum OrganKind {
+    Brain,
+    Eye,
+    Heart,
+    Lungs,
+    Liver,
+    Stomach,
+    Arm,
+    Leg,
+}
+
+impl OrganKind {
+    /// Every kind, in body order.
+    pub const ALL: [OrganKind; 8] = [
+        OrganKind::Brain,
+        OrganKind::Eye,
+        OrganKind::Heart,
+        OrganKind::Lungs,
+        OrganKind::Liver,
+        OrganKind::Stomach,
+        OrganKind::Arm,
+        OrganKind::Leg,
+    ];
+
+    /// What it is called, in a sentence.
+    pub fn name(self) -> &'static str {
+        match self {
+            OrganKind::Brain => "brain",
+            OrganKind::Eye => "eye",
+            OrganKind::Heart => "heart",
+            OrganKind::Lungs => "lungs",
+            OrganKind::Liver => "liver",
+            OrganKind::Stomach => "stomach",
+            OrganKind::Arm => "arm",
+            OrganKind::Leg => "leg",
+        }
+    }
+}
+
+/// A socket of the body and the organ or limb in it: inside a body part
+/// (`medical.ron` says which), or a whole one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Organ {
     /// Destroyed means death; suffocation hurts it.
     Brain,
     /// Damaged eyes blur, then black out, the view.
-    Eyes,
+    LeftEye,
+    RightEye,
     /// Pumps blood: when it fails, suffocation climbs fast.
     Heart,
     /// Breathing: damaged lungs take in less air.
@@ -52,20 +106,54 @@ pub enum Organ {
     Liver,
     /// No part to play until there is food.
     Stomach,
+    /// A limb: its damage is its body part's.
+    LeftArm,
+    RightArm,
+    LeftLeg,
+    RightLeg,
 }
 
 impl Organ {
     /// How many organs a body has.
-    pub const COUNT: usize = 6;
+    pub const COUNT: usize = 11;
     /// Every organ, in body order (also the order of [`crate::game::medical::Body`]'s organs).
     pub const ALL: [Organ; Organ::COUNT] = [
         Organ::Brain,
-        Organ::Eyes,
+        Organ::LeftEye,
+        Organ::RightEye,
         Organ::Heart,
         Organ::Lungs,
         Organ::Liver,
         Organ::Stomach,
+        Organ::LeftArm,
+        Organ::RightArm,
+        Organ::LeftLeg,
+        Organ::RightLeg,
     ];
+
+    /// What fits it.
+    pub fn kind(self) -> OrganKind {
+        match self {
+            Organ::Brain => OrganKind::Brain,
+            Organ::LeftEye | Organ::RightEye => OrganKind::Eye,
+            Organ::Heart => OrganKind::Heart,
+            Organ::Lungs => OrganKind::Lungs,
+            Organ::Liver => OrganKind::Liver,
+            Organ::Stomach => OrganKind::Stomach,
+            Organ::LeftArm | Organ::RightArm => OrganKind::Arm,
+            Organ::LeftLeg | Organ::RightLeg => OrganKind::Leg,
+        }
+    }
+
+    /// The body part it is, for a limb.
+    pub fn limb(self) -> Option<BodyPart> {
+        BodyPart::ALL.into_iter().find(|p| p.socket() == Some(self))
+    }
+
+    /// Whether nobody lives long without one.
+    pub fn is_vital(self) -> bool {
+        matches!(self, Organ::Brain | Organ::Heart | Organ::Lungs)
+    }
 
     /// Its place in [`Organ::ALL`].
     pub fn index(self) -> usize {

@@ -17,6 +17,8 @@ pub enum Refusal {
     AlreadyThere,
     /// The slot holds something else (or a full stack of the same).
     SlotTaken,
+    /// They have lost the arm.
+    NoHand,
     /// The slot does not take that item (its kind, size or tags).
     DoesNotFit,
     /// The slot needs this other slot worn first.

@@ -100,7 +100,7 @@ pub enum ComponentRecord {
     /// SAVE_VERSION 29+.
     StorageUnit,
     /// `Body`: a person's injuries, as it is. SAVE_VERSION 31+.
-    Body(crate::game::medical::Body),
+    Body(Box<crate::game::medical::Body>),
     /// `GasTank`: the gas left in a tank (one without is full).
     /// SAVE_VERSION 31+.
     GasTank(crate::game::atmosphere::GasMix),
@@ -204,6 +204,8 @@ pub enum ComponentRecord {
     Remains(crate::game::remains::Remains),
     /// `Flung`: something flying off into space. SAVE_VERSION 137+.
     Flung(crate::game::remains::flung::Flung),
+    /// `MedicalOrders`: what is to be done to someone. SAVE_VERSION 139+.
+    MedicalOrders(crate::game::medical::MedicalOrders),
 }
 
 /// Record of a character's `Equipment`.

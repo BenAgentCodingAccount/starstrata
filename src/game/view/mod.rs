@@ -16,6 +16,7 @@ mod adrift;
 mod alerts;
 mod ammo;
 mod blueprints;
+mod body_sheet;
 pub mod build_choices;
 mod by_hand;
 pub mod choices;
@@ -57,10 +58,12 @@ mod system_map;
 mod tile_things;
 mod turrets;
 mod under_floor;
+use crate::game::medical::surgery::parts::limbs_of;
 pub use adrift::AdriftBody;
 pub use alerts::{Alert, AlertKind};
 pub use ammo::{AmmoView, StanceView};
 pub use blueprints::BlueprintView;
+pub use body_sheet::{BodySheet, OrderRow, PartRow, SocketRow};
 pub use build_choices::{BuildSlot, Outcome};
 pub use choices::{Choice, Choices, Column};
 pub use console::{FuelView, MachineIs, MachineView, Patient};
@@ -69,7 +72,7 @@ pub use fabricators::{Expected, FabLine, FabRecipe, FabSlot, FabricatorView, Mak
 pub use fallen::{BodyView, Fallen};
 pub use farming::{PlantView, TrayView};
 pub use fun::FunView;
-pub use gear::Gear;
+pub use gear::{Gear, Limbs};
 pub use health::{HealthStatus, HealthView, PartHealth};
 pub use helm::{HelmContact, HelmView};
 pub use holders::{DrawerView, HolderView};
@@ -245,6 +248,10 @@ impl GameEngine {
         let stance = entity.get::<crate::game::guns::Stance>();
         let wielded = stance.is_some_and(|s| s.wielded);
         let lying = crate::game::medical::head_of(&self.ecs, self.grids(), entity.id());
+        let body = entity.get::<crate::game::medical::Body>();
+        // Without a leg to stand on they crawl the way they face.
+        let crawls = body.is_some_and(|b| b.is_legless());
+        let lying = lying.or(crawls.then_some(heading));
         Thing {
             kind,
             position,
@@ -252,7 +259,8 @@ impl GameEngine {
             heading: lying.map_or(heading, |_| Heading::S),
             gear: entity
                 .get::<crate::game::equipment::Equipment>()
-                .map_or(Gear::NONE, |e| Gear::of(&self.ecs, e, wielded)),
+                .map_or(Gear::NONE, |e| Gear::of(&self.ecs, e, wielded))
+                .with_limbs(body.and_then(|b| limbs_of(self.defs(), b))),
             possessed: self.player() == Some(entity.id()),
             lying,
             spot: Default::default(),

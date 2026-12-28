@@ -8,7 +8,9 @@
 use serde::{Deserialize, Serialize};
 
 use super::Defs;
-use crate::game::medical::{BloodType, BodyPart, Organ, Reagent};
+use crate::game::medical::{
+    sever::SeverDef, sockets::AbilitiesDef, BloodType, BodyPart, Organ, Reagent,
+};
 
 /// One body part's numbers.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -223,6 +225,10 @@ pub struct MedicalDef {
     pub self_treat_permille: u32,
     /// Extra ticks each step waits while lying down (crawling).
     pub lying_step_ticks: u16,
+    /// What organs and limbs come to together.
+    pub abilities: AbilitiesDef,
+    /// Losing a limb.
+    pub sever: SeverDef,
     /// How people go hungry.
     pub hunger: super::HungerDef,
     pub blood: BloodDef,
@@ -311,6 +317,18 @@ impl Defs {
                 1 => {}
                 n => return Err(format!("medical.ron: {organ:?} has {n} entries, needs 1")),
             }
+        }
+        for limb in Organ::ALL {
+            let Some(part) = limb.limb() else { continue };
+            let own = m.organ(limb);
+            if own.part != part || own.max_damage != m.part(part).max_damage {
+                return Err(format!(
+                    "medical.ron: {limb:?} is its own part, just as big"
+                ));
+            }
+        }
+        if !m.abilities.is_valid() || m.sever.hurt_from > 1000 {
+            return Err("medical.ron: abilities and sever's hurt_from go to 1000".into());
         }
         let limits = m.parts.iter().map(|p| p.max_damage);
         if limits

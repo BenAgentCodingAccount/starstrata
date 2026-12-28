@@ -20,6 +20,17 @@ pub struct Fighter {
     pub id: u64,
     pub at: Position,
     pub side: GridOwner,
+    /// How far they see, in tiles.
+    pub sight: u16,
+}
+
+/// How far `who` sees, in tiles: as well as their eyes do.
+pub fn sight_of(world: &World, who: Entity) -> u16 {
+    let eyes = world.get::<Body>(who).map_or(1000, |b| b.abilities.sight);
+    let plain = world.resource::<Defs>().handling.ai.sight_tiles;
+    // Blind, they still hear who is on top of them.
+    let sees = u32::from(plain) * u32::from(eyes) / 1000;
+    u16::try_from(sees).unwrap_or(u16::MAX).max(1)
 }
 
 /// Everyone alive with a body and a place, by `PersistId`.
@@ -32,6 +43,7 @@ pub fn everyone(world: &World) -> Vec<Fighter> {
                 id: e.get::<PersistId>()?.0,
                 at: *e.get::<Position>()?,
                 side: allegiance_of(world, e.id()),
+                sight: sight_of(world, e.id()),
             })
         })
         .collect();
@@ -104,7 +116,7 @@ pub fn foes_in_sight<'a>(
     fighters: &'a [Fighter],
     me: &Fighter,
 ) -> Vec<&'a Fighter> {
-    let range = defs.handling.ai.sight_tiles;
+    let range = me.sight;
     let mut seen: Vec<&Fighter> = fighters
         .iter()
         .filter(|f| me.side.is_hostile_to(f.side))

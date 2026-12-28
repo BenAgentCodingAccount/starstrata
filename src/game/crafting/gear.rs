@@ -93,6 +93,11 @@ pub fn as_made(def: &ItemDef, sets: &StatOverrides) -> ItemDef {
             *holds = scaled(*holds, of(Stat::AmmoCap));
         }
     }
+    if let Some(organ) = &mut def.organ {
+        let by = |n: u16, stat| u16::try_from(scaled(n.into(), of(stat))).unwrap_or(u16::MAX);
+        organ.stats.works = by(organ.stats.works, Stat::Function);
+        organ.stats.night = by(organ.stats.night, Stat::NightSight);
+    }
     if let Some(clip) = &mut def.clip {
         clip.holds = scaled(clip.holds, of(Stat::AmmoCap));
     }

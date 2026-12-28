@@ -120,11 +120,28 @@ pub fn rate_by(world: &World, who: Entity, work: Work, skill: Skill) -> u32 {
     };
     let rate = rate * crate::game::mood::work_pct(world, who, work) / 100;
     let body = world.get::<Body>(who).filter(|b| !b.dead);
+    // As good as their hands, and their eyes to aim.
+    let rate = rate * body.map_or(1000, |b| handy(b, work)) / 1000;
     match body.and_then(|b| b.boost) {
         Some((Boost::Energy, _)) if work != Work::Shooting => rate * hunger.energy_work_pct / 100,
         Some((Boost::Steady, _)) if work == Work::Shooting => rate * hunger.steady_aim_pct / 100,
         _ => rate,
     }
+}
+
+/// How well `body` does `work` for its arms and eyes, in 1/1000.
+fn handy(body: &Body, work: Work) -> u32 {
+    let (hands, eyes) = (body.abilities.work, body.abilities.sight);
+    match work {
+        // Two hands steady a gun, but one does.
+        Work::Shooting => u32::from(eyes) * (1000 + u32::from(hands)) / 2000,
+        _ => hands.into(),
+    }
+}
+
+/// Whether `who` has a hand that is good for any work.
+pub fn has_hands(world: &World, who: Entity) -> bool {
+    world.get::<Body>(who).is_none_or(|b| b.abilities.work > 0)
 }
 
 /// The chance, in 1/1000, that `who` finishing `work` fails.

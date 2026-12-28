@@ -282,8 +282,11 @@ fn open_orders(
     if let Some(menu) = OrderMenu::open(engine, &selected, at, (fx as i32, fy as i32), outline) {
         let see = engine.can_look_under(at, ui.sees_under_floors());
         let rule = engine.wire_rule(at).is_some();
-        ui.screens
-            .push(menu.with_under_floor(see).with_wire_rule(rule));
+        ui.screens.push(
+            menu.with_under_floor(see)
+                .with_wire_rule(rule)
+                .with_patients(engine.patients_at(at)),
+        );
     }
 }
 

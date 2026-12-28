@@ -61,7 +61,7 @@ fn a_hit_must_pass_the_threshold_after_demolition_and_resistance() {
     let most = Attack {
         damage: u32::MAX,
         demolition_pct: u32::MAX,
-        kind: DamageKind::Brute,
+        ..Attack::new(1, DamageKind::Brute)
     };
     assert_eq!(damage_against(&t, &most), u32::MAX, "no overflow");
 }

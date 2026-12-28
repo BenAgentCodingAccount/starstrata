@@ -81,6 +81,7 @@ fn move_crew_member(world: &mut World, grids: &mut Grids, entity: Entity) {
         .map_or(MoveSpeed::CREW.ticks_per_step, |m| m.ticks_per_step)
         .saturating_add(extra_step_ticks(world, entity))
         .saturating_add(crate::game::medical::injury_step_ticks(world, entity));
+    let move_speed = crate::game::medical::paced(world, entity, move_speed);
 
     // 2. Close behind: each door in OpenedDoor, in the order it was
     // opened, closes when the crew member is not on it, its next

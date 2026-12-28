@@ -21,7 +21,7 @@ use crate::game::defs::{Defs, StatOverrides};
 use crate::game::equipment::{Contents, Equipment, StorageUnit};
 use crate::game::grid::{GridId, Grids};
 use crate::game::heading::Heading;
-use crate::game::medical::gear::VisorOpen;
+use crate::game::medical::{gear::VisorOpen, OrganPart};
 use crate::game::pawn_orders::{GraceWait, OrderQueue, PawnOrder};
 use crate::game::routine::Phase;
 use crate::game::state::{
@@ -124,6 +124,7 @@ pub(crate) const CODECS: [Codec; ComponentRecord::KINDS] = [
     codec::<crate::game::remains::holder::Holder>(),
     codec::<crate::game::remains::Remains>(),
     codec::<crate::game::remains::flung::Flung>(),
+    codec::<crate::game::medical::MedicalOrders>(),
 ];
 
 /// Every saved component of `entity`, in [`CODECS`] order.
@@ -256,7 +257,7 @@ impl Persist for Routine {
 
 impl Persist for crate::game::medical::Body {
     fn record(&self, _: &World) -> ComponentRecord {
-        ComponentRecord::Body(self.clone())
+        ComponentRecord::Body(Box::new(self.clone()))
     }
 }
 
@@ -524,6 +525,12 @@ impl Persist for crate::game::medical::Operation {
     }
 }
 
+impl Persist for crate::game::medical::MedicalOrders {
+    fn record(&self, _: &World) -> ComponentRecord {
+        ComponentRecord::MedicalOrders(self.clone())
+    }
+}
+
 impl Persist for crate::game::medical::OrganDamage {
     fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::OrganDamage(self.0)
@@ -661,7 +668,7 @@ impl LoadContext<'_> {
 
 impl ComponentRecord {
     /// How many kinds of component a save keeps: the length of `CODECS`.
-    pub const KINDS: usize = 64;
+    pub const KINDS: usize = 65;
 
     /// The variant's place in declaration order, which is its place in
     /// `CODECS` and in an entity's list of records.
@@ -731,6 +738,7 @@ impl ComponentRecord {
             Self::Holder(_) => 61,
             Self::Remains(_) => 62,
             Self::Flung(_) => 63,
+            Self::MedicalOrders(_) => 64,
         }
     }
 
@@ -979,7 +987,14 @@ impl ComponentRecord {
                 if let Some(why) = body.over_limits(&ctx.defs.medical) {
                     return Err(format!("a body with {why}"));
                 }
-                entity.insert(body.clone());
+                let known = |p: &OrganPart| {
+                    p.ware
+                        .is_none_or(|w| ctx.defs.item(w.item).is_some_and(|d| d.organ.is_some()))
+                };
+                if !body.sockets.0.iter().flatten().all(known) {
+                    return Err("a body with a part that is none".into());
+                }
+                entity.insert((**body).clone());
             }
             Self::GasTank(mix) => {
                 entity.insert(crate::game::medical::GasTank(*mix));
@@ -1013,6 +1028,9 @@ impl ComponentRecord {
             }
             Self::IvLine(line) => {
                 entity.insert(*line);
+            }
+            Self::MedicalOrders(orders) => {
+                entity.insert(orders.clone());
             }
             Self::Operation(op) => {
                 entity.insert(*op);

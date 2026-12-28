@@ -2,7 +2,7 @@
 //! ([`crate::game::structure_damage`]) or a body
 //! ([`crate::game::medical::armor`]).
 
-use crate::game::medical::DamageKind;
+use crate::game::medical::{sever::Sever, DamageKind};
 
 /// One hit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -14,6 +14,8 @@ pub struct Attack {
     /// Percent its damage counts for against structures (100 is as it
     /// is; a breaching round or a circular saw is far above).
     pub demolition_pct: u32,
+    /// Whether it can take a badly hurt limb off.
+    pub sever: Option<Sever>,
 }
 
 impl Attack {
@@ -23,6 +25,7 @@ impl Attack {
             damage,
             kind,
             demolition_pct: 100,
+            sever: None,
         }
     }
 }

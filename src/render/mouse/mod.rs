@@ -110,6 +110,8 @@ pub enum ClickEffect {
     UnderFloor,
     /// Open the window of the rule the tile goes by its signal wire with.
     WireRule,
+    /// Open the Health page of the person with this id.
+    MedicalOrders(u64),
     /// Choose other parts for the machine there, turning to it first.
     Parts { face: Option<(i8, i8)> },
     /// Turn (if `face`) and open the build menu for the tile.

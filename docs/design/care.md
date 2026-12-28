@@ -37,4 +37,8 @@ bodies already use (`assets/defs/medical.ron`): below them a body mends itself.
 - A bleed too small to need gauze still sends its owner to wait in the medbay
   (`systems/crew/`).
 
-The crew never take an organ out of anyone, and don't use the sleeper.
+- **What the player ordered** (replacing or taking out a part, treating every
+  wound) comes after everyone who needs help; see [organs.md](organs.md).
+
+The crew never take a part out of anyone unless told to, and don't use the
+sleeper.

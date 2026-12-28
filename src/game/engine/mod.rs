@@ -14,6 +14,7 @@ mod debug;
 mod defence;
 mod designate;
 mod item_orders;
+mod medical_orders;
 mod paint;
 mod pawn_orders;
 mod possess;

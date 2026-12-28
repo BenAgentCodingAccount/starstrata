@@ -7,13 +7,14 @@ use bevy_ecs::world::World;
 use super::super::bodies::on_bodies;
 use super::super::stacks::nearest_item;
 use super::super::{can_take_job, in_hazard, JobKind, Load};
+use super::ordered::is_surgeon;
 use super::Remedy;
 use crate::game::defs::{Defs, MedicineKind, ReagentDef};
 use crate::game::equipment::carried;
 use crate::game::equipment::rules::pickup_room;
 use crate::game::grid::Grids;
-use crate::game::medical::surgery::{steps, OperationKind};
-use crate::game::medical::{iv, medicine, BloodType, Body, IvLine, Organ, SurgeryStep};
+use crate::game::medical::surgery::{open_on, steps};
+use crate::game::medical::{iv, medicine, orders, BloodType, Body, IvLine, Organ, SurgeryStep};
 use crate::game::persist_index::by_id;
 use crate::game::read;
 use crate::game::skills::{may_take, Work};
@@ -36,8 +37,10 @@ pub(super) enum Need {
     Bottle(Organ),
     /// Blood this type can take, or something the body makes blood from.
     Blood(BloodType),
-    /// The organ itself.
+    /// An organ or limb that fits there.
     Organ(Organ),
+    /// Just this item, by `PersistId`.
+    Chosen(u64),
     /// Something holding a tool for each of these steps.
     Tools(Vec<SurgeryStep>),
 }
@@ -64,19 +67,29 @@ fn needs(world: &World, who: Entity, patient: Entity, remedy: Remedy) -> Vec<Nee
             let blood = world.get::<Body>(patient).map(|b| b.blood_type);
             blood.map(Need::Blood).into_iter().collect()
         }
-        Remedy::Operate(kind, organ) => {
+        Remedy::Operate(kind, organ) | Remedy::Ordered(kind, organ) => {
             let mut all = steps(&world.resource::<Defs>().surgery, kind, organ);
             all.retain(|&s| s != SurgeryStep::Implant);
             let mut out = vec![Need::Tools(all)];
-            let open = crate::game::medical::surgery::open_on(world, patient);
-            let is_in = world.get::<Body>(patient);
-            let is_in = is_in.is_some_and(|b| !b.missing[organ.index()]);
-            if kind == OperationKind::Insert && !(open.is_some() && is_in) {
-                out.insert(0, Need::Organ(organ));
+            let done = open_on(world, patient).map_or(0, |o| usize::from(o.done));
+            let surgery = &world.resource::<Defs>().surgery;
+            let left = &steps(surgery, kind, organ)[done..];
+            if left.contains(&SurgeryStep::Implant) {
+                out.insert(0, part_for(world, patient, organ));
             }
             out
         }
         _ => vec![Need::Use(remedy)],
+    }
+}
+
+/// What goes into `organ` of `patient`: what was chosen, or anything that
+/// fits if nothing was or it is gone.
+pub(super) fn part_for(world: &World, patient: Entity, organ: Organ) -> Need {
+    let chosen = orders::chosen(world, patient, organ);
+    match chosen.filter(|&id| by_id(world, id).is_some()) {
+        Some(id) => Need::Chosen(id),
+        None => Need::Organ(organ),
     }
 }
 
@@ -118,9 +131,11 @@ pub(super) fn supply(
 }
 
 fn can_give(world: &World, who: Entity, patient: Entity, remedy: Remedy) -> bool {
-    let operates = matches!(remedy, Remedy::Operate(..));
+    let operates = remedy.operation().is_some();
     let by_another = operates || remedy == Remedy::Transfuse;
-    !(by_another && who == patient) && (!operates || may_take(world, who, Work::Surgery))
+    !(by_another && who == patient)
+        && (!operates || may_take(world, who, Work::Surgery))
+        && (!matches!(remedy, Remedy::Ordered(..)) || is_surgeon(world, who))
 }
 
 /// The last resort: the first thing `remedy` takes that `who` has not and
@@ -201,7 +216,8 @@ fn is(world: &World, item: Entity, need: &Need) -> bool {
             let makes_blood = is_a(MedicineKind::Bottle) && has(&|r| r.blood > 0);
             (full || makes_blood) && !is_dripping(world, item)
         }
-        Need::Organ(organ) => def.organ == Some(organ),
+        Need::Organ(organ) => def.organ.is_some_and(|o| o.kind == organ.kind()),
+        Need::Chosen(id) => world.get::<PersistId>(item) == Some(&PersistId(id)),
         Need::Tools(ref all) => all.iter().all(|&s| tool_for(world, item, s).is_some()),
     }
 }

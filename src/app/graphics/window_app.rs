@@ -75,6 +75,7 @@ impl GraphicsApp {
             &mut self.ui,
         );
         super::activity_panel::wheel(&self.engine, &self.backend, &mut self.handler, &mut self.ui);
+        super::skills_panel::wheel(&self.engine, &self.backend, &mut self.handler, &mut self.ui);
         super::zoom::wheel(
             &self.engine,
             &mut self.backend,

@@ -16,13 +16,19 @@ use crate::game::world::Item;
 pub struct Gear {
     kinds: [Option<u16>; EquipSlot::ALL.len()],
     wielded: Option<EquipSlot>,
+    limbs: Option<Limbs>,
 }
+
+/// The item kind each arm and leg is, `None` for one that is gone: left and
+/// right arm, left and right leg.
+pub type Limbs = [Option<u16>; 4];
 
 impl Gear {
     /// Nothing held or worn.
     pub const NONE: Gear = Gear {
         kinds: [None; EquipSlot::ALL.len()],
         wielded: None,
+        limbs: None,
     };
 
     /// The kinds in `equipment`'s slots (a slot whose entity has no `Item`
@@ -49,6 +55,17 @@ impl Gear {
     pub fn with(mut self, slot: EquipSlot, kind: Option<u16>) -> Gear {
         self.kinds[slot.index()] = kind;
         self
+    }
+
+    /// This gear on someone with these limbs.
+    pub fn with_limbs(mut self, limbs: Option<Limbs>) -> Gear {
+        self.limbs = limbs;
+        self
+    }
+
+    /// Their limbs, unless they are all their own.
+    pub fn limbs(&self) -> Option<Limbs> {
+        self.limbs
     }
 
     /// The hand whose gun both hands are on, if one is wielded.

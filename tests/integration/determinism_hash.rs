@@ -431,7 +431,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// bodies.ron, morgue machines and their tiles
 /// crew see to the dead, the alert of a full morgue
 /// the morgue under the medbay, one more reactor and its fuel
-const DEMO_SCENE_HASH_1000: u64 = 13668579910384326829;
+/// Organs in sockets, bionics and what is ordered done to bodies.
+const DEMO_SCENE_HASH_1000: u64 = 4143233484002606058;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -706,7 +707,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// bodies.ron, morgue machines and their tiles
 /// crew see to the dead, the alert of a full morgue
 /// the morgue under the medbay, one more reactor and its fuel
-const DEMO_CREW_HASH_3000: u64 = 13052656483902141428;
+/// Organs in sockets, bionics and what is ordered done to bodies.
+const DEMO_CREW_HASH_3000: u64 = 2606257537914944049;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
