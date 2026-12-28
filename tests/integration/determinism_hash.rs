@@ -436,7 +436,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// When micrometeoroids come next is part of the state.
 /// Job badges in characters.ron (the defs are part of the state).
 /// The solar system: its bodies, and sites all over it.
-const DEMO_SCENE_HASH_1000: u64 = 9423969921544761846;
+/// Ships under way are on the map (none here).
+const DEMO_SCENE_HASH_1000: u64 = 937350871060861334;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -716,7 +717,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// When micrometeoroids come next is part of the state.
 /// Job badges in characters.ron (the defs are part of the state).
 /// The solar system: its bodies, and sites all over it.
-const DEMO_CREW_HASH_3000: u64 = 2027560125980866302;
+/// Ships under way are on the map (none here).
+const DEMO_CREW_HASH_3000: u64 = 12053299024576302622;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

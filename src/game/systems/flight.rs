@@ -154,11 +154,11 @@ fn is_steered(piloting: &Piloting) -> bool {
     (piloting.forward, piloting.strafe, piloting.turn) != (0, 0, 0)
 }
 
-/// Whether `grid` can move under its own helm: it is launched, not docked to a
-/// parent, and nothing in its dock tree is anchored.
+/// Whether `grid` can move under its own helm: it is launched, not under way
+/// between two sites, not docked to a parent, and nothing in its dock tree is anchored.
 fn free_to_fly(grids: &Grids, grid: GridId) -> bool {
-    let unfinished = grids.get(grid).is_none_or(|g| g.unfinished);
-    if unfinished || grids.docks.parent_link(grid).is_some() {
+    let held = |g: &crate::game::grid::Grid| g.unfinished || g.sector.is_under_way();
+    if grids.get(grid).is_none_or(held) || grids.docks.parent_link(grid).is_some() {
         return false;
     }
     grids

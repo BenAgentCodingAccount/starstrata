@@ -528,6 +528,9 @@ impl GameEngine {
         };
         let here = self.grids().sector_of(ship);
         let map = self.sector_map();
+        let Ok(drive) = crate::game::sector::Drive::of(&self.ecs, self.grids(), ship) else {
+            return Vec::new();
+        };
         let mut others: Vec<_> = map
             .sites
             .iter()
@@ -540,7 +543,7 @@ impl GameEngine {
                 to: site.id,
                 label: site.label(),
                 fuel: map.fuel(&self.defs().sectors, here, site.id).unwrap_or(0),
-                check: crate::game::sector::transit_check(&self.ecs, self.grids(), ship, site.id),
+                check: drive.check(&self.ecs, site.id),
             })
             .collect()
     }

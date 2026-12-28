@@ -86,12 +86,12 @@ impl SystemMapScreen {
         }
     }
 
-    /// The camera; at first on the moon or planet the ship is by.
+    /// The camera; at first where the ship is.
     fn glide(&self, view: &SystemMapView, win: (u32, u32)) -> Glide {
-        let glide = self.camera.get().unwrap_or_else(|| {
-            let by = view.from.as_ref().map_or(BodyId::HOME_MOON, |s| s.by);
-            Glide::still(MapCamera::on(view, map_plot(win), by))
-        });
+        let glide = self
+            .camera
+            .get()
+            .unwrap_or_else(|| Glide::still(MapCamera::ship(view, map_plot(win))));
         self.camera.set(Some(glide));
         glide
     }
@@ -277,6 +277,10 @@ impl Screen for SystemMapScreen {
                     }
                     MapPick::Body(id) => self.go(id, cx.engine, win),
                 }
+            }
+            MapHit::Ship => {
+                let view = self.view(cx.engine);
+                self.send(&view, win, MapCamera::ship(&view, map_plot(win)));
             }
             MapHit::Go(id) => self.go(id, cx.engine, win),
             MapHit::Zoom { closer } => {

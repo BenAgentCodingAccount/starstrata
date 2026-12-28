@@ -240,3 +240,15 @@ pub(crate) fn station_crew(engine: &GameEngine) -> Vec<Entity> {
     found.sort_unstable();
     found.into_iter().map(|(_, who)| who).collect()
 }
+
+/// Bring every ship under way to the last tick of its trip, and tick it.
+pub fn skip_the_way(engine: &mut GameEngine) {
+    let trips = &mut engine.sector_map_mut().trips;
+    if trips.is_empty() {
+        return;
+    }
+    for trip in trips {
+        trip.gone = if trip.back { 1 } else { trip.long - 1 };
+    }
+    engine.tick();
+}

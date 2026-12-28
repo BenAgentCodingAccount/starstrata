@@ -86,6 +86,7 @@ fn use_tile(world: &mut World, grids: &mut Grids, actor: Entity, offset: Option<
     };
     let (tx, ty) = target.xy();
     let gid = target.grid;
+    let kept_shut = crate::game::sector::trip::kept_shut(grids, target);
     let Some(level) = grids.get_mut(gid).and_then(|g| g.level_mut(target.z)) else {
         return;
     };
@@ -193,6 +194,10 @@ fn use_tile(world: &mut World, grids: &mut Grids, actor: Entity, offset: Option<
     }
     if default_use == Use::Press {
         crate::game::signals::press(world.resource::<crate::game::Defs>(), level, (tx, ty));
+        return;
+    }
+    if kept_shut {
+        notify(world, actor, crate::game::sector::UNDER_WAY);
         return;
     }
     let has_state = tile_kind.is_switched() || tile_map.state(tx, ty).is_some();

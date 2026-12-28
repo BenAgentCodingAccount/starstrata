@@ -44,6 +44,8 @@ pub enum MapHit {
     Plot,
     /// Choose something on the plot.
     Pick(MapPick),
+    /// Show where the ship is.
+    Ship,
     /// Look at a body and what goes round it.
     Go(BodyId),
     /// Closer, or farther.
@@ -131,6 +133,10 @@ fn kind(site: &MapSite) -> Option<SiteKind> {
 /// The site to begin with: the nearest that is not where the ship is.
 pub fn first_choice(view: &SystemMapView) -> MapPick {
     let here = view.from.as_ref().map_or(SectorId::HOME, |s| s.sector);
+    let trip = view.from.as_ref().and_then(|s| s.trip.as_ref());
+    if let Some(trip) = trip {
+        return MapPick::Site(trip.bound_for());
+    }
     let away = view.sites.iter().filter(|s| s.id != here && !s.is_orbit());
     let nearest = away.min_by_key(|s| (s.known == MapKnown::Blip, s.distance, s.id));
     MapPick::Site(nearest.map_or(here, |s| s.id))
@@ -156,8 +162,11 @@ pub fn next_choice(
 }
 
 /// Where the ship would go for `pick`: the site, or an orbit round the
-/// body.
+/// body. One under way can only turn round, whatever is picked.
 pub fn target(view: &SystemMapView, pick: MapPick) -> Option<&MapSite> {
+    if let Some(trip) = view.trip() {
+        return view.site(trip.behind());
+    }
     match pick {
         MapPick::Site(id) => view.site(id),
         MapPick::Body(id) => view.orbit(id),

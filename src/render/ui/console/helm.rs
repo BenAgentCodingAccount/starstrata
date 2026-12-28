@@ -233,7 +233,10 @@ fn top(deck: &mut Deck, view: &HelmView, r: Rect) {
         Some(to) => (format!("DOCKED TO {}", to.to_uppercase()), theme::HOLO_DIM),
         None => ("FREE FLIGHT".to_string(), theme::HEAT),
     };
-    let line = format!("{how}  /  {}", view.place.to_uppercase());
+    let line = match view.under_way {
+        true => view.place.to_uppercase(),
+        false => format!("{how}  /  {}", view.place.to_uppercase()),
+    };
     deck.text(lower, Align::Centre, 12, color, line);
 }
 
@@ -400,7 +403,11 @@ fn keys(deck: &mut Deck, view: &HelmView, [dock, mine, nav, leave]: [Rect; 4]) {
         Some(true) => ("Switched on", Key::On),
     };
     deck.key(mine, ("MINING", note, "X"), look);
-    deck.key(nav, ("NAV MAP", "Pick a destination", "M"), Key::Ready);
+    let map = match view.under_way {
+        true => "Turn round",
+        false => "Pick a destination",
+    };
+    deck.key(nav, ("NAV MAP", map, "M"), Key::Ready);
     deck.key(leave, ("STAND UP", "Leave the helm", "E"), Key::Ready);
 }
 
@@ -412,6 +419,7 @@ mod tests {
         HelmView {
             ship: "Shuttle".to_string(),
             place: "Asteroid belt".to_string(),
+            under_way: false,
             docked_to: None,
             dock: Err("No free port in range"),
             heading: 90,

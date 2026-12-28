@@ -65,7 +65,12 @@ fn can_go(engine: &GameEngine) -> bool {
 fn engage(engine: &mut GameEngine, to: SectorId) {
     engine.enqueue(PlayerCommand::Transit { to });
     engine.tick();
-    assert_eq!(engine.take_notice(), Some("Transit complete"));
+    assert_eq!(engine.take_notice(), Some("Under way"));
+    let on_the_way = engine.grids().sector_of(SHIP);
+    assert!(on_the_way.is_under_way());
+    while engine.grids().sector_of(SHIP) == on_the_way {
+        engine.tick();
+    }
     assert_eq!(engine.grids().sector_of(SHIP), to);
 }
 

@@ -2,6 +2,7 @@
 
 use crate::game::engine::GameEngine;
 use crate::game::grid::{Grid, GridId};
+use crate::game::sector::trip::how_long;
 use crate::game::sector::{drive_tank, nearby, SectorId};
 use crate::game::systems::FLIGHT_SPEED;
 use crate::game::thrust::{push, Push};
@@ -29,6 +30,8 @@ pub struct HelmView {
     pub ship: String,
     /// Where it is, as far as that is known.
     pub place: String,
+    /// Whether it is on its way between two sites.
+    pub under_way: bool,
     /// What it is docked to.
     pub docked_to: Option<String>,
     /// Whether it could dock now, or why not.
@@ -103,6 +106,7 @@ impl GameEngine {
         Some(HelmView {
             ship: ship.label(),
             place: self.place_name(ship.sector),
+            under_way: ship.sector.is_under_way(),
             docked_to: docked_to.map(Grid::label),
             heading: degrees(ship.transform.angle),
             nose: degrees(ship.transform.angle.wrapping_sub(up)),
@@ -122,8 +126,11 @@ impl GameEngine {
 
     /// What the place in `sector` is called, as far as it is known.
     fn place_name(&self, sector: SectorId) -> String {
-        let site = self.sector_map().get(sector);
-        site.map_or("Open space".to_string(), |s| s.name.clone())
+        let map = self.sector_map();
+        let name = map.name_of(sector);
+        let left = map.trip_in(sector).map(|t| how_long(t.left()));
+        let name = name[..1].to_uppercase() + &name[1..];
+        left.map_or(name.clone(), |left| format!("{name}, {left}"))
     }
 
     /// The nearest grids round `ship`, but for those it is docked with,

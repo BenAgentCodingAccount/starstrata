@@ -54,6 +54,22 @@ impl MapCamera {
         Self::round(body.coords, far.into(), plot)
     }
 
+    /// Where the ship the map is seen from is: its moon or planet, or, under
+    /// way, both ends of its trip. Home without one.
+    pub fn ship(view: &SystemMapView, plot: Rect) -> Self {
+        let Some(ship) = &view.from else {
+            return Self::on(view, plot, BodyId::HOME_MOON);
+        };
+        let place = |id| view.site(id).map(|s| s.coords);
+        let ends = ship.trip.as_ref();
+        let Some((a, b)) = ends.and_then(|t| place(t.from).zip(place(t.to))) else {
+            return Self::on(view, plot, ship.by);
+        };
+        let long = f64::from(a.0 - b.0).hypot(f64::from(a.1 - b.1));
+        let middle = ((a.0 + b.0) / 2, (a.1 + b.1) / 2);
+        Self::round(middle, long * 0.65 + 40.0, plot)
+    }
+
     fn round((x, y): (i32, i32), far: f64, plot: Rect) -> Self {
         Self {
             x: x.into(),

@@ -44,6 +44,7 @@ fn site(id: SectorId, coords: (i32, i32), known: MapKnown) -> MapSite {
         by: MOON,
         distance: (coords.0.abs() + coords.1.abs()) as u32,
         fuel: None,
+        takes: None,
         drive: None,
         scanned: 40,
         scanning: true,
@@ -78,9 +79,11 @@ fn view() -> SystemMapView {
         coords: (0, 0),
         by: MOON,
         fuel: 2000,
+        trip: None,
     };
     let field = MapSite {
         fuel: Some(1500),
+        takes: Some(750),
         ..site(
             FIELD,
             (40, 0),
@@ -352,4 +355,39 @@ fn choices_go_round_what_is_seen_and_begin_with_the_nearest_known() {
     assert_eq!(next(site(HOME), true), site(FIELD));
     assert_eq!(next(site(ROUGH), true), MapPick::Body(MOON));
     assert_eq!(next(MapPick::Body(MOON), false), site(ROUGH));
+}
+
+/// Under way at the helm, the button turns the ship round whatever is
+/// chosen, and the ship is between the two places.
+#[test]
+fn a_ship_under_way_shows_on_its_way_and_can_turn_round() {
+    let mut view = view();
+    let ship = view.from.as_mut().unwrap();
+    ship.trip = Some(crate::game::sector::trip::Trip {
+        ship: GridId(1),
+        sector: SectorId(60_000),
+        from: HOME,
+        to: FIELD,
+        gone: 150,
+        long: 300,
+        back: false,
+    });
+    ship.sector = SectorId(60_000);
+    ship.coords = (20, 0);
+    view.ships = vec![ship.clone()];
+    view.at_helm = true;
+    for site in &mut view.sites {
+        site.drive = Some(if site.id == HOME { Ok(()) } else { Err("no") });
+    }
+    assert_eq!(first_choice(&view), MapPick::Site(FIELD));
+    for pick in [FIELD, BLIP, HOME] {
+        let there = target(&view, MapPick::Site(pick)).unwrap();
+        assert_eq!(there.id, HOME, "back to where it came from");
+    }
+    let said = says(&view, FIELD);
+    assert!(
+        said.iter().any(|t| t == "Shuttle arrives in 0:15"),
+        "{said:?}"
+    );
+    assert!(said.iter().any(|t| t == "Turn round"), "{said:?}");
 }

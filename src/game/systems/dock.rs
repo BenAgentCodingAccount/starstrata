@@ -81,6 +81,9 @@ pub fn dock_system(world: &mut World) {
                 Some(ship) if grids.get(ship).is_some_and(|g| g.unfinished) => {
                     crate::game::shipyard::NOT_LAUNCHED
                 }
+                Some(ship) if grids.sector_of(ship).is_under_way() => {
+                    crate::game::sector::UNDER_WAY
+                }
                 Some(ship) => {
                     let with = grids.docks.parent_link(ship).map(|l| l.parent.grid);
                     let done = undock_ship(world, grids, ship);

@@ -10,6 +10,7 @@ use crate::game::defs::{Defs, Sound};
 use crate::game::grid::{GridId, Grids};
 use crate::game::medical::surgery::SurgeryStep;
 use crate::game::names::full_name;
+use crate::game::sector::trip::how_long;
 use crate::game::sector::{IntelLevel, SectorId, SectorMap, SiteKind};
 use crate::game::world::{Item, Position};
 
@@ -208,11 +209,46 @@ pub fn docked(world: &mut World, grids: &Grids, who: Entity, ship: GridId, with:
     did(world, who, Topic::Other, text);
 }
 
-/// `who` flew `ship` to the sector called `to`.
-pub fn arrived(world: &mut World, grids: &Grids, who: Entity, ship: GridId, to: &str) {
-    let ship = grid_name(grids, ship);
-    let text = format!("{} flew {ship} to {to}", full_name(world, who));
+/// `who` set off with `ship` for `to`, `ticks` away.
+pub fn set_off(
+    world: &mut World,
+    grids: &Grids,
+    who: Entity,
+    ship: GridId,
+    (to, ticks): (SectorId, u32),
+) {
+    let (ship, to) = (grid_name(grids, ship), sector_name(world, to));
+    let (who_is, long) = (full_name(world, who), how_long(ticks));
+    let text = format!("{who_is} set off in {ship} for {to}: {long} to go");
     did(world, who, Topic::Other, text);
+}
+
+/// `who` turned `ship`, under way, round to go to `to`, `ticks` away.
+pub fn turned_round(
+    world: &mut World,
+    grids: &Grids,
+    who: Entity,
+    ship: GridId,
+    (to, ticks): (SectorId, u32),
+) {
+    let (ship, to) = (grid_name(grids, ship), sector_name(world, to));
+    let (who_is, long) = (full_name(world, who), how_long(ticks));
+    let text = format!("{who_is} turned {ship} round for {to}: {long} to go");
+    did(world, who, Topic::Other, text);
+}
+
+/// `ship` reached `to`.
+pub fn arrived(world: &mut World, grids: &Grids, ship: GridId, to: SectorId) {
+    let text = format!(
+        "{} arrived: {}",
+        grid_name(grids, ship),
+        sector_name(world, to)
+    );
+    sensors(world, Tone::Good, capital(&text), Vec::new());
+}
+
+fn sector_name(world: &World, id: SectorId) -> String {
+    world.resource::<SectorMap>().name_of(id)
 }
 
 /// What became of something on fire.

@@ -54,10 +54,13 @@ fn check(engine: &GameEngine, to: SectorId) -> Result<(), &'static str> {
     transit_check(&engine.ecs, engine.grids(), SHIP, to)
 }
 
+/// Engage for `to`, and be there: the way is as good as over.
 fn go(engine: &mut GameEngine, to: SectorId) -> Option<&'static str> {
     engine.enqueue(PlayerCommand::Transit { to });
     engine.tick();
-    engine.take_notice()
+    let said = engine.take_notice();
+    skip_the_way(engine);
+    said
 }
 
 fn sector(engine: &GameEngine) -> SectorId {
@@ -276,7 +279,7 @@ fn a_transit_takes_the_ship_and_everything_aboard_for_fuel() {
     let (before, cargo) = (fuel(&engine), aboard(&engine));
     let station = engine.grids().primary().transform;
 
-    assert_eq!(go(&mut engine, BELT), Some("Transit complete"));
+    assert_eq!(go(&mut engine, BELT), Some("Under way"));
     assert_eq!(sector(&engine), BELT);
     assert_eq!(engine.view_grid().id, SHIP, "the pilot sees where they are");
     let after = aboard(&engine);
@@ -289,9 +292,9 @@ fn a_transit_takes_the_ship_and_everything_aboard_for_fuel() {
     assert!(engine.piloting().is_some());
     assert_eq!(engine.grids().primary().transform, station);
     assert_eq!(engine.grids().sector_of(GridId::PRIMARY), SectorId::HOME);
-    // The drive's fuel, and the tick's own burn.
+    // The drive's fuel, and two ticks' own burn.
     let cost = 1203;
-    assert_eq!(before - fuel(&engine), cost + 1);
+    assert_eq!(before - fuel(&engine), cost + 2);
     // It is there at once: nothing slides across the screen.
     let ship = engine.grids().get(SHIP).unwrap();
     assert_eq!(ship.drawn_transform(0), ship.transform);
@@ -306,6 +309,155 @@ fn a_transit_takes_the_ship_and_everything_aboard_for_fuel() {
 }
 
 #[test]
+fn a_ship_under_way_is_alone_and_moves_on_the_map() {
+    let mut engine = flown(FAR);
+    engine.enqueue(PlayerCommand::Transit { to: BELT });
+    engine.tick();
+    assert_eq!(engine.take_notice(), Some("Under way"));
+    let on_the_way = sector(&engine);
+    assert!(on_the_way.is_under_way());
+    assert_eq!(engine.grids().in_sector(on_the_way).count(), 1);
+    // The ends are far from each other; it goes from one to the other, the
+    // fastest in the middle.
+    let at = |engine: &GameEngine| {
+        let map = engine.sector_map();
+        map.distance(SectorId::HOME, sector(engine)).unwrap()
+    };
+    let long = engine.sector_map().trips[0].long;
+    assert_eq!(long, 301);
+    let mut seen = vec![at(&engine)];
+    for _ in 0..3 {
+        for _ in 0..long / 4 {
+            engine.tick();
+        }
+        seen.push(at(&engine));
+    }
+    assert!(
+        seen[1] < 6 && (13..17).contains(&seen[2]) && seen[3] > 24,
+        "{seen:?}"
+    );
+    // The helm does nothing, and it docks and undocks nowhere.
+    let was = engine.grids().get(SHIP).unwrap().transform;
+    engine.enqueue(PlayerCommand::Helm {
+        forward: 1,
+        strafe: 0,
+        turn: 0,
+    });
+    engine.tick();
+    assert_eq!(engine.grids().get(SHIP).unwrap().transform, was);
+    engine.enqueue(PlayerCommand::Undock);
+    engine.tick();
+    assert_eq!(engine.take_notice(), Some(super::UNDER_WAY));
+    assert!(engine
+        .helm_view()
+        .unwrap()
+        .place
+        .starts_with("Under way to Asteroid Belt, 0:0"));
+    // A save on the way goes on the same.
+    let mut loaded = GameEngine::from_sim_state(&engine.sim_state()).expect("loads");
+    for _ in 0..long / 4 + 2 {
+        engine.tick();
+        loaded.tick();
+    }
+    assert_eq!(sector(&engine), BELT);
+    assert!(engine.sector_map().trips.is_empty());
+    assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
+}
+
+#[test]
+fn a_ship_under_way_turns_round_for_nothing_and_as_often_as_it_likes() {
+    let mut engine = flown(FAR);
+    let turn = |engine: &mut GameEngine, to| {
+        engine.enqueue(PlayerCommand::Transit { to });
+        engine.tick();
+        engine.take_notice()
+    };
+    turn(&mut engine, BELT);
+    let tank = fuel(&engine);
+    for _ in 0..99 {
+        engine.tick();
+    }
+    assert_eq!(check(&engine, BELT), Err("On the way there"));
+    let other = engine.sector_map().sites.iter().rfind(|s| s.id != BELT);
+    let other = other.unwrap().id;
+    assert!(check(&engine, other)
+        .unwrap_err()
+        .contains("only turn back"));
+    assert_eq!(turn(&mut engine, SectorId::HOME), Some("Turned round"));
+    assert_eq!(engine.sector_map().trips[0].left(), 99, "as far as it came");
+    assert_eq!(turn(&mut engine, BELT), Some("Turned round"));
+    assert_eq!(turn(&mut engine, SectorId::HOME), Some("Turned round"));
+    for _ in 0..100 {
+        engine.tick();
+    }
+    assert_eq!(sector(&engine), SectorId::HOME);
+    assert!(tank - fuel(&engine) < 250, "only what its reactor burns");
+}
+
+#[test]
+fn nobody_gets_off_under_way() {
+    let mut engine = flown(FAR);
+    let player = engine.player().unwrap();
+    let lock = {
+        let level = engine.grids().get(SHIP).unwrap().level(0).unwrap();
+        let (x, y) = crate::game::demo_scene::SHUTTLE_PORT;
+        assert_eq!(level.tile_map.tile(x, y), Some(TileKind::Airlock));
+        Position::new(SHIP, x, y, 0)
+    };
+    let set = |engine: &mut GameEngine, sealed| {
+        let level = engine.grids_mut().get_mut(SHIP).unwrap().level_mut(0);
+        let state = crate::game::world::TileState::Airlock { sealed };
+        level
+            .unwrap()
+            .tile_map
+            .set_state(lock.x, lock.y, state)
+            .unwrap();
+    };
+    // With someone in the airlock it stays where it is.
+    let crew = crate::game::test_support::station_crew(&engine)[0];
+    set(&mut engine, false);
+    engine.ecs.entity_mut(crew).insert(lock);
+    assert!(check(&engine, BELT).unwrap_err().contains("outside"));
+    engine
+        .ecs
+        .entity_mut(crew)
+        .insert(Position::new(SHIP, 7, 9, 0));
+    assert_eq!(check(&engine, BELT), Ok(()));
+    engine.enqueue(PlayerCommand::Transit { to: BELT });
+    engine.tick();
+    let is_shut = |engine: &GameEngine| {
+        let level = engine.grids().get(SHIP).unwrap().level(0).unwrap();
+        level.tile_map.is_blocked(lock.x, lock.y)
+    };
+    assert!(is_shut(&engine), "shut as it sets off");
+    set(&mut engine, false);
+    engine.tick();
+    assert!(is_shut(&engine), "and again, whatever opened it");
+    let grids = engine.grids();
+    assert!(!crate::game::spacewalk::through_lock(
+        grids,
+        engine.defs(),
+        lock
+    ));
+    // By hand it says why not.
+    let inside = Heading::ALL.into_iter().find_map(|way| {
+        let (x, y) = lock.faced(way)?;
+        let map = &grids.get(SHIP)?.level(0)?.tile_map;
+        (map.tile(x, y)? != TileKind::Space && !map.is_blocked(x, y))
+            .then_some((lock.with_xy(x, y), way.turned(2)))
+    });
+    let (at, way) = inside.unwrap();
+    engine
+        .ecs
+        .entity_mut(player)
+        .remove::<Piloting>()
+        .insert((at, way));
+    engine.enqueue(PlayerCommand::Interact);
+    engine.tick();
+    assert_eq!(engine.take_notice(), Some(super::UNDER_WAY));
+}
+
+#[test]
 fn an_arrival_that_is_taken_moves_over() {
     let mut engine = flown(FAR);
     let rock = TileMap::filled(6, 6, TileKind::AsteroidRock);
@@ -313,7 +465,7 @@ fn an_arrival_that_is_taken_moves_over() {
     let grids = engine.grids_mut();
     let id = grids.spawn_grid(rock, blocker, true);
     grids.get_mut(id).unwrap().sector = BELT;
-    assert_eq!(go(&mut engine, BELT), Some("Transit complete"));
+    assert_eq!(go(&mut engine, BELT), Some("Under way"));
     let ship = engine.grids().get(SHIP).unwrap().transform;
     let far = (ship.x + 7 * TILE).abs().max((ship.y + 9 * TILE).abs());
     assert!((8 * TILE..40 * TILE).contains(&far), "{ship:?}");
@@ -350,7 +502,7 @@ fn a_ship_docked_to_it_goes_too() {
     let found = link(engine.grids(), pod).expect("port to port");
     assert_eq!(found.parent.grid, SHIP);
     crate::game::dock::dock(engine.grids_mut(), pod).unwrap();
-    assert_eq!(go(&mut engine, BELT), Some("Transit complete"));
+    assert_eq!(go(&mut engine, BELT), Some("Under way"));
     assert_eq!(engine.grids().sector_of(pod), BELT);
     assert!(engine.grids().docks.parent_link(pod).is_some());
     let loaded = GameEngine::from_sim_state(&engine.sim_state()).expect("loads");
@@ -491,7 +643,7 @@ fn whoever_held_on_to_a_rock_drifts_and_what_lies_on_it_is_kept() {
 #[test]
 fn a_field_mined_out_is_not_made_again() {
     let mut engine = flown(FAR);
-    assert_eq!(go(&mut engine, BELT), Some("Transit complete"));
+    assert_eq!(go(&mut engine, BELT), Some("Under way"));
     let in_belt = |e: &GameEngine| e.grids().in_sector(BELT).filter(|g| g.id != SHIP).count();
     assert!(in_belt(&engine) > 0);
     let rocks: Vec<GridId> = (engine.grids().in_sector(BELT))
@@ -509,8 +661,8 @@ fn a_field_mined_out_is_not_made_again() {
     }
     engine.tick();
     assert_eq!(in_belt(&engine), 0);
-    assert_eq!(go(&mut engine, SectorId::HOME), Some("Transit complete"));
+    assert_eq!(go(&mut engine, SectorId::HOME), Some("Under way"));
     place(&mut engine, FAR);
-    assert_eq!(go(&mut engine, BELT), Some("Transit complete"));
+    assert_eq!(go(&mut engine, BELT), Some("Under way"));
     assert_eq!(in_belt(&engine), 0);
 }

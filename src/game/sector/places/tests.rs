@@ -34,7 +34,9 @@ fn flown(seed: u64) -> GameEngine {
 fn go(engine: &mut GameEngine, to: SectorId) -> Option<&'static str> {
     engine.enqueue(PlayerCommand::Transit { to });
     engine.tick();
-    engine.take_notice()
+    let said = engine.take_notice();
+    skip_the_way(engine);
+    said
 }
 
 /// Off to one side, clear of whatever is there.
@@ -86,18 +88,18 @@ fn a_ship_goes_to_every_resolved_site_and_back_for_fuel_by_distance() {
 
         for back in [to, SectorId::HOME] {
             let before = fuel(&engine);
-            assert_eq!(go(&mut engine, back), Some("Transit complete"), "{kind:?}");
+            assert_eq!(go(&mut engine, back), Some("Under way"), "{kind:?}");
             assert_eq!(engine.grids().sector_of(SHIP), back);
-            // The drive's, and the tick's own burn, if it burnt any.
+            // The drive's, and two ticks' own burn, if they burnt any.
             let burnt = before - fuel(&engine);
-            assert!((cost..=cost + 1).contains(&burnt), "{burnt}, not {cost}");
+            assert!((cost..=cost + 2).contains(&burnt), "{burnt}, not {cost}");
             assert!(!grids_at(&engine, to).is_empty(), "{kind:?}");
             get_clear(&mut engine);
         }
         // There again, it is as it was left.
         let ids = |e: &GameEngine| grids_at(e, to).iter().map(|g| g.id).collect::<Vec<_>>();
         let first = ids(&engine);
-        assert_eq!(go(&mut engine, to), Some("Transit complete"));
+        assert_eq!(go(&mut engine, to), Some("Under way"));
         assert_eq!(ids(&engine), first);
     }
 }
@@ -109,7 +111,7 @@ fn a_site_must_be_known_by_kind_and_going_there_tells_the_rest() {
     for (intel, answer) in [
         (IntelLevel::Unknown, NOT_SCANNED),
         (IntelLevel::Blip, NOT_SCANNED),
-        (IntelLevel::RoughType, "Transit complete"),
+        (IntelLevel::RoughType, "Under way"),
     ] {
         engine.sector_map_mut().get_mut(to).unwrap().intel = intel;
         let offered = engine.transit_checks().iter().any(|c| c.to == to);
@@ -130,7 +132,7 @@ fn what_is_found_does_not_depend_on_when() {
         }
         let to = of_kind(&engine, SiteKind::Derelict);
         engine.sector_map_mut().get_mut(to).unwrap().resolve();
-        assert_eq!(go(&mut engine, to), Some("Transit complete"));
+        assert_eq!(go(&mut engine, to), Some("Under way"));
         let grid = grids_at(&engine, to)[0];
         let units = units_on(&engine.ecs, grid.id);
         let held: Vec<usize> = units
@@ -175,7 +177,7 @@ fn the_map_and_the_places_come_back_from_a_save() {
     let mut engine = flown(23);
     let to = of_kind(&engine, SiteKind::Derelict);
     engine.sector_map_mut().get_mut(to).unwrap().resolve();
-    assert_eq!(go(&mut engine, to), Some("Transit complete"));
+    assert_eq!(go(&mut engine, to), Some("Under way"));
     let mut loaded = GameEngine::from_sim_state(&engine.sim_state()).expect("loads");
     assert_eq!(loaded.sector_map(), engine.sector_map());
     for _ in 0..30 {

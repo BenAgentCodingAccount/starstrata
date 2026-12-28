@@ -19,6 +19,22 @@ use crate::app::winit_input::WinitInputHandler;
 /// Text size of the overlays and messages (hundredths of a pixel).
 const TEXT_SIZE: u32 = 1600;
 
+/// How fast the stars go by a ship under way, in tiles a tick.
+const STARS_PASS: f32 = 1.6;
+
+/// How far the ship in view has gone by the stars; 0 for what stays where it
+/// is.
+fn gone_by(engine: &GameEngine, blend: u32) -> f32 {
+    let under_way = engine.view_grid().sector.is_under_way();
+    // Not so many that a float can't tell one from the next.
+    let ticks = (engine.tick_count() % 100_000) as f32 + blend as f32 / 65536.0;
+    if under_way {
+        ticks * STARS_PASS
+    } else {
+        0.0
+    }
+}
+
 /// Build the frame for now, with moving grids posed `blend` of the way
 /// through the tick in progress.
 pub(super) fn compose_frame(
@@ -48,6 +64,7 @@ pub(super) fn compose_frame(
     // The screen's up is the player's dock tree's up (as it swings, aboard).
     if let Some(cam) = camera(backend) {
         cam.set_turn(snapshot.grids.view_turn());
+        cam.set_travel(gone_by(engine, blend));
         super::camera_mode::glide(cam, snapshot.grids.afloat);
         if ui.screens.iter().any(|s| s.beside_them()) {
             super::camera_mode::make_room(cam, engine, snapshot.grids.afloat);

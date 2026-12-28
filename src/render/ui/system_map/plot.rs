@@ -74,7 +74,7 @@ pub fn elements(
             }
         }
     }
-    let ships = ship_marks(view, cam, &marks);
+    let ships = ship_marks(view, plot, cam, &marks);
     let home = home_mark(view, cam, &marks);
     let icon = |r: &Rect, icon| UiElement::Sprite {
         x: r.x,
@@ -147,8 +147,12 @@ fn ways(view: &SystemMapView, plot: Rect, cam: &MapCamera) -> Vec<UiElement> {
     view.bodies.iter().filter_map(way).collect()
 }
 
-/// Where what is chosen is.
+/// Where the ship goes, under way; else where what is chosen is.
 fn target_place(view: &SystemMapView, chosen: MapPick) -> Option<(i32, i32)> {
+    let trip = view.from.as_ref().and_then(|s| s.trip.as_ref());
+    if let Some(trip) = trip {
+        return view.site(trip.bound_for()).map(|s| s.coords);
+    }
     match chosen {
         MapPick::Site(id) => view.site(id).map(|s| s.coords),
         MapPick::Body(id) => view.orbit(id).map(|s| s.coords),
@@ -265,13 +269,20 @@ fn site_mark(icons: &MapIcons, r: Rect, site: &MapSite) -> Vec<UiElement> {
 }
 
 /// A box for each ship at the corner of where it is, side by side.
-fn ship_marks(view: &SystemMapView, cam: &MapCamera, marks: &[Mark]) -> Vec<Rect> {
+fn ship_marks(view: &SystemMapView, plot: Rect, cam: &MapCamera, marks: &[Mark]) -> Vec<Rect> {
     let mut out: Vec<Rect> = Vec::new();
     for ship in &view.ships {
-        let Some(mark) = mark_of(view, cam, marks, MapPick::Site(ship.sector)) else {
-            continue;
+        let mut at = match mark_of(view, cam, marks, MapPick::Site(ship.sector)) {
+            Some(mark) => Rect::new(mark.rect.right() + 2, mark.rect.y - 12, SHIP, SHIP),
+            None if ship.trip.is_some() => {
+                let (x, y) = cam.pixel(plot, ship.coords);
+                if !plot.inset(SHIP, SHIP).contains(x, y) {
+                    continue;
+                }
+                Rect::new(x - SHIP / 2, y - SHIP / 2, SHIP, SHIP)
+            }
+            None => continue,
         };
-        let mut at = Rect::new(mark.rect.right() + 2, mark.rect.y - 12, SHIP, SHIP);
         while out.contains(&at) {
             at.x += SHIP;
         }

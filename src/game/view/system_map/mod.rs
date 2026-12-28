@@ -6,7 +6,8 @@ use crate::game::defs::Defs;
 use crate::game::engine::GameEngine;
 use crate::game::grid::{Grid, GridId};
 use crate::game::sector::{
-    drive_fuel, Body, BodyId, IntelLevel, SectorId, SectorSite, SiteKind, SCANNED,
+    drive_fuel, trip::Trip, Body, BodyId, Drive, IntelLevel, SectorId, SectorSite, SiteKind,
+    SCANNED,
 };
 use crate::game::sensors::{is_scanned, working_consoles};
 use crate::game::workplace::workers;
@@ -37,8 +38,11 @@ pub struct MapSite {
     pub known: MapKnown,
     /// From where distances are measured ([`SystemMapView::from`]).
     pub distance: u32,
-    /// The fuel to fly there, if its kind is known and it is not here.
+    /// The fuel to fly there, if its kind is known, it is not here and the
+    /// ship is not under way already.
     pub fuel: Option<u32>,
+    /// The ticks that takes.
+    pub takes: Option<u32>,
     /// Whether the ship at whose helm the map was opened can engage its
     /// drive for it now, or why not; `None` with the map opened elsewhere,
     /// and for where the ship is.
@@ -71,6 +75,8 @@ pub struct MapShip {
     pub by: BodyId,
     /// The fuel its drive could use.
     pub fuel: u64,
+    /// Its trip, under way.
+    pub trip: Option<Trip>,
 }
 
 /// The sensors of one kind, or the sensor consoles.
@@ -123,6 +129,11 @@ impl SystemMapView {
         self.bodies.get(usize::from(id.0))
     }
 
+    /// The trip of the ship at whose helm the map was opened.
+    pub fn trip(&self) -> Option<&Trip> {
+        self.from.as_ref().filter(|_| self.at_helm)?.trip.as_ref()
+    }
+
     /// The orbit a ship can go into round `id`; the station's place for its
     /// moon.
     pub fn orbit(&self, id: BodyId) -> Option<&MapSite> {
@@ -148,7 +159,8 @@ impl GameEngine {
         let from = from.cloned();
         let here = from.as_ref().map_or(SectorId::HOME, |s| s.sector);
         let known = self.sector_map().sites.iter();
-        let sites = known.filter_map(|site| self.map_site(site, here, flown));
+        let drive = flown.and_then(|id| Drive::of(&self.ecs, self.grids(), id).ok());
+        let sites = known.filter_map(|site| self.map_site(site, here, drive));
         SystemMapView {
             bodies: self.sector_map().bodies.clone(),
             sites: sites.collect(),
@@ -171,24 +183,20 @@ impl GameEngine {
     }
 
     fn map_ship(&self, grid: &Grid) -> Option<MapShip> {
-        let site = self.sector_map().get(grid.sector)?;
+        let map = self.sector_map();
         Some(MapShip {
             grid: grid.id,
             name: grid.label(),
             sector: grid.sector,
-            coords: site.coords,
-            by: site.by,
+            coords: map.coords(grid.sector)?,
+            by: map.by(grid.sector)?,
+            trip: map.trip_in(grid.sector).cloned(),
             fuel: drive_fuel(&self.ecs, self.grids(), grid.id),
         })
     }
 
     /// What is known of `site`, seen from `here`; `None` if nothing is.
-    fn map_site(
-        &self,
-        site: &SectorSite,
-        here: SectorId,
-        flown: Option<GridId>,
-    ) -> Option<MapSite> {
+    fn map_site(&self, site: &SectorSite, here: SectorId, drive: Option<Drive>) -> Option<MapSite> {
         let known = match site.intel {
             IntelLevel::Unknown => return None,
             IntelLevel::Blip => MapKnown::Blip,
@@ -201,16 +209,16 @@ impl GameEngine {
         };
         let map = self.sector_map();
         let away = site.id != here;
-        let fuel = || map.fuel(&self.defs().sectors, here, site.id);
-        let check =
-            |ship| crate::game::sector::transit_check(&self.ecs, self.grids(), ship, site.id);
+        let def = &self.defs().sectors;
+        let known_way = away && known != MapKnown::Blip && !here.is_under_way();
         Some(MapSite {
             id: site.id,
             coords: site.coords,
             by: site.by,
             distance: map.distance(here, site.id)?,
-            fuel: (away && known != MapKnown::Blip).then(fuel).flatten(),
-            drive: flown.filter(|_| away).map(check),
+            fuel: map.fuel(def, here, site.id).filter(|_| known_way),
+            takes: map.trip(def, here, site.id).filter(|_| known_way),
+            drive: drive.filter(|_| away).map(|d| d.check(&self.ecs, site.id)),
             scanned: site.scan_progress * 100 / SCANNED,
             scanning: site.intel < IntelLevel::Resolved
                 && is_scanned(map, self.defs(), self.grids(), site),

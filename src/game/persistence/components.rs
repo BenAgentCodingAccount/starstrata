@@ -616,7 +616,7 @@ fn drift_fault(
 ) -> Option<&'static str> {
     use crate::game::grid::TRANSFORM_UNITS_PER_TILE as TILE;
     let within = |v: i64, tiles: i64| (-tiles * TILE..=tiles * TILE).contains(&v);
-    if sectors.get(body.sector).is_none() {
+    if !sectors.has(body.sector) {
         return Some("in no sector there is");
     }
     if !within(body.x, 10_000_000) || !within(body.y, 10_000_000) {

@@ -119,7 +119,7 @@ pub(super) fn grid_from_record(
         GridTransform { x, y, angle, level },
         record.anchored,
     );
-    if map.get(record.sector).is_none() {
+    if !map.has(record.sector) {
         return Err(bad(format!(
             "grid {} is in sector {}, which there is not",
             record.id, record.sector.0

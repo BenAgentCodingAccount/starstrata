@@ -696,7 +696,7 @@ fn globals_bytes(
         if effects { 1.0 } else { 0.0 },
         console_since.unwrap_or(0.0),
         camera.scale(),
-        0.0,
+        camera.travel(),
     ];
     let mut bytes = [0u8; 64];
     for (out, v) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(values) {
@@ -714,14 +714,15 @@ mod tests {
         let mut camera = Camera::new(320, 240);
         camera.set_zoom(20.0);
         camera.set_position(5.0, 6.0);
+        camera.set_travel(40.0);
         let bytes = globals_bytes(&camera, (320, 240), true, 2.5, true, Some(1.5));
         let f = |i: usize| f32::from_le_bytes(bytes[i * 4..i * 4 + 4].try_into().unwrap());
         assert_eq!([f(0), f(3), f(4), f(5)], [20.0, 20.0, 5.0, 6.0]);
         assert_eq!([f(8), f(9), f(10), f(11)], [320.0, 240.0, 1.0, 2.5]);
         assert_eq!(
-            [f(12), f(13), f(14)],
-            [1.0, 1.5, 1.0],
-            "effects, console, scale"
+            [f(12), f(13), f(14), f(15)],
+            [1.0, 1.5, 1.0, 40.0],
+            "effects, console, scale, travel"
         );
     }
 }
