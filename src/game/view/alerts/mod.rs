@@ -25,6 +25,7 @@
 //! - Hostiles: someone hostile to the player, up and about, on a grid
 //!   docked together with (the same dock tree as) one of the player's
 //!   people still alive. A hostile alone on a derelict is no alert.
+//! - Meteoroids: a sensor has seen some on their way to the hull.
 //! - Crew down: one of the player's people down (critical or knocked
 //!   down) but alive.
 //! - No materials: something the player planned is to be made of what there
@@ -107,6 +108,7 @@ impl GameEngine {
             (AlertKind::Breakdown, self.breaking(true)),
             (AlertKind::Hostiles, self.hostile_near()),
             (AlertKind::RaidComing, self.raid_coming()),
+            (AlertKind::Meteoroids, self.stones_coming()),
             (AlertKind::CrewDown, self.crew_down()),
             (AlertKind::NoMaterials, self.plan_short()),
             (AlertKind::MorgueFull, self.without_drawer()),
@@ -364,6 +366,14 @@ impl GameEngine {
         let at = who.and_then(|who| self.ecs.get::<Position>(who));
         let told = at.map(|&at| (at, Some(0), "Raiders are on their way".to_string()));
         told.into_iter().collect()
+    }
+
+    /// Where the first of the stones on their way will hit.
+    fn stones_coming(&self) -> Vec<Found> {
+        use crate::game::meteoroids::{expected, targets};
+        let coming = expected(&self.ecs).into_iter();
+        let at = coming.flat_map(|s| targets(self.defs(), self.grids(), s).into_iter().take(1));
+        at.map(|at| (at, None, self.place_of(at))).collect()
     }
 
     fn crew_down(&self) -> Vec<Found> {

@@ -948,7 +948,29 @@ fn alerts(s: &mut Shown) {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 144] = [
+const SCENES: [Scene; 146] = [
+    // Micrometeoroids seen on their way: the alert, and the log.
+    ("meteoroids-coming", |s| {
+        s.free();
+        s.engine.debug_meteoroids();
+        for _ in 0..20 {
+            s.engine.tick();
+        }
+        s.compose();
+    }),
+    // One of them hitting a wall in view.
+    ("meteoroid-hits", |s| {
+        s.free();
+        s.engine.debug_meteoroids();
+        let at = s.engine.alerts().iter().map(|a| a.at).next().unwrap();
+        s.engine.look_at_place(at);
+        for _ in 0..200 {
+            s.engine.tick();
+        }
+        s.compose();
+        let cam = glue::camera(&mut s.backend).unwrap();
+        cam.set_position(f32::from(at.x) + 0.5, f32::from(at.y) + 0.5);
+    }),
     // Two charges on a wall, one of them about to go off.
     ("breaching-charge", |s| {
         use starstrata::game::breach::ArmedCharge;

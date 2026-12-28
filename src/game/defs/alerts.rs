@@ -20,6 +20,8 @@ pub enum AlertKind {
     Breakdown,
     Hostiles,
     RaidComing,
+    /// Micrometeoroids are about to hit.
+    Meteoroids,
     CrewDown,
     /// Something planned is to be of what there is too little of.
     NoMaterials,
@@ -28,7 +30,7 @@ pub enum AlertKind {
 }
 
 impl AlertKind {
-    pub const ALL: [AlertKind; 15] = [
+    pub const ALL: [AlertKind; 16] = [
         Self::Fire,
         Self::ReactorFault,
         Self::LowFuel,
@@ -41,6 +43,7 @@ impl AlertKind {
         Self::Breakdown,
         Self::Hostiles,
         Self::RaidComing,
+        Self::Meteoroids,
         Self::CrewDown,
         Self::NoMaterials,
         Self::MorgueFull,

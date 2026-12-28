@@ -56,6 +56,7 @@ pub mod look;
 pub mod looting;
 pub mod medical;
 pub mod melee;
+pub mod meteoroids;
 pub mod mining;
 pub mod mood;
 pub mod morale;

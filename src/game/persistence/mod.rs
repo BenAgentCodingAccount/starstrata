@@ -107,6 +107,10 @@ impl GameEngine {
             item_variants: self.ecs.resource::<ItemVariants>().clone(),
             trade: self.ecs.resource::<crate::game::trade::Trade>().clone(),
             first_free_grid: self.grids().first_free,
+            meteoroids: self
+                .ecs
+                .resource::<crate::game::meteoroids::Meteoroids>()
+                .clone(),
             raids: self
                 .ecs
                 .get_resource::<crate::game::raid::Raids>()
@@ -171,6 +175,7 @@ impl GameEngine {
         ecs.insert_resource(state.system_map.clone());
         ecs.insert_resource(crate::game::defence::Alarm(state.alarm));
         ecs.insert_resource(state.raids.clone());
+        ecs.insert_resource(state.meteoroids.clone());
         ecs.insert_resource(state.trade.clone());
         ecs.insert_resource(state.item_variants.clone());
         ecs.insert_resource(NextPersistId(state.next_persist_id));

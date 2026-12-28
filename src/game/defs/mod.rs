@@ -146,7 +146,7 @@ pub use spacewalk::SpacewalkDef;
 pub use stockpiles::{StockpileDef, StockpileFilter};
 pub use subfloor::SubfloorDef;
 pub use surgery::{SurgeryDef, SurgeryToolDef};
-pub use threats::{MenaceDef, OutpostDef, RaidDef, ThreatsDef};
+pub use threats::{MenaceDef, MeteoroidsDef, OutpostDef, RaidDef, ThreatsDef};
 pub use toughness::Toughness;
 pub use trade::TradeDef;
 pub use turrets::TurretDef;

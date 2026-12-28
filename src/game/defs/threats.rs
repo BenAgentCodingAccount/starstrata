@@ -14,6 +14,23 @@ pub struct ThreatsDef {
     pub menace: MenaceDef,
     /// Who holds a hostile outpost, and what is in it.
     pub outpost: OutpostDef,
+    /// Micrometeoroids (`crate::game::meteoroids`).
+    pub meteoroids: MeteoroidsDef,
+}
+
+/// Stones from space that hit the player's station.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MeteoroidsDef {
+    /// None before this tick of a game.
+    pub calm_ticks: u32,
+    /// Ticks from one shower to the next, (least, most).
+    pub every_ticks: (u32, u32),
+    /// How many stones are in one, (least, most).
+    pub stones: (u16, u16),
+    /// What each does to what it hits, (least, most).
+    pub damage: (u32, u32),
+    /// How long before they hit a sensor sees them, in ticks.
+    pub warn_ticks: u32,
 }
 
 /// A hostile outpost.
@@ -114,6 +131,16 @@ impl Defs {
         }
         if menace.needed == 0 || menace.wealth_per_point == 0 || menace.wealth_per_raider == 0 {
             return Err("threats.ron: menace: needed and wealth_per_... above 0".into());
+        }
+        let stones = &self.threats.meteoroids;
+        let long = 0 < stones.every_ticks.0 && stones.every_ticks.0 <= stones.every_ticks.1;
+        let some = 0 < stones.stones.0 && stones.stones.0 <= stones.stones.1;
+        if !long || !some || stones.damage.0 > stones.damage.1 || stones.warn_ticks == 0 {
+            return Err(
+                "threats.ron: meteoroids: every_ticks, stones and warn_ticks \
+                 above 0, the least first"
+                    .into(),
+            );
         }
         let outpost = &self.threats.outpost;
         let ordered = |(least, most): (u16, u16)| 0 < least && least <= most;

@@ -56,6 +56,7 @@ fn points(hundredths: u32) -> String {
 fn who_and_what(world: &World, shot: &Shot) -> (String, String) {
     let defs = world.resource::<Defs>();
     match shot.weapon {
+        Weapon::Meteoroid => ("A micrometeoroid".to_string(), String::new()),
         Weapon::LaserTurret => (format!("A laser turret{PLACE}"), String::new()),
         Weapon::Gun(kind) => {
             let who = by_id(world, shot.shooter);

@@ -34,6 +34,15 @@ impl GameEngine {
         places.len()
     }
 
+    /// Send micrometeoroids now, seen or not as the sensors have it.
+    pub fn debug_meteoroids(&mut self) {
+        let shower =
+            crate::game::schedule::with_grids(&mut self.ecs, crate::game::meteoroids::pick);
+        self.ecs
+            .resource_mut::<crate::game::meteoroids::Meteoroids>()
+            .coming = shower;
+    }
+
     /// Debug: a raider ship comes for the station whose people are most.
     /// Returns it, or `None` with no way in.
     pub fn debug_raid_ship(&mut self) -> Option<crate::game::grid::GridId> {

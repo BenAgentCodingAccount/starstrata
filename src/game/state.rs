@@ -414,6 +414,8 @@ pub struct SimState {
     pub first_free_grid: crate::game::GridId,
     /// The raids, and what is brewing. SAVE_VERSION 105+.
     pub raids: crate::game::raid::Raids,
+    /// Micrometeoroids, when and which. SAVE_VERSION 141+.
+    pub meteoroids: crate::game::meteoroids::Meteoroids,
     /// The player's credits, and the trader here. SAVE_VERSION 111+.
     pub trade: crate::game::trade::Trade,
     /// What made things differ in. SAVE_VERSION 123+.
@@ -528,6 +530,7 @@ mod tests {
             alerts: Default::default(),
             first_free_grid: Default::default(),
             raids: Default::default(),
+            meteoroids: Default::default(),
             trade: Default::default(),
             item_variants: Default::default(),
             alarm: false,

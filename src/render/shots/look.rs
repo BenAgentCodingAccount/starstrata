@@ -89,6 +89,18 @@ const PLASMA: ShotLook = ShotLook {
     hit: Hit::Zap,
 };
 
+/// A stone from space, glowing hot, with a long trail.
+const STONE: ShotLook = ShotLook {
+    bolt: (255, 214, 160, 255),
+    glow: true,
+    edge: Some((190, 84, 20, 190)),
+    size: (7 * PX, 5 * PX),
+    tracer: 160 * PX,
+    flash: None,
+    light: Some((8, [255, 190, 120])),
+    hit: Hit::Bullet,
+};
+
 const DART: ShotLook = ShotLook {
     bolt: (74, 112, 196, 255),
     glow: false,
@@ -106,6 +118,9 @@ impl ShotLook {
     /// a laser when they burn, a plain dart when they do no damage, else a
     /// bullet.
     pub fn of(defs: &Defs, weapon: Weapon) -> Option<Self> {
+        if weapon == Weapon::Meteoroid {
+            return Some(STONE);
+        }
         let shot = weapon.shot(defs)?;
         Some(match shot.kind {
             DamageKind::Stamina => ELECTRIC,
