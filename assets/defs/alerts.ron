@@ -15,6 +15,7 @@
     (kind: Hunger, name: "Hunger", deadly: true, slows: false, again: 120, advice: "They need food they can reach: a stove with ingredients, or anything edible."),
     (kind: Breakdown, name: "Breakdown", deadly: true, slows: false, again: 120, advice: "It passes by itself. Someone possessed can talk them round."),
     (kind: RaidComing, name: "Raid coming", deadly: false, slows: false, again: 60, advice: "Arm your fighters and keep the others away from the airlocks."),
+    (kind: Meteoroids, name: "Meteoroids", deadly: false, slows: true, again: 60, advice: "Small stones are about to hit the hull here. Get people out of the rooms behind it and shut the doors."),
     (kind: HighCo2, name: "High CO2", deadly: false, slows: false, again: 120, advice: "The scrubbers can't keep up, have no power, or are too far off."),
     (kind: LowFuel, name: "Low fuel", deadly: false, slows: false, again: 120, advice: "Mine ice and refine it into fuel canisters. Crew load them."),
     (kind: LowFood, name: "Low food", deadly: false, slows: false, again: 300, advice: "Plant more trays, or cook what there is."),

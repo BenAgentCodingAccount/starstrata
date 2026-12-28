@@ -270,6 +270,30 @@ fn sensors(world: &mut World, tone: Tone, text: String, at: Vec<Position>) {
     tell(world, news);
 }
 
+/// Stones from space will hit `at` in `left` ticks.
+pub fn meteoroids_seen(world: &mut World, grids: &Grids, at: Vec<Position>, left: u32) {
+    let hull = at.first().map(|at| grid_name(grids, at.grid));
+    let text = format!(
+        "Sensors: micrometeoroids will hit {} in {} seconds",
+        hull.unwrap_or_default(),
+        left / 10
+    );
+    sensors(world, Tone::Bad, text, at);
+}
+
+/// Stones from space hit `at`.
+pub fn meteoroids_hit(world: &mut World, grids: &Grids, at: &[Position]) {
+    let Some(first) = at.first() else {
+        return;
+    };
+    let what = match at.len() {
+        1 => "A micrometeoroid".to_string(),
+        n => format!("{n} micrometeoroids"),
+    };
+    let text = format!("{what} hit {}", grid_name(grids, first.grid));
+    sensors(world, Tone::Bad, text, at.to_vec());
+}
+
 /// Raiders in `ship` are on their way to `target`.
 pub fn raid_coming(world: &mut World, grids: &Grids, ship: GridId, target: GridId) {
     let text = format!("A raider craft is heading for {}", grid_name(grids, target));
@@ -280,7 +304,7 @@ pub fn raid_coming(world: &mut World, grids: &Grids, ship: GridId, target: GridI
 /// Raiders are at the hull at `at` and mean to break through it.
 pub fn raid_breaching(world: &mut World, grids: &Grids, at: Position) {
     let hull = grid_name(grids, at.grid);
-    let text = format!("Raiders are breaking into {hull}{PLACE}");
+    let text = format!("Raiders are breaking into {hull}");
     sensors(world, Tone::Bad, text, vec![at]);
 }
 
@@ -303,7 +327,7 @@ pub fn breaking_in(world: &mut World, at: Position, sound: Sound) {
 /// A breaching charge went off at `at`.
 pub fn breached(world: &mut World, grids: &Grids, at: Position) {
     let hull = grid_name(grids, at.grid);
-    let text = format!("A breaching charge went off on {hull}{PLACE}");
+    let text = format!("A breaching charge went off on {hull}");
     sensors(world, Tone::Bad, text, vec![at]);
 }
 

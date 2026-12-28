@@ -32,6 +32,7 @@ pub enum DebugTool {
     Heal,
     Raiders,
     RaidShip,
+    Meteoroids,
     Fire,
 }
 
@@ -54,12 +55,13 @@ impl DebugTool {
     ];
 
     /// The actions, which change the game once a click.
-    pub const ACTIONS: [DebugTool; 6] = [
+    pub const ACTIONS: [DebugTool; 7] = [
         DebugTool::NextGrid,
         DebugTool::Hurt,
         DebugTool::Heal,
         DebugTool::Raiders,
         DebugTool::RaidShip,
+        DebugTool::Meteoroids,
         DebugTool::Fire,
     ];
 
@@ -120,6 +122,11 @@ impl DebugTool {
                 "Send a raider ship",
                 "Four raiders come to dock, or drift over in suits",
                 "F12",
+            ),
+            Self::Meteoroids => (
+                "Send micrometeoroids",
+                "One to three stones hit the station in 20 seconds",
+                "",
             ),
             Self::Fire => (
                 "Start a fire",

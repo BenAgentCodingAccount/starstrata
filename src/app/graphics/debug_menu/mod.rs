@@ -110,6 +110,7 @@ fn use_tool(
         DebugTool::Heal => I::DebugHeal,
         DebugTool::Raiders => I::DebugSpawnRaiders,
         DebugTool::RaidShip => I::DebugRaidShip,
+        DebugTool::Meteoroids => return engine.debug_meteoroids(),
         DebugTool::Fire => I::DebugStartFire,
     };
     handle_game_input(input, engine, backend, handler, ui);

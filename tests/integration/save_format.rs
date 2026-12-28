@@ -904,6 +904,13 @@ fn sample_defs() -> starstrata::game::Defs {
                 fine_gear: (650, 750),
                 fine_percent: 8,
             },
+            meteoroids: starstrata::game::defs::MeteoroidsDef {
+                calm_ticks: 72000,
+                every_ticks: (115_200, 201_600),
+                stones: (1, 3),
+                damage: (120, 700),
+                warn_ticks: 200,
+            },
         },
         fire: starstrata::game::defs::FireDef {
             spread_every: 20,
@@ -1355,6 +1362,17 @@ fn sample_state() -> SimState {
         }],
         first_free_grid: starstrata::game::GridId(4),
         raids: sample_raids(),
+        meteoroids: starstrata::game::meteoroids::Meteoroids {
+            wait: Some(70),
+            coming: Some(starstrata::game::meteoroids::Shower {
+                grid: starstrata::game::GridId(1),
+                z: 0,
+                way: starstrata::game::world::Heading::E,
+                lanes: vec![4],
+                left: 30,
+                seen: true,
+            }),
+        },
         trade: sample_trade(),
         item_variants: vec![sample_variant()].into(),
         alarm: true,
@@ -2086,6 +2104,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // (`ComponentRecord::Swing`, `PlayerCommand::Strike`); how good the gear of
     // raiders and outposts is (`threats.ron`).
     (140, 0x2bac3a9d89beea06),
+    // 141: micrometeoroids (`SimState::meteoroids`, `ThreatsDef::meteoroids`,
+    // `AlertKind::Meteoroids`, `Weapon::Meteoroid`)
+    (141, 0xb33eacc53c3fea39),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

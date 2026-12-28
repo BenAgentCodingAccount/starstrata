@@ -433,7 +433,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// the morgue under the medbay, one more reactor and its fuel
 /// Organs in sockets, bionics and what is ordered done to bodies.
 /// Breaching charges, cutters and melee; raiders with poor guns.
-const DEMO_SCENE_HASH_1000: u64 = 4231793813832499958;
+/// When micrometeoroids come next is part of the state.
+const DEMO_SCENE_HASH_1000: u64 = 15135476756680538420;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -710,7 +711,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// the morgue under the medbay, one more reactor and its fuel
 /// Organs in sockets, bionics and what is ordered done to bodies.
 /// Breaching charges, cutters and melee; raiders with poor guns.
-const DEMO_CREW_HASH_3000: u64 = 2692897392887777839;
+/// When micrometeoroids come next is part of the state.
+const DEMO_CREW_HASH_3000: u64 = 7335672016523951437;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -955,6 +957,7 @@ fn load_old_version_fails_with_version_error() {
         alerts: Default::default(),
         first_free_grid: Default::default(),
         raids: Default::default(),
+        meteoroids: Default::default(),
         trade: Default::default(),
         item_variants: Default::default(),
         alarm: false,
