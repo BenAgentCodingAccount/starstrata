@@ -270,6 +270,10 @@ fn sample_commands() -> Vec<PlayerCommand> {
         PlayerCommand::Play {
             at: starstrata::game::world::Position::primary(2, 3),
         },
+        PlayerCommand::Holder {
+            at: starstrata::game::world::Position::primary(2, 3),
+            act: starstrata::game::remains::holder::HolderAct::Open(1),
+        },
         PlayerCommand::PushOff { dx: 1, dy: 0 },
         PlayerCommand::ToggleSuitRcs { on: true },
         PlayerCommand::SteerDrift {
@@ -324,6 +328,7 @@ fn sample_tile_states() -> Vec<TileState> {
         TileState::Door { open: true },
         TileState::Airlock { sealed: true },
         TileState::Machine { on: true },
+        TileState::Working { on: true },
     ]
 }
 
@@ -888,6 +893,7 @@ fn sample_defs() -> starstrata::game::Defs {
         traits: starstrata::game::Defs::builtin().traits.clone(),
         sounds: starstrata::game::Defs::builtin().sounds.clone(),
         alerts: starstrata::game::Defs::builtin().alerts.clone(),
+        bodies: starstrata::game::Defs::builtin().bodies.clone(),
         sectors: starstrata::game::Defs::builtin().sectors.clone(),
         refining: starstrata::game::Defs::builtin().refining.clone(),
         fabricator: starstrata::game::Defs::builtin().fabricator.clone(),
@@ -1479,6 +1485,7 @@ fn sample_components() -> Vec<ComponentRecord> {
             rcs_armed: true,
             left_grid: Some((starstrata::game::GridId(1), 7)),
             left_cleared: true,
+            ejected: true,
         }),
         ComponentRecord::InstalledParts(starstrata::game::crafting::InstalledParts(vec![
             sample_part(),
@@ -1529,6 +1536,36 @@ fn sample_components() -> Vec<ComponentRecord> {
             starstrata::game::world::Position::primary(1, 1),
             30,
         )])),
+        ComponentRecord::Holder(starstrata::game::remains::holder::Holder {
+            slots: vec![starstrata::game::remains::holder::Slot {
+                body: Some(3),
+                things: vec![4],
+                since: 5,
+            }],
+            open: Some(0),
+            left: 6,
+            rider: Some(7),
+        }),
+        ComponentRecord::Remains(starstrata::game::remains::Remains {
+            fate: Some(starstrata::game::remains::Deed::Burn { strip: true }),
+            worked: 8,
+            ready: true,
+            place: Some(starstrata::game::world::Position::primary(1, 1)),
+            to: Some(starstrata::game::world::Position::primary(2, 1)),
+            again: 9,
+            laid: true,
+        }),
+        ComponentRecord::Flung(starstrata::game::remains::flung::Flung {
+            sector: starstrata::game::sector::SectorId(1),
+            x: 70_000,
+            y: -5,
+            vx: 52_429,
+            vy: -3,
+            angle: 7,
+            spin: -9,
+            flown: 3,
+            of: 625,
+        }),
         ComponentRecord::Mood(starstrata::game::mood::Mood {
             level: 4200,
             memories: vec![(starstrata::game::mood::Cause::Raided, 7)],
@@ -1962,6 +1999,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (135, 0xf31aa195c607ec93),
     // 136: the alert log (`SimState::alerts`), `alerts.ron`.
     (136, 0xd82d63b376c1ab9c),
+    // 137: morgue trays, slabs, incinerators and ejection chutes (`Holder`,
+    // `TileState::Working`), what is to become of bodies (`Remains`), things
+    // flung into space (`Flung`, `Drifting::ejected`), `bodies.ron`.
+    (137, 0xaa7fce71271f62ce),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

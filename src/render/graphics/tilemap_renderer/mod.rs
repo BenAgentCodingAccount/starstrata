@@ -543,6 +543,30 @@ impl TilemapRenderer {
                     a: 255,
                 }), // Arcade #8C50BE
                 TileStyle::Solid(Color {
+                    r: 150,
+                    g: 165,
+                    b: 175,
+                    a: 255,
+                }), // MorgueDrawers #96A5AF
+                TileStyle::Solid(Color {
+                    r: 180,
+                    g: 190,
+                    b: 195,
+                    a: 255,
+                }), // MorgueSlab #B4BEC3
+                TileStyle::Solid(Color {
+                    r: 110,
+                    g: 80,
+                    b: 70,
+                    a: 255,
+                }), // Incinerator #6E5046
+                TileStyle::Solid(Color {
+                    r: 90,
+                    g: 100,
+                    b: 120,
+                    a: 255,
+                }), // EjectionChute #5A6478
+                TileStyle::Solid(Color {
                     r: 60,
                     g: 70,
                     b: 90,

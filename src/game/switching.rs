@@ -12,7 +12,7 @@ pub fn is_on(map: &TileMap, x: u16, y: u16) -> bool {
     match map.state(x, y) {
         Some(TileState::Door { open }) => open,
         Some(TileState::Airlock { sealed }) => !sealed,
-        Some(TileState::Machine { on }) => on,
+        Some(TileState::Machine { on } | TileState::Working { on }) => on,
         None => !matches!(
             map.tile(x, y),
             Some(TileKind::Door | TileKind::Airlock | TileKind::SignalSwitch)
@@ -32,6 +32,10 @@ pub(crate) fn turn(world: &mut World, map: &mut TileMap, at: Position, on: bool)
     let state = match map.tile(x, y) {
         Some(TileKind::Door) => TileState::Door { open: on },
         Some(TileKind::Airlock) => TileState::Airlock { sealed: !on },
+        // Their own system says when they work.
+        Some(TileKind::MorgueDrawers | TileKind::Incinerator | TileKind::EjectionChute) => {
+            return false
+        }
         Some(_) => TileState::Machine { on },
         None => return false,
     };

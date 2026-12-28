@@ -109,6 +109,12 @@
             (what: Structure(IvStand), about: "Hang a blood bag or a bottle on it, and hook up someone lying beside it."),
             (what: Structure(BodyScanner), about: "Shows in full what is wrong with whoever lies on it. It treats nothing."),
         ]),
+        (name: "The dead", things: [
+            (what: Structure(MorgueDrawers), about: "Three drawers, a body in each. The crew bring their dead here by themselves."),
+            (what: Structure(MorgueSlab), about: "The best place to prepare the dead for a drawer. Put it near the morgue tray."),
+            (what: Structure(Incinerator), about: "Burns the bodies you say, and what they have on. Its fumes foul the air in front of it. It needs power."),
+            (what: Structure(EjectionChute), about: "Shoots what is put into it into space, for good. Its front faces the room. It needs power.", goes_on: Some("The outer wall of a hull, with open space behind it")),
+        ]),
     ]),
     (name: "Ship & Defence", groups: [
         (name: "Flying", things: [

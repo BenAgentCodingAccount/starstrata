@@ -116,11 +116,26 @@ pub struct OtherStack<'a> {
     pub pose: Pose,
     /// Which way its images stand up in the frame.
     pub up: Uprights,
+    /// Whether it is beneath every grid: something flung into space.
+    pub beneath: bool,
     /// Its layers, back to front.
     pub stack: Vec<Cow<'a, RenderSnapshot>>,
 }
 
-/// Every layer of every grid, back to front: by depth below the viewer's
+impl OtherStack<'_> {
+    fn layers(&self) -> impl Iterator<Item = DrawLayer<'_>> {
+        self.stack.iter().map(|layer| DrawLayer {
+            pose: self.pose,
+            up: self.up,
+            layer,
+            own: false,
+            light: None,
+        })
+    }
+}
+
+/// Every layer of every grid, back to front: what was flung into space
+/// first, then by depth below the viewer's
 /// level, deepest first, and at each depth the other grids in id order,
 /// then the snapshot grid. Drawing all grids' layers together by depth
 /// keeps a deck from covering a ship flying above it, and a ship below
@@ -132,15 +147,8 @@ pub fn layers_back_to_front<'a>(
 ) -> Vec<DrawLayer<'a>> {
     let mut out: Vec<DrawLayer<'a>> = others
         .iter()
-        .flat_map(|o| {
-            o.stack.iter().map(move |layer| DrawLayer {
-                pose: o.pose,
-                up: o.up,
-                layer,
-                own: false,
-                light: None,
-            })
-        })
+        .filter(|o| !o.beneath)
+        .flat_map(OtherStack::layers)
         .chain(own.iter().map(|layer| DrawLayer {
             pose: Pose::IDENTITY,
             up: own_up,
@@ -151,11 +159,16 @@ pub fn layers_back_to_front<'a>(
         .collect();
     // Stable: equal depths keep grid order.
     out.sort_by_key(|l| std::cmp::Reverse(l.layer.depth));
+    let beneath = others
+        .iter()
+        .filter(|o| o.beneath)
+        .flat_map(OtherStack::layers);
+    out.splice(0..0, beneath);
     out
 }
 
 /// Every other grid's pose, sprite "up" and [`stack_views`], in id order,
-/// then those adrift.
+/// then those adrift, then what was flung.
 pub fn other_stacks(top: &RenderSnapshot) -> Vec<OtherStack<'_>> {
     top.grids
         .others
@@ -164,8 +177,24 @@ pub fn other_stacks(top: &RenderSnapshot) -> Vec<OtherStack<'_>> {
         .map(|l: &GridLayer| OtherStack {
             pose: Pose::from_transform(&l.pose),
             up: Uprights::layer(l),
+            beneath: false,
             stack: stack_views(top, &l.snapshot),
         })
+        .chain(top.grids.flung.iter().map(|f| {
+            // Smaller by a pose that shrinks as it turns.
+            let pose = Pose::from_transform(&f.layer.pose).shrunk(f.size as f32 / 1000.0);
+            let up = Pose {
+                dx: 0.0,
+                dy: 0.0,
+                ..pose
+            };
+            OtherStack {
+                pose,
+                up: Uprights::all(up),
+                beneath: true,
+                stack: stack_views(top, &f.layer.snapshot),
+            }
+        }))
         .collect()
 }
 

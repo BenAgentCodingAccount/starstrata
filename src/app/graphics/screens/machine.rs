@@ -45,12 +45,17 @@ fn is_bed(view: &MachineView) -> bool {
     matches!(view.is, MachineIs::Bed { .. })
 }
 
+/// Whether it is only ever worked by hand.
+fn by_hand(view: &MachineView) -> bool {
+    is_bed(view) || matches!(view.is, MachineIs::Holder(_))
+}
+
 /// Whether its buttons can be pressed: by hand, or, with nobody possessed,
-/// from afar, but for a sleeper's.
+/// from afar, but for those only worked by hand.
 fn at_hand(engine: &GameEngine, at: Position, view: &MachineView) -> bool {
     match engine.player() {
         Some(_) => in_reach(engine, at),
-        None => !is_bed(view),
+        None => !by_hand(view),
     }
 }
 
@@ -107,11 +112,16 @@ impl MachineScreen {
             }
             return;
         };
+        if let MachineAct::Holder(act) = does {
+            let command = PlayerCommand::Holder { at: self.at, act };
+            return cx.engine.enqueue(command);
+        }
         let choice = match does {
             MachineAct::Switch(_)
             | MachineAct::Set(_)
             | MachineAct::Wire(_)
             | MachineAct::Sow(_)
+            | MachineAct::Holder(_)
             | MachineAct::SowBeside => MenuChoice::Use,
             MachineAct::Farm => MenuChoice::Site(PlayerCommand::Farm),
             MachineAct::Parts => MenuChoice::Parts,

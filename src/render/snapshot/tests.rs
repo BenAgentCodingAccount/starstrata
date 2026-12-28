@@ -293,6 +293,10 @@ fn snapshot_site_menu_floor_labels_and_costs() {
             "Stove",
             "Card table",
             "Arcade cabinet",
+            "Morgue tray",
+            "Morgue slab",
+            "Incinerator",
+            "Ejection chute",
             "Reactor",
             "Deconstruct"
         ]

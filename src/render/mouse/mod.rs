@@ -296,7 +296,9 @@ pub fn use_label(look: &TileLook) -> Option<String> {
             }
             _ if look.tile == crate::game::world::TileKind::PipeValve => "Shut",
             Some(TileState::Machine { on: false }) => "Switch on",
-            Some(TileState::Machine { on: true }) | None => "Switch off",
+            Some(TileState::Machine { on: true } | TileState::Working { .. }) | None => {
+                "Switch off"
+            }
         },
         Use::Pilot => "Take the helm",
         Use::Press => "Press",

@@ -67,11 +67,15 @@ pub enum Structure {
     ShipFrame,
     CardTable,
     Arcade,
+    MorgueDrawers,
+    MorgueSlab,
+    Incinerator,
+    EjectionChute,
 }
 
 impl Structure {
     /// Every structure, in declaration order.
-    pub const ALL: [Structure; 52] = [
+    pub const ALL: [Structure; 56] = [
         Structure::Subfloor,
         Structure::Floor,
         Structure::Wall,
@@ -124,6 +128,10 @@ impl Structure {
         Structure::ShipFrame,
         Structure::CardTable,
         Structure::Arcade,
+        Structure::MorgueDrawers,
+        Structure::MorgueSlab,
+        Structure::Incinerator,
+        Structure::EjectionChute,
     ];
 }
 
@@ -653,6 +661,10 @@ mod tests {
                 SiteAction::Build(Structure::Stove),
                 SiteAction::Build(Structure::CardTable),
                 SiteAction::Build(Structure::Arcade),
+                SiteAction::Build(Structure::MorgueDrawers),
+                SiteAction::Build(Structure::MorgueSlab),
+                SiteAction::Build(Structure::Incinerator),
+                SiteAction::Build(Structure::EjectionChute),
                 SiteAction::Deconstruct,
             ]
         );

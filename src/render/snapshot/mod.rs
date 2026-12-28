@@ -15,6 +15,7 @@ mod cells;
 mod coats;
 mod dabs;
 mod entities;
+mod flung;
 pub(crate) mod ghosts;
 mod ground;
 mod laid;
@@ -37,6 +38,7 @@ pub use cells::{Cells, Shared};
 pub use coats::TileCoat;
 pub use dabs::Dab;
 pub use entities::*;
+pub use flung::FlungLayer;
 pub use ghosts::Ghost;
 pub use laid::LaidView;
 pub use layers::{LayerOrders, SpriteLayers, MAX_LAYERS};
@@ -415,6 +417,8 @@ pub struct GridLayers {
     /// one tile they fill, with nothing on it but them. (`id` means nothing
     /// for these.)
     pub adrift: Vec<GridLayer>,
+    /// What was flung into space, by `PersistId`, drawn beneath all else.
+    pub flung: Vec<FlungLayer>,
     /// While the possessed person drifts: where they are, and the up they
     /// see by.
     pub afloat: Option<Afloat>,

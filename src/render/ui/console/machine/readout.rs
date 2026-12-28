@@ -2,6 +2,7 @@
 
 mod farming;
 mod pipes;
+mod remains;
 mod signals;
 mod water;
 
@@ -136,6 +137,7 @@ impl Readout {
             ),
             MachineIs::Wired(wired) => signals::readout(view, wired, near),
             MachineIs::Tray(tray) => farming::tray(view, tray, near),
+            MachineIs::Holder(holder) => remains::readout(view, holder, near),
             MachineIs::WaterTank { water, next } => water::tank(water, *next, near),
             MachineIs::Melter { water, ice, most } => water::melter(view, water, (*ice, *most)),
             MachineIs::Mover { .. } | MachineIs::Valve { .. } | MachineIs::Tank { .. } => {

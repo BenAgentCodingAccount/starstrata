@@ -112,7 +112,13 @@ fn builtin_files_hold_the_rules_that_were_in_code() {
         .into_iter()
         .filter(|&k| tile(k).blocks_light)
         .collect();
-    assert_eq!(opaque, [TileKind::Wall, TileKind::Door, TileKind::Airlock]);
+    let hull = [
+        TileKind::Wall,
+        TileKind::Door,
+        TileKind::Airlock,
+        TileKind::EjectionChute,
+    ];
+    assert_eq!(opaque, hull);
     let unwalkable: Vec<_> = TileKind::ALL
         .into_iter()
         .filter(|&k| !tile(k).walkable)
@@ -142,6 +148,9 @@ fn builtin_files_hold_the_rules_that_were_in_code() {
             TileKind::Engine,
             TileKind::ShipFrame,
             TileKind::Arcade,
+            TileKind::MorgueDrawers,
+            TileKind::Incinerator,
+            TileKind::EjectionChute,
         ]
     );
     assert_eq!(

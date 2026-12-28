@@ -1106,6 +1106,25 @@ fn every_saved_component_round_trips_in_codec_order() {
             Position::primary(1, 1),
             30,
         )])),
+        ComponentRecord::Holder(crate::game::remains::holder::Holder {
+            slots: vec![crate::game::remains::holder::Slot {
+                body: Some(3),
+                things: vec![4],
+                since: 5,
+            }],
+            open: Some(0),
+            left: 6,
+            rider: Some(7),
+        }),
+        ComponentRecord::Remains(crate::game::remains::Remains {
+            fate: Some(crate::game::remains::Deed::Burn { strip: true }),
+            worked: 8,
+            ready: true,
+            place: Some(Position::primary(1, 1)),
+            to: Some(Position::primary(2, 1)),
+            again: 9,
+            laid: true,
+        }),
     ];
     let _ = item;
     // `Contents` and `Equipment` name other entities and can't sit on one
@@ -1117,8 +1136,10 @@ fn every_saved_component_round_trips_in_codec_order() {
         ComponentRecord::Contents(Vec::new()).kind(),
         16,
         ComponentRecord::StorageUnit.kind(),
-        // `Drifting`, never with a `Position`: `spacewalk::drift_tests`.
+        // `Drifting`, never with a `Position`: `spacewalk::drift_tests`,
+        // and `Flung`: `remains::tests`.
         51,
+        63,
     ];
     assert_eq!(
         kinds,

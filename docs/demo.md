@@ -96,7 +96,7 @@ The table below lists every mapped action and its key bindings in each mode.
 | Drop all that is in the active hand | — | `Q` (in the free camera: build another) |
 | Put what is in hand on a table, at the spot clicked | — | Left click the table |
 | Drop slot 0–9 (terminal: whole stack) | `1`–`0` | `4`–`0` (open the inventory) |
-| A machine's console (reactor, battery bank, refinery, scrubber, oxygen generator, hydroponics tray, air vent, air supply, sleeper, body scanner, fabricator, stove): how it stands, and buttons to switch it or inject whoever lies in it | — | Left click on it, possessed or not, or `E` facing it with nothing to put in or work at; its buttons are clicked or pressed with their numbers |
+| A machine's console (reactor, battery bank, refinery, scrubber, oxygen generator, hydroponics tray, air vent, air supply, sleeper, body scanner, fabricator, stove, morgue tray, incinerator, ejection chute): how it stands, and buttons to switch it or inject whoever lies in it | — | Left click on it, possessed or not, or `E` facing it with nothing to put in or work at; its buttons are clicked or pressed with their numbers |
 | Look at a tile (outline and tooltip, bottom right) | — | Hover the mouse |
 | Use, pick up or look at a tile | — | Left click |
 | Sleep, or have a bunk for your own | — | Right click the bunk, standing on it to sleep or beside it to have it |
@@ -155,6 +155,12 @@ The demo spawns a **space station** in the middle of a 180×180 map (x 62..142, 
 | **Docking bridge** | x 117..141, y 89..91 | Through the door at (116, 90): three docks, each with room for a ship as big as the shuttle, at its end (142, 90), where the shuttle starts, on its north side (130, 88) and on its south side (135, 92) (`src/game/demo_scene/pier.rs`) |
 | **Bridge suit room** | x 120..122, y 93..97 | A second automatic airlock, through the door at (121, 92): two sets of EVA gear in its lockers, and an **Airlock** at (119, 94) out to space. No ship fits outside it, so it is free whatever is docked |
 | **Spacewalk airlock** | x 63..67, y 89..91 | A chamber at the corridor's west end: a door at (68, 90) and an **Airlock** at (62, 90) out to space |
+
+### The dead, and throwing things out
+
+A **morgue tray** (build window, Medical) has three drawers, a body in each. Pull a body to its front, open its window with `E` or a click and slide a drawer out; what lies in front goes in when you slide it in again, and what is in a drawer is laid out there when you slide it out. The window says who is in each, for how long, and what they still have on.
+
+An **incinerator** burns what is put into it and all they have on, in half a minute, and its fumes come out in front of it. An **ejection chute** goes into the outer wall of a hull with its front to the room: what is put into it is shot into space a second later with a puff of the room's air, sinks away below everything as it flies, and is gone for good about a minute on. You can climb in yourself (wear a suit: you drift like anyone outside, and can come back), or shoot out an enemy who is down and whom you pull. Both need power.
 
 The stairs climb north to the **upper deck** (level +1), the lounge: its card table at (77, 84) and arcade cabinets at (81, 80) and (84, 80) are where the crew spend their free hours; walk back south onto the stairwell to drop down onto them. The ladder goes down to the **reactor hall** (level −1), with `Page Down` / `Page Up` or the right-click menu on your own tile.
 

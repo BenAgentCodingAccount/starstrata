@@ -136,6 +136,46 @@ fn open_visor(s: &mut Shown) {
     glue::settle_camera(&mut s.backend, &s.engine);
 }
 
+/// The possessed person in a small bare room built on the free floor of
+/// engineering: a morgue tray, an incinerator and an ejection chute before
+/// them, all powered, a dead raider at their feet; the window of the
+/// `n`th open once `then` was done with it.
+fn morgue(s: &mut Shown, n: u16, then: &[starstrata::game::remains::holder::HolderAct]) {
+    use starstrata::game::ai::raiders::{spawn_raider, RAIDER_FACTION};
+    use starstrata::game::world::{Heading, PlayerCommand, SubfloorKind as K};
+    let map = s.engine.tile_map_mut();
+    let kinds = [
+        TileKind::MorgueDrawers,
+        TileKind::Incinerator,
+        TileKind::EjectionChute,
+        TileKind::MorgueSlab,
+    ];
+    for (x, kind) in (75..).step_by(2).zip(kinds) {
+        map.set_tile(x, 94, kind).unwrap();
+        map.set_heading(x, 94, Heading::S).unwrap();
+        map.lay(x, 93, K::Cable).unwrap();
+    }
+    let x = 75 + 2 * n;
+    let who = s.engine.player().unwrap();
+    let front = Position::primary(x, 95);
+    s.engine.ecs.entity_mut(who).insert(front);
+    s.engine.tick();
+    let at = Position::primary(x, 94);
+    for &act in then {
+        let dead = spawn_raider(&mut s.engine.ecs, front, RAIDER_FACTION);
+        let mut body = s
+            .engine
+            .ecs
+            .get_mut::<starstrata::game::medical::Body>(dead);
+        body.as_mut().unwrap().dead = true;
+        s.engine.enqueue(PlayerCommand::Holder { at, act });
+        s.engine.tick();
+    }
+    glue::settle_camera(&mut s.backend, &s.engine);
+    let screen = super::screens::MachineScreen::open(&s.engine, at);
+    s.ui.screens.push(screen.expect("a console"));
+}
+
 /// Open the console of what [`plant`] put at `x`.
 fn open_console(s: &mut Shown, x: u16) {
     let at = Position::primary(x, 94);
@@ -842,7 +882,48 @@ fn alerts(s: &mut Shown) {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 134] = [
+const SCENES: [Scene; 138] = [
+    ("flying-off", |s| {
+        use starstrata::game::ai::raiders::{spawn_raider, RAIDER_FACTION};
+        use starstrata::game::remains::flung::Flung;
+        s.free();
+        let tile = starstrata::game::TRANSFORM_UNITS_PER_TILE;
+        let sector = s.engine.view_grid().sector;
+        // Out in the open, west of the hull, one further on than the other.
+        for (x, flown) in [(59, 25), (54, 330)] {
+            let at = Position::primary(76, 90);
+            let who = spawn_raider(&mut s.engine.ecs, at, RAIDER_FACTION);
+            let flung = Flung {
+                sector,
+                x: x * tile,
+                y: 90 * tile,
+                vx: -tile,
+                vy: 0,
+                angle: 9000,
+                spin: 100,
+                flown,
+                of: 625,
+            };
+            let mut who = s.engine.ecs.entity_mut(who);
+            who.remove::<Position>().insert(flung);
+        }
+        s.engine.tick();
+        glue::start_camera(&mut s.backend, &s.engine);
+        let cam = glue::camera(&mut s.backend).unwrap();
+        cam.set_position(58.0, 90.0);
+    }),
+    ("morgue-tray", |s| {
+        use starstrata::game::remains::holder::HolderAct as Act;
+        morgue(s, 0, &[Act::Open(0), Act::Shut, Act::Open(2)]);
+    }),
+    ("incinerator", |s| {
+        use starstrata::game::remains::holder::HolderAct as Act;
+        morgue(s, 1, &[Act::Load, Act::Run]);
+    }),
+    ("ejection-chute", |s| {
+        use starstrata::game::remains::holder::HolderAct as Act;
+        morgue(s, 2, &[Act::Load]);
+    }),
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", alerts),

@@ -428,7 +428,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// The station has a docking bridge, the shuttle at its end, and one more reactor.
 /// 2026-12-28: morale, traits and sounds joined the definitions (hashed with the state).
 /// the alert log and alerts.ron
-const DEMO_SCENE_HASH_1000: u64 = 151531374587554852;
+/// bodies.ron, morgue machines and their tiles
+const DEMO_SCENE_HASH_1000: u64 = 5649699363691832780;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -700,7 +701,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// The station has a docking bridge, the shuttle at its end, and one more reactor.
 /// 2026-12-28: morale, traits and sounds joined the definitions (hashed with the state).
 /// the alert log and alerts.ron
-const DEMO_CREW_HASH_3000: u64 = 16112091625373745349;
+/// bodies.ron, morgue machines and their tiles
+const DEMO_CREW_HASH_3000: u64 = 8589176503594502941;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

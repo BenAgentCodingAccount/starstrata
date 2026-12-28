@@ -86,6 +86,7 @@ pub fn core_systems() -> Vec<SystemConfigs> {
         one(crate::game::sector::transit_system),
         // Those adrift, past every grid where it ends the tick.
         one(crate::game::spacewalk::drift::drift_system),
+        one(crate::game::remains::flung::flung_system),
         // New sites turn up on the system map.
         one(crate::game::sector::turn_up_system),
         // Whoever waited at a beacon and is found joins.
@@ -123,6 +124,9 @@ pub fn core_systems() -> Vec<SystemConfigs> {
         one(item_system),
         // Things off the fallen, by the same rules.
         one(crate::game::looting::loot_system),
+        // Then what is put in and out of morgue drawers, incinerators and
+        // ejection chutes.
+        one(crate::game::remains::holder::holder_system),
         one(crate::game::guns::projectile_system),
         one(crate::game::turrets::turret_system),
         one(crate::game::guns::gun_system),

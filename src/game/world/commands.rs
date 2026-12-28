@@ -221,6 +221,12 @@ pub enum PlayerCommand {
     /// Play at the game or sit at the table at `at`, beside them. Consumed
     /// by `fun_system` (`crate::game::fun`).
     Play { at: Position },
+    /// Work the morgue tray, incinerator or ejection chute at `at`, from its
+    /// front. Consumed by `holder_system` (`crate::game::remains::holder`).
+    Holder {
+        at: Position,
+        act: crate::game::remains::holder::HolderAct,
+    },
     /// Push off the hull they hold on to outside, towards `(dx, dy)` of its
     /// grid (each -1, 0 or 1), and drift free. Consumed by `drift_system`
     /// (`crate::game::spacewalk`), as are the next two.

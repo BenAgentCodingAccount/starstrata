@@ -68,4 +68,8 @@
     (structure: LaserTurret, name: "Laser turret", cost: [(4, 6), (5, 4), (6, 1), (99, 4), (100, 4), (101, 2)], builds_on: [Floor, Space], becomes: LaserTurret),
     (structure: CardTable, name: "Card table", cost: [(4, 2)], builds_on: [Floor], becomes: CardTable),
     (structure: Arcade, name: "Arcade cabinet", cost: [(4, 2), (5, 2), (6, 1)], builds_on: [Floor], becomes: Arcade),
+    (structure: MorgueDrawers, name: "Morgue tray", cost: [(4, 3)], builds_on: [Floor], becomes: MorgueDrawers),
+    (structure: MorgueSlab, name: "Morgue slab", cost: [(4, 2)], builds_on: [Floor], becomes: MorgueSlab),
+    (structure: Incinerator, name: "Incinerator", cost: [(4, 4), (5, 2), (6, 1)], builds_on: [Floor], becomes: Incinerator),
+    (structure: EjectionChute, name: "Ejection chute", cost: [(4, 4), (5, 1), (6, 1)], builds_on: [Floor], becomes: EjectionChute),
 ]
