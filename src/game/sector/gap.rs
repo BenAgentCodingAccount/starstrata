@@ -33,6 +33,67 @@ pub(super) fn is_clear(grids: &Grids, tree: &[GridId], gap: u16) -> bool {
         })
 }
 
+/// A grid near a ship, as measured from what is left of both.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Near {
+    pub id: GridId,
+    /// Between the nearest two of their tiles, middle to middle, in tiles
+    /// rounded down.
+    pub distance: u32,
+    /// Whether that is too near for the drive, by the same rule as
+    /// [`is_clear`].
+    pub blocks: bool,
+    /// The middle of its tiles in the sector.
+    pub middle: (i64, i64),
+}
+
+/// The grids round those of `tree`, nearest first, and the middle of the
+/// first of `tree`. A grid with no tile left is not there.
+pub(crate) fn nearby(grids: &Grids, tree: &[GridId], gap: u16) -> (Vec<Near>, (i64, i64)) {
+    let hulls = tree.iter().filter_map(|&id| grids.get(id));
+    let hulls: Vec<_> = hulls.map(|g| (g, Hull::of(g))).collect();
+    let Some((ship, hull)) = hulls.first() else {
+        return (Vec::new(), (0, 0));
+    };
+    let here = hull
+        .middle(ship)
+        .unwrap_or((ship.transform.x, ship.transform.y));
+    let ours: Vec<(i64, i64)> = (hulls.iter())
+        .flat_map(|(g, hull)| {
+            let edge = hull.edge().into_iter();
+            edge.map(|(x, y)| g.transform.to_parent(middle(x), middle(y)))
+        })
+        .collect();
+    let others = grids
+        .in_sector(ship.sector)
+        .filter(|g| !tree.contains(&g.id));
+    let mut found: Vec<Near> = others
+        .filter_map(|other| {
+            let hull = Hull::of(other);
+            let theirs: Vec<_> = (hull.edge().into_iter())
+                .map(|(x, y)| (middle(x) as f64, middle(y) as f64))
+                .collect();
+            // Exact while near: these are whole numbers.
+            let nearest = ours.iter().map(|&(x, y)| {
+                let (x, y) = other.transform.from_parent(x, y);
+                let (x, y) = (x as f64, y as f64);
+                (theirs.iter()).fold(f64::MAX, |near, t| {
+                    near.min((t.0 - x) * (t.0 - x) + (t.1 - y) * (t.1 - y))
+                })
+            });
+            let nearest = nearest.fold(f64::MAX, f64::min);
+            Some(Near {
+                id: other.id,
+                distance: (nearest.sqrt() / TILE as f64) as u32,
+                blocks: nearest < (f64::from(gap) * TILE as f64).powi(2),
+                middle: hull.middle(other)?,
+            })
+        })
+        .collect();
+    found.sort_by_key(|n| (n.distance, n.id));
+    (found, here)
+}
+
 /// The middle of tile `v` along one axis.
 fn middle(v: i64) -> i64 {
     v * TILE + TILE / 2
@@ -74,6 +135,16 @@ impl Hull {
             }
         }
         hull
+    }
+
+    /// The middle of the box round its tiles, in the sector `grid` is in.
+    fn middle(&self, grid: &Grid) -> Option<(i64, i64)> {
+        let (left, top, right, bottom) = self.bounds?;
+        let half = |a: i64, b: i64| (a + b + 1) * TILE / 2;
+        Some(
+            grid.transform
+                .to_parent(half(left, right), half(top, bottom)),
+        )
     }
 
     fn at(&self, x: i64, y: i64) -> bool {

@@ -149,6 +149,8 @@ pub fn core_systems() -> Vec<SystemConfigs> {
         // the activity log writes down what the tick brought.
         one(crate::game::collapse::collapse_system),
         one(fall_system),
+        // Rocks with nothing left of them are gone.
+        one(crate::game::sector::spent_system),
         one(crate::game::spots::spot_system),
         one(crate::game::activity::activity_system),
     ]

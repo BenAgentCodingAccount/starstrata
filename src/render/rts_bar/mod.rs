@@ -9,7 +9,7 @@
 use crate::game::grid::GridId;
 use crate::game::view::{AlertKind, Condition, MoodBand};
 use crate::render::ui::widgets::{self, boxed, label, Look};
-use crate::render::ui::{mood_color, theme, Align, Rect, UiElement, SKILLS_TAB};
+use crate::render::ui::{mood_color, theme, Align, Rect, UiElement, PRODUCTION_TAB, SKILLS_TAB};
 
 /// Space to the window's edges and between rows.
 const MARGIN: u32 = theme::SCREEN_MARGIN as u32;
@@ -51,6 +51,8 @@ pub enum BarButton {
     Resources,
     /// Opens the system map (M).
     Map,
+    /// Opens the list of production machines (comma).
+    Production,
     /// Raises the alarm, or calls it off (U).
     Alarm,
     /// Opens the window of the ship being built in view.
@@ -194,6 +196,8 @@ fn groups(model: &BarModel) -> Vec<Vec<Item>> {
     let open = Look::on(model.resources_open);
     let resources = Item::new(BarButton::Resources, "Resources", open).key("R");
     let map = Item::new(BarButton::Map, "Map", Look::Normal).key("M");
+    let (text, key) = PRODUCTION_TAB;
+    let machines = Item::new(BarButton::Production, text, Look::Normal).key(key);
     let (text, look) = match model.alarm {
         true => ("All clear", Look::Danger),
         false => ("Alarm", Look::Normal),
@@ -222,7 +226,7 @@ fn groups(model: &BarModel) -> Vec<Vec<Item>> {
     vec![
         tools
             .into_iter()
-            .chain([skills, resources, map, alarm])
+            .chain([skills, resources, machines, map, alarm])
             .chain(trade)
             .chain(ship)
             .chain(tabs)

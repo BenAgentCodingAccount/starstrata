@@ -173,19 +173,7 @@ impl GameEngine {
         let item = recipe.output.0;
         let shows = !defs.crafting.stats_of(item).is_empty();
         let of = chosen.first().and_then(|w| w.material(defs, variants));
-        let why = |s| match s {
-            Stuck::NoMaker => match order.maker {
-                Maker::This(_) => "who was to make it can't".to_string(),
-                _ => format!("nobody has {:?} {}", recipe.min_skill.0, recipe.min_skill.1),
-            },
-            Stuck::Slot(i) => {
-                let name = match order.picks[i] {
-                    Pick::This(ware) => ware.name(&self.ecs),
-                    Pick::Any(item) => defs.item_name(item).to_string(),
-                };
-                format!("needs {} {name}", recipe.slots[i].count)
-            }
-        };
+        let why = |s| self.stuck_words(order, recipe, s);
         let stuck =
             stuck(&self.ecs, self.grids(), at, order, all).filter(|_| now.is_none_or(|p| p == 0));
         // What is in it already is not to be had any more.
@@ -199,6 +187,23 @@ impl GameEngine {
             now,
             stuck: stuck.filter(|_| !loading || self.waits(at)).map(why),
         })
+    }
+
+    /// Why `order` of `recipe` is `stuck`.
+    pub(super) fn stuck_words(&self, order: &Order, recipe: &FabRecipeDef, stuck: Stuck) -> String {
+        match stuck {
+            Stuck::NoMaker => match order.maker {
+                Maker::This(_) => "who was to make it can't".to_string(),
+                _ => format!("nobody has {:?} {}", recipe.min_skill.0, recipe.min_skill.1),
+            },
+            Stuck::Slot(i) => {
+                let name = match order.picks[i] {
+                    Pick::This(ware) => ware.name(&self.ecs),
+                    Pick::Any(item) => self.defs().item_name(item).to_string(),
+                };
+                format!("needs {} {name}", recipe.slots[i].count)
+            }
+        }
     }
 
     /// Whether the fabricator at `at` lacks something there is none of.

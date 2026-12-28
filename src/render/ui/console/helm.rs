@@ -3,8 +3,9 @@
 
 use super::{see_through, Deck, Key};
 use crate::game::thrust::Push;
-use crate::game::view::HelmView;
+use crate::game::view::{HelmContact, HelmView};
 use crate::render::ui::shape::{Kind, Shape};
+use crate::render::ui::theme::Rgba;
 use crate::render::ui::{theme, Align, Rect, UiElement};
 
 /// What the display's buttons do.
@@ -146,22 +147,24 @@ fn ring(deck: &mut Deck, view: &HelmView, r: Rect) {
         deck.shape(gone.width(20).glow(deck.cut(12)));
     }
     for contact in &view.contacts {
-        let color = if contact.in_reach {
-            theme::HEAT
-        } else {
-            theme::HOLO
-        };
+        let color = contact_color(contact);
         let (x, y) = on_ring(r, half, contact.bearing);
-        let s = deck.px(6);
-        let mark = Rect::new(x - s, y - s, 2 * s + 1, 2 * s + 1);
-        let cuts = [deck.cut(5); 4];
-        deck.shape(Shape::plate(mark, cuts, color, theme::GLASS).glow(deck.cut(8)));
+        let aside = if contact.blocks_jump {
+            hold(deck, r, contact.bearing);
+            deck.px(28)
+        } else {
+            let s = deck.px(6);
+            let mark = Rect::new(x - s, y - s, 2 * s + 1, 2 * s + 1);
+            let cuts = [deck.cut(5); 4];
+            deck.shape(Shape::plate(mark, cuts, color, theme::GLASS).glow(deck.cut(8)));
+            deck.px(14)
+        };
         let (w, h) = (deck.px(170), deck.px(16));
         let leftwards = x < r.centre().0;
         let (x, align) = if leftwards {
-            (x + deck.px(14), Align::Left)
+            (x + aside, Align::Left)
         } else {
-            (x - deck.px(14) - w, Align::Right)
+            (x - aside - w, Align::Right)
         };
         deck.text(
             Rect::new(x, y - h, w, h),
@@ -171,8 +174,43 @@ fn ring(deck: &mut Deck, view: &HelmView, r: Rect) {
             contact.name.as_str(),
         );
         let far = format!("{} tiles", contact.distance);
-        deck.text(Rect::new(x, y, w, h), align, 12, theme::HOLO_DIM, far);
+        let dim = match contact.blocks_jump {
+            true => theme::LOCK_BRIGHT,
+            false => theme::HOLO_DIM,
+        };
+        deck.text(Rect::new(x, y, w, h), align, 12, dim, far);
     }
+}
+
+/// What a contact is drawn in: orange to dock to, red while it is too near
+/// to jump, whatever else it is.
+fn contact_color(contact: &HelmContact) -> Rgba {
+    match contact {
+        c if c.blocks_jump => theme::LOCK,
+        c if c.in_reach => theme::HEAT,
+        _ => theme::HOLO,
+    }
+}
+
+/// The mark on the ring `r` of something at `bearing` that is too near to
+/// jump: its piece of the ring alight, and the lock turning over it.
+fn hold(deck: &mut Deck, r: Rect, bearing: u16) {
+    let half = r.w as i32 / 2;
+    let clear = see_through(theme::LOCK, 0);
+    for (out, sweep, wide, alpha) in [(0, 26, 10, 255), (6, 16, 5, 150)] {
+        let out = deck.px(out);
+        let on = see_through(theme::LOCK, alpha);
+        let piece = (bearing as i16 - sweep / 2, sweep);
+        let piece = Shape::arc(r.inset(-out, -out), piece, 1000, on, clear);
+        deck.shape(piece.width(wide).glow(deck.cut(10)));
+    }
+    let (x, y) = on_ring(r, half, bearing);
+    let s = deck.px(30);
+    let mark = Rect::new(x - s, y - s, 2 * s, 2 * s);
+    deck.shape(Shape {
+        second: theme::LOCK_GLASS,
+        ..Shape::of(mark, Kind::Lock, theme::LOCK)
+    });
 }
 
 fn top(deck: &mut Deck, view: &HelmView, r: Rect) {
@@ -328,8 +366,18 @@ fn systems(deck: &mut Deck, view: &HelmView, r: Rect) {
     );
     for (i, c) in view.contacts.iter().take(2).enumerate() {
         let at = row(deck, 248 + 20 * i as i32);
-        let color = if c.in_reach { theme::HEAT } else { theme::HOLO };
-        deck.text(at, Align::Left, 13, color, c.name.as_str());
+        let mut name = at;
+        if c.blocks_jump {
+            let s = deck.px(28);
+            let mark = Rect::new(at.x - deck.px(6), at.centre().1 - s / 2, s, s);
+            deck.shape(Shape {
+                second: theme::LOCK_GLASS,
+                ..Shape::of(mark, Kind::Lock, theme::LOCK)
+            });
+            let aside = deck.px(23);
+            name = Rect::new(at.x + aside, at.y, at.w as i32 - aside, at.h as i32);
+        }
+        deck.text(name, Align::Left, 13, contact_color(c), c.name.as_str());
         deck.text(
             at,
             Align::Right,
@@ -362,7 +410,6 @@ fn keys(deck: &mut Deck, view: &HelmView, [dock, mine, nav, leave]: [Rect; 4]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game::view::HelmContact;
 
     fn view() -> HelmView {
         HelmView {
@@ -391,6 +438,7 @@ mod tests {
                 bearing: 270,
                 distance: 40,
                 in_reach: false,
+                blocks_jump: false,
             }],
         }
     }
@@ -412,6 +460,20 @@ mod tests {
             assert_eq!(key_at(win, middle), None);
             assert!(!covers(win, middle), "the world is seen in the ring");
         }
+    }
+
+    #[test]
+    fn only_what_blocks_the_jump_wears_the_lock() {
+        let locks = |view: &HelmView| {
+            let drawn = elements(view, (1280, 720), None).into_iter();
+            drawn
+                .filter(|e| matches!(e, UiElement::Shape(s) if s.kind == Kind::Lock))
+                .count()
+        };
+        let mut view = view();
+        assert_eq!(locks(&view), 0);
+        view.contacts[0].blocks_jump = true;
+        assert_eq!(locks(&view), 2, "on the ring and in the list");
     }
 
     #[test]

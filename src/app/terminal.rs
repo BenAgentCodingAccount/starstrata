@@ -99,6 +99,7 @@ pub(crate) fn run_terminal_loop(
                 StarstrataInput::ToggleInventory => inventory.open(),
                 StarstrataInput::Free(_) => {} // No free camera's tools
                 StarstrataInput::ToggleSkills => {} // The window's panel only
+                StarstrataInput::ToggleProduction => {} // The window's too
                 StarstrataInput::SwapHands => engine.enqueue(PlayerCommand::SwapHands),
                 StarstrataInput::Wield => engine.enqueue(PlayerCommand::Wield),
                 StarstrataInput::Reload => engine.enqueue(PlayerCommand::Reload),

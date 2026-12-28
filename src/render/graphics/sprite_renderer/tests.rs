@@ -61,7 +61,7 @@ fn sprite_centered_on_tile_center() {
         debug_text: String::new(),
         entities: vec![RenderEntity {
             spot: Default::default(),
-            lying: false,
+            lying: None,
             sprite: 2,
             glyph: '?',
             position: (0, 0), // tile coordinate
@@ -154,7 +154,7 @@ fn sprite_matches_tilemap_renderer_alignment() {
         debug_text: String::new(),
         entities: vec![RenderEntity {
             spot: Default::default(),
-            lying: false,
+            lying: None,
             sprite: 2,
             glyph: '?',
             position: (10, 10),
@@ -240,7 +240,7 @@ fn player_at_room_center_aligned() {
         debug_text: String::new(),
         entities: vec![RenderEntity {
             spot: Default::default(),
-            lying: false,
+            lying: None,
             sprite: 2,
             glyph: '?',
             position: (10, 10), // player at room center
@@ -322,7 +322,7 @@ fn sprite_16x16_at_zoom_8_fits_one_tile() {
         debug_text: String::new(),
         entities: vec![RenderEntity {
             spot: Default::default(),
-            lying: false,
+            lying: None,
             sprite: 1,
             glyph: '?',
             position: (0, 0),
@@ -429,7 +429,7 @@ fn sprite_16x16_at_zoom_32_fits_one_tile() {
         debug_text: String::new(),
         entities: vec![RenderEntity {
             spot: Default::default(),
-            lying: false,
+            lying: None,
             sprite: 1,
             glyph: '?',
             position: (0, 0),
@@ -525,7 +525,7 @@ fn sprite_non_square_16x8_fits_one_tile() {
         debug_text: String::new(),
         entities: vec![RenderEntity {
             spot: Default::default(),
-            lying: false,
+            lying: None,
             sprite: 1,
             glyph: '?',
             position: (0, 0),
@@ -641,7 +641,7 @@ fn sprite_16x24_at_zoom_16_stands_on_tile_bottom() {
         debug_text: String::new(),
         entities: vec![RenderEntity {
             spot: Default::default(),
-            lying: false,
+            lying: None,
             sprite: 1,
             glyph: '?',
             position: (0, 0),
@@ -726,7 +726,7 @@ fn draw_one_entity_at_origin(renderer: &SpriteRenderer, sprite: SpriteId) -> Fra
         debug_text: String::new(),
         entities: vec![RenderEntity {
             spot: Default::default(),
-            lying: false,
+            lying: None,
             sprite,
             glyph: '?',
             position: (0, 0),
@@ -844,7 +844,7 @@ fn sprite_32x32_at_zoom_8_size_2x2_anchor_quarter_center() {
         debug_text: String::new(),
         entities: vec![RenderEntity {
             spot: Default::default(),
-            lying: false,
+            lying: None,
             sprite: 1,
             glyph: '?',
             position: (0, 0),
@@ -936,7 +936,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
         debug_text: String::new(),
         entities: vec![RenderEntity {
             spot: Default::default(),
-            lying: false,
+            lying: None,
             sprite: 1,
             glyph: '?',
             position: (0, 0), // tile (-1, 0) would be off-screen left
@@ -997,7 +997,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
         debug_text: String::new(),
         entities: vec![RenderEntity {
             spot: Default::default(),
-            lying: false,
+            lying: None,
             sprite: 1,
             glyph: '?',
             position: (0, 0), // tile (0,0)
@@ -1067,7 +1067,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
         debug_text: String::new(),
         entities: vec![RenderEntity {
             spot: Default::default(),
-            lying: false,
+            lying: None,
             sprite: 1,
             glyph: '?',
             position: (0, 0), // we'll pretend this is tile (-1, 0) by adjusting camera
@@ -1128,7 +1128,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
         debug_text: String::new(),
         entities: vec![RenderEntity {
             spot: Default::default(),
-            lying: false,
+            lying: None,
             sprite: 1,
             glyph: '?',
             position: (0, 0), // entity at tile (0,0) but camera sees it as (-1,0)
@@ -1213,7 +1213,7 @@ fn draw_order_y_sort_within_layer() {
         entities: vec![
             RenderEntity {
                 spot: Default::default(),
-                lying: false,
+                lying: None,
                 sprite: 1,
                 glyph: '?',
                 position: (5, 5), // y=5, red
@@ -1225,7 +1225,7 @@ fn draw_order_y_sort_within_layer() {
             },
             RenderEntity {
                 spot: Default::default(),
-                lying: false,
+                lying: None,
                 sprite: 2,
                 glyph: '?',
                 position: (5, 6), // y=6, green (lower on screen)

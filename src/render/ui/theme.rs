@@ -123,6 +123,10 @@ pub const HOLO_OFF: Rgba = (88, 116, 140, 255);
 pub const HEAT: Rgba = (255, 138, 42, 255);
 pub const HEAT_BRIGHT: Rgba = (255, 206, 150, 255);
 pub const HEAT_GLASS: Rgba = (74, 34, 10, 224);
+/// What holds the ship back.
+pub const LOCK: Rgba = (255, 52, 78, 255);
+pub const LOCK_BRIGHT: Rgba = (255, 176, 182, 255);
+pub const LOCK_GLASS: Rgba = (24, 2, 10, 240);
 
 /// Text sizes, in hundredths of a pixel. A window's title.
 pub const TITLE: u32 = 1700;

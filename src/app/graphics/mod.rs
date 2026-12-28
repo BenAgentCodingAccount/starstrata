@@ -24,6 +24,7 @@ mod picks;
 #[cfg(test)]
 mod pictures;
 mod possession;
+mod production;
 mod resource_panel;
 mod rts_bar;
 mod screens;

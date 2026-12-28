@@ -31,6 +31,7 @@ pub(crate) const BINDINGS: &[(KeyCode, StarstrataInput)] = {
         (K::KeyB, I::Build),
         (K::KeyI, I::ToggleInventory),
         (K::KeyK, I::ToggleSkills),
+        (K::Comma, I::ToggleProduction),
         (K::KeyL, I::ToggleActivityLog),
         (K::KeyX, I::SwapHands),
         (K::KeyZ, I::Wield),
@@ -155,6 +156,7 @@ fn describe(input: StarstrataInput) -> Option<(Group, &'static str)> {
         I::Build => (Group::Actions, "Build"),
         I::ToggleInventory => (Group::Actions, "Inventory"),
         I::ToggleSkills => (Group::Actions, "Skills and mood"),
+        I::ToggleProduction => (Group::Menus, "Production machines"),
         I::ToggleActivityLog => (Group::Menus, "Activity log"),
         I::SlotKey(_) => (Group::Actions, "Inventory at a slot"),
         I::SwapHands => (Group::Actions, "Swap hands"),
@@ -220,6 +222,7 @@ fn key_name(code: KeyCode) -> String {
         | K::Digit8
         | K::Digit9 => "0-9".into(),
         K::Period => ".".into(),
+        K::Comma => ",".into(),
         K::BracketLeft => "[".into(),
         K::BracketRight => "]".into(),
         K::PageUp => "Page Up".into(),

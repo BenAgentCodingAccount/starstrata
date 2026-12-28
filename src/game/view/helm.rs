@@ -1,10 +1,8 @@
 //! How the ship the player is piloting stands, for its helm's display.
 
-use std::collections::BTreeSet;
-
 use crate::game::engine::GameEngine;
-use crate::game::grid::{Grid, GridId, TRANSFORM_UNITS_PER_TILE as TILE};
-use crate::game::sector::{drive_tank, SectorId};
+use crate::game::grid::{Grid, GridId};
+use crate::game::sector::{drive_tank, nearby, SectorId};
 use crate::game::systems::FLIGHT_SPEED;
 use crate::game::thrust::{push, Push};
 use crate::game::trig::rotate;
@@ -16,10 +14,12 @@ pub struct HelmContact {
     pub name: String,
     /// Clockwise from the top of the view, in degrees (0 to 359).
     pub bearing: u16,
-    /// Between the middles, in tiles.
+    /// Between the ship's hull and the nearest tile of it, in tiles.
     pub distance: u32,
     /// Whether Dock would dock to it now.
     pub in_reach: bool,
+    /// Whether it is too near for the ship's drive.
+    pub blocks_jump: bool,
 }
 
 /// What a helm shows. Ways are clockwise from the top of the view, which is
@@ -59,7 +59,7 @@ pub struct HelmView {
     pub contacts: Vec<HelmContact>,
 }
 
-/// The most contacts there are.
+/// The most contacts there are, but for those that block the jump.
 const CONTACTS: usize = 5;
 
 /// `(x, y)` as degrees clockwise from up (y is down).
@@ -72,19 +72,11 @@ pub(super) fn degrees(angle: u16) -> u16 {
     (u32::from(angle) * 360 / 65536) as u16
 }
 
-/// The middle of `grid` in its sector.
-fn middle(grid: &Grid) -> (i64, i64) {
-    let map = grid.level(grid.levels.lowest()).map(|l| &l.tile_map);
-    let (w, h) = map.map_or((0, 0), |m| (m.width(), m.height()));
-    let half = |v: u16| i64::from(v) * TILE / 2;
-    grid.transform.to_parent(half(w), half(h))
-}
-
 /// What `grid` is called; a rock has no name of its own.
 fn contact_name(grid: &Grid) -> String {
     let map = grid.level(grid.levels.lowest()).map(|l| &l.tile_map);
-    let is_rock = |m: &TileMap, x, y| m.tile(x, y) == Some(TileKind::AsteroidRock);
-    let rock = |m: &TileMap| (0..m.height()).any(|y| (0..m.width()).any(|x| is_rock(m, x, y)));
+    let is_rock = |k: &TileKind| matches!(k, TileKind::AsteroidRock | TileKind::RareOreVein);
+    let rock = |m: &TileMap| m.cells().0.iter().any(is_rock);
     match grid.name.is_empty() && map.is_some_and(rock) {
         true => "Asteroid".to_string(),
         false => grid.label(),
@@ -138,26 +130,25 @@ impl GameEngine {
     /// from a view whose top is turned by `up`.
     fn contacts(&self, ship: &Grid, up: u16, in_reach: Option<GridId>) -> Vec<HelmContact> {
         let grids = self.grids();
-        let with: BTreeSet<GridId> = grids.docks.tree(ship.id).into_iter().collect();
-        let here = middle(ship);
-        let others = grids.in_sector(ship.sector);
-        let mut found: Vec<_> = others
-            .filter(|g| !with.contains(&g.id))
-            .map(|g| {
-                let there = middle(g);
-                let (x, y) = (there.0 - here.0, there.1 - here.1);
+        // The ship first, then all that is docked with it.
+        let mut with = grids.docks.tree(ship.id);
+        with.sort_by_key(|&id| (id != ship.id, id));
+        let (found, here) = nearby(grids, &with, self.defs().sectors.drive_gap);
+        let shown = found.into_iter().enumerate();
+        shown
+            .take_while(|(i, near)| near.blocks || *i < CONTACTS)
+            .filter_map(|(_, near)| {
+                let (x, y) = (near.middle.0 - here.0, near.middle.1 - here.1);
                 let (x, y) = rotate(x, y, up.wrapping_neg());
-                let contact = HelmContact {
-                    name: contact_name(g),
+                Some(HelmContact {
+                    name: contact_name(grids.get(near.id)?),
                     bearing: way(x, y),
-                    distance: ((x as f64).hypot(y as f64) / TILE as f64).round() as u32,
-                    in_reach: in_reach == Some(g.id),
-                };
-                (contact.distance, g.id, contact)
+                    distance: near.distance,
+                    in_reach: in_reach == Some(near.id),
+                    blocks_jump: near.blocks,
+                })
             })
-            .collect();
-        found.sort_by_key(|&(distance, id, _)| (distance, id));
-        found.into_iter().map(|c| c.2).take(CONTACTS).collect()
+            .collect()
     }
 }
 

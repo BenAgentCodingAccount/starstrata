@@ -120,6 +120,7 @@ impl Drawn {
             Kind::Sweep => self.sweep(p),
             Kind::Pulse { rate } => self.pulse(p, f32::from(rate)),
             Kind::Boot => CLEAR,
+            Kind::Lock => self.lock(p),
         }
     }
 
@@ -240,6 +241,39 @@ impl Drawn {
         let hand = (1.4 - behind * TAU * r).clamp(0.0, 1.0);
         let k = (trail * trail * 0.3 + hand * 0.8) * inside(r - half);
         faded(self.on, k)
+    }
+
+    fn lock(&self, p: Point) -> Pixel {
+        let half = self.size.0.min(self.size.1) * 0.5;
+        let q = (p.0 - self.size.0 * 0.5, p.1 - self.size.1 * 0.5);
+        let r = q.0.hypot(q.1);
+        let line = (half * 0.085).max(1.5);
+        let breath = 0.82;
+        let white = |v: f32| v + (1.0 - v) * 0.85;
+        let hot = [white(self.on[0]), white(self.on[1]), white(self.on[2]), 1.0];
+        let on = [self.on[0], self.on[1], self.on[2], 1.0];
+        // One stroke laid over what is there, with its glow.
+        let stroke = |under: Pixel, color: Pixel, d: f32, k: f32| {
+            let far = (1.0 - d.max(0.0) / (half * 0.2)).clamp(0.0, 1.0);
+            over(under, faded(color, inside(d).max(far * far * 0.4) * k))
+        };
+        let back = ((half * 0.72 - r) / (half * 0.18)).clamp(0.0, 1.0);
+        let mut out = faded(self.off, back);
+        // Of the two rings going out, the one that is half way.
+        let ring = (r - half * (0.62 + 0.35 * 0.5)).abs() - 0.5;
+        out = over(out, faded(on, inside(ring) * 0.5 * 0.75));
+        let turn = q.0.atan2(-q.1) / TAU;
+        let away = |n: f32, solid: f32, at: f32| {
+            (((turn * n).rem_euclid(1.0) - 0.5).abs() - solid) / n * TAU * half * at
+        };
+        let broken = ((r - half * 0.62).abs() - line * 0.5).max(away(3.0, 0.29, 0.62));
+        out = stroke(out, on, broken, breath);
+        let large = ((half - 14.0) / 8.0).clamp(0.0, 1.0);
+        let fine = ((r - half * 0.48).abs() - line * 0.3).max(away(12.0, 0.12, 0.48));
+        out = over(out, faded(on, inside(fine) * 0.5 * large));
+        let m = (q.0.abs() + q.1.abs()) * std::f32::consts::FRAC_1_SQRT_2;
+        out = stroke(out, on, (m - half * 0.27).abs() - line * 0.5, 1.0);
+        stroke(out, hot, m - half * 0.12, breath)
     }
 
     fn pulse(&self, p: Point, rate: f32) -> Pixel {

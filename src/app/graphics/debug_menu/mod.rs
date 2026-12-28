@@ -1,10 +1,11 @@
 //! The debug menu in the window ([`starstrata::render::ui::DebugTool`]
 //! lists it): F1 opens and closes it, a click on a row does what that
-//! row's own key does. It sits over the other panels and the game goes on
+//! row's own key does, its close button closes it. It sits over the other panels and the game goes on
 //! around it.
 
 use starstrata::game::GameEngine;
 use starstrata::render::atmos_colors::AtmosOverlayMode;
+use starstrata::render::ui::widgets::close_button;
 use starstrata::render::ui::{
     debug_menu_elements, debug_menu_rect, debug_tool_at, DebugMenuView, DebugTool, UiElement,
 };
@@ -76,8 +77,13 @@ pub(super) fn click(
     if !covers(fb, backend, ui) {
         return false;
     }
-    let tool = debug_tool_at(win(backend), pixel(fb));
-    if let (I::MouseLeft { .. }, Some(tool)) = (input, tool) {
+    if !matches!(input, I::MouseLeft { .. }) {
+        return true;
+    }
+    let (px, py) = pixel(fb);
+    if close_button(debug_menu_rect(win(backend))).contains(px, py) {
+        ui.debug_menu = false;
+    } else if let Some(tool) = debug_tool_at(win(backend), (px, py)) {
         use_tool(tool, engine, backend, handler, ui);
     }
     true

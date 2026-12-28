@@ -9,8 +9,8 @@ use starstrata::render::{RenderBackend, StarstrataInput};
 use super::glue::window_to_fb;
 use super::state::UiState;
 use super::{
-    activity_panel, debug_menu, helm_panel, inventory_panel, picks, resource_panel, rts_bar,
-    skills_panel, suit_panel, top_hud,
+    activity_panel, debug_menu, helm_panel, inventory_panel, picks, production, resource_panel,
+    rts_bar, skills_panel, suit_panel, top_hud,
 };
 use crate::app::winit_input::WinitInputHandler;
 
@@ -18,6 +18,7 @@ use crate::app::winit_input::WinitInputHandler;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Layer {
     Debug,
+    Machines,
     Skills,
     Picks,
     Bar,
@@ -30,8 +31,9 @@ pub(super) enum Layer {
 }
 
 /// Every layer, the last drawn first.
-const FROM_TOP: [Layer; 10] = [
+const FROM_TOP: [Layer; 11] = [
     Layer::Debug,
+    Layer::Machines,
     Layer::Skills,
     Layer::Picks,
     Layer::Bar,
@@ -53,6 +55,7 @@ impl Layer {
     ) -> bool {
         match self {
             Self::Debug => debug_menu::covers(fb, backend, ui),
+            Self::Machines => production::covers(fb, engine, backend),
             Self::Skills => skills_panel::covers(fb, engine, backend, ui),
             Self::Picks => picks::covers(fb, engine, backend, ui),
             Self::Bar => rts_bar::covers(fb, engine, backend, ui),
@@ -98,6 +101,7 @@ pub(super) fn click(
     };
     match layer {
         Layer::Debug => debug_menu::click(input, engine, backend, handler, ui),
+        Layer::Machines => production::click(input, ui),
         Layer::Skills => skills_panel::click(input, engine, backend, handler, ui),
         Layer::Picks => picks::click(input, engine, backend, handler, ui),
         Layer::Bar => rts_bar::click(input, engine, backend, handler, ui),

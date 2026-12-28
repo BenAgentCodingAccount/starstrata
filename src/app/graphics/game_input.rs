@@ -14,6 +14,7 @@ use super::build_palette::BuildPalette;
 use super::click::apply_click;
 use super::glue::{camera, player_at, tile_under, window_to_fb};
 use super::possession;
+use super::production::ProductionScreen;
 use super::screens::{FabricatorScreen, MachineScreen};
 use super::state::UiState;
 use super::system_map::SystemMapScreen;
@@ -164,6 +165,8 @@ pub(super) fn handle_game_input(
         I::ToggleInventory => ui.inventory.toggle(),
         // `K` opens or closes the skills panel, possessed or not.
         I::ToggleSkills => ui.skills.toggle(),
+        // The comma lists the production machines, possessed or not.
+        I::ToggleProduction => ui.screens.push(ProductionScreen::default()),
         I::SwapHands => engine.enqueue(PlayerCommand::SwapHands),
         I::Wield => engine.enqueue(PlayerCommand::Wield),
         I::Reload => engine.enqueue(PlayerCommand::Reload),

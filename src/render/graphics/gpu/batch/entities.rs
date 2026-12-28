@@ -4,6 +4,7 @@
 
 use super::glow::{entity_glow, glow_quad};
 use super::{light_mul, tinted, ImageKey, Pose, Quad, Space};
+use crate::game::heading::Heading;
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::frame::RenderAssets;
 use crate::render::graphics::framebuffer::Color;
@@ -67,7 +68,11 @@ pub fn push_entities(
 
     let view = camera.view_rect();
     for (entity, foot) in drawn {
-        let heading = entity.heading.turned(turns);
+        // Lying down they turn with the grid itself, as the bed does.
+        let heading = match entity.lying {
+            Some(_) => entity.heading,
+            None => entity.heading.turned(turns),
+        };
         // Body and gear, bottom to top; a layer with no images is skipped.
         for &id in entity.sprites() {
             if let Some((images, def)) = assets.sprites.images(id) {
@@ -76,6 +81,7 @@ pub fn push_entities(
                 let at = Placed {
                     snapshot,
                     view,
+                    pose,
                     up,
                     foot,
                     coloured,
@@ -123,6 +129,8 @@ struct Placed<'a> {
     snapshot: &'a RenderSnapshot,
     /// The camera's view rect `(l, t, r, b)`.
     view: (f32, f32, f32, f32),
+    /// The grid's, and that of the way its people stand.
+    pose: Pose,
     up: Pose,
     /// The entity's foot point ([`foot_point`]).
     foot: (f32, f32),
@@ -169,23 +177,28 @@ impl Placed<'_> {
             }
         }
         quad.pose = at_foot(self.up, foot_x, foot_y);
-        if entity.lying {
-            on_side(&mut quad, self.up, (foot_x, foot_y), (w, h));
+        if let Some(head) = entity.lying {
+            let middle = middle_over(self.up, (foot_x, foot_y));
+            lay(&mut quad, self.pose, head, middle, (w, h));
         }
         Some(quad)
     }
 }
 
-/// Turn `quad` (a `w` by `h` sprite standing on `foot`) a quarter turn
-/// clockwise about the middle of its tile, as seen along `up`: a person
-/// lying on their side.
-fn on_side(quad: &mut Quad, up: Pose, foot: (f32, f32), (w, h): (f32, f32)) {
-    // Half a tile "up" from the foot, along `up`.
-    let middle = (foot.0 + 0.5 * up.sin, foot.1 - 0.5 * up.cos);
+/// Half a tile "up" from the foot of a tile, along `up`: its middle.
+fn middle_over(up: Pose, foot: (f32, f32)) -> (f32, f32) {
+    (foot.0 + 0.5 * up.sin, foot.1 - 0.5 * up.cos)
+}
+
+/// Turn `quad` (a `w` by `h` sprite) about `middle` so that its top, the
+/// head, is toward `head` on a grid at `pose`: a person lying down.
+fn lay(quad: &mut Quad, pose: Pose, head: Heading, middle: (f32, f32), (w, h): (f32, f32)) {
+    let (x, y) = (f32::from(head.dx()), f32::from(head.dy()));
+    let (x, y) = (x * pose.cos - y * pose.sin, x * pose.sin + y * pose.cos);
     quad.rect = [-w / 2.0, -h / 2.0, w / 2.0, h / 2.0];
     quad.pose = Pose {
-        cos: -up.sin,
-        sin: up.cos,
+        cos: -y,
+        sin: x,
         dx: middle.0,
         dy: middle.1,
     };
@@ -229,18 +242,30 @@ fn at_foot(up: Pose, x: f32, y: f32) -> Pose {
 mod lying_tests {
     use super::*;
 
-    #[test]
-    fn lying_turns_the_sprite_a_quarter_about_its_tile() {
+    /// Where the top of a sprite laid with its head toward `head` lands,
+    /// from the middle of its tile.
+    fn top(pose: Pose, head: Heading) -> (i32, i32) {
         let mut quad = Quad::image(Space::World, [0.0; 4], ImageKey::White);
-        // Unturned view: the foot of tile (3, 4) is (3.5, 5.0).
-        on_side(&mut quad, Pose::IDENTITY, (3.5, 5.0), (1.0, 1.0));
+        let middle = middle_over(Pose::IDENTITY, (3.5, 5.0));
+        assert_eq!(middle, (3.5, 4.5));
+        lay(&mut quad, pose, head, middle, (1.0, 1.0));
         assert_eq!(quad.rect, [-0.5, -0.5, 0.5, 0.5]);
-        let (cos, sin) = (quad.pose.cos, quad.pose.sin);
-        assert_eq!(
-            (cos, sin, quad.pose.dx, quad.pose.dy),
-            (-0.0, 1.0, 3.5, 4.5)
-        );
-        // The sprite's top-left corner lands at its top-right.
-        assert_eq!(quad.pose.apply(-0.5, -0.5), (4.0, 4.0));
+        let (x, y) = quad.pose.apply(0.0, -0.5);
+        let from = |v: f32, m: f32| ((v - m) * 2.0).round() as i32;
+        (from(x, middle.0), from(y, middle.1))
+    }
+
+    #[test]
+    fn a_head_lies_where_it_points_and_turns_with_the_grid() {
+        let quarter = Pose {
+            cos: 0.0,
+            sin: 1.0,
+            ..Pose::IDENTITY
+        };
+        for head in Heading::ALL {
+            let (x, y) = (i32::from(head.dx()), i32::from(head.dy()));
+            assert_eq!(top(Pose::IDENTITY, head), (x, y));
+            assert_eq!(top(quarter, head), (-y, x), "a quarter clockwise");
+        }
     }
 }

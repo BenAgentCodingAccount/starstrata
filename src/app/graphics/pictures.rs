@@ -809,7 +809,7 @@ fn refinery_with_a_part(s: &mut Shown) -> Position {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 127] = [
+const SCENES: [Scene; 131] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -1031,6 +1031,22 @@ const SCENES: [Scene; 127] = [
             strafe: -1,
             turn: 1,
         });
+        s.engine.tick();
+        glue::start_camera(&mut s.backend, &s.engine);
+    }),
+    // Three rocks about, two of them too near to jump.
+    ("helm-held", |s| {
+        use starstrata::game::world::{TileKind, TileMap};
+        use starstrata::game::{sector::SectorId, GridTransform};
+        s.mine();
+        for (x, y, name) in [(870, 890, "Asteroid 4"), (890, 960, "Asteroid 7")] {
+            let rock = TileMap::filled(12, 9, TileKind::AsteroidRock);
+            let grids = s.engine.grids_mut();
+            let id = grids.spawn_grid(rock, GridTransform::at_tile(x, y, 0), true);
+            let rock = grids.get_mut(id).unwrap();
+            rock.sector = SectorId::ASTEROID_BELT;
+            rock.name = name.to_string();
+        }
         s.engine.tick();
         glue::start_camera(&mut s.backend, &s.engine);
     }),
@@ -1440,6 +1456,22 @@ const SCENES: [Scene; 127] = [
         let on = s.find("Crew paths");
         s.point(on);
     }),
+    ("machines", |s| {
+        let (x, y) = starstrata::game::demo_scene::STATION_FABRICATOR;
+        for (recipe, runs) in [(1, 4), (10, 2)] {
+            let at = Position::primary(x, y);
+            s.engine.queue_fabrication(at, recipe, runs);
+        }
+        for _ in 0..200 {
+            s.engine.tick();
+        }
+        s.send(&[I::ToggleProduction]);
+        s.point((500, 300));
+    }),
+    ("machines-free", |s| {
+        s.free();
+        s.send(&[I::ToggleProduction]);
+    }),
     ("skills", |s| {
         s.free();
         s.send(&[I::ToggleSkills]);
@@ -1507,6 +1539,24 @@ const SCENES: [Scene; 127] = [
         let id = crew.iter().find(abed).expect("someone sleeps").id;
         s.ui.selection.click(Some(id), false);
         s.ui.skills.show_mood();
+    }),
+    // One asleep in a bunk each way round.
+    ("beds", |s| {
+        use starstrata::game::medical::Lying;
+        use starstrata::game::world::Heading;
+        let me = s.engine.player_position().unwrap();
+        s.free();
+        let crew: Vec<_> = s.engine.roster().iter().map(|r| r.who).take(4).collect();
+        for (i, (who, heading)) in crew.into_iter().zip(Heading::ALL).enumerate() {
+            let at = me.with_xy(me.x - 3 + 2 * i as u16, me.y);
+            let map = s.engine.tile_map_mut();
+            map.set_tile(at.x, at.y, TileKind::Bunk).unwrap();
+            map.set_heading(at.x, at.y, heading).unwrap();
+            s.engine.ecs.entity_mut(who).insert((at, Lying));
+        }
+        s.ui.world.forget();
+        let cam = glue::camera(&mut s.backend).unwrap();
+        cam.set_position(f32::from(me.x) + 0.5, f32::from(me.y) + 0.5);
     }),
     // The day shift's evening off, in the lounge.
     ("lounge", |s| {
@@ -1836,6 +1886,13 @@ fn check(
     faults.map(|f| format!("{name} at {size:?}: {f}")).collect()
 }
 
+/// Whether to draw this scene: only those `STARSTRATA_UI_SCENES` names,
+/// with commas between, if it is set; for a quick look at a few.
+fn is_wanted(name: &str) -> bool {
+    let only = std::env::var("STARSTRATA_UI_SCENES");
+    only.map_or(true, |only| only.split(',').any(|one| one == name))
+}
+
 #[test]
 fn every_window_is_whole_and_none_of_its_words_are_cut() {
     let folder = std::env::var_os("STARSTRATA_UI_PICTURES");
@@ -1846,7 +1903,8 @@ fn every_window_is_whole_and_none_of_its_words_are_cut() {
         let workers: Vec<_> = (0..AT_ONCE)
             .map(|n| {
                 scope.spawn(move || {
-                    let mine = SCENES.into_iter().skip(n).step_by(AT_ONCE);
+                    let wanted = SCENES.into_iter().filter(|s| is_wanted(s.0));
+                    let mine = wanted.skip(n).step_by(AT_ONCE);
                     let sizes = mine.flat_map(|scene| SIZES.map(|size| (scene, size)));
                     let mut gpu = folder.and_then(|_| OffscreenGpu::new().ok());
                     let found =
@@ -1859,6 +1917,67 @@ fn every_window_is_whole_and_none_of_its_words_are_cut() {
         found.collect::<Vec<_>>()
     });
     assert!(faults.is_empty(), "{}", faults.join("\n"));
+}
+
+/// The buttons that close a window or panel: the crosses in their title
+/// bars, those of the topmost last.
+fn crosses(s: &mut Shown) -> Vec<Rect> {
+    let drawn = s.compose().ui;
+    let win = (s.backend.width(), s.backend.height());
+    let renderer = glue::graphics_renderer(&mut s.backend).unwrap();
+    let font = renderer.assets().font.as_ref().unwrap();
+    let cross = |e: &UiElement| match e {
+        UiElement::Label { rect, size, .. } if *size == 2400 && e.text() == Some("×") => {
+            Some(*rect)
+        }
+        UiElement::Menu { .. } => element_menu_layout(font, e, win)?.close,
+        _ => None,
+    };
+    drawn.iter().filter_map(cross).collect()
+}
+
+/// Whatever window is open, a click on its cross closes it, and so does one
+/// on each of those under it. One opened from the escape menu goes back to
+/// that first, and a menu over a window closes before the window does.
+#[test]
+fn every_cross_closes_its_window() {
+    const AT_ONCE: usize = 6;
+    let close = |(name, set_up): Scene| {
+        let mut s = Shown::new((1280, 720), false);
+        set_up(&mut s);
+        let mut left = crosses(&mut s);
+        let seen = left.len();
+        while let Some(&top) = left.last() {
+            s.click(top.centre(), false);
+            let mut now = crosses(&mut s);
+            if now.len() == left.len() {
+                s.click(now[now.len() - 1].centre(), false);
+                now = crosses(&mut s);
+            }
+            if now.len() >= left.len() {
+                let fault = format!("{name}: the cross at {top:?} did nothing");
+                return (seen, Some(fault));
+            }
+            left = now;
+        }
+        (seen, None)
+    };
+    let tried: Vec<_> = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..AT_ONCE)
+            .map(|n| {
+                let mine = SCENES.into_iter().skip(n).step_by(AT_ONCE);
+                scope.spawn(move || mine.map(close).collect::<Vec<_>>())
+            })
+            .collect();
+        workers
+            .into_iter()
+            .flat_map(|w| w.join().unwrap())
+            .collect()
+    });
+    let faults: Vec<_> = tried.iter().filter_map(|t| t.1.clone()).collect();
+    assert!(faults.is_empty(), "{}", faults.join("\n"));
+    let windows = tried.iter().filter(|t| t.0 > 0).count();
+    assert!(windows > 60, "only {windows} scenes have a cross");
 }
 
 /// What the free camera's keys do for the whole station, the possessed do too.

@@ -27,12 +27,15 @@ mod gap;
 pub mod hulks;
 mod places;
 pub mod sites;
+mod spent;
 pub mod transit;
 mod turn_up;
 
+pub(crate) use gap::nearby;
 pub(crate) use hulks::fit_out;
 pub(crate) use places::{loot as pick_loot, make as make_place};
 pub use sites::{IntelLevel, SectorMap, SectorSite, SiteKind, SiteSignature, SCANNED};
+pub use spent::spent_system;
 pub use transit::{drive_fuel, drive_tank, transit_check, transit_system, NO_ENGINE};
 pub use turn_up::turn_up_system;
 
