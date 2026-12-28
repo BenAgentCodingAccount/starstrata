@@ -32,6 +32,7 @@ mod item_window;
 mod lexicon;
 mod materials;
 mod menu;
+mod person_bar;
 mod pick_bar;
 mod pickup;
 mod production;
@@ -75,6 +76,7 @@ pub use item_window::{item_elements, item_hit, Beside, ItemButton, ItemHit, Item
 pub use lexicon::Lexicon;
 pub use materials::{material_sheet, MaterialHit, MaterialSlot, MaterialWindow};
 pub use menu::*;
+pub use person_bar::*;
 pub use pick_bar::{pick_bar_elements, pick_bar_hit};
 pub use pickup::*;
 pub use production::*;

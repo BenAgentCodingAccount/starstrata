@@ -21,6 +21,7 @@ mod layers;
 mod menu_input;
 mod menu_mouse;
 mod panels;
+mod person_bar;
 mod picks;
 #[cfg(test)]
 mod pictures;

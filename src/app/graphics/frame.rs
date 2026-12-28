@@ -76,7 +76,8 @@ pub(super) fn compose_frame(
         starstrata::render::mood_marks::push_mood_marks(&mut snapshot, engine, cam);
         starstrata::render::job_bars::push_job_bars(&mut snapshot, engine, cam);
     }
-    push_atmos_legend(&mut snapshot, backend.width());
+    let below = super::rts_bar::places_bottom(engine, backend, ui);
+    push_atmos_legend(&mut snapshot, backend.width(), below);
     // Path dots go first so they draw behind the overlay and menus.
     if ui.view.path_debug {
         push_crew_paths(&mut snapshot);
@@ -121,11 +122,11 @@ pub(super) fn compose_frame(
     snapshot.ui.extend(picks);
     let skills = super::skills_panel::elements(engine, backend, handler, ui);
     snapshot.ui.extend(skills);
-    let machines = super::production::tab(engine, backend, handler, ui);
-    snapshot.ui.extend(machines);
+    let person = super::person_bar::elements(engine, backend, handler, ui);
+    snapshot.ui.extend(person);
     let tool = super::build_mode::badge(engine.defs(), &ui.build, blocked);
     if let Some(text) = tool.or_else(|| ui.picks.badge(engine)) {
-        let badge = starstrata::render::hud::tool_badge(text, backend.width());
+        let badge = starstrata::render::hud::tool_badge(text, backend.width(), below);
         snapshot.ui.push(badge);
     }
     super::alerts_panel::refresh(engine, ui);
@@ -142,13 +143,13 @@ pub(super) fn compose_frame(
 }
 
 /// The F5 legend, while the atmosphere overlay is on.
-fn push_atmos_legend(snapshot: &mut RenderSnapshot, win_w: u32) {
+fn push_atmos_legend(snapshot: &mut RenderSnapshot, win_w: u32, below: Option<i32>) {
     let label = match snapshot.atmos_overlay {
         AtmosOverlayMode::Off => return,
         AtmosOverlayMode::Pressure => "Overlay: pressure  ·  F5 for the next",
         AtmosOverlayMode::Temperature => "Overlay: temperature  ·  F5 to stop",
     };
-    let badge = starstrata::render::hud::overlay_badge(label.to_string(), win_w);
+    let badge = starstrata::render::hud::overlay_badge(label.to_string(), win_w, below);
     snapshot.ui.push(badge);
 }
 

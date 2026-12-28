@@ -7,16 +7,11 @@
 use starstrata::game::world::Position;
 use starstrata::game::GameEngine;
 use starstrata::render::graphics::ui_draw::MenuHit;
-use starstrata::render::ui::{
-    production_last, production_sheet, production_tab_elements, production_tab_rect, ProductionHit,
-    UiElement,
-};
+use starstrata::render::ui::{production_last, production_sheet, ProductionHit, UiElement};
 use starstrata::render::{RenderBackend, StarstrataInput};
 
-use super::glue::{look_at, window_to_fb};
+use super::glue::look_at;
 use super::screens::{Cx, FabricatorScreen, MachineScreen, Outcome, Screen};
-use super::state::UiState;
-use crate::app::winit_input::WinitInputHandler;
 
 #[derive(Default)]
 pub(super) struct ProductionScreen {
@@ -99,45 +94,6 @@ impl Screen for ProductionScreen {
     fn releases_held_on_close(&self) -> bool {
         true
     }
-}
-
-/// Whether the tab shows: with someone possessed, but not at a helm.
-fn has_tab(engine: &GameEngine) -> bool {
-    engine.player().is_some() && engine.piloting().is_none()
-}
-
-/// The tab, with someone possessed.
-pub(super) fn tab(
-    engine: &GameEngine,
-    backend: &RenderBackend,
-    handler: &WinitInputHandler,
-    ui: &UiState,
-) -> Vec<UiElement> {
-    if !has_tab(engine) {
-        return Vec::new();
-    }
-    let cursor = handler.cursor.filter(|_| !ui.screens.any_open());
-    let on = cursor.is_some_and(|(x, y)| {
-        covers(
-            window_to_fb(handler, backend, x as i32, y as i32),
-            engine,
-            backend,
-        )
-    });
-    production_tab_elements(win(backend), on)
-}
-
-/// Whether framebuffer pixel `fb` is on the tab.
-pub(super) fn covers(fb: (f32, f32), engine: &GameEngine, backend: &RenderBackend) -> bool {
-    has_tab(engine) && production_tab_rect(win(backend)).contains(fb.0 as i32, fb.1 as i32)
-}
-
-/// A click on the tab: the left button opens the window.
-pub(super) fn click(input: StarstrataInput, ui: &mut UiState) -> bool {
-    if matches!(input, StarstrataInput::MouseLeft { .. }) {
-        ui.screens.push(ProductionScreen::default());
-    }
-    true
 }
 
 #[cfg(test)]

@@ -3,7 +3,7 @@
 
 use starstrata::game::view::ProductionMachine;
 use starstrata::game::world::TileKind;
-use starstrata::render::ui::{production_sheet, production_tab_rect, ProductionHit};
+use starstrata::render::ui::{production_sheet, ProductionHit};
 use starstrata::render::StarstrataInput as I;
 
 use crate::app::graphics::pictures::Shown;
@@ -29,14 +29,13 @@ fn says(s: &mut Shown, words: &str) -> bool {
 }
 
 #[test]
-fn possessed_the_key_and_the_tab_open_it_and_a_row_its_machine() {
+fn possessed_the_key_opens_it_and_a_row_its_machine() {
     let mut s = Shown::new(WIN, false);
     s.send(&[I::ToggleProduction]);
     assert!(says(&mut s, "MACHINES"));
     s.send(&[I::ToggleProduction]);
     assert!(!s.ui.screens.any_open(), "the key closes it too");
-    let win = (s.backend.width(), s.backend.height());
-    s.click(production_tab_rect(win).centre(), false);
+    s.send(&[I::ToggleProduction]);
     let here = s.engine.player_position();
     let machine = pick(&mut s, TileKind::Fabricator);
     assert!(says(&mut s, &machine.name.to_uppercase()), "from afar");

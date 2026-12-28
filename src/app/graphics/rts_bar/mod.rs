@@ -9,19 +9,22 @@
 //! - Map (M) opens the system map.
 //! - Alarm (U) raises the alarm, or calls it off.
 //! - Trade (J) opens the trade window, with a trader docked.
-//! - Launch ship opens the ship window, with a ship being built in view.
-//! - A crew chip selects its person (Shift adds or takes them off); two
+//! - Ship opens the ship window, with a ship being built in view.
+//! - Crew (K) opens the panel about the selected, Schedule everyone's hours.
+//! - A crew card selects its person (Shift adds or takes them off); two
 //!   quick clicks possess them. The mood along its bottom selects them too, and
 //!   opens the skills and mood panel at what is on their mind.
 //! - A grid tab points the view at that grid ([`GameEngine::look_at_grid`]).
 
 use std::time::Instant;
 
+use starstrata::game::defs::Who;
+use starstrata::game::view::Condition;
 use starstrata::game::GameEngine;
 use starstrata::render::rts_bar::{
-    bar_elements, bar_rects, bar_top, button_at, BarButton, BarModel, BarTool, CrewChip,
+    bar_elements, bar_rects, bar_top, button_at, BarButton, BarModel, BarTool, CrewChip, Trouble,
 };
-use starstrata::render::ui::UiElement;
+use starstrata::render::ui::{Page, UiElement};
 use starstrata::render::{RenderBackend, StarstrataInput};
 
 use super::build_mode::BuildTool;
@@ -43,13 +46,21 @@ pub(super) fn model(engine: &GameEngine, ui: &UiState) -> BarModel {
     };
     let selected = ui.selection.ids();
     let crew = engine.roster().into_iter().map(|r| {
-        let on = selected.contains(&r.id);
+        let trouble = [
+            (r.condition == Condition::Down, Trouble::Down),
+            (r.bleeding, Trouble::Bleeding),
+            (r.broken, Trouble::Breakdown),
+        ];
+        let badge = engine.defs().character(Who::Crew, r.role);
+        let badge = badge.and_then(|c| c.badge);
         CrewChip {
             mood: r.mood.map(|points| (points, engine.mood_band(points))),
             id: r.id,
+            job: badge.and_then(|b| ui.resources.icons.as_ref()?.get(b)),
+            health: r.health,
+            trouble: trouble.into_iter().find(|t| t.0).map(|t| t.1),
+            selected: selected.contains(&r.id),
             name: r.name,
-            condition: r.condition,
-            selected: on,
         }
     });
     let view = engine.view_grid();
@@ -68,7 +79,8 @@ pub(super) fn model(engine: &GameEngine, ui: &UiState) -> BarModel {
         tool,
         crew: crew.collect(),
         grids: grids.collect(),
-        skills_open: ui.skills.open,
+        skills_open: ui.skills.open_page().is_some_and(|p| p != Page::Schedule),
+        schedule_open: ui.skills.open_page() == Some(Page::Schedule),
         resources_open: ui.resources.menu.open,
         alarm: engine.alarm(),
         trader: engine.trader_docked(),
@@ -103,6 +115,16 @@ pub(super) fn top(engine: &GameEngine, backend: &RenderBackend, ui: &UiState) ->
         .player()
         .is_none()
         .then(|| bar_top(&model(engine, ui), w, h))
+}
+
+/// The bottom edge of the row of places at the top, while it shows.
+pub(super) fn places_bottom(
+    engine: &GameEngine,
+    backend: &RenderBackend,
+    ui: &UiState,
+) -> Option<i32> {
+    let bar = engine.player().is_none().then(|| model(engine, ui))?;
+    starstrata::render::rts_bar::places_bottom(&bar, backend.width())
 }
 
 /// Every button's box, with nobody possessed.
@@ -173,12 +195,16 @@ fn press(
     ui: &mut UiState,
 ) {
     match button {
-        BarButton::Skills => ui.skills.toggle(),
+        BarButton::Skills => ui.skills.toggle_person(),
+        BarButton::Schedule => ui.skills.toggle_schedule(),
         BarButton::Resources => ui.resources.toggle_menu(),
         BarButton::Production => ui
             .screens
             .push(super::production::ProductionScreen::default()),
         BarButton::Alarm => super::shortcuts::toggle_alarm(engine),
+        BarButton::Ship if !engine.view_grid().unfinished => {
+            ui.say("No ship is being built here");
+        }
         BarButton::Ship => ui.screens.push(super::screens::ShipScreen::default()),
         BarButton::Trade => super::shortcuts::open_trade(engine, ui),
         BarButton::Map => ui.screens.push(SystemMapScreen::open(engine, false)),

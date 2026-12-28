@@ -36,6 +36,13 @@ care, red is danger.
 - **Nothing moves under the mouse.** A window with pages is one size and in one
   place on all of them, with its page buttons first, so they never shift
   (`skills::panel_rect`).
+- **What a button is about decides where it is.** The command view's bar has
+  named groups: Build, Crew, Station, Space. Possessed, the bar has only what
+  concerns that person; what concerns the station has its key. A button that
+  can't be used now is dim, never gone, so the others stay where they are.
+- **Health is green to red, mood is violet** (`MOOD`), so the two bars on a crew
+  card (`rts_bar/card.rs`) are never taken for each other. The picture on it is
+  their role's `badge` in `characters.ron`.
 - **Data, not drawing.** A screen gives a list of `UiElement`
   (`src/render/ui/mod.rs`) each frame. `src/render/graphics/ui_draw/` draws
   them, the same on the CPU and the GPU.

@@ -52,13 +52,20 @@ pub fn mode_badge(role: Option<&str>, win_w: u32) -> UiElement {
     }
 }
 
+/// Where the lines under the mode badge begin.
+fn under_mode(below: Option<i32>) -> u32 {
+    let first = LEVEL_MARGIN + ONE_LINE_HEIGHT;
+    below.map_or(first, |y| y.max(0) as u32) + 6
+}
+
 /// The tool in hand in the free camera's build mode (`text`), under the
-/// mode badge at the top of a window `win_w` wide, for as long as it is.
-pub fn tool_badge(text: String, win_w: u32) -> UiElement {
+/// mode badge at the top of a window `win_w` wide, or under what reaches
+/// down to `below` there, for as long as it is.
+pub fn tool_badge(text: String, win_w: u32, below: Option<i32>) -> UiElement {
     UiElement::TextBlock {
         anchor: Anchor::Center,
         x: (win_w / 2) as i32,
-        y: LEVEL_MARGIN + ONE_LINE_HEIGHT + 6 + ONE_LINE_HEIGHT / 2,
+        y: under_mode(below) + ONE_LINE_HEIGHT / 2,
         lines: vec![text.into()],
         size: theme::BODY,
     }
@@ -66,11 +73,11 @@ pub fn tool_badge(text: String, win_w: u32) -> UiElement {
 
 /// What the overlay on the world shows (`text`), under the tool in hand
 /// at the top of a window `win_w` wide.
-pub fn overlay_badge(text: String, win_w: u32) -> UiElement {
+pub fn overlay_badge(text: String, win_w: u32, below: Option<i32>) -> UiElement {
     UiElement::TextBlock {
         anchor: Anchor::Center,
         x: (win_w / 2) as i32,
-        y: LEVEL_MARGIN + 2 * (ONE_LINE_HEIGHT + 6) + ONE_LINE_HEIGHT / 2,
+        y: under_mode(below) + ONE_LINE_HEIGHT + 6 + ONE_LINE_HEIGHT / 2,
         lines: vec![text.into()],
         size: theme::BODY,
     }

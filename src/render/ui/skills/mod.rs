@@ -4,10 +4,9 @@
 //! them now, and an arrow while they are learning), for one person. With several
 //! selected, a row of their names under the page buttons picks whose sheet shows. Its
 //! Schedule page has everyone's hours ([`ScheduleView`]).
-//! Opened by its tab beside the inventory's (possessed), the free camera
-//! bar's Skills button, or K.
+//! Opened by the buttons beside the inventory's (possessed), the free camera
+//! bar's Crew and Schedule buttons, or K.
 
-use super::inventory::{tab_rect, TAB_GAP_X, TAB_H, TAB_W};
 use super::widgets::{
     self, bar_segment, bar_segments, button, label, text_width, titled_window, Ink, Look, Rich,
 };
@@ -35,10 +34,6 @@ const TOP: i32 = theme::TITLE_H + 12;
 const ROW_H: i32 = 66;
 /// The mark beside a skill they learn at just now.
 pub const GROWING: &str = "▲";
-/// The tab's width.
-const SKILLS_TAB_W: u32 = 170;
-/// What the tab and the free camera bar's button are called.
-pub const SKILLS_TAB: &str = "Skills, mood";
 /// The page buttons over the rows, and a gap.
 const PAGES_H: i32 = theme::BUTTON_H + 10;
 
@@ -328,28 +323,6 @@ fn row_elements(row: &SkillRow, r: Rect) -> Vec<UiElement> {
         out.push(label(r, Align::Left, theme::BODY, theme::GOOD, GROWING));
     }
     out
-}
-
-/// The skills tab: beside the inventory tab, at the window's bottom-left.
-pub fn skills_tab_rect(win: (u32, u32)) -> Rect {
-    let inventory = tab_rect(win);
-    Rect {
-        x: inventory.x + TAB_W as i32 + TAB_GAP_X,
-        y: inventory.y,
-        w: SKILLS_TAB_W,
-        h: TAB_H,
-    }
-}
-
-/// The tab's look: lit while the panel is open, brighter under the mouse.
-pub fn skills_tab_elements(win: (u32, u32), open: bool, hovered: bool) -> Vec<UiElement> {
-    widgets::key_button(
-        skills_tab_rect(win),
-        SKILLS_TAB,
-        "K",
-        Look::on(open),
-        hovered,
-    )
 }
 
 #[cfg(test)]
