@@ -8,7 +8,7 @@
 //! | `A` | Airlock | `M` | Machine |
 //! | `S` | Storage | `=` | Floor with a cable under it |
 //! | `T` | Table | `b` | Bunk |
-//! | `k`, `K`, `<` | Locker facing south, north, west | `p` | Hydroponics tray over cable |
+//! | `k`, `K`, `<`, `>` | Locker facing south, north, west, east | `p` | Hydroponics tray over cable |
 //! | `H` | Helm | `h` | Ladder |
 //! | `R` | Cable riser | `_` | Open (a hole: no subfloor) |
 //! | `B` | Medical bed | `X` | Operating table |
@@ -71,7 +71,7 @@ pub fn glyph(c: char) -> Option<(TileKind, SubfloorSet, Option<Heading>)> {
         's' => TileKind::Stairs,
         'T' => TileKind::Table,
         'b' => TileKind::Bunk,
-        'k' | 'K' | '<' => return Some((TileKind::Locker, cable, None)),
+        'k' | 'K' | '<' | '>' => return Some((TileKind::Locker, cable, None)),
         'H' => TileKind::Helm,
         'h' => TileKind::Ladder,
         'R' => TileKind::CableRiser,
@@ -106,7 +106,7 @@ fn facing(c: char) -> Heading {
     match c {
         'K' | 's' => Heading::N,
         '<' => Heading::W,
-        'L' => Heading::E,
+        '>' | 'L' => Heading::E,
         _ => Heading::S,
     }
 }

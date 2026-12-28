@@ -27,7 +27,7 @@ const EVA_HELMET: u16 = 28;
 const FUEL: u16 = 95;
 /// The shuttle, docked at the derelict's port: its own port on the tile
 /// just east of it, unturned, as at the station.
-const AT_THE_DERELICT: GridTransform = GridTransform::at_tile(142, 115, 0);
+const AT_THE_DERELICT: GridTransform = GridTransform::at_tile(168, 115, 0);
 
 /// The derelict's grid.
 pub(super) fn derelict(engine: &GameEngine) -> GridId {

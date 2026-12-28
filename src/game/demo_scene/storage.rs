@@ -1,5 +1,5 @@
 //! The demo's stocked storage units: rations, batteries, reactor fuel, building
-//! materials, two sets of EVA gear and a first stock of medicine start inside
+//! materials, two sets of EVA gear (two more in the bridge's lockers) and a first stock of medicine start inside
 //! the storage room's units (y = 95 and 97), not on its floor; spare guns,
 //! armour and plenty of ammunition in the armoury's three (y = 79; the guns
 //! themselves lie on its tables: [`super::LYING`]). The medbay's units
@@ -17,9 +17,9 @@ use crate::game::world::Position;
 
 /// `(x, y, item kind, count)` of each stack, in the unit on that tile.
 /// A unit named twice holds each stack, in this order.
-pub const STOCK: [(u16, u16, u16, u16); 142] = [
-    // Reactor fuel: 44 canisters, two for each of the station's 21
-    // reactors, which all run low together, and two over;
+pub const STOCK: [(u16, u16, u16, u16); 150] = [
+    // Reactor fuel: 44 canisters, two for each of the station's 22
+    // reactors, which all run low together;
     // each lasts one 20 minutes at full load.
     (103, 95, 95, 4), // Fuel Canister x4
     (103, 95, 95, 4), // Fuel Canister x4
@@ -54,6 +54,15 @@ pub const STOCK: [(u16, u16, u16, u16); 142] = [
     (104, 97, 28, 1), // EVA Helmet
     (104, 97, 22, 1), // Oxygen Tank
     (104, 97, 12, 1), // Gas Mask
+    // Two more in the docking bridge's suit room.
+    (120, 95, 27, 1), // EVA Suit
+    (120, 95, 28, 1), // EVA Helmet
+    (120, 95, 22, 1), // Oxygen Tank
+    (120, 95, 12, 1), // Gas Mask
+    (120, 96, 27, 1), // EVA Suit
+    (120, 96, 28, 1), // EVA Helmet
+    (120, 96, 22, 1), // Oxygen Tank
+    (120, 96, 12, 1), // Gas Mask
     // Medicine: pills, syringes, bottles and medipens.
     (109, 97, 29, 5), // Bicaridine Pill x5
     (109, 97, 30, 5), // Kelotane Pill x5

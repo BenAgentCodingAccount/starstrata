@@ -29,9 +29,9 @@ wires do in Factorio. The code is `src/game/signals`; numbers are in
 - **Timing:** what is sent in one tick is on the wire in the next
   (`signals_system`, before power), so the order things are worked in never
   matters.
-- **The example** is the station's suit room, at its west end, an automatic airlock
-  (`demo_scene/airlock.rs` says how it is wired). Either switch, in the room or in
-  the corridor, turns it round: it shuts the door, pumps the air into the pipes and
+- **The example** is the station's suit rooms, at its west end and on its docking bridge, each an automatic airlock
+  (`demo_scene/airlock.rs` says how it is wired). Either switch, in the room or
+  outside its door, turns it round: it shuts the door, pumps the air into the pipes and
   unseals the way out, or seals it, fills the room and opens the door.
 - **Saved:** each thing's settings and what it sends (`Level::wired`, `Wired`).
   What wires carry is worked out from that.

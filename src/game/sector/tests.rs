@@ -127,7 +127,7 @@ fn the_same_seed_makes_the_same_belt_clear_in_the_middle() {
 fn grids_of_different_sectors_pass_through_each_other() {
     // On a course north into the outpost.
     let run = |sector: SectorId| {
-        let mut engine = flown((158, 108));
+        let mut engine = flown((184, 108));
         engine.grids_mut().get_mut(SHIP).unwrap().sector = sector;
         let start = engine.grids().get(SHIP).unwrap().transform.y;
         for _ in 0..200 {

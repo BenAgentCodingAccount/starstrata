@@ -46,8 +46,8 @@ fn shuttle_at(transform: GridTransform) -> GameEngine {
 #[test]
 fn the_shuttle_docks_at_the_east_port_unturned() {
     // The shuttle's port (2, 8) on the tile just east of the outpost's
-    // east port (13, 5): world (156 + 14, 85 + 5).
-    let mut engine = shuttle_at(GridTransform::at_tile(168, 82, 0));
+    // east port (13, 5): world (182 + 14, 85 + 5).
+    let mut engine = shuttle_at(GridTransform::at_tile(194, 82, 0));
     let link = dock(engine.grids_mut(), SHIP).expect("docks");
     assert_eq!(link.parent.grid, OUTPOST);
     assert_eq!(link.parent.tile, OUTPOST_PORTS[1]);
@@ -57,9 +57,9 @@ fn the_shuttle_docks_at_the_east_port_unturned() {
 #[test]
 fn the_shuttle_docks_at_the_west_port_turned_half_round() {
     // Turned half round, the shuttle's tile (2, 8) has its centre at its
-    // origin minus (2.5, 8.5): put it on world (155, 90), just west of the
+    // origin minus (2.5, 8.5): put it on world (181, 90), just west of the
     // west port.
-    let mut engine = shuttle_at(GridTransform::at_tile(158, 99, 0x8000));
+    let mut engine = shuttle_at(GridTransform::at_tile(184, 99, 0x8000));
     let link = dock(engine.grids_mut(), SHIP).expect("docks");
     assert_eq!(link.parent.grid, OUTPOST);
     assert_eq!(link.parent.tile, OUTPOST_PORTS[0]);

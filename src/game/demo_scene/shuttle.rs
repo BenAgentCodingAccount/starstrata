@@ -1,21 +1,22 @@
-//! The demo shuttle: a small ship docked to the station's airlock.
+//! The demo shuttle: a small ship docked at the end of the station's docking bridge.
 
 use super::plan::Plan;
 use super::station::mount;
 use crate::game::grid::GridTransform;
 use crate::game::world::{Heading, TileKind, TileMap, Underlay};
 
-/// Where the demo shuttle starts: docked to the station's airlock, its own
-/// airlock ([`SHUTTLE_PORT`]) on the tile just east of the station's (116, 90). Its nose
+/// Where the demo shuttle starts: docked at the end of the station's docking bridge, its
+/// own airlock ([`SHUTTLE_PORT`]) on the tile just east of [`STATION_PORT`]. Its nose
 /// (local -y) points up the screen.
-pub const SHUTTLE_TRANSFORM: GridTransform = GridTransform::at_tile(115, 82, 0);
+pub const SHUTTLE_TRANSFORM: GridTransform =
+    GridTransform::at_tile(STATION_PORT.0 as i64 - 1, 82, 0);
 
 /// How much space the shuttle's map has round its hull on every side: room
 /// to go outside, and to build on the hull.
 pub const SHUTTLE_MARGIN: u16 = 2;
 
-/// The station's docking port (its airlock).
-pub const STATION_PORT: (u16, u16) = (116, 90);
+/// The station's docking port (its airlock) the shuttle starts at.
+pub const STATION_PORT: (u16, u16) = super::pier::END_PORT;
 
 /// The shuttle's docking port (its airlock), in shuttle coordinates.
 pub const SHUTTLE_PORT: (u16, u16) = (2, 8);

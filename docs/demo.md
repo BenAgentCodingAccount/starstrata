@@ -136,7 +136,7 @@ The table below lists every mapped action and its key bindings in each mode.
 ## 3. What you're looking at
 
 ### The station layout
-The demo spawns a **space station** in the middle of a 180×180 map (x 62..116, y 78..102): one corridor, with five rooms north of it and four south. Each room's floor has a border in its department's colour, and the corridor has the same colour in front of its door (`src/game/demo_scene/paint.rs`; how paint works: `docs/design/floor-paint.md`). The floor plan itself is text, in `src/game/demo_scene/station.rs`.
+The demo spawns a **space station** in the middle of a 180×180 map (x 62..142, y 78..102): one corridor, with five rooms north of it and four south, that goes on east as a docking bridge. Each room's floor has a border in its department's colour, and the corridor has the same colour in front of its door (`src/game/demo_scene/paint.rs`; how paint works: `docs/design/floor-paint.md`). The floor plan itself is text, in `src/game/demo_scene/station.rs`.
 
 | Room | Location | What is in it |
 |------|----------|-------------|
@@ -150,7 +150,8 @@ The demo spawns a **space station** in the middle of a 180×180 map (x 62..116, 
 | **Engineering** (orange) | x 73..87, y 93..101 | The reactor at (80, 98), three machines, the fabricator, four battery banks, tools on the floor, the ladder down at (74, 100); door at (80, 92) |
 | **Refinery** (orange) | x 89..99, y 93..101 | The refinery at (94, 97) with six air intakes round it; door at (94, 92) |
 | **Storage** (olive) | x 101..115, y 93..101 | Fuel, food, building materials, EVA gear and medicine in the units, materials on the floor, a recharger at (114, 100); open doorway at (105, 92) |
-| **Airlock** | (116, 90) | The shuttle's dock, at the corridor's east end |
+| **Docking bridge** | x 117..141, y 89..91 | Through the door at (116, 90): three docks, each with room for a ship as big as the shuttle, at its end (142, 90), where the shuttle starts, on its north side (130, 88) and on its south side (135, 92) (`src/game/demo_scene/pier.rs`) |
+| **Bridge suit room** | x 120..122, y 93..97 | A second automatic airlock, through the door at (121, 92): two sets of EVA gear in its lockers, and an **Airlock** at (119, 94) out to space. No ship fits outside it, so it is free whatever is docked |
 | **Spacewalk airlock** | x 63..67, y 89..91 | A chamber at the corridor's west end: a door at (68, 90) and an **Airlock** at (62, 90) out to space |
 
 The stairs climb north to the **upper deck** (level +1), the lounge: its card table at (77, 84) and arcade cabinets at (81, 80) and (84, 80) are where the crew spend their free hours; walk back south onto the stairwell to drop down onto them. The ladder goes down to the **reactor hall** (level −1), with `Page Down` / `Page Up` or the right-click menu on your own tile.
@@ -165,10 +166,12 @@ Crew put what they are holding to use. Steel from a wall they took down goes to 
 
 Someone you possess can walk along the outside of a hull, build there, and push off into open space.
 
-1. In Storage, put on an EVA suit and helmet, a gas mask and an oxygen tank, and turn internals on.
+1. In Storage, or at the lockers of the docking bridge's suit room, put on an EVA suit and helmet, a gas mask and an oxygen tank, and turn internals on.
 2. Go through the door at the corridor's west end and close it behind you: opening the airlock empties the chamber.
 3. Walk into the sealed airlock at (62, 90) and on out of it. It stays sealed. Then walk along the hull.
 4. Come back the same way.
+
+The bridge's suit room works the same: its door is at (121, 92) and its airlock at (119, 94). A ship can dock at the west airlock and be in the way there; none fits outside this one.
 
 Nothing stops you going out without a suit, but space hurts at once. Crew nobody controls only go out in one.
 
@@ -194,7 +197,7 @@ Crew do it unasked. Plan something on the outside of a hull, or in a room withou
 
 - They go through a sealed airlock by standing in it for 2 seconds. It stays sealed, so no air gets out and you need to set nothing up.
 - At most two are out at a time. They come in when there is nothing left to do or 15% of their oxygen is left, take the suit off and put it away. A used tank goes into an oxygen generator with room, to be filled again.
-- Nobody goes without a suit, a helmet and a tank at least half full to be had. The station starts with two sets, in Storage; the fabricator makes more.
+- Nobody goes without a suit, a helmet and a tank at least half full to be had. The station starts with four sets, two in Storage and two in the docking bridge's suit room; the fabricator makes more.
 - They build walls from the side open to space, so they don't wall themselves in. A wall that would close someone's only way back is built from inside, once everyone is in.
 - They build outwards from what is there: what has nothing beside it yet waits.
 - Before coming in they pick up what lies loose along the hull.
@@ -347,7 +350,7 @@ With people selected, right click an enemy to send the armed ones after them. Th
 
 ### The derelict
 
-South-east of the station, at tile (128, 118), drifts a dead ship nobody owns (16×11, one level; `src/game/demo_scene/derelict.rs`). Its reactor has no fuel, so it is dark. From west to east:
+South-east of the station, at tile (154, 118), drifts a dead ship nobody owns (16×11, one level; `src/game/demo_scene/derelict.rs`). Its reactor has no fuel, so it is dark. From west to east:
 
 - **The breached store**, behind a closed door: a hole in its hull has let all its air out. Its storage holds the best salvage: two fuel canisters, machine parts, a taser and its cell. Go in with a suit on.
 - **The engine room**, with the empty reactor and an **armed raider**. It waits there until a dock joins its ship to people of another side, then comes for them.
@@ -355,7 +358,7 @@ South-east of the station, at tile (128, 118), drifts a dead ship nobody owns (1
 
 Fly the shuttle over, dock it at the port, and send crew across with orders: they cycle a docked port's airlocks themselves. (Inside the station too: they open a sealed airlock and seal it again behind them while the air on both sides is safe; one onto space, or a room without air, they leave shut.) Pick-up and deconstruct orders work on it, but nothing on it is mended or rebuilt by itself (only the player's grids are). With nobody possessed, `[` and `]` point the camera at each grid in turn.
 
-The station has three levels (`docs/design/z-levels.md`): the reactor hall under engineering and the refinery (level −1), with 20 of the station's 21 reactors, the station (level 0) and the upper deck over the crew quarters (level +1), with a 3×2 hole in its floor. Anything standing on a hole falls to the level below, one level per tick. Through a hole (or down a ladder) you see the level below, darker, up to three levels down, and hovering the hole names what is down there. The HUD shows your level in the top-right corner, under the speed buttons.
+The station has three levels (`docs/design/z-levels.md`): the reactor hall under engineering and the refinery (level −1), with 21 of the station's 22 reactors, the station (level 0) and the upper deck over the crew quarters (level +1), with a 3×2 hole in its floor. Anything standing on a hole falls to the level below, one level per tick. Through a hole (or down a ladder) you see the level below, darker, up to three levels down, and hovering the hole names what is down there. The HUD shows your level in the top-right corner, under the speed buttons.
 
 ### Tile colors (graphics) / glyphs (terminal)
 
@@ -432,9 +435,9 @@ before red before white. The starting scenes are wired in yellow.
 
 > **Door at (112, 88):** Starts **closed** (blocks movement). Move into it once to **open** it (uses the move, player stays in place), then move again to enter. Press **E** while facing it to toggle open/closed (cannot close if an entity stands on it).
 >
-> **Airlock at (116, 90):** Starts **sealed** (blocks movement). Press **E** while facing it to **unseal** it, then move through. Press **E** again to **seal** it (cannot seal if an entity stands on it).
+> **Airlock at (142, 90), the end of the docking bridge:** Starts **sealed** (blocks movement). Press **E** while facing it to **unseal** it, then move through. Press **E** again to **seal** it (cannot seal if an entity stands on it).
 >
-> **Machines at (76, 95), (80, 95), (84, 95):** Stand at its front (the side it faces, south for these) and press **E** while facing it to switch it on or off; machines, helms, rechargers and body scanners are used from the front only, lockers from any side but the back, storage from all round. A machine only receives power if it is on and connected by cable to the reactor; in the demo the station's reactors supply 420 and everything on it draws 325, so all of it runs. When the supply falls short and the batteries are empty, what comes last in `(y, x)` order is shed first. Unpowered machines are drawn darkened (or with `machine_off.png` when that art exists) and show as `m` in terminal mode; powered machines show as `M`.
+> **Machines at (76, 95), (80, 95), (84, 95):** Stand at its front (the side it faces, south for these) and press **E** while facing it to switch it on or off; machines, helms, rechargers and body scanners are used from the front only, lockers from any side but the back, storage from all round. A machine only receives power if it is on and connected by cable to the reactor; in the demo the station's reactors supply 440 and everything on it draws 342, so all of it runs. When the supply falls short and the batteries are empty, what comes last in `(y, x)` order is shed first. Unpowered machines are drawn darkened (or with `machine_off.png` when that art exists) and show as `m` in terminal mode; powered machines show as `M`.
 
 ---
 
@@ -477,7 +480,7 @@ Construction lets you place walls, doors, machines and other structures, or deco
 | Player | 2 | `@` | Starts at (90, 90) — center of corridor; one of the crew, an Assistant |
 | Crew | 3 | `c` | Five more crew with shift routines (see **Crew behavior** below) |
 | Items | 4 | `!` | On the armoury's, galley's and medbay's tables, engineering's and storage's floors; two guns aboard the shuttle (`src/game/demo_scene/lying.rs`) |
-| Reactor | 5 | `R` | Engineering at (80, 98), 20 in the reactor hall, four in the shuttle |
+| Reactor | 5 | `R` | Engineering at (80, 98), 21 in the reactor hall, four in the shuttle |
 
 The player is controlled by you. Items and the reactor are stationary. Crew follow shift routines (see below).
 
@@ -583,20 +586,20 @@ A ship flies on the engines on the outside of its hull: the shuttle has four acr
 The rules are in `docs/design/engines.md`, the numbers in `assets/defs/flight.ron`.
 
 ### Building a ship of your own
-1. Plan a **Ship frame** (Hull & Sensors: 16 steel, 4 cable, 2 machine parts) on the Space tile outside a free airlock. The station's is at the corridor's west end, so the frame goes at (61, 90). Crew in suits build it, and it becomes a small ship docked there, with a name of its own.
+1. Plan a **Ship frame** (Hull & Sensors: 16 steel, 4 cable, 2 machine parts) on the Space tile outside a free airlock. The station has one at the corridor's west end, where the frame goes at (61, 90), and two on the docking bridge, where it goes at (130, 87) or (135, 93). Crew in suits build it, and it becomes a small ship docked there, with a name of its own.
 2. Look at it (its tab on the free camera's bar, or `[` and `]`) and plan the rest: **Subfloor** as far as it is to reach, then **Floor**, then **Walls** round it. Crew work outwards from the edge, two at a time.
 3. Give it a **second airlock** in its hull. While it is docked at the station's last free airlock, that is the only way out to hang engines on it.
 4. **Launch ship** on the bar opens its window: what it has and still needs. Once the hull is closed, **Open the airlocks** lets the station's air in; wait for "Good air" before you seal them, and everyone can work aboard without a suit.
 5. It needs a **helm**, a **reactor** with fuel and at least one **engine**, with cable from the reactor to them. The window shows the speed it will reach.
 6. **Launch** it. Now it undocks and flies from its helm like the shuttle.
 
-While it is there, traders find no free airlock: build the station another one. The rules are in `docs/design/ships.md`.
+While it is there, traders use the airlocks left free. With none, they don't come: build the station another one. The rules are in `docs/design/ships.md`.
 
 ### The shuttle
-A small shuttle is docked to the station's airlock at the east end of the corridor, at (116, 90). It points north and has its own air. From nose to stern: a cockpit with the helm, a sensor console and stores (fuel, ammunition), a cabin with a rifle and a shotgun on its table, and an engine room with four reactors and two battery banks. Two mining modules hang on its nose and one of each sensor on its stern.
+A small shuttle is docked at the end of the station's docking bridge, at (142, 90). It points north and has its own air. From nose to stern: a cockpit with the helm, a sensor console and stores (fuel, ammunition), a cabin with a rifle and a shotgun on its table, and an engine room with four reactors and two battery banks. Two mining modules hang on its nose and one of each sensor on its stern.
 - Walk to the airlock and press **E** to open it, step onto it, then press **E** again (still facing east) to open the shuttle's airlock across the dock. Step east to go aboard. Crew can walk across too.
 - With both airlocks open, air flows between the station and the shuttle. A docked airlock does not leak to space.
-- The shuttle's cable reaches its airlock. The station's stops short of its own: lay Cable under the floor at (114, 89), (115, 89) and (115, 90) (take the floor up, lay the cable, put the floor back), and the two power networks join: the shuttle's reactors help power the station.
+- The shuttle's cable reaches its airlock. The station's stops short of its own: lay Cable under the floor at (140, 89), (141, 89) and (141, 90) (take the floor up, lay the cable, put the floor back), and the two power networks join: the shuttle's reactors help power the station.
 - **Flying it:** walk to the helm at the shuttle's nose, face it and press **E** to take it. At the helm, **W/S** thrust forward and back, **A/D** strafe left and right, and the **left and right arrow keys** turn. The shuttle stops when you let go (no inertia yet), and it can only move once undocked. Ships pass through each other for now.
 - At the helm its display comes up by itself, round the edges, and the ship is flown with it on. **F** undocks when docked (nobody may stand in either airlock), otherwise docks when the shuttle's airlock is within two tiles of a free airlock and lined up (the button is dim, with the reason, when it isn't); **E** stands up. Walking away also leaves the helm.
 - Press **F7** (debug) to move the player onto the next grid without walking.
@@ -604,7 +607,7 @@ A small shuttle is docked to the station's airlock at the east end of the corrid
 
 ### Watching a breach
 To see the atmosphere in action, make a breach in the hull and watch the room drain:
-- Deconstruct the hull wall at the west end of the corridor (tile (62, 89)), or open the airlock at the east end of the corridor (tile (116, 90)), then stand still.
+- Deconstruct the hull wall at the west end of the corridor (tile (62, 89)), or open the airlock on the north side of the docking bridge (tile (130, 88)), then stand still.
 - Air flows out through the breach and the pressure near it drops, which you can see as the pressure overlay shifting from blue toward red, and eventually dark near the leak. One open tile takes a 7 by 7 room down to half its air in about 20 seconds and to a tenth in two minutes; a room behind an open door follows, and a long corridor takes much longer.
 - With the F3 read-out, watch the corridor tile's pressure fall as the room equalises with space.
 
@@ -665,6 +668,6 @@ Every CI run on the `graphics` matrix leg uploads a `demo-screenshot` artifact:
 - [ ] Pressing a number key (`1`–`0`) outside the menu opens the inventory on that item (graphics); in terminal mode it drops the whole stack instantly.
 - [ ] Dropping a stack larger than 1 opens a quantity prompt (Left/Right adjust, digits type, Enter confirms, Esc backs out).
 - [ ] `F4` toggles crew path debug dots (graphics only): engineers blue `(80,200,255,160)`, quartermasters orange `(255,180,60,160)`, clipped to the screen and drawn behind open menus.
-- [ ] Door at (112, 88) and Airlock at (116, 90) block movement.
+- [ ] Door at (112, 88) and Airlock at (142, 90) block movement.
 - [ ] All five gate commands pass locally.
 - [ ] CI run shows green with `demo-screenshot` artifact.

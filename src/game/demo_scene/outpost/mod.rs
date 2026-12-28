@@ -18,7 +18,7 @@ pub const OUTPOST_HEIGHT: u16 = 11;
 /// Where the outpost sits: about 40 tiles east of the station's hull
 /// (which ends at x 116), level with its corridor, unturned, its level 0 on
 /// world level 0.
-pub const OUTPOST_TRANSFORM: GridTransform = GridTransform::at_tile(156, 85, 0);
+pub const OUTPOST_TRANSFORM: GridTransform = GridTransform::at_tile(182, 85, 0);
 
 /// The outpost's ports, on level 0: west (a ship docks there turned half
 /// round) and east (a ship docks there unturned, like at the station).

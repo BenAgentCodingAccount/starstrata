@@ -425,7 +425,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// tiredness and sleep in the definitions (day.ron, mood.ron)
 /// fun in the definitions and the lounge's games
 /// Mining modules reach 10 tiles, not 6 (their definition is part of the hash).
-const DEMO_SCENE_HASH_1000: u64 = 8245878952036333348;
+/// The station has a docking bridge, the shuttle at its end, and one more reactor.
+const DEMO_SCENE_HASH_1000: u64 = 8912904676191965089;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -694,7 +695,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// tiredness and sleep in the definitions (day.ron, mood.ron)
 /// fun in the definitions and the lounge's games
 /// Mining modules reach 10 tiles, not 6 (their definition is part of the hash).
-const DEMO_CREW_HASH_3000: u64 = 10960175757730607127;
+/// The station has a docking bridge, the shuttle at its end, and one more reactor.
+const DEMO_CREW_HASH_3000: u64 = 4217655797818935904;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -766,8 +768,8 @@ fn persist_ids_demo_scene_sequential_no_gaps() {
     let lying = LYING.len() + LYING_ON_SHUTTLE.len();
     assert_eq!(
         ids.len(),
-        6 + lying + 27 + 1 + units + carried,
-        "demo scene has 1 player + 5 crew + the items lying about + 27 reactors + the \
+        6 + lying + 28 + 1 + units + carried,
+        "demo scene has 1 player + 5 crew + the items lying about + 28 reactors + the \
          derelict's raider, its storage units, and the outfits and stock they hold"
     );
     for (i, id) in ids.iter().enumerate() {
@@ -905,8 +907,8 @@ fn save_load_demo_scene_preserves_entities_and_hash() {
         "what lies out on the station and the shuttle"
     );
     assert_eq!(
-        reactor_count, 27,
-        "21 reactors on the station (engineering and the hall below), four on the shuttle, one on the outpost and one on the derelict"
+        reactor_count, 28,
+        "22 reactors on the station (engineering and the hall below), four on the shuttle, one on the outpost and one on the derelict"
     );
 
     // Verify hash matches

@@ -76,7 +76,7 @@ fn demo_scene_render_entities_with_correct_layers() {
     // On the player's level: 1 player, 5 crew, the items lying about, engineering's
     // reactor (what is stocked is inside the
     // storage units) and every wall light
-    assert_eq!(lights, 54);
+    assert_eq!(lights, 60);
     assert_eq!(entities.len(), 7 + LYING.len() + lights);
 
     // Count by sprite/layer
@@ -143,17 +143,17 @@ fn demo_power_snapshot_unpowered_machines() {
     engine.tick();
     let snapshot = build_snapshot(&engine);
 
-    // Twenty-one reactors supply 420 and everything draws 327 (counted out in
+    // Twenty-two reactors supply 440 and everything draws 342 (counted out in
     // `systems/power.rs`): nothing is shed.
-    // Only the suit room's pump, off until somebody goes out, has none.
-    assert_eq!(snapshot.power.unpowered_machines, [(66, 91)]);
+    // Only the two suit rooms' pumps, off until somebody goes out, have none.
+    assert_eq!(snapshot.power.unpowered_machines, [(66, 91), (122, 94)]);
 
     assert_eq!(snapshot.power.networks.len(), 1);
     let net = &snapshot.power.networks[0];
-    assert_eq!(net.supply, 420);
-    assert_eq!(net.demand, 327);
-    assert_eq!(net.machines, 74, "the wall lights are not machines");
-    assert_eq!(net.powered_machines, 73);
+    assert_eq!(net.supply, 440);
+    assert_eq!(net.demand, 342);
+    assert_eq!(net.machines, 78, "the wall lights are not machines");
+    assert_eq!(net.powered_machines, 76);
 }
 
 #[test]
@@ -179,7 +179,10 @@ fn demo_power_switch_off_machine() {
 
     let snapshot = build_snapshot(&engine);
     // The off machine is unpowered; the others stay powered.
-    assert_eq!(snapshot.power.unpowered_machines, [(66, 91), (76, 95)]);
+    assert_eq!(
+        snapshot.power.unpowered_machines,
+        [(66, 91), (76, 95), (122, 94)]
+    );
 }
 
 #[test]

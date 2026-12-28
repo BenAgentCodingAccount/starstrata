@@ -140,6 +140,7 @@ mod derelict;
 mod lying;
 mod outpost;
 pub(crate) mod paint;
+pub mod pier;
 pub mod plan;
 mod shuttle;
 mod station;

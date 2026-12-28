@@ -98,7 +98,7 @@ fn ore_mined_in_the_belt_ends_up_in_the_stations_stockpile() {
     );
 
     // Clear of the station, then north until the drive can engage.
-    fly(&mut engine, (0, 1), |e| at(e).0 >= 125);
+    fly(&mut engine, (0, 1), |e| at(e).0 >= 151);
     assert!(!can_go(&engine));
     fly(&mut engine, (1, 0), can_go);
     engage(&mut engine, SectorId::ASTEROID_BELT);
@@ -137,7 +137,7 @@ fn ore_mined_in_the_belt_ends_up_in_the_stations_stockpile() {
     let aboard = ore(&engine, false);
     assert!(aboard >= 4, "the ore came along");
     let (x, y) = at(&engine);
-    assert!((116..150).contains(&x) && (40..80).contains(&y), "{x}, {y}");
+    assert!((142..176).contains(&x) && (40..80).contains(&y), "{x}, {y}");
 
     // Down beside the station's port, and in.
     fly(&mut engine, (-1, 0), |e| at(e).1 >= 82);

@@ -73,7 +73,7 @@ pub const LADDER: (u16, u16) = (74, 100);
 
 /// The reactors (entities) in the reactor hall on level −1: in rows either
 /// side of the cable run at y 98 that takes their power to the riser at (86, 100).
-pub const HALL_REACTORS: [(u16, u16); 20] = [
+pub const HALL_REACTORS: [(u16, u16); 21] = [
     (74, 97),
     (76, 97),
     (78, 97),
@@ -85,6 +85,7 @@ pub const HALL_REACTORS: [(u16, u16); 20] = [
     (92, 97),
     (94, 97),
     (96, 97),
+    (98, 97),
     (76, 100),
     (78, 100),
     (81, 100),

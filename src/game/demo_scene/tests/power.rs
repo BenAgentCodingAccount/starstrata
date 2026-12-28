@@ -54,8 +54,8 @@ fn every_light_and_machine_is_powered_with_power_to_spare() {
     engine.tick();
     let derelict = super::derelict::derelict(&engine);
     for grid in engine.grids().iter().filter(|g| g.id != derelict) {
-        // The station's airlock pump.
-        let off = u16::from(grid.id == crate::game::GridId::PRIMARY);
+        // The pumps of the station's two airlocks.
+        let off = 2 * u16::from(grid.id == crate::game::GridId::PRIMARY);
         for (z, level) in grid.levels.iter() {
             let power = &level.power;
             for &(x, y, wall) in level.tile_map.fixtures().keys() {

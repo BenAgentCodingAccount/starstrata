@@ -1044,11 +1044,11 @@ fn demo_render_space_and_floor_pixels() {
     let mut fb = FrameBuffer::new(960, 720).unwrap();
     renderer.draw(&snapshot, &cam, &mut fb).unwrap();
 
-    // Space tile (117, 90) is outside the hull; its centre should be the
+    // Space tile (100, 70) is outside the hull; its centre should be the
     // Space fallback color #0B0D14.
-    let (sx, sy) = tile_screen_center(&cam, 117, 90);
+    let (sx, sy) = tile_screen_center(&cam, 100, 70);
     let space_px = fb.pixel(sx, sy).expect("space tile pixel");
-    println!("Space tile (117,90) pixel at ({sx},{sy}): {:?}", space_px);
+    println!("Space tile (100,70) pixel at ({sx},{sy}): {:?}", space_px);
     assert_eq!(
         space_px,
         Color {
