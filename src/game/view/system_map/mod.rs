@@ -5,7 +5,9 @@
 use crate::game::defs::Defs;
 use crate::game::engine::GameEngine;
 use crate::game::grid::{Grid, GridId};
-use crate::game::sector::{drive_fuel, IntelLevel, SectorId, SectorSite, SiteKind, SCANNED};
+use crate::game::sector::{
+    drive_fuel, Body, BodyId, IntelLevel, SectorId, SectorSite, SiteKind, SCANNED,
+};
 use crate::game::sensors::{is_scanned, working_consoles};
 use crate::game::workplace::workers;
 use crate::game::world::{Position, TileKind};
@@ -30,6 +32,8 @@ pub enum MapKnown {
 pub struct MapSite {
     pub id: SectorId,
     pub coords: (i32, i32),
+    /// The planet, moon or belt it is by.
+    pub by: BodyId,
     pub known: MapKnown,
     /// From where distances are measured ([`SystemMapView::from`]).
     pub distance: u32,
@@ -48,6 +52,14 @@ pub struct MapSite {
     pub cleared: bool,
 }
 
+impl MapSite {
+    /// Whether it is only a way round a planet or moon.
+    pub fn is_orbit(&self) -> bool {
+        let orbit = |kind| kind == SiteKind::Orbit;
+        matches!(self.known, MapKnown::Resolved { kind, .. } if orbit(kind))
+    }
+}
+
 /// One of the player's ships, or where distances are measured from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MapShip {
@@ -55,6 +67,8 @@ pub struct MapShip {
     pub name: String,
     pub sector: SectorId,
     pub coords: (i32, i32),
+    /// What it is by.
+    pub by: BodyId,
     /// The fuel its drive could use.
     pub fuel: u64,
 }
@@ -82,8 +96,9 @@ pub struct MapPing {
 /// The system map as the player's side knows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SystemMapView {
-    /// How far out sites lie at most, in map units.
-    pub radius: u32,
+    /// The sun, planets, moons and belts, by [`BodyId`]: known from the
+    /// start.
+    pub bodies: Vec<Body>,
     pub sites: Vec<MapSite>,
     /// The player's ships that fly, by grid.
     pub ships: Vec<MapShip>,
@@ -102,6 +117,17 @@ pub struct SystemMapView {
 impl SystemMapView {
     pub fn site(&self, id: SectorId) -> Option<&MapSite> {
         self.sites.iter().find(|s| s.id == id)
+    }
+
+    pub fn body(&self, id: BodyId) -> Option<&Body> {
+        self.bodies.get(usize::from(id.0))
+    }
+
+    /// The orbit a ship can go into round `id`; the station's place for its
+    /// moon.
+    pub fn orbit(&self, id: BodyId) -> Option<&MapSite> {
+        let round = |s: &&MapSite| s.by == id && s.is_orbit();
+        self.sites.iter().find(round)
     }
 }
 
@@ -124,7 +150,7 @@ impl GameEngine {
         let known = self.sector_map().sites.iter();
         let sites = known.filter_map(|site| self.map_site(site, here, flown));
         SystemMapView {
-            radius: self.defs().sectors.radius.into(),
+            bodies: self.sector_map().bodies.clone(),
             sites: sites.collect(),
             at_helm: flown.is_some(),
             sensors: [
@@ -145,11 +171,13 @@ impl GameEngine {
     }
 
     fn map_ship(&self, grid: &Grid) -> Option<MapShip> {
+        let site = self.sector_map().get(grid.sector)?;
         Some(MapShip {
             grid: grid.id,
             name: grid.label(),
             sector: grid.sector,
-            coords: self.sector_map().get(grid.sector)?.coords,
+            coords: site.coords,
+            by: site.by,
             fuel: drive_fuel(&self.ecs, self.grids(), grid.id),
         })
     }
@@ -179,6 +207,7 @@ impl GameEngine {
         Some(MapSite {
             id: site.id,
             coords: site.coords,
+            by: site.by,
             distance: map.distance(here, site.id)?,
             fuel: (away && known != MapKnown::Blip).then(fuel).flatten(),
             drive: flown.filter(|_| away).map(check),

@@ -884,6 +884,7 @@ fn sample_defs() -> starstrata::game::Defs {
                 eva_standoff_tiles: 12,
             },
             menace: starstrata::game::defs::MenaceDef {
+                far_percent: 1,
                 calm_ticks: 18000,
                 rest_ticks: 6000,
                 needed: 1000,
@@ -2110,6 +2111,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (141, 0xb33eacc53c3fea39),
     // 142: `CharacterDef::badge`
     (142, 0xdc9128abad56d544),
+    // 143: `SectorMap::bodies`, `SectorSite::by`, `SiteKind::Orbit`; in the
+    // defs `SystemDef`, `TripDef`, `SiteKindDef::{elsewhere, in_belt}`,
+    // `MenaceDef::far_percent`
+    (143, 0xb406f0779cc6f7cc),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

@@ -43,6 +43,38 @@ pub enum Kind {
     /// diamond, a broken ring turning round it and rings going out from it.
     /// `second` is the glass behind it.
     Lock,
+    /// A circle `far` pixels round `middle` (from the box's corner), as much
+    /// of it as is in the box: a planet's way round its sun may be far larger
+    /// than the screen. `width` is its line; with `n` not 0, a belt of rocks
+    /// that wide in whole pixels (`wide`).
+    Orbit {
+        middle: (i32, i32),
+        far: i32,
+        wide: u16,
+    },
+    /// A sun, a planet or a moon of `far` pixels round `middle`, as much of
+    /// it as is in the box. Its ground is `color` and `second`, laid out by
+    /// `width`; the light comes from `light` degrees (0 is up). Which it is,
+    /// is `n`: [`Orb`].
+    Orb {
+        middle: (i32, i32),
+        far: i32,
+        light: i16,
+    },
+}
+
+/// What a [`Kind::Orb`] is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Orb {
+    Sun,
+    /// Land and sea.
+    Rock,
+    /// Bands of cloud.
+    Gas,
+    /// Bands, and a ring round it.
+    Ringed,
+    /// Bare, with craters.
+    Moon,
 }
 
 /// One shape, filling `rect`; its glow goes past it.
@@ -128,6 +160,52 @@ impl Shape {
         Self::new(rect, kind, color, color)
     }
 
+    /// A circle, as much of it as is in `within`; see [`Kind::Orbit`].
+    pub fn orbit(within: Rect, middle: (i32, i32), far: i32, color: Rgba) -> Self {
+        let middle = (middle.0 - within.x, middle.1 - within.y);
+        let kind = Kind::Orbit {
+            middle,
+            far,
+            wide: 0,
+        };
+        Self::new(within, kind, color, color)
+    }
+
+    /// Rocks all along a circle, `wide` pixels across; see [`Kind::Orbit`].
+    pub fn belt(within: Rect, middle: (i32, i32), far: i32, wide: u16, color: Rgba) -> Self {
+        let middle = (middle.0 - within.x, middle.1 - within.y);
+        let kind = Kind::Orbit { middle, far, wide };
+        Self::new(within, kind, color, color).pieces(1)
+    }
+
+    /// A body, as much of it as is in `within`; see [`Kind::Orb`]. `looks`
+    /// are its two colours and how they are laid out.
+    pub fn orb(
+        within: Rect,
+        (middle, far): ((i32, i32), i32),
+        orb: Orb,
+        light: i16,
+        (color, second, seed): (Rgba, Rgba, u8),
+    ) -> Self {
+        // Room for a corona, or a ring.
+        let room = far * 5 / 2 + 2;
+        let (x, y) = (
+            (middle.0 - room).max(within.x),
+            (middle.1 - room).max(within.y),
+        );
+        let right = (middle.0 + room).min(within.right());
+        let low = (middle.1 + room).min(within.bottom());
+        let rect = Rect::new(x, y, (right - x).max(0), (low - y).max(0));
+        let kind = Kind::Orb {
+            middle: (middle.0 - x, middle.1 - y),
+            far,
+            light,
+        };
+        Self::new(rect, kind, color, second)
+            .width(seed)
+            .pieces(orb as u8)
+    }
+
     pub fn glow(self, glow: u8) -> Self {
         Self { glow, ..self }
     }
@@ -193,6 +271,14 @@ impl Shape {
             Kind::Pulse { rate } => (8, [rate.into(), 0.0, 0.0, 0.0]),
             Kind::Boot => (9, [0.0; 4]),
             Kind::Lock => (10, [0.0; 4]),
+            Kind::Orbit { middle, far, wide } => (
+                11,
+                [middle.0 as f32, middle.1 as f32, far as f32, wide.into()],
+            ),
+            Kind::Orb { middle, far, light } => (
+                12,
+                [middle.0 as f32, middle.1 as f32, far as f32, light.into()],
+            ),
         };
         let word = kind
             | u32::from(self.raised) << 4
@@ -219,6 +305,17 @@ mod tests {
             to: (0, 0),
         };
         assert_eq!(line.kind, ends);
+    }
+
+    #[test]
+    fn a_body_is_boxed_as_far_as_it_shows() {
+        let plot = Rect::new(100, 100, 400, 300);
+        let looks = (RED, RED, 9);
+        let orb = Shape::orb(plot, ((110, 200), 20), Orb::Rock, 0, looks);
+        assert_eq!((orb.rect.x, orb.rect.y), (100, 148));
+        assert_eq!(orb.packed().0[..3], [10.0, 52.0, 20.0]);
+        let gone = Shape::orb(plot, ((-900, 200), 20), Orb::Rock, 0, looks);
+        assert_eq!(gone.rect.w, 0);
     }
 
     #[test]

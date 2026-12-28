@@ -1,8 +1,8 @@
-//! What is known of the site chosen, and, with the map opened at a helm,
+//! What is known of the site or the body chosen, and, with the map opened at a helm,
 //! the button that engages the ship's drive for it.
 
 use super::{kind, name};
-use crate::game::sector::SiteKind;
+use crate::game::sector::{BodyId, BodyKind, SiteKind};
 use crate::game::view::{MapKnown, MapSite, SystemMapView};
 use crate::render::ui::widgets::{bar, boxed, button, label, Ink, Look, Rich};
 use crate::render::ui::{theme, Align, Rect, UiElement};
@@ -17,6 +17,103 @@ pub fn drive_button(side: Rect) -> Rect {
     let y = side.bottom() - theme::PAD - 2 * LINE - theme::BUTTON_H;
     let w = side.w as i32 - 2 * theme::PAD;
     Rect::new(side.x + theme::PAD, y, w, theme::BUTTON_H)
+}
+
+/// The button that shows a body and what is round it, over the drive's.
+pub fn closer_button(side: Rect) -> Rect {
+    let r = drive_button(side);
+    Rect {
+        y: r.y - theme::GAP - theme::BUTTON_H,
+        ..r
+    }
+}
+
+/// What there is to say of a planet, a moon or the sun, and the drive for
+/// an orbit round it.
+pub fn body_elements(
+    view: &SystemMapView,
+    id: BodyId,
+    side: Rect,
+    cursor: Option<(i32, i32)>,
+) -> Vec<UiElement> {
+    let mut out = vec![boxed(side, theme::WELL, theme::EDGE)];
+    let Some(body) = view.body(id) else {
+        return out;
+    };
+    let mut y = side.y + 8;
+    let mut line = |size, color, says: Rich, high: i32| {
+        let r = Rect::new(side.x + theme::PAD, y, side.w as i32 - 2 * theme::PAD, LINE);
+        out.push(label(r, Align::Left, size, color, says));
+        y += high;
+    };
+    line(
+        theme::TITLE,
+        theme::TEXT,
+        body.name.as_str().into(),
+        LINE + 6,
+    );
+    let round = body.parent.and_then(|p| view.body(p));
+    let what = match body.kind {
+        BodyKind::Sun => "The sun".to_string(),
+        BodyKind::Planet => "A planet of rock".to_string(),
+        BodyKind::Giant => "A planet of gas".to_string(),
+        BodyKind::Moon => format!("A moon of {}", round.map_or("a planet", |b| &b.name)),
+        BodyKind::Belt => "An asteroid belt".to_string(),
+    };
+    let dim = theme::TEXT_DIM;
+    line(theme::BODY, dim, what.into(), LINE);
+    let moons = view.bodies.iter().filter(|b| b.parent == Some(id));
+    let moons = moons.filter(|b| b.kind == BodyKind::Moon).count();
+    if moons > 0 {
+        line(theme::BODY, dim, format!("Moons: {moons}").into(), LINE);
+    }
+    let by = |s: &&MapSite| {
+        let on_a_moon = view.body(s.by).is_some_and(|b| b.parent == Some(id));
+        !s.is_orbit() && kind(s) != Some(SiteKind::Home) && (s.by == id || on_a_moon)
+    };
+    if id != BodyId::SUN {
+        let known = view.sites.iter().filter(by).count();
+        let says = match known {
+            0 => "Nothing known round it".to_string(),
+            n => format!("Known round it: {n}"),
+        };
+        line(theme::BODY, dim, says.into(), LINE);
+    }
+    let orbit = view.orbit(id);
+    if let Some(orbit) = orbit {
+        for says in way(view, orbit) {
+            line(theme::BODY, dim, says, LINE);
+        }
+        line(
+            theme::SMALL,
+            theme::TEXT_OFF,
+            "No place to land, but a ship can".into(),
+            18,
+        );
+        line(
+            theme::SMALL,
+            theme::TEXT_OFF,
+            "go into orbit and look around".into(),
+            LINE,
+        );
+    }
+    let r = closer_button(side);
+    let hovered = cursor.is_some_and(|(x, y)| r.contains(x, y));
+    out.extend(button(r, "Look closer", Look::on(false), hovered));
+    out.extend(orbit.map(|o| drive(o, side, cursor)).unwrap_or_default());
+    out.push(hint(view, side));
+    out
+}
+
+/// The keys, at the foot.
+fn hint(view: &SystemMapView, side: Rect) -> UiElement {
+    let says = match view.at_helm {
+        true => "Wheel: zoom    Drag: move    Enter: engage",
+        false => "Wheel: zoom    Drag: move    Arrows: choose",
+    };
+    let y = side.bottom() - 6 - LINE;
+    let low = Rect::new(side.x + theme::PAD, y, side.w as i32 - 2 * theme::PAD, LINE);
+    label(low, Align::Centre, theme::SMALL, theme::TEXT_OFF, says)
 }
 
 pub fn elements(
@@ -68,18 +165,7 @@ pub fn elements(
         out.extend(bar(at, (site.scanned.into(), 100), theme::ACCENT_EDGE));
     }
     out.extend(drive(site, side, cursor));
-    let hint = match view.at_helm {
-        true => "Arrows: choose    Enter: engage    Esc: close",
-        false => "Arrows: choose    Esc: close",
-    };
-    let low = inner(side.bottom() - 6 - LINE);
-    out.push(label(
-        low,
-        Align::Centre,
-        theme::SMALL,
-        theme::TEXT_OFF,
-        hint,
-    ));
+    out.push(hint(view, side));
     out
 }
 
@@ -108,6 +194,7 @@ fn what(site: &MapSite) -> Vec<Rich> {
     }
     out.extend(match kind {
         SiteKind::Home => Some("Your station".into()),
+        SiteKind::Orbit => Some("Empty space round it".into()),
         SiteKind::AsteroidField => None,
         SiteKind::Derelict => {
             Some(Rich::from("Salvage. ").ink(Ink::Warn, "Someone armed may be aboard."))

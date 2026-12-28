@@ -121,6 +121,15 @@ impl Drawn {
             Kind::Pulse { rate } => self.pulse(p, f32::from(rate)),
             Kind::Boot => CLEAR,
             Kind::Lock => self.lock(p),
+            Kind::Orbit { middle, far, wide } => {
+                let q = (p.0 - middle.0 as f32, p.1 - middle.1 as f32);
+                faded(self.orbit(q, far as f32, wide.into()), self.boxed(p))
+            }
+            Kind::Orb { middle, far, light } => {
+                let q = (p.0 - middle.0 as f32, p.1 - middle.1 as f32);
+                let angle = f32::from(light) / 360.0 * TAU;
+                faded(self.orb(q, (far as f32).max(1.0), angle), self.boxed(p))
+            }
         }
     }
 
@@ -264,6 +273,79 @@ impl Drawn {
         stroke(out, hot, m - half * 0.12, breath)
     }
 
+    fn orbit(&self, q: Point, far: f32, wide: f32) -> Pixel {
+        let off = q.0.hypot(q.1) - far;
+        if self.n < 0.5 {
+            return faded(self.on, inside(off.abs() - self.width * 0.5));
+        }
+        let turn = q.1.atan2(q.0) / TAU + 0.5;
+        let pieces = (far * TAU / 5.0).floor().max(12.0);
+        let at = ((turn * pieces).floor(), (off / 5.0).floor());
+        let fract = |v: f32| v - v.floor();
+        let mid = (
+            (fract(turn * pieces) - 0.5) * 5.0,
+            (fract(off / 5.0) - 0.5) * 5.0,
+        );
+        let k = speck(at, 1.0);
+        let thin = (1.0 - off.abs() / (wide.max(3.0) * 0.5)).clamp(0.0, 1.0);
+        let rock = match k < 0.62 * thin {
+            true => inside(mid.0.hypot(mid.1) - 0.5 - k * 1.3),
+            false => 0.0,
+        };
+        faded(self.on, rock * (0.45 + 0.55 * speck(at, 2.0)) + thin * 0.10)
+    }
+
+    fn orb(&self, q: Point, far: f32, angle: f32) -> Pixel {
+        let seed = self.width * 4.0 * 0.37;
+        let look = self.n as u8;
+        let r = q.0.hypot(q.1);
+        let k = (q.0 / far, q.1 / far);
+        let mix = |a: Pixel, b: Pixel, t: f32| {
+            let of = |i: usize| a[i] + (b[i] - a[i]) * t;
+            [of(0), of(1), of(2), 1.0]
+        };
+        if look == 0 {
+            let glow = (1.0 - (r - far) / (far * 1.5)).clamp(0.0, 1.0);
+            let halo = [self.off[0], self.off[1], self.off[2], glow.powi(3) * 0.6];
+            let white = [1.0, 0.98, 0.9, 1.0];
+            let core = mix(white, self.on, smooth(0.2, 1.0, r / far));
+            return over(halo, faded(core, inside(r - far)));
+        }
+        let z = (1.0 - k.0 * k.0 - k.1 * k.1).max(0.0).sqrt();
+        let light = (angle.sin() * 0.88, -angle.cos() * 0.88, 0.47);
+        let lit = k.0 * light.0 + k.1 * light.1 + z * light.2;
+        let lit = (lit * 1.35 + 0.1).clamp(0.0, 1.0);
+        let near = 2.2 / (0.45 + 0.55 * z);
+        let ground = (k.0 * near + seed, k.1 * near + seed);
+        let mixed = match look {
+            2 | 3 => {
+                let warp = (cloud((ground.0 * 1.6, ground.1 * 1.6), seed) - 0.5) * 0.16;
+                let lean = k.1 + k.0 * 0.22 + warp;
+                smooth(0.3, 0.7, clouds((3.0, lean * 6.0 + seed), seed))
+            }
+            4 => clouds((ground.0 * 1.7, ground.1 * 1.7), seed) * 0.8,
+            _ => smooth(0.42, 0.58, clouds(ground, seed)),
+        };
+        let base = mix(self.on, self.off, mixed);
+        let rim = (1.0 - z) * lit * if look == 4 { 0.12 } else { 0.5 };
+        let sky = mix(self.off, [0.7, 0.85, 1.0, 1.0], 0.6);
+        let seen = |i: usize| base[i] * (0.07 + 0.93 * lit) + sky[i] * rim * 0.5;
+        let out = [seen(0), seen(1), seen(2), inside(r - far)];
+        if look != 3 {
+            return out;
+        }
+        let flat = (k.0 * 0.97 - k.1 * 0.22, (k.1 * 0.97 + k.0 * 0.22) * 3.4);
+        let at = flat.0.hypot(flat.1);
+        let band = smooth(1.35, 1.42, at) * (1.0 - smooth(2.1, 2.2, at));
+        let gap = 0.55 + 0.45 * cloud((at * 14.0, 1.0), seed);
+        let ring = mix(self.off, [0.9, 0.86, 0.78, 1.0], 0.4);
+        let ring = faded(ring, band * gap * 0.8);
+        match flat.1 > 0.0 {
+            true => over(out, ring),
+            false => over(ring, out),
+        }
+    }
+
     fn pulse(&self, p: Point, rate: f32) -> Pixel {
         let each = 3600.0 / rate.max(1.0);
         let high = if rate > 0.0 { self.size.1 * 0.55 } else { 0.0 };
@@ -273,6 +355,35 @@ impl Drawn {
         let age = 0.15 + 0.85 * (p.0 / self.size.0.max(1.0)).clamp(0.0, 1.0);
         faded(shine(self.on, d, self.reach), age * self.boxed(p))
     }
+}
+
+fn smooth(from: f32, to: f32, v: f32) -> f32 {
+    let t = ((v - from) / (to - from)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// A number of 0 to 1 for each whole place, the same every time.
+fn speck(at: Point, seed: f32) -> f32 {
+    let v = (at.0 * 12.9898 + at.1 * 78.233 + seed * 3.17).sin() * 437.585;
+    v - v.floor()
+}
+
+/// Those run together between the places.
+fn cloud(at: Point, seed: f32) -> f32 {
+    let i = (at.0.floor(), at.1.floor());
+    let ease = |f: f32| f * f * (3.0 - 2.0 * f);
+    let k = (ease(at.0 - i.0), ease(at.1 - i.1));
+    let row = |y: f32| {
+        let (a, b) = (speck((i.0, y), seed), speck((i.0 + 1.0, y), seed));
+        a + (b - a) * k.0
+    };
+    let (top, low) = (row(i.1), row(i.1 + 1.0));
+    top + (low - top) * k.1
+}
+
+fn clouds(at: Point, seed: f32) -> f32 {
+    let of = |by: f32, on: f32| cloud((at.0 * by + on, at.1 * by + on), seed);
+    of(1.0, 0.0) * 0.55 + of(2.3, 7.0) * 0.3 + of(5.1, 3.0) * 0.15
 }
 
 /// How high a heartbeat stands `t` of the way through it.
@@ -372,6 +483,29 @@ mod tests {
         let lit = [5, 25, 45, 65, 85].map(|x| at(bar, x, 4)[0] == 255);
         assert_eq!(lit, [true, true, false, false, false]);
         assert_eq!(at(bar, 18, 4)[3], 0, "a gap");
+    }
+
+    #[test]
+    fn a_body_is_light_on_the_side_of_its_sun() {
+        use crate::render::ui::shape::Orb;
+        let plot = Rect::new(0, 0, 200, 200);
+        let grey = (200, 200, 200, 255);
+        let orb = |light| Shape::orb(plot, ((100, 100), 40), Orb::Moon, light, (grey, grey, 3));
+        let bright = |light, x, y| i32::from(at(orb(light), x, y)[0]);
+        assert!(bright(0, 100, 70) > bright(0, 100, 130) + 60, "from above");
+        assert!(
+            bright(90, 130, 100) > bright(90, 70, 100) + 60,
+            "from the right"
+        );
+        assert_eq!(at(orb(0), 100, 145)[3], 0, "no more than it is large");
+    }
+
+    #[test]
+    fn a_way_round_the_sun_shows_where_it_crosses_the_box() {
+        let plot = Rect::new(0, 0, 200, 100);
+        let way = Shape::orbit(plot, (100, 5050), 5000, ON);
+        assert!(at(way, 100, 50)[3] > 100);
+        assert_eq!(at(way, 100, 60)[3], 0);
     }
 
     #[test]

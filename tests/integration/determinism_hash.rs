@@ -435,7 +435,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Breaching charges, cutters and melee; raiders with poor guns.
 /// When micrometeoroids come next is part of the state.
 /// Job badges in characters.ron (the defs are part of the state).
-const DEMO_SCENE_HASH_1000: u64 = 2092433558774225945;
+/// The solar system: its bodies, and sites all over it.
+const DEMO_SCENE_HASH_1000: u64 = 9423969921544761846;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -714,7 +715,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Breaching charges, cutters and melee; raiders with poor guns.
 /// When micrometeoroids come next is part of the state.
 /// Job badges in characters.ron (the defs are part of the state).
-const DEMO_CREW_HASH_3000: u64 = 16661272039225807356;
+/// The solar system: its bodies, and sites all over it.
+const DEMO_CREW_HASH_3000: u64 = 2027560125980866302;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

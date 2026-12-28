@@ -5,9 +5,19 @@
 //   drive_gap:     tiles a ship must be clear of every other grid, all
 //                  round, before its drive can take it to another site
 //   clearance:     tiles an arriving ship keeps from everything
-//   fuel:          what a trip takes from the ship's reactors: `base`, and
-//                  `per_unit` for each unit of the map it crosses
-//   radius:        how far from home the map goes, in its units
+//   trip:          how long a trip takes and what it burns: `pace` ticks for
+//                  the root of each map unit crossed (30 units: 300 ticks,
+//                  half a minute; 3000 units: five minutes), and from the
+//                  ship's reactors `fuel`, and `fuel_per_tick` of the way
+//   system:        the sun, planets, moons and belts. `planets` from the sun
+//                  outwards, `home` which of them is ours (from 0), and
+//                  `may_lack` how many of the outermost a game may be
+//                  without. Moons are at `moon_orbits` from their planet's
+//                  ground, nearest first; ours is `home_moon` (radius,
+//                  place), as the station is always at (0, 0). Then how many
+//                  sites are along each belt, by a planet and by a moon, and
+//                  how far `out` from the ground
+//   radius:        how far from home the sites round it go, in map units
 //   apart:         the least there is between two sites
 //   known_percent: chance that a second asteroid field is known at the start
 //   blip_percent:  chance that any other site starts as a blip, not unknown
@@ -15,14 +25,16 @@
 //                  place's own space, or as near there as is clear, looked
 //                  for up to `reach` tiles off
 //   first_field:   the asteroid field that is always there
-//   kinds:         what else the map has: how many (least, most), names to
-//                  pick from (at least as many as the most), and the ranges
+//   kinds:         what else the map has: how many round home (least, most),
+//                  how likely a site is one of these `elsewhere` and
+//                  `in_belt`, names to pick from (numbered when they run
+//                  out), and the ranges
 //                  of what sensors see of one, each 0 to 1000: heat, radio
 //                  and radar echo; then how new ones turn up during a
 //                  game: the chance each minute, in thousandths, and how
 //                  many may be unexplored before no more do
 //   veins:         how good ore is (its grade, 1 to 10): `grade` near home, one
-//                  more for every so many map units away, up to `spread` more
+//                  more for every so many ticks of flight from home, up to `spread` more
 //                  or less from one asteroid and ore to the next, and `rich`
 //                  more in a rare ore vein
 //   richness:      ore veins in each asteroid of a field, (least, most)
@@ -34,9 +46,44 @@
 (
     drive_gap: 20,
     clearance: 3,
-    fuel: (base: 300, per_unit: 30),
-    radius: 100,
-    apart: 16,
+    trip: (pace: 55, fuel: 300, fuel_per_tick: 3),
+    system: (
+        sun_size: 420,
+        sun_names: ["Asterion", "Helia", "Tau Meridian", "Solace"],
+        planet_names: ["Karst", "Aurelon", "Veyra", "Ossian", "Thule", "Maelstrom", "Cinder", "Halden", "Boreas", "Ishtar", "Goliath", "Serac"],
+        moon_names: [
+            "Tethis", "Orrin", "Calder", "Ysolde", "Brannoc", "Nerida", "Pell", "Sable", "Thessaly", "Umbra", "Vesper", "Wick", "Corvane", "Dione", "Eskil", "Farrow",
+            "Galen", "Hespera", "Ingrid", "Jarrow", "Kestrel", "Lorne", "Maren", "Nix", "Oriel", "Perdita", "Quill", "Rhosyn", "Skadi", "Tarn", "Ulva", "Varda",
+        ],
+        planets: [
+            (orbit: 2200, size: 26, moons: (0, 0)),
+            (orbit: 3900, size: 44, moons: (0, 1)),
+            (orbit: 6200, size: 58, moons: (3, 3)),
+            (orbit: 9000, size: 36, moons: (2, 2)),
+            (orbit: 12800, size: 130, giant: true, moons: (4, 5)),
+            (orbit: 17000, size: 105, giant: true, moons: (3, 5)),
+            (orbit: 21500, size: 74, giant: true, moons: (2, 4)),
+            (orbit: 26000, size: 30, moons: (1, 2)),
+        ],
+        may_lack: 2,
+        home: 2,
+        moon_orbits: [150, 290, 440, 580, 720],
+        moon_size: (5, 11),
+        home_moon: (9, (-20, 15)),
+        home_moon_orbit: 1,
+        belts: [
+            (name: "Inner Belt", orbit: 10800),
+            (name: "Outer Belt", orbit: 19300),
+        ],
+        belt_width: 260,
+        out: (14, 55),
+        along_belt: (7, 9),
+        by_planet: (2, 3),
+        by_moon: (1, 2),
+        by_near_moon: (2, 3),
+    ),
+    radius: 70,
+    apart: 12,
     known_percent: 50,
     blip_percent: 45,
     // Ships arrive north-east of the station.
@@ -49,33 +96,33 @@
         richness: 3,
     ),
     richness: (1, 6),
-    veins: (grade: 4, one_more_every: 25, spread: 3, rich: 1),
+    veins: (grade: 4, one_more_every: 1500, spread: 3, rich: 1),
     kinds: [
         (
             kind: AsteroidField,
-            count: (2, 3),
-            names: ["Kessler Drift", "The Shoals", "Mornay Field", "Broken Ring", "Ashfall", "The Tumble"],
+            count: (2, 3), elsewhere: 4, in_belt: 8,
+            names: ["Kessler Drift", "The Shoals", "Mornay Field", "Broken Ring", "Ashfall", "The Tumble", "Gravel Reach", "Saint Elmo's Scatter", "The Anvil", "Pilgrim Stones", "Coldwater Drift", "The Rookery", "Dead Man's Gravel", "Lantern Rocks", "Hollow Field", "The Breakers", "Corrigan's Claim", "Iron Rain", "The Millstones", "Whitecap Field", "Sorrow Reach", "The Knuckles", "Tinker's Lode", "Far Shingle"],
             thermal: (450, 750), em: (0, 60), radar_rcs: (600, 950),
             turns_up: 15, open: 3,
         ),
         (
             kind: Derelict,
-            count: (2, 3),
-            names: ["Halcyon", "Meridian", "Old Constance", "Vagrant", "Pale Harbour", "Long Patience"],
+            count: (2, 3), elsewhere: 5, in_belt: 2,
+            names: ["Halcyon", "Meridian", "Old Constance", "Vagrant", "Pale Harbour", "Long Patience", "Second Wind", "Marguerite", "Iron Lady", "Quiet Tuesday", "Northern Star", "Prosperity", "Empty Promise", "Cormorant", "Hard Bargain", "The Usual", "Evening Tide", "Resolute", "Lucky Strike", "Grey Heron", "Last Orders", "Wayfarer", "Santa Rosalia", "Bright Idea", "Tamsin's Folly", "Unsinkable", "Kittiwake", "Good Neighbour"],
             thermal: (40, 160), em: (40, 200), radar_rcs: (550, 950),
             turns_up: 40, open: 3,
         ),
         (
             kind: DistressBeacon,
-            count: (1, 2),
-            names: ["Beacon 7-Kilo", "Beacon 3-Sierra", "Beacon 9-Oscar"],
+            count: (1, 2), elsewhere: 1, in_belt: 0,
+            names: ["Beacon 7-Kilo", "Beacon 3-Sierra", "Beacon 9-Oscar", "Beacon 4-Tango", "Beacon 1-Echo", "Beacon 6-Lima", "Beacon 2-Zulu", "Beacon 8-Hotel"],
             thermal: (150, 350), em: (750, 1000), radar_rcs: (80, 250),
             turns_up: 20, open: 2,
         ),
         (
             kind: HostileOutpost,
-            count: (1, 2),
-            names: ["Redoubt", "The Kennel", "Black Anchorage"],
+            count: (1, 2), elsewhere: 2, in_belt: 1,
+            names: ["Redoubt", "The Kennel", "Black Anchorage", "Gallows Point", "The Larder", "Cutter's Rest", "Wolfpack Hold", "Tollgate", "The Abattoir", "Red Lantern"],
             thermal: (650, 950), em: (450, 850), radar_rcs: (400, 700),
             turns_up: 12, open: 2,
         ),

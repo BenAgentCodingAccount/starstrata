@@ -285,7 +285,9 @@ fn threatened(outpost: bool) -> GameEngine {
         }
     }
     if outpost {
-        map.sites.last_mut().unwrap().kind = SiteKind::HostileOutpost;
+        let home = crate::game::sector::BodyId::HOME_MOON;
+        let near = map.sites.iter_mut().filter(|s| s.by == home);
+        near.last().unwrap().kind = SiteKind::HostileOutpost;
     }
     engine.ecs.insert_resource(Raids::default());
     engine
@@ -315,6 +317,34 @@ fn raids_come_only_after_the_calm_and_only_while_an_outpost_stands() {
     let coming = setting_out(true, 44_000).unwrap();
     assert_eq!(coming.aim, Aim::Rob, "it never heard of anyone");
     assert!(coming.people >= 3);
+}
+
+/// With the outposts near home cleared, one far off sends raids too, but
+/// the menace grows much more slowly for it.
+#[test]
+fn far_outposts_send_raids_seldom_once_the_near_ones_are_gone() {
+    let grown = |near: bool| {
+        let mut engine = threatened(near);
+        if !near {
+            let mut map = engine.ecs.resource_mut::<SectorMap>();
+            map.sites.last_mut().unwrap().kind = SiteKind::HostileOutpost;
+        }
+        engine
+            .ecs
+            .resource_mut::<crate::game::schedule::TickCount>()
+            .0 = 44_000;
+        for _ in 0..6000 {
+            super::menace::brew_alone(&mut engine);
+        }
+        let menace = engine.ecs.resource::<Raids>().menace;
+        overdue(&mut engine, 44_000);
+        until(&mut engine, 601, |e| {
+            e.ecs.resource::<Raids>().coming.is_some()
+        });
+        menace
+    };
+    let (near, far) = (grown(true), grown(false));
+    assert!(far > 0 && far * 5 <= near, "{far} of {near}");
 }
 
 #[test]

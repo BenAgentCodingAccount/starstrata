@@ -96,7 +96,9 @@ impl Ink {
         match kind {
             SiteKind::AsteroidField => Ink::Ore,
             SiteKind::HostileOutpost => Ink::Foe,
-            SiteKind::Home | SiteKind::Derelict | SiteKind::DistressBeacon => Ink::Site,
+            SiteKind::Home | SiteKind::Derelict | SiteKind::DistressBeacon | SiteKind::Orbit => {
+                Ink::Site
+            }
         }
     }
 

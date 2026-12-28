@@ -229,6 +229,89 @@ fn lock(s: ShapeIn, time: f32) -> vec4<f32> {
     return stroke(out, hot, m - half * 0.12, reach, breath);
 }
 
+// A number of 0 to 1 for each whole place, the same every time.
+fn speck(at: vec2<f32>, seed: f32) -> f32 {
+    return fract(sin(dot(at, vec2<f32>(12.9898, 78.233)) + seed * 3.17) * 437.585);
+}
+
+// Those run together between the places: 0 to 1.
+fn cloud(at: vec2<f32>, seed: f32) -> f32 {
+    let i = floor(at);
+    let f = at - i;
+    let k = f * f * (3.0 - 2.0 * f);
+    let top = mix(speck(i, seed), speck(i + vec2<f32>(1.0, 0.0), seed), k.x);
+    let low = mix(speck(i + vec2<f32>(0.0, 1.0), seed), speck(i + vec2<f32>(1.0, 1.0), seed), k.x);
+    return mix(top, low, k.y);
+}
+
+// Coarse and fine clouds together.
+fn clouds(at: vec2<f32>, seed: f32) -> f32 {
+    return cloud(at, seed) * 0.55 + cloud(at * 2.3 + 7.0, seed) * 0.3 + cloud(at * 5.1 + 3.0, seed) * 0.15;
+}
+
+fn orbit(s: ShapeIn, width: f32, rocks: bool) -> vec4<f32> {
+    let q = s.p - s.a.xy;
+    let off = length(q) - s.a.z;
+    if (!rocks) {
+        return vec4<f32>(s.color.rgb, s.color.a * inside(abs(off) - width * 0.5));
+    }
+    // One rock or none in each piece of it, four pixels or so across.
+    let wide = max(s.a.w, 3.0);
+    let turn = atan2(q.y, q.x) / TAU + 0.5;
+    let pieces = max(floor(s.a.z * TAU / 5.0), 12.0);
+    let at = vec2<f32>(floor(turn * pieces), floor(off / 5.0));
+    let mid = vec2<f32>((fract(turn * pieces) - 0.5) * 5.0, (fract(off / 5.0) - 0.5) * 5.0);
+    let k = speck(at, 1.0);
+    let thin = clamp(1.0 - abs(off) / (wide * 0.5), 0.0, 1.0);
+    let rock = select(0.0, inside(length(mid) - 0.5 - k * 1.3), k < 0.62 * thin);
+    return vec4<f32>(s.color.rgb, s.color.a * (rock * (0.45 + 0.55 * speck(at, 2.0)) + thin * 0.10));
+}
+
+fn orb(s: ShapeIn, seed: f32, look: u32) -> vec4<f32> {
+    let far = max(s.a.z, 1.0);
+    let q = s.p - s.a.xy;
+    let r = length(q);
+    let k = q / far;
+    if (look == 0u) {
+        // The sun: white hot in the middle, its light going out from it.
+        let glow = clamp(1.0 - (r - far) / (far * 1.5), 0.0, 1.0);
+        let halo = vec4<f32>(s.second.rgb, glow * glow * glow * 0.6);
+        let core = mix(vec3<f32>(1.0, 0.98, 0.9), s.color.rgb, smoothstep(0.2, 1.0, r / far));
+        return over(halo, vec4<f32>(core, inside(r - far)));
+    }
+    let gas = look == 2u || look == 3u;
+    let z = sqrt(max(1.0 - dot(k, k), 0.0));
+    let angle = s.a.w / 360.0 * TAU;
+    let light = vec3<f32>(sin(angle) * 0.88, -cos(angle) * 0.88, 0.47);
+    let lit = clamp(dot(vec3<f32>(k, z), light) * 1.35 + 0.1, 0.0, 1.0);
+    // Where it is on the ground, closer together towards the rim.
+    let ground = k / (0.45 + 0.55 * z) * 2.2 + seed;
+    var mixed = smoothstep(0.42, 0.58, clouds(ground, seed));
+    if (gas) {
+        let lean = k.y + k.x * 0.22;
+        let warp = (cloud(ground * 1.6, seed) - 0.5) * 0.16;
+        mixed = clouds(vec2<f32>(3.0, (lean + warp) * 6.0 + seed), seed);
+        mixed = smoothstep(0.3, 0.7, mixed);
+    }
+    if (look == 4u) {
+        mixed = clouds(ground * 1.7, seed) * 0.8;
+    }
+    let base = mix(s.color.rgb, s.second.rgb, mixed);
+    let rim = (1.0 - z) * lit * select(0.5, 0.12, look == 4u);
+    let seen = base * (0.07 + 0.93 * lit) + mix(s.second.rgb, vec3<f32>(0.7, 0.85, 1.0), 0.6) * rim * 0.5;
+    var out = vec4<f32>(seen, inside(r - far));
+    if (look == 3u) {
+        // A ring, tilted: before the planet below, behind it above.
+        let flat_q = vec2<f32>(k.x * 0.97 - k.y * 0.22, (k.y * 0.97 + k.x * 0.22) * 3.4);
+        let at = length(flat_q);
+        let band = smoothstep(1.35, 1.42, at) * (1.0 - smoothstep(2.1, 2.2, at));
+        let gap = 0.55 + 0.45 * cloud(vec2<f32>(at * 14.0, 1.0), seed);
+        let ring = vec4<f32>(mix(s.second.rgb, vec3<f32>(0.9, 0.86, 0.78), 0.4), band * gap * 0.8);
+        out = select(over(ring, out), over(out, ring), flat_q.y > 0.0);
+    }
+    return out;
+}
+
 fn shape_at(s: ShapeIn, time: f32, since: f32) -> vec4<f32> {
     let raised = (s.word & 16u) != 0u;
     let reach = f32((s.word >> 8u) & 255u);
@@ -254,10 +337,12 @@ fn shape_at(s: ShapeIn, time: f32, since: f32) -> vec4<f32> {
         case 7u: { out = sweep(s, time); }
         case 8u: { out = pulse(s, reach, width, time); }
         case 10u: { out = lock(s, time); }
+        case 11u: { out = orbit(s, width, n > 0.5); }
+        case 12u: { out = orb(s, width * 4.0 * 0.37, u32(n)); }
         default: { out = boot(s, since); }
     }
     // What has no glow of its own ends at its box.
-    if (kind >= 5u && kind <= 8u) {
+    if ((kind >= 5u && kind <= 8u) || kind >= 11u) {
         let edge = max(max(-s.p.x, s.p.x - s.size.x), max(-s.p.y, s.p.y - s.size.y));
         out.a = out.a * inside(edge);
     }

@@ -29,14 +29,16 @@ impl MapIcon {
         MapIcon::Ship,
     ];
 
-    pub fn of(kind: SiteKind) -> Self {
-        match kind {
+    /// None for an orbit: the planet or moon is there to be seen.
+    pub fn of(kind: SiteKind) -> Option<Self> {
+        Some(match kind {
+            SiteKind::Orbit => return None,
             SiteKind::Home => MapIcon::Home,
             SiteKind::AsteroidField => MapIcon::AsteroidField,
             SiteKind::Derelict => MapIcon::Derelict,
             SiteKind::DistressBeacon => MapIcon::DistressBeacon,
             SiteKind::HostileOutpost => MapIcon::HostileOutpost,
-        }
+        })
     }
 
     /// Its picture under `assets/sprites/`, without the extension.

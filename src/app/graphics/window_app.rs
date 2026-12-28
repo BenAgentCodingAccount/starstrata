@@ -74,6 +74,12 @@ impl GraphicsApp {
             &mut self.handler,
             &mut self.ui,
         );
+        menu_mouse::wheel(
+            &self.engine,
+            &mut self.backend,
+            &mut self.handler,
+            &mut self.ui,
+        );
         super::activity_panel::wheel(&self.engine, &self.backend, &mut self.handler, &mut self.ui);
         super::skills_panel::wheel(&self.engine, &self.backend, &mut self.handler, &mut self.ui);
         super::zoom::wheel(
@@ -146,6 +152,7 @@ impl GraphicsApp {
         // The possessed person died: the view goes free.
         super::death_input::after_deaths(&mut self.engine, &mut self.ui);
         self.handler.menu_open = self.ui.screens.any_open();
+        self.handler.wheel_taken = self.ui.screens.top().is_some_and(|s| s.takes_wheel());
         self.handler.text_entry = self.ui.screens.wants_text()
             || (self.ui.activity.wants_text() && !self.ui.screens.any_open());
         self.handler.arrows_only = self.ui.screens.arrows_only();
@@ -237,6 +244,7 @@ impl ApplicationHandler for GraphicsApp {
         let until_tick = self.clock.until_next(Duration::ZERO);
         let gliding = panning
             || (until_tick.is_some() && self.engine.glides())
+            || self.ui.screens.top().is_some_and(|s| s.animating())
             || self.ui.reorient.swinging()
             || self.ui.landing.swinging()
             || self.ui.shots.animating(Instant::now())

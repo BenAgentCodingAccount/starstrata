@@ -43,6 +43,11 @@ care, red is danger.
 - **Health is green to red, mood is violet** (`MOOD`), so the two bars on a crew
   card (`rts_bar/card.rs`) are never taken for each other. The picture on it is
   their role's `badge` in `characters.ron`.
+- **The system map is one picture at every size.** The wheel goes from the
+  whole system to one moon with no step between; what would crowd is folded
+  into its planet or moon as a number (`system_map/scene.rs`), never hidden
+  without a sign. Suns, planets and moons are drawn by the shader
+  (`Kind::Orb`), so they are sharp at any size.
 - **Data, not drawing.** A screen gives a list of `UiElement`
   (`src/render/ui/mod.rs`) each frame. `src/render/graphics/ui_draw/` draws
   them, the same on the CPU and the GPU.

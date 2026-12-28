@@ -16,8 +16,9 @@ fn demo() -> GameEngine {
 /// The first site of the demo's map past the field everyone knows, with
 /// `intel` on it.
 fn known(engine: &mut GameEngine, intel: IntelLevel) -> SectorId {
-    let id = SectorId(2);
     let mut map = engine.sector_map_mut();
+    let unknown = |s: &&crate::game::sector::SectorSite| s.kind == SiteKind::Derelict;
+    let id = map.sites.iter().find(unknown).unwrap().id;
     let site = map.get_mut(id).unwrap();
     (site.intel, site.scan_progress) = (intel, 600);
     id
@@ -55,16 +56,16 @@ fn a_site_shows_no_more_than_is_known_of_it() {
 fn distances_and_fuel_are_from_the_ship() {
     let mut engine = demo();
     let belt = |e: &GameEngine| e.system_map_view(false).site(BELT).cloned().unwrap();
-    // 24 and 18 units off: 30, at 300 fuel and 30 a unit.
+    // 24 and 18 units off: 30: half a minute, at 300 fuel and 3 a tick.
     assert_eq!(
         (belt(&engine).distance, belt(&engine).fuel),
-        (30, Some(1200))
+        (30, Some(1203))
     );
     engine.grids_mut().get_mut(SHIP).unwrap().sector = BELT;
     assert_eq!((belt(&engine).distance, belt(&engine).fuel), (0, None));
     let view = engine.system_map_view(false);
     let home = view.site(SectorId::HOME).unwrap();
-    assert_eq!((home.distance, home.fuel), (30, Some(1200)));
+    assert_eq!((home.distance, home.fuel), (30, Some(1203)));
     assert_eq!(view.ships.len(), 1);
     assert_eq!(view.ships[0].coords, (24, -18));
 }
