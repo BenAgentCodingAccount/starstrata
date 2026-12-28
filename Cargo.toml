@@ -28,9 +28,14 @@ pollster = { version = "1.0.3", optional = true }
 # Optimised a little: this is the build `cargo run` plays. Unoptimised, a
 # frame took 26 ms of CPU work, not 1.6 (`examples/bench_frame.rs`); a rebuild
 # after an edit takes about a second more.
+#
+# No incremental cache: each target and feature set kept its own, old ones were
+# rarely cleared, and it reached over 50 GB in about three weeks. The price is
+# a slower rebuild after a small edit.
 [profile.dev]
 opt-level = 1
 debug = "line-tables-only"
+incremental = false
 
 [profile.dev.package."*"]
 debug = false
