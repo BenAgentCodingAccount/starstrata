@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use crate::game::blueprint::{is_in_staging_range, Blueprint};
 use crate::game::construction::ConstructionSite;
 use crate::game::grid::Grids;
-use crate::game::medical::hazard::is_hazard_tile;
+use crate::game::medical::hazard::{is_hazard_tile, safe_unsuited};
 use crate::game::pawn_orders::{beside, can_stand, steps_to};
 pub(crate) use crate::game::persist_index::by_id;
 use crate::game::remains::Deed;
@@ -444,6 +444,16 @@ fn in_hazard(world: &World, grids: &Grids, who: Entity, here: Position, at: Posi
         return is_hazard_tile(world, grids, who, at);
     }
     beside(at).all(|(side, _)| is_hazard_tile(world, grids, who, side))
+}
+
+/// Whether working at `at` is [`in_hazard`] for everyone with a body who is
+/// [unprotected](HazardCheck::is_unprotected), wherever they stand.
+fn needs_protection(world: &World, grids: &Grids, at: Position) -> bool {
+    let defs = world.resource::<Defs>();
+    if can_stand(defs, grids, at) {
+        return !safe_unsuited(defs, grids, at);
+    }
+    beside(at).all(|(side, _)| !safe_unsuited(defs, grids, side))
 }
 
 /// Whether the air at `at` would hurt `who`: never someone with no body.

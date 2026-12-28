@@ -14,9 +14,10 @@ use super::{job_cost, may_start, JobAssignment, JobKind};
 use crate::game::clock::is_on_shift;
 use crate::game::engine::PossessedActor;
 use crate::game::equipment::Equipment;
-use crate::game::fast_hash::FastSet;
+use crate::game::fast_hash::{FastMap, FastSet};
 use crate::game::grid::Grids;
-use crate::game::medical::Treating;
+use crate::game::medical::hazard::HazardCheck;
+use crate::game::medical::{Body, Treating};
 use crate::game::pathfinding::walkable_from;
 use crate::game::pawn_orders::{least_steps, path_ends, steps_to, GraceWait, OrderQueue};
 use crate::game::spacewalk;
@@ -139,10 +140,14 @@ fn most_skilled_for(world: &World, grids: &Grids, free: &[Entity], job: &JobKind
     order.into_iter().find(able)
 }
 
-/// Where crew can walk to from places somebody found no way from: worked out
-/// once for all the jobs handed out in a tick, in which no tile changes.
+/// What is worked out once for all the jobs handed out in a tick, in which
+/// no tile changes and nobody changes clothes: where crew can walk to from
+/// places somebody found no way from, and who has nothing on against bad air.
 #[derive(Default)]
 pub(super) struct Regions {
+    /// Whether each person asked about has a body and is
+    /// [unprotected](HazardCheck::is_unprotected).
+    exposed: FastMap<Entity, bool>,
     places: Vec<FastSet<Position>>,
     /// Whose places were looked at, those with too many to keep too.
     from: FastSet<Position>,
@@ -154,6 +159,13 @@ impl Regions {
         let shut = |places: &FastSet<Position>| !ends.iter().any(|end| places.contains(end));
         let mut around = self.places.iter().filter(|places| places.contains(&here));
         around.any(shut)
+    }
+
+    /// Whether bad air anywhere would hurt `who`, as they are dressed.
+    fn is_exposed(&mut self, world: &World, who: Entity) -> bool {
+        *self.exposed.entry(who).or_insert_with(|| {
+            world.get::<Body>(who).is_some() && HazardCheck::new(world, who).is_unprotected()
+        })
     }
 
     /// Work out where one can walk to from `here`, unless it was.
@@ -170,7 +182,9 @@ impl Regions {
 ///
 /// They are looked at from the nearest in a straight line outwards, up to
 /// the first who can't be closer than the best so far, so most need no
-/// search for a path. Once someone has no way there, where they can walk is
+/// search for a path. Nor do those who would lose to the best so far even if
+/// nothing were in their way. Air that hurts whoever has nothing on against
+/// it is judged once for all of them. Once someone has no way there, where they can walk is
 /// `known`, and nobody in there needs a search for what is not.
 pub(super) fn best_for(
     world: &World,
@@ -181,7 +195,11 @@ pub(super) fn best_for(
 ) -> Option<usize> {
     let defs = world.resource::<Defs>();
     let work = super::job_work(world, job);
+    let bad_air = super::needs_protection(world, grids, job.start());
     let least = |(i, &who): (usize, &Entity)| {
+        if bad_air && known.is_exposed(world, who) {
+            return None;
+        }
         let here = *world.get::<Position>(who)?;
         Some((least_steps(defs, grids, here, job.start())?, i))
     };
@@ -192,6 +210,11 @@ pub(super) fn best_for(
     for (least, i) in nearest {
         if best.is_some_and(|(cost, ..)| least > cost) {
             break;
+        }
+        let skill = work.map_or(0, |w| crate::game::skills::work_level(world, free[i], w));
+        let skill = std::cmp::Reverse(skill);
+        if best.is_some_and(|best| (least, skill, i) > best) {
+            continue;
         }
         let Some(here) = may_start(world, grids, free[i], job) else {
             continue;
@@ -207,8 +230,7 @@ pub(super) fn best_for(
             }
             continue;
         };
-        let skill = work.map_or(0, |w| crate::game::skills::work_level(world, free[i], w));
-        let found = (cost, std::cmp::Reverse(skill), i);
+        let found = (cost, skill, i);
         best = Some(best.map_or(found, |b| found.min(b)));
     }
     best.map(|(.., i)| i)

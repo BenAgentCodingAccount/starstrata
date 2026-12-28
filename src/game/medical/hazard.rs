@@ -61,6 +61,14 @@ impl<'w> HazardCheck<'w> {
         !exposure_dressed(self.def, &air, &on_tank, dressed).harmless()
     }
 
+    /// Whether nothing they wear could make air that [`safe_unsuited`]
+    /// finds bad safe for them: no tank to breathe from, no seal against
+    /// vacuum, nothing that keeps cold or heat out.
+    pub fn is_unprotected(&self) -> bool {
+        let Dressed { gear, tank } = self.dressed();
+        tank.is_none() && !gear.sealed && gear.cold_pct == 0 && gear.heat_pct == 0
+    }
+
     /// What the air at `at` does to them breathing it, in what they wear.
     fn breathing(&self, grids: &Grids, at: Position) -> Exposure {
         let air = air_at(grids, at);
