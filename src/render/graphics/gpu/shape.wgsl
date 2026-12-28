@@ -191,6 +191,46 @@ fn boot(s: ShapeIn, since: f32) -> vec4<f32> {
     return over(dark, vec4<f32>(s.color.rgb, line * s.color.a));
 }
 
+// One stroke of the lock mark laid over what is there, with its glow.
+fn stroke(under: vec4<f32>, color: vec3<f32>, d: f32, reach: f32, k: f32) -> vec4<f32> {
+    let far = clamp(1.0 - max(d, 0.0) / reach, 0.0, 1.0);
+    return over(under, vec4<f32>(color, max(inside(d), far * far * 0.4) * k));
+}
+
+fn lock(s: ShapeIn, time: f32) -> vec4<f32> {
+    let half = min(s.size.x, s.size.y) * 0.5;
+    let q = s.p - s.size * 0.5;
+    let r = length(q);
+    let line = max(half * 0.085, 1.5);
+    let reach = half * 0.2;
+    let breath = 0.82 + 0.18 * sin(time * 3.0);
+    let hot = mix(s.color.rgb, vec3<f32>(1.0), 0.85);
+    // Dark glass behind, soft at its rim.
+    let back = clamp((half * 0.72 - r) / (half * 0.18), 0.0, 1.0);
+    var out = vec4<f32>(s.second.rgb, s.second.a * back);
+    // Two rings going out, half a turn apart, fading as they go.
+    for (var i = 0; i < 2; i = i + 1) {
+        let t = fract(time * 0.45 + f32(i) * 0.5);
+        let ring = abs(r - half * mix(0.62, 0.97, t)) - 0.5;
+        out = over(out, vec4<f32>(s.color.rgb, inside(ring) * (1.0 - t) * min(t * 6.0, 1.0) * 0.75));
+    }
+    // A ring in three pieces, turning.
+    let piece = fract((atan2(q.x, -q.y) / TAU - time * 0.09) * 3.0);
+    let gap = (abs(piece - 0.5) - 0.29) / 3.0 * TAU * half * 0.62;
+    out = stroke(out, s.color.rgb, max(abs(r - half * 0.62) - line * 0.5, gap), reach, breath);
+    // Fine marks inside it, turning the other way.
+    let tick = fract((atan2(q.x, -q.y) / TAU + time * 0.05) * 12.0);
+    let mark = (abs(tick - 0.5) - 0.12) / 12.0 * TAU * half * 0.48;
+    let fine = max(abs(r - half * 0.48) - line * 0.3, mark);
+    // Too fine to be told apart when it is small.
+    let large = clamp((half - 14.0) / 8.0, 0.0, 1.0);
+    out = over(out, vec4<f32>(s.color.rgb, inside(fine) * 0.5 * large));
+    // The diamond and its core.
+    let m = (abs(q.x) + abs(q.y)) * 0.70710678;
+    out = stroke(out, s.color.rgb, abs(m - half * 0.27) - line * 0.5, reach, 1.0);
+    return stroke(out, hot, m - half * 0.12, reach, breath);
+}
+
 fn shape_at(s: ShapeIn, time: f32, since: f32) -> vec4<f32> {
     let raised = (s.word & 16u) != 0u;
     let reach = f32((s.word >> 8u) & 255u);
@@ -212,6 +252,7 @@ fn shape_at(s: ShapeIn, time: f32, since: f32) -> vec4<f32> {
         case 6u: { out = crosses(s); }
         case 7u: { out = sweep(s, time); }
         case 8u: { out = pulse(s, reach, width, time); }
+        case 10u: { out = lock(s, time); }
         default: { out = boot(s, since); }
     }
     // What has no glow of its own ends at its box.

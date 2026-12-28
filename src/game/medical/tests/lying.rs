@@ -120,3 +120,23 @@ fn who_lies_on_a_tile_is_found_and_lying_lets_go_of_a_pull() {
         .0;
     assert_eq!(look.lying, Some(id));
 }
+
+#[test]
+fn in_a_bed_the_head_is_on_the_pillow_however_the_bed_is_turned() {
+    use crate::game::heading::Heading;
+    let mut engine = engine_with_test_room();
+    let player = engine.player().unwrap();
+    let at = player_pos(&engine);
+    assert_eq!(head_of(&engine.ecs, engine.grids(), player), None);
+    rest(&mut engine, true);
+    let head = |e: &GameEngine| head_of(&e.ecs, e.grids(), player);
+    assert_eq!(head(&engine), Some(Heading::E), "on the floor");
+    for kind in [TileKind::Bunk, TileKind::MedicalBed] {
+        for facing in Heading::ALL {
+            let map = engine.tile_map_mut();
+            map.set_tile(at.x, at.y, kind).unwrap();
+            map.set_heading(at.x, at.y, facing).unwrap();
+            assert_eq!(head(&engine), Some(facing.opposite()), "{kind:?}");
+        }
+    }
+}

@@ -77,8 +77,9 @@ pub struct RenderEntity {
     /// For a character, its sprites bottom to top (the body among them):
     /// [`SpriteLayers`]. Empty for anything drawn as its one `sprite`.
     pub layers: SpriteLayers,
-    /// Whether it lies down: drawn turned a quarter, on its side.
-    pub lying: bool,
+    /// Where its head points while it lies down, in its grid's directions:
+    /// drawn turned that way about the middle of its tile.
+    pub lying: Option<Heading>,
     /// Where on its tile it is drawn.
     pub spot: crate::game::spots::Spot,
 }

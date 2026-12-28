@@ -63,6 +63,8 @@ pub enum StarstrataInput {
     ToggleInventory,
     /// Open or close the skills panel (K).
     ToggleSkills,
+    /// Open or close the list of production machines (comma).
+    ToggleProduction,
     /// Make the other hand the active one (X, as in tg), in the game and in
     /// the inventory.
     SwapHands,

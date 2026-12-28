@@ -39,6 +39,10 @@ pub enum Kind {
     Pulse { rate: u16 },
     /// Covers the box and clears from the middle as a console comes on.
     Boot,
+    /// The mark of what holds the ship's drive: a hot core in a hollow
+    /// diamond, a broken ring turning round it and rings going out from it.
+    /// `second` is the glass behind it.
+    Lock,
 }
 
 /// One shape, filling `rect`; its glow goes past it.
@@ -155,7 +159,7 @@ impl Shape {
     pub fn moves(&self) -> bool {
         let moving = matches!(
             self.kind,
-            Kind::Scan | Kind::Sweep | Kind::Pulse { .. } | Kind::Boot
+            Kind::Scan | Kind::Sweep | Kind::Pulse { .. } | Kind::Boot | Kind::Lock
         );
         self.throbs || moving
     }
@@ -188,6 +192,7 @@ impl Shape {
             Kind::Sweep => (7, [0.0; 4]),
             Kind::Pulse { rate } => (8, [rate.into(), 0.0, 0.0, 0.0]),
             Kind::Boot => (9, [0.0; 4]),
+            Kind::Lock => (10, [0.0; 4]),
         };
         let word = kind
             | u32::from(self.raised) << 4
@@ -230,5 +235,6 @@ mod tests {
         assert!(!Shape::plate(r, [0; 4], RED, RED).moves());
         assert!(Shape::plate(r, [0; 4], RED, RED).throbs(true).moves());
         assert!(Shape::of(r, Kind::Sweep, RED).moves());
+        assert!(Shape::of(r, Kind::Lock, RED).moves());
     }
 }

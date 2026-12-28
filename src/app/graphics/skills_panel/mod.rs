@@ -11,6 +11,7 @@
 
 use starstrata::game::clock::Slot;
 use starstrata::game::GameEngine;
+use starstrata::render::ui::widgets::close_button;
 use starstrata::render::ui::{
     chooser_at, page_at, panel_rect, schedule_at, skills_elements, skills_tab_elements,
     skills_tab_rect, Page, Rect, ScheduleSpot, ScheduleView, SkillsPanelView, UiElement,
@@ -176,7 +177,8 @@ pub(super) fn covers(
 }
 
 /// Take `input` if it is a click on the tab or the open panel: the tab
-/// opens or closes it, a name in the row picks whose sheet shows.
+/// opens or closes it, its close button closes it, a name in the row picks
+/// whose sheet shows.
 /// Returns whether it was taken.
 pub(super) fn click(
     input: StarstrataInput,
@@ -200,6 +202,8 @@ pub(super) fn click(
     let w = win(backend);
     if has_tab(engine) && skills_tab_rect(w).contains(px, py) {
         ui.skills.toggle();
+    } else if close_button(rect(engine, backend, ui)).contains(px, py) {
+        ui.skills.open = false;
     } else if let Some(id) = chooser_at(&view(engine, ui), w, (px, py)) {
         ui.skills.pick = Some(id);
     } else if let Some(page) = page_at(&view(engine, ui), w, (px, py)) {

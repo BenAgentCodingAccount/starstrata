@@ -392,3 +392,116 @@ fn a_save_with_a_wrong_sector_is_refused() {
     split.grids[1].sector = BELT;
     assert!(load(split).unwrap().contains("different sectors"));
 }
+
+/// A rock of nobody's, `w` tiles of `kind` in a row, its corner at `at`.
+fn rock(engine: &mut GameEngine, w: u16, kind: TileKind, at: (i64, i64)) -> GridId {
+    let mut map = TileMap::filled(w, 1, kind);
+    map.set_underlay(crate::game::world::Underlay::Space);
+    let at = GridTransform::at_tile(at.0, at.1, 0);
+    let id = engine.grids_mut().spawn_grid(map, at, true);
+    engine.grids_mut().get_mut(id).unwrap().owner = GridOwner::Neutral;
+    id
+}
+
+fn mine_out(engine: &mut GameEngine, id: GridId, columns: std::ops::Range<u16>) {
+    let grid = engine.grids_mut().get_mut(id).unwrap();
+    let map = &mut grid.level_mut(0).unwrap().tile_map;
+    for x in columns {
+        map.set_tile(x, 0, TileKind::Space).unwrap();
+    }
+}
+
+#[test]
+fn a_rock_mined_away_blocks_less_shows_farther_and_is_gone_at_the_last_tile() {
+    let mut engine = flown((1000, 1000));
+    // Its hull ends at column 12: the rock's first tile is 10 off.
+    let id = rock(&mut engine, 30, TileKind::RareOreVein, (1022, 1005));
+    let seen = |engine: &GameEngine| {
+        let contacts = engine.helm_view().unwrap().contacts;
+        let found = contacts.into_iter().find(|c| c.name == "Asteroid");
+        found.map(|c| (c.distance, c.blocks_jump))
+    };
+    assert_eq!(seen(&engine), Some((10, true)));
+    assert_eq!(check(&engine, BELT), Err(TOO_CLOSE));
+    mine_out(&mut engine, id, 0..9);
+    assert_eq!(seen(&engine), Some((19, true)));
+    assert_eq!(check(&engine, BELT), Err(TOO_CLOSE));
+    mine_out(&mut engine, id, 9..10);
+    assert_eq!(seen(&engine), Some((20, false)));
+    assert_eq!(check(&engine, BELT), Ok(()));
+    engine.tick();
+    assert!(engine.grids().get(id).is_some(), "some of it is left");
+    mine_out(&mut engine, id, 10..30);
+    assert_eq!(seen(&engine), None, "off the display at once");
+    engine.tick();
+    assert!(engine.grids().get(id).is_none());
+    let next = engine.grids().next_id();
+    assert!(next > id, "its number is not used again");
+}
+
+#[test]
+fn everything_that_blocks_the_jump_is_on_the_display() {
+    let mut engine = flown((1000, 1000));
+    for i in 0..8 {
+        rock(
+            &mut engine,
+            1,
+            TileKind::AsteroidRock,
+            (1020 + i, 1000 + 2 * i),
+        );
+    }
+    let contacts = engine.helm_view().unwrap().contacts;
+    let blocking = contacts.iter().filter(|c| c.blocks_jump).count();
+    assert_eq!((blocking, contacts.len()), (8, 8), "past the usual few");
+}
+
+#[test]
+fn whoever_held_on_to_a_rock_drifts_and_what_lies_on_it_is_kept() {
+    let mut engine = flown((1000, 1000));
+    let id = rock(&mut engine, 3, TileKind::AsteroidRock, (1100, 1000));
+    let who = crate::game::test_support::station_crew(&engine)[0];
+    let at = Position::new(id, 1, 0, 0);
+    engine.ecs.entity_mut(who).insert(at);
+    let ore = engine.defs().new_item(97, 4);
+    let ore = crate::game::spawn_with_id(&mut engine.ecs, (at, ore));
+    mine_out(&mut engine, id, 0..3);
+    engine.tick();
+    let adrift = engine
+        .ecs
+        .get::<crate::game::spacewalk::drift::Drifting>(who);
+    assert_eq!(
+        adrift.map(|d| (d.x, d.y)),
+        Some((1101 * TILE + TILE / 2, 1000 * TILE + TILE / 2))
+    );
+    assert!(engine.grids().get(id).is_some(), "the ore still lies there");
+    engine.ecs.despawn(ore);
+    engine.tick();
+    assert!(engine.grids().get(id).is_none());
+}
+
+#[test]
+fn a_field_mined_out_is_not_made_again() {
+    let mut engine = flown(FAR);
+    assert_eq!(go(&mut engine, BELT), Some("Transit complete"));
+    let in_belt = |e: &GameEngine| e.grids().in_sector(BELT).filter(|g| g.id != SHIP).count();
+    assert!(in_belt(&engine) > 0);
+    let rocks: Vec<GridId> = (engine.grids().in_sector(BELT))
+        .map(|g| g.id)
+        .filter(|&g| g != SHIP)
+        .collect();
+    for id in rocks {
+        let grid = engine.grids_mut().get_mut(id).unwrap();
+        for (_, level) in grid.levels.iter_mut() {
+            let (w, h) = (level.tile_map.width(), level.tile_map.height());
+            for (x, y) in (0..h).flat_map(|y| (0..w).map(move |x| (x, y))) {
+                level.tile_map.set_tile(x, y, TileKind::Space).unwrap();
+            }
+        }
+    }
+    engine.tick();
+    assert_eq!(in_belt(&engine), 0);
+    assert_eq!(go(&mut engine, SectorId::HOME), Some("Transit complete"));
+    place(&mut engine, FAR);
+    assert_eq!(go(&mut engine, BELT), Some("Transit complete"));
+    assert_eq!(in_belt(&engine), 0);
+}

@@ -42,6 +42,7 @@ mod parts;
 mod people;
 mod pipes;
 mod power;
+mod production;
 mod pull;
 mod resources;
 mod rest;
@@ -79,6 +80,7 @@ pub use parts::{change_text, Fitted, PartsView, Socket};
 pub use people::{Condition, PersonInView, RosterEntry};
 pub use pipes::{EndView, GasView, WaterView};
 pub use power::{GeneratorView, LightLoad};
+pub use production::{ProductionMachine, Running, PRODUCTION};
 pub(crate) use resources::for_sale;
 pub(crate) use resources::owned_wares;
 pub use resources::{Amount, ResourceCategory, ResourceGroup, ResourceRow};
@@ -123,8 +125,9 @@ pub struct Thing {
     pub gear: Gear,
     /// Whether the player possesses them.
     pub possessed: bool,
-    /// Whether it lies down (a person resting or down); drawn on its side.
-    pub lying: bool,
+    /// Where the head of a person lying down (resting or down) points:
+    /// [`crate::game::medical::head_of`].
+    pub lying: Option<Heading>,
     /// Where on its tile a loose item lies.
     pub spot: crate::game::spots::Spot,
 }
@@ -202,7 +205,7 @@ impl GameEngine {
                     heading: Heading::S,
                     gear: Gear::NONE,
                     possessed: false,
-                    lying: false,
+                    lying: None,
                     spot: Default::default(),
                 });
             }
@@ -216,7 +219,7 @@ impl GameEngine {
                     heading: Heading::S,
                     gear: Gear::NONE,
                     possessed: false,
-                    lying: false,
+                    lying: None,
                     spot: entity.get().copied().unwrap_or_default(),
                 });
             }
@@ -239,15 +242,17 @@ impl GameEngine {
         };
         let stance = entity.get::<crate::game::guns::Stance>();
         let wielded = stance.is_some_and(|s| s.wielded);
+        let lying = crate::game::medical::head_of(&self.ecs, self.grids(), entity.id());
         Thing {
             kind,
             position,
-            heading,
+            // Lying, they are on their back.
+            heading: lying.map_or(heading, |_| Heading::S),
             gear: entity
                 .get::<crate::game::equipment::Equipment>()
                 .map_or(Gear::NONE, |e| Gear::of(&self.ecs, e, wielded)),
             possessed: self.player() == Some(entity.id()),
-            lying: crate::game::medical::is_lying(&self.ecs, entity.id()),
+            lying,
             spot: Default::default(),
         }
     }

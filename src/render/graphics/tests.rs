@@ -57,7 +57,7 @@ fn make_snapshot(
 fn make_entity(x: u32, y: u32) -> RenderEntity {
     RenderEntity {
         spot: Default::default(),
-        lying: false,
+        lying: None,
         sprite: 0,
         glyph: '?',
         position: (x, y),

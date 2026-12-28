@@ -43,7 +43,7 @@ pub use body::{Body, PartDamage, Stage};
 pub use gear::{fill_tanks_system, GasTank, Worn};
 pub use iv::{BloodLeft, IvLine};
 pub use kinds::{BloodType, BodyPart, DamageKind, Organ};
-pub use lying::{is_lying, lying_on, rest, Lying};
+pub use lying::{head_of, is_lying, lying_on, rest, Lying};
 pub use medicine::{MedicineContents, MedicineRefusal};
 pub use reagents::{Reagent, Reagents};
 pub use surgery::{Operation, OperationKind, OrganDamage, SurgeryStep};

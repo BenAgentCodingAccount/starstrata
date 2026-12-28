@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use super::Body;
 use crate::game::defs::Defs;
+use crate::game::heading::Heading;
 use crate::game::read;
 use crate::game::world::{PersistId, PlayerCommand, Position, TileKind};
 
@@ -67,6 +68,21 @@ pub fn bed_of(world: &World, grids: &crate::game::grid::Grids, who: Entity) -> s
         Some(TileKind::MedicalBed) => Bed::Medical,
         _ => Bed::No,
     }
+}
+
+/// Where the head of `who` points while they lie down; `None` for someone
+/// up. In a bed it is on the pillow, at the back of the way the bed faces;
+/// anywhere else to the east.
+pub fn head_of(world: &World, grids: &crate::game::grid::Grids, who: Entity) -> Option<Heading> {
+    if !is_lying(world, who) {
+        return None;
+    }
+    let bed = world.get::<Position>(who).and_then(|at| {
+        let map = &grids.get(at.grid)?.level(at.z)?.tile_map;
+        let kind = map.tile(at.x, at.y)?;
+        kind.is_lain_in().then(|| map.heading(at.x, at.y))
+    });
+    Some(bed.map_or(Heading::E, Heading::opposite))
 }
 
 /// Extra ticks a step of `who` waits while they lie (crawl).

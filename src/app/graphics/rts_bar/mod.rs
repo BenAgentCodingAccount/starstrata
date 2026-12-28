@@ -187,6 +187,9 @@ fn press(
     match button {
         BarButton::Skills => ui.skills.toggle(),
         BarButton::Resources => ui.resources.toggle_menu(),
+        BarButton::Production => ui
+            .screens
+            .push(super::production::ProductionScreen::default()),
         BarButton::Alarm => super::shortcuts::toggle_alarm(engine),
         BarButton::Ship => ui.screens.push(super::screens::ShipScreen::default()),
         BarButton::Trade => super::shortcuts::open_trade(engine, ui),

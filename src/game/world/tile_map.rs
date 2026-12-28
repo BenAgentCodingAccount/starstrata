@@ -212,6 +212,15 @@ impl TileKind {
         )
     }
 
+    /// Whether people lie in it along its length, their head at its back:
+    /// the beds, the sleeper and the operating table.
+    pub fn is_lain_in(self) -> bool {
+        matches!(
+            self,
+            TileKind::Bunk | TileKind::MedicalBed | TileKind::OperatingTable | TileKind::Sleeper
+        )
+    }
+
     /// Whether it makes things from recipes ([`crate::game::fabricator`]).
     pub fn is_fabricator(self) -> bool {
         matches!(self, TileKind::Fabricator | TileKind::Stove)

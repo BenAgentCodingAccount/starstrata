@@ -386,7 +386,7 @@ data cables through ports.
   list that sector's grids, then the player's own elsewhere.
 - **Transit** (`PlayerCommand::Transit`, `transit_system`, right after flight):
   a flown, undocked ship of the player's with no tile of another grid within
-  `drive_gap` tiles of its own (`gap.rs`; anywhere in the sector) pays fuel by the distance on the map (`fuel` in `sectors.ron`) from its reactors and moves at once, with
+  `drive_gap` tiles of its own (`gap.rs`; anywhere in the sector; only tiles that are left count, and a rock mined to the last one is taken away, `spent.rs`) pays fuel by the distance on the map (`fuel` in `sectors.ron`) from its reactors and moves at once, with
   all docked to it. Only the grids change; people, items and objects are at
   tiles of their grid, so they keep their ids and places.
 - **Arriving**: square, at world level 0, with its middle at the sector's
