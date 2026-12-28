@@ -198,6 +198,11 @@ fn the_mood_page_lists_every_thought_and_adds_up_what_does_not_fit() {
                     has_bunk: false,
                     tired: false,
                 }),
+                fun: Some(crate::game::view::FunView {
+                    pct: 12,
+                    doing: Some("playing cards"),
+                    bored: true,
+                }),
                 state: MoodState::Near {
                     wait: 0,
                     pct_a_minute: 26,
@@ -226,6 +231,7 @@ fn the_mood_page_lists_every_thought_and_adds_up_what_does_not_fit() {
         "-18",
         "17 min",
         "64%, no bunk",
+        "12%, playing cards",
     ] {
         assert!(shown.iter().any(|t| t == want), "{want} in {shown:?}");
     }

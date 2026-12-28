@@ -82,6 +82,7 @@ pub fn overlay_badge(text: String, win_w: u32) -> UiElement {
 pub fn doing_badge(
     resting: bool,
     rested: Option<u8>,
+    fun: Option<crate::game::view::FunView>,
     pulling: Option<&str>,
     win_w: u32,
 ) -> Option<UiElement> {
@@ -91,6 +92,10 @@ pub fn doing_badge(
             Some(pct) => format!("Sleeping, {pct}% rested"),
             None => "Lying down".to_string(),
         });
+    }
+    if let Some((doing, pct)) = fun.and_then(|f| Some((f.doing?, f.pct))) {
+        let (first, rest) = doing.split_at(1);
+        lines.push(format!("{}{rest}, {pct}% fun", first.to_uppercase()));
     }
     if let Some(name) = pulling {
         lines.push(format!("Pulling {name}"));

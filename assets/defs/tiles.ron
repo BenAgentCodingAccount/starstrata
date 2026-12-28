@@ -177,6 +177,9 @@
     (kind: SensorConsole, name: "Sensor console", stops_shots: true, walkable: false, power_draw: 2, heading: (sprite_per_heading: true, used_from: Front), light: 4, light_color: (110, 230, 160), toughness: Some((integrity: 150, threshold: 12, salvage: [(4, 1)])), wreck: Some(BrokenMachine), damage_art: Machine, sprite: "tiles/sensor_console"),
     // Shoots the enemies of its grid's owner (src/game/turrets).
     (kind: LaserTurret, name: "Laser turret", stops_shots: true, walkable: false, power_draw: 6, heading: (oriented: true, sprite_per_heading: true), light: 3, light_color: (255, 130, 110), turret: Some((range_tiles: 14, arc: 360, fire_cooldown_ticks: 8, spread: 100, mounts_on: [Wall], shot: (speed: 1500, range: 18, damage: 18, kind: Burn))), toughness: Some((integrity: 250, threshold: 15, debris: [(4, 1)])), damage_art: Machine, sprite: "tiles/laser_turret"),
+    // Where people have fun in their free time (src/game/fun).
+    (kind: CardTable, name: "Card table", burns: Some((ignite_temp: 60000, burn_ticks: 900, heat: 600, oxygen: 250)), toughness: Some((integrity: 100, threshold: 10, debris: [(4, 1)])), damage_art: Machine, sprite: "tiles/card_table"),
+    (kind: Arcade, name: "Arcade cabinet", stops_shots: true, walkable: false, power_draw: 1, heading: (sprite_per_heading: true, used_from: Front), light: 3, light_color: (190, 130, 255), toughness: Some((integrity: 150, threshold: 12, salvage: [(4, 1)])), wreck: Some(BrokenMachine), damage_art: Machine, sprite: "tiles/arcade"),
     (kind: BrokenWindow, name: "Broken window", room: Bound, cross_ticks: 8, path_cost: 30, glass: Some((color: (200, 235, 245), opacity: 200)), sprite: "tiles/window_broken"),
     (kind: BrokenMachine, name: "Broken machine", stops_shots: true, sprite: "tiles/machine_broken"),
 ]

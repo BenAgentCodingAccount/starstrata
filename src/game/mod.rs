@@ -40,6 +40,7 @@ pub mod fast_hash;
 pub mod fire;
 pub mod fixtures;
 pub mod front;
+pub mod fun;
 pub mod grid;
 pub mod guns;
 pub mod heading;

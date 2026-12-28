@@ -61,7 +61,7 @@ impl Rest {
     }
 }
 
-fn is_possessed(world: &World, who: Entity) -> bool {
+pub(crate) fn is_possessed(world: &World, who: Entity) -> bool {
     let possessed = world.get_resource::<PossessedActor>();
     possessed.is_some_and(|p| p.0 == Some(who))
 }
@@ -111,7 +111,7 @@ pub fn give_bunk(world: &mut World, at: Position, who: Entity) {
 }
 
 /// The player's living people, by `PersistId`.
-fn ours(world: &World) -> Vec<Entity> {
+pub(crate) fn ours(world: &World) -> Vec<Entity> {
     let mut all: Vec<(u64, Entity)> = people(world)
         .filter(|e| e.get::<Body>().is_some_and(|b| !b.dead))
         .filter(|e| allegiance_of(world, e.id()).is_player())
@@ -223,7 +223,7 @@ fn find_bunks(world: &mut World, grids: &Grids, ours: &[Entity], tick: u64) {
     if without.is_empty() || !((tick + 1) / 10).is_multiple_of(BUNK_LOOK_TICKS / 10) {
         return;
     }
-    let mut free = every_bunk(grids);
+    let mut free = tiles_of_ours(grids, &[TileKind::Bunk]);
     free.retain(|at| !taken.contains(at));
     for who in without {
         let Some(&here) = world.get::<Position>(who) else {
@@ -246,14 +246,15 @@ fn find_bunks(world: &mut World, grids: &Grids, ours: &[Entity], tick: u64) {
     }
 }
 
-/// Every bunk on the player's grids.
-fn every_bunk(grids: &Grids) -> Vec<Position> {
+/// Every tile of one of `kinds` on the player's grids.
+pub(crate) fn tiles_of_ours(grids: &Grids, kinds: &[TileKind]) -> Vec<Position> {
     let mut out = Vec::new();
     for grid in grids.iter().filter(|g| g.owner.is_player()) {
         for (z, level) in grid.levels.iter() {
             let map = &level.tile_map;
             for y in 0..map.height() {
-                let row = (0..map.width()).filter(|&x| map.tile(x, y) == Some(TileKind::Bunk));
+                let row = (0..map.width())
+                    .filter(|&x| map.tile(x, y).is_some_and(|kind| kinds.contains(&kind)));
                 out.extend(row.map(|x| Position::new(grid.id, x, y, z)));
             }
         }
@@ -261,9 +262,9 @@ fn every_bunk(grids: &Grids) -> Vec<Position> {
     out
 }
 
-/// Whether something keeps `who` from their bed: they are needed, or not
+/// Whether something keeps `who` from their bed, or from having fun: they are needed, or not
 /// safe.
-fn is_kept_up(world: &World, grids: &Grids, who: Entity) -> bool {
+pub(crate) fn is_kept_up(world: &World, grids: &Grids, who: Entity) -> bool {
     let person = world.entity(who);
     let here = person.get::<Position>().copied();
     person.contains::<OrderQueue>()

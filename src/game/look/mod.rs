@@ -528,8 +528,10 @@ impl GameEngine {
                     .get::<Path>()
                     .is_some_and(|p| p.0.iter().any(|s| s.grid == at.grid && s.z == at.z));
                 let asleep = crate::game::sleep::is_asleep(&self.ecs, entity.id());
+                let fun = self.fun_of(entity.id()).and_then(|f| f.doing);
                 let doing = match (entity.get::<Routine>().map(|r| r.phase), moving) {
                     _ if asleep => "asleep",
+                    _ if fun.is_some() => fun.unwrap_or_default(),
                     (Some(Phase::Home), false) => "at home",
                     (Some(Phase::Home), true) => "heading home",
                     (Some(Phase::Work), false) => "at work",

@@ -1088,6 +1088,7 @@ fn every_saved_component_round_trips_in_codec_order() {
             asleep: true,
             bunk: None,
         }),
+        ComponentRecord::Fun(crate::game::fun::Fun { level: 7, at: None }),
     ];
     let _ = item;
     // `Contents` and `Equipment` name other entities and can't sit on one

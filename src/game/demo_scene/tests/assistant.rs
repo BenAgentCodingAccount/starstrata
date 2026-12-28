@@ -111,7 +111,12 @@ fn with_nothing_to_do_they_keep_their_shifts() {
     clear_stockpiles(&mut engine);
     crate::game::test_support::know_every_site(&mut engine);
     let free = crate::game::clock::Schedule([crate::game::clock::Slot::Free; 24]);
-    engine.ecs.entity_mut(who).insert(free);
+    // They have had their fill of fun.
+    let fun = crate::game::fun::Fun {
+        level: crate::game::fun::FULL,
+        at: None,
+    };
+    engine.ecs.entity_mut(who).insert((free, fun));
     for _ in 0..299 {
         engine.tick();
     }

@@ -182,6 +182,7 @@ mod tests {
                 S::SignalSwitch,
                 S::SignalSensor,
                 S::ShipFrame,
+                S::CardTable,
             ]
         );
     }

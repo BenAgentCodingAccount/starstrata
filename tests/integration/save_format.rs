@@ -267,6 +267,9 @@ fn sample_commands() -> Vec<PlayerCommand> {
         PlayerCommand::TakeBunk {
             at: starstrata::game::world::Position::primary(2, 3),
         },
+        PlayerCommand::Play {
+            at: starstrata::game::world::Position::primary(2, 3),
+        },
         PlayerCommand::PushOff { dx: 1, dy: 0 },
         PlayerCommand::ToggleSuitRcs { on: true },
         PlayerCommand::SteerDrift {
@@ -1475,6 +1478,10 @@ fn sample_components() -> Vec<ComponentRecord> {
             asleep: true,
             bunk: Some(starstrata::game::world::Position::primary(2, 3)),
         }),
+        ComponentRecord::Fun(starstrata::game::fun::Fun {
+            level: 7,
+            at: Some(starstrata::game::world::Position::primary(3, 3)),
+        }),
         ComponentRecord::Mood(starstrata::game::mood::Mood {
             level: 4200,
             memories: vec![(starstrata::game::mood::Cause::Raided, 7)],
@@ -1899,6 +1906,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 133: tiredness, sleep and bunks (`ComponentRecord::Rest`, `day.ron`
     // `rest`, three thoughts more, the `TakeBunk` command).
     (133, 0x8bfc0eaa3b735e88),
+    // 134: fun (`ComponentRecord::Fun`, `day.ron` `fun`, two thoughts more,
+    // the `Play` command), card tables and arcade cabinets.
+    (134, 0x9c863d0114a7a464),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

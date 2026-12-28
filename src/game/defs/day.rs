@@ -43,6 +43,24 @@ pub struct RestDef {
     pub spent_below: u8,
 }
 
+/// What people's fun comes from: see `day.ron`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FunDef {
+    pub every: u32,
+    pub wear: u32,
+    pub arcade: u32,
+    pub cards: u32,
+    pub solitaire: u32,
+    pub together: u32,
+    pub alone: u32,
+    pub possessed_pct: u32,
+    pub meal: u32,
+    pub starts_at: u8,
+    pub play_below: u8,
+    pub bored_below: u8,
+    pub glad_from: u8,
+}
+
 /// The day's rules: see `day.ron`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DayDef {
@@ -51,6 +69,7 @@ pub struct DayDef {
     pub shifts: Vec<ShiftDef>,
     pub pattern: Vec<(Slot, u8)>,
     pub rest: RestDef,
+    pub fun: FunDef,
 }
 
 impl DayDef {
@@ -79,7 +98,8 @@ impl Defs {
             && hour(d.starts_at)
             && !d.shifts.is_empty()
             && d.shifts.iter().all(|s| hour(s.wakes))
-            && d.rest.every > 0;
+            && d.rest.every > 0
+            && d.fun.every > 0;
         match sound {
             true => Ok(()),
             false => Err("day.ron: a day needs 24 hours and a shift".to_string()),

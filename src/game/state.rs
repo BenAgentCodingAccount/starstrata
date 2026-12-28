@@ -189,6 +189,8 @@ pub enum ComponentRecord {
     Schedule(crate::game::clock::Schedule),
     /// `Rest`: how rested a person is, and their bunk. SAVE_VERSION 133+.
     Rest(crate::game::sleep::Rest),
+    /// `Fun`: how much fun a person has had, and where. SAVE_VERSION 134+.
+    Fun(crate::game::fun::Fun),
 }
 
 /// Record of a character's `Equipment`.

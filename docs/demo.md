@@ -98,6 +98,8 @@ The table below lists every mapped action and its key bindings in each mode.
 | A machine's console (reactor, battery bank, refinery, scrubber, oxygen generator, hydroponics tray, air vent, air supply, sleeper, body scanner, fabricator, stove): how it stands, and buttons to switch it or inject whoever lies in it | — | Left click on it, possessed or not, or `E` facing it with nothing to put in or work at; its buttons are clicked or pressed with their numbers |
 | Look at a tile (outline and tooltip, bottom right) | — | Hover the mouse |
 | Use, pick up or look at a tile | — | Left click |
+| Sleep, or have a bunk for your own | — | Right click the bunk, standing on it to sleep or beside it to have it |
+| Play at the card table or arcade cabinet you stand beside, or sit down at a table | — | `E` facing a game, or right click it |
 | Free camera: what is this? | — | Left click an item for the window about it; a table, locker, box or storage unit for all that lies there and is inside |
 | Free camera: pick several things for one order | — | `Shift` + left click each; `Esc` lets go of them |
 | Fetch, use, carry somewhere or leave alone | — | The buttons in the window about an item |
@@ -151,7 +153,7 @@ The demo spawns a **space station** in the middle of a 180×180 map (x 62..116, 
 | **Airlock** | (116, 90) | The shuttle's dock, at the corridor's east end |
 | **Spacewalk airlock** | x 63..67, y 89..91 | A chamber at the corridor's west end: a door at (68, 90) and an **Airlock** at (62, 90) out to space |
 
-The stairs climb north to the **upper deck** (level +1); walk back south onto the stairwell to drop down onto them. The ladder goes down to the **reactor hall** (level −1), with `Page Down` / `Page Up` or the right-click menu on your own tile.
+The stairs climb north to the **upper deck** (level +1), the lounge: its card table at (77, 84) and arcade cabinets at (81, 80) and (84, 80) are where the crew spend their free hours; walk back south onto the stairwell to drop down onto them. The ladder goes down to the **reactor hall** (level −1), with `Page Down` / `Page Up` or the right-click menu on your own tile.
 
 ### Stockpiles at the start
 

@@ -75,7 +75,7 @@ fn rest_text(rest: &RestView) -> String {
 fn need(r: Rect, name: &'static str, pct: u8, low: bool, words: String) -> Vec<UiElement> {
     let (dim, small) = (theme::TEXT_DIM, theme::SMALL);
     let color = if low { theme::BAD } else { theme::TEXT_HEADING };
-    let track = Rect::new(r.x + 56, r.y + 5, r.w as i32 - 56 - 110, 10);
+    let track = Rect::new(r.x + 56, r.y + 5, r.w as i32 - 56 - 150, 10);
     let mut out = vec![
         label(r, Align::Left, small, dim, name),
         label(r, Align::Right, small, dim, words),
@@ -118,6 +118,14 @@ pub(super) fn mood_page(sheet: &MoodSheet, band: MoodBand, r: Rect) -> Vec<UiEle
             rest.tired,
             rest_text(rest),
         ));
+        head += NEED;
+    }
+    if let Some(fun) = &sheet.fun {
+        let words = match fun.doing {
+            Some(doing) => format!("{}%, {doing}", fun.pct),
+            None => format!("{}%", fun.pct),
+        };
+        out.extend(need(line(head, 20), "Fun", fun.pct, fun.bored, words));
         head += NEED;
     }
     let mut rows = vec![ThoughtRow {

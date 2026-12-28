@@ -162,6 +162,11 @@ pub enum TileKind {
     Engine,
     /// Ship frame: becomes a new ship, docked where it is built.
     ShipFrame,
+    /// Card table: people play at it in their free time
+    /// ([`crate::game::fun`]).
+    CardTable,
+    /// Arcade cabinet: a game for one; uses power.
+    Arcade,
     /// Broken window: the empty frame a window leaves, with jagged glass.
     /// Slow to climb through, and lets air and shots pass. What it was is
     /// in [`TileMap::wreck`]; it deconstructs to Floor.
@@ -196,6 +201,7 @@ impl TileKind {
                 | TileKind::SensorConsole
                 | TileKind::Engine
                 | TileKind::Stove
+                | TileKind::Arcade
                 | TileKind::WaterMelter
                 | TileKind::AirSupply
                 | TileKind::GasFilter
@@ -245,7 +251,7 @@ impl TileKind {
     }
 
     /// Every tile kind, in declaration order.
-    pub const ALL: [TileKind; 57] = [
+    pub const ALL: [TileKind; 59] = [
         TileKind::Wall,
         TileKind::Floor,
         TileKind::Door,
@@ -301,6 +307,8 @@ impl TileKind {
         TileKind::Stove,
         TileKind::Engine,
         TileKind::ShipFrame,
+        TileKind::CardTable,
+        TileKind::Arcade,
         TileKind::BrokenWindow,
         TileKind::BrokenMachine,
     ];
@@ -777,6 +785,7 @@ pub fn blocks_movement(kind: TileKind, state: Option<TileState>) -> bool {
         | TileKind::WaterMelter
         | TileKind::WaterTank
         | TileKind::Stove
+        | TileKind::Arcade
         | TileKind::Engine
         | TileKind::ShipFrame => true,
         TileKind::Door | TileKind::Airlock => state.is_none_or(|s| s.blocks_movement()),
@@ -847,6 +856,8 @@ pub fn discriminant_to_tile(byte: u8) -> Result<TileKind, &'static str> {
         55 => Ok(TileKind::Stove),
         56 => Ok(TileKind::Engine),
         57 => Ok(TileKind::ShipFrame),
+        58 => Ok(TileKind::CardTable),
+        59 => Ok(TileKind::Arcade),
         _ => Err("invalid tile discriminant"),
     }
 }
@@ -913,5 +924,7 @@ pub fn tile_to_discriminant(kind: TileKind) -> u8 {
         TileKind::Stove => 55,
         TileKind::Engine => 56,
         TileKind::ShipFrame => 57,
+        TileKind::CardTable => 58,
+        TileKind::Arcade => 59,
     }
 }

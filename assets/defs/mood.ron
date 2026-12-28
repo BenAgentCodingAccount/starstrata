@@ -44,6 +44,8 @@
         (cause: Body, points: -10, words: "A body left lying"),
         (cause: Tired, points: -5, words: "Tired"),
         (cause: WornOut, points: -15, words: "Worn out"),
+        (cause: Bored, points: -6, words: "Bored"),
+        (cause: Amused, points: 4, words: "Has had some fun"),
         (cause: RawMeal, points: -3, words: "Ate something raw", secs: 600),
         (cause: PlainMeal, points: 4, words: "Had a cooked meal", secs: 600),
         (cause: FineMeal, points: 8, words: "Had a fine meal", secs: 900),

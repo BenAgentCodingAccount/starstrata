@@ -22,6 +22,8 @@ pub enum Cause {
     Body,
     Tired,
     WornOut,
+    Bored,
+    Amused,
     RawMeal,
     PlainMeal,
     FineMeal,
@@ -35,7 +37,7 @@ pub enum Cause {
 }
 
 impl Cause {
-    pub const ALL: [Cause; 23] = [
+    pub const ALL: [Cause; 25] = [
         Self::Hungry,
         Self::Weak,
         Self::Starving,
@@ -49,6 +51,8 @@ impl Cause {
         Self::Body,
         Self::Tired,
         Self::WornOut,
+        Self::Bored,
+        Self::Amused,
         Self::RawMeal,
         Self::PlainMeal,
         Self::FineMeal,

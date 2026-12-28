@@ -21,6 +21,7 @@ use crate::game::allegiance::allegiance_of;
 pub use crate::game::defs::Cause;
 use crate::game::defs::{Defs, FoodDef, Work};
 use crate::game::fire::{Burning, TileFire};
+use crate::game::fun::{self, Fun};
 use crate::game::grid::Grids;
 use crate::game::medical::exposure::{air_at, dressed, exposure};
 use crate::game::medical::hunger::Appetite;
@@ -152,6 +153,13 @@ fn felt_now(world: &World, grids: &Grids, who: Entity, sights: &Sights) -> Vec<C
             _ => {}
         }
     }
+    if let Some(fun) = world.get::<Fun>(who).map(Fun::pct) {
+        match &defs.day.fun {
+            d if fun < d.bored_below => out.push(Cause::Bored),
+            d if fun >= d.glad_from => out.push(Cause::Amused),
+            _ => {}
+        }
+    }
     let Some(&at) = world.get::<Position>(who) else {
         return out;
     };
@@ -230,6 +238,8 @@ pub fn everyone_remembers(world: &mut World, cause: Cause, except: Option<Entity
 
 /// `who` ate `food`.
 pub fn ate(world: &mut World, who: Entity, food: &FoodDef) {
+    let much = world.resource::<Defs>().day.fun.meal;
+    fun::enjoy(world, who, much);
     let cause = match food.taste {
         0 => Cause::RawMeal,
         1 => return,

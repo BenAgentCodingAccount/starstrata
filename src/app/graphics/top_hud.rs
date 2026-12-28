@@ -43,6 +43,7 @@ pub(super) fn elements(
         out.extend(doing_badge(
             engine.resting(player),
             engine.rest_of(player).map(|r| r.pct),
+            engine.fun_of(player),
             pulled.as_deref(),
             width,
         ));
