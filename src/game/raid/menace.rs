@@ -1,5 +1,6 @@
 //! When the next raid comes, from where, and how many are in it. The hostile
-//! outposts on the system map send them: with none left it is quiet. How
+//! outposts on the system map send them: those near home, and with all of
+//! them cleared the ones farther off, much more seldom. How
 //! near the next one is ([`Raids::menace`]) grows by itself, faster the more
 //! the player owns and the more of their radar pings the outposts hear.
 //! Between raids there is a rest, and none at all at the start of a game.
@@ -95,15 +96,27 @@ pub(super) fn brew(world: &mut World, grids: &mut Grids) {
     }
 }
 
+/// A tick of [`brew`] and the clock, and nothing else.
+#[cfg(test)]
+pub(super) fn brew_alone(engine: &mut crate::game::GameEngine) {
+    crate::game::schedule::with_grids(&mut engine.ecs, brew);
+    engine.ecs.resource_mut::<TickCount>().0 += 1;
+}
+
 /// A minute's menace; at enough of it, a raid sets out.
 fn grow(world: &mut World, grids: &Grids, tick: u64) {
     let def = world.resource::<Defs>().threats.menace;
-    let heard: u64 = outposts(world).iter().map(|o| u64::from(o.1)).sum();
+    let (from, near) = outposts(world);
+    let heard: u64 = from.iter().map(|o| u64::from(o.1)).sum();
     let wealth = wealth(world, grids);
     let mut raids = world.resource_mut::<Raids>();
     let pings = heard.saturating_sub(raids.heard) * u64::from(def.per_ping) / 100;
     raids.heard = heard;
     let more = u64::from(def.each_minute) + wealth / u64::from(def.wealth_per_point) + pings;
+    let more = match near {
+        true => more,
+        false => (more * u64::from(def.far_percent) / 100).max(1),
+    };
     let more = u32::try_from(more).unwrap_or(u32::MAX);
     raids.menace = raids.menace.saturating_add(more).min(def.needed);
     if raids.menace >= def.needed
@@ -114,20 +127,29 @@ fn grow(world: &mut World, grids: &Grids, tick: u64) {
     }
 }
 
-/// The hostile outposts there are, and how much each has heard.
-fn outposts(world: &World) -> Vec<(SectorId, u32)> {
-    let sites = world.resource::<SectorMap>().sites.iter();
-    sites
-        .filter(|s| s.kind == SiteKind::HostileOutpost && !s.cleared)
-        .map(|s| (s.id, s.hostile_exposure))
-        .collect()
+/// The hostile outposts raids come from, how much each has heard, and
+/// whether they are near: those by the home planet or its moons, and with
+/// all of them cleared the ones farther off.
+fn outposts(world: &World) -> (Vec<(SectorId, u32)>, bool) {
+    let map = world.resource::<SectorMap>();
+    let held = |s: &&SectorSite| s.kind == SiteKind::HostileOutpost && !s.cleared;
+    let (near, far): (Vec<_>, Vec<_>) = map
+        .sites
+        .iter()
+        .filter(held)
+        .partition(|s| map.is_near_home(s));
+    let of = |sites: Vec<&SectorSite>| sites.iter().map(|s| (s.id, s.hostile_exposure)).collect();
+    match near.is_empty() {
+        true => (of(far), false),
+        false => (of(near), true),
+    }
 }
 
 /// A raid sets out from one of the outposts, likelier from one that heard
 /// more.
 fn set_out(world: &mut World, wealth: u64) {
     let def = world.resource::<Defs>().threats.menace;
-    let from = outposts(world);
+    let (from, _) = outposts(world);
     let weight = |heard: u32| 100 + heard.min(10_000);
     let all: u32 = from.iter().map(|o| weight(o.1)).sum();
     if all == 0 {

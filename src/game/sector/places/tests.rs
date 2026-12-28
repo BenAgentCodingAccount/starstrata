@@ -2,6 +2,7 @@
 
 use super::super::sites::{IntelLevel, SCANNED};
 use super::super::transit::NOT_SCANNED;
+use super::super::BodyId;
 use super::*;
 use crate::game::defs::Defs;
 use crate::game::demo_scene::SHUTTLE_HELM;
@@ -50,9 +51,11 @@ fn fuel(engine: &GameEngine) -> u32 {
         .0
 }
 
+/// The last of `kind` round home.
 fn of_kind(engine: &GameEngine, kind: SiteKind) -> SectorId {
-    let sites = &engine.sector_map().sites;
-    sites.iter().rfind(|s| s.kind == kind).unwrap().id
+    let map = engine.sector_map();
+    let near = |s: &&SectorSite| s.kind == kind && s.by == BodyId::HOME_MOON;
+    map.sites.iter().rfind(near).unwrap().id
 }
 
 fn grids_at(engine: &GameEngine, id: SectorId) -> Vec<&crate::game::grid::Grid> {
@@ -76,8 +79,8 @@ fn a_ship_goes_to_every_resolved_site_and_back_for_fuel_by_distance() {
         engine.sector_map_mut().get_mut(to).unwrap().resolve();
         assert!(grids_at(&engine, to).is_empty(), "nothing there yet");
         let def = &engine.defs().sectors;
-        let distance = engine.sector_map().distance(SectorId::HOME, to).unwrap();
-        let cost = def.fuel.base + def.fuel.per_unit * distance;
+        let ticks = engine.sector_map().trip(def, SectorId::HOME, to).unwrap();
+        let cost = def.trip.fuel + def.trip.fuel_per_tick * ticks;
         let checks = engine.transit_checks();
         assert!(checks.iter().any(|c| c.to == to && c.fuel == cost));
 

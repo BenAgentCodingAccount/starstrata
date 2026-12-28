@@ -86,7 +86,8 @@ pub use resource_counter::*;
 pub use ship::{ship_elements, ship_hit, ShipHit};
 pub use skills::*;
 pub use system_map::{
-    first_choice, next_choice, system_map_elements, system_map_hit, MapHit, MapIcons,
+    first_choice, map_plot, next_choice, system_map_elements, system_map_hit, target as map_target,
+    MapCamera, MapHit, MapIcons, MapPick,
 };
 pub use tile_window::{tile_elements, tile_hit, tile_pages, TileHit, TileSheet};
 pub use trade::{trade_elements, trade_hit, trade_pages, trade_tabs, TradeHit};

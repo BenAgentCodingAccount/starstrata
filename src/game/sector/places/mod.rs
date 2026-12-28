@@ -36,7 +36,7 @@ pub(crate) fn make(world: &mut World, grids: &mut Grids, to: SectorId) {
     let site = site.clone();
     let mut rng = SimRng::new(site.seed);
     match site.kind {
-        SiteKind::Home => {}
+        SiteKind::Home | SiteKind::Orbit => {}
         SiteKind::AsteroidField => asteroids(grids, &site),
         SiteKind::Derelict => derelict(world, grids, &site, &mut rng),
         SiteKind::DistressBeacon => {

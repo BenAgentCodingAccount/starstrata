@@ -137,6 +137,33 @@ pub(super) trait Screen {
     /// mouse through [`Screen::selected`] instead.
     fn point(&mut self, _at: (f32, f32), _engine: &GameEngine, _backend: &mut RenderBackend) {}
 
+    /// The mouse moved to framebuffer pixel `at` with its left or middle
+    /// button down.
+    fn drag(&mut self, at: (f32, f32), engine: &GameEngine, backend: &mut RenderBackend) {
+        self.point(at, engine, backend);
+    }
+
+    /// Whether the wheel does something of its own here ([`Screen::wheel`])
+    /// instead of moving the selection.
+    fn takes_wheel(&self) -> bool {
+        false
+    }
+
+    /// The wheel turned by `notches` (up is above 0) with the mouse at `at`.
+    fn wheel(
+        &mut self,
+        _notches: i32,
+        _at: (f32, f32),
+        _engine: &GameEngine,
+        _backend: &mut RenderBackend,
+    ) {
+    }
+
+    /// Whether something on it is moving, so that it is drawn again.
+    fn animating(&self) -> bool {
+        false
+    }
+
     /// Whether it takes typed text (key presses become characters).
     fn wants_text(&self) -> bool {
         false

@@ -205,17 +205,17 @@ fn the_drive_needs_distance_fuel_and_an_undocked_ship_of_the_players() {
     let mut engine = flown((122, 60));
     assert_eq!(check(&engine, BELT), Err(TOO_CLOSE));
     assert_eq!(check(&engine, SectorId::HOME), Err("Already there"));
-    assert_eq!(check(&engine, SectorId(99)), Err("No such place"));
+    assert_eq!(check(&engine, SectorId(999)), Err("No such place"));
     assert_eq!(go(&mut engine, BELT), Some(TOO_CLOSE));
     assert_eq!(sector(&engine), SectorId::HOME);
     place(&mut engine, FAR);
     assert_eq!(check(&engine, BELT), Ok(()));
     let checks = engine.transit_checks();
     let belt = checks.iter().find(|c| c.to == BELT).unwrap();
-    assert_eq!((belt.label.as_str(), belt.fuel), ("Asteroid Belt", 1200));
+    assert_eq!((belt.label.as_str(), belt.fuel), ("Asteroid Belt", 1203));
     assert_eq!(belt.check, Ok(()));
 
-    let cost = 1200;
+    let cost = 1203;
     let (tank, _) = reactor(&engine);
     engine.ecs.entity_mut(tank).insert(ReactorFuel(cost - 1));
     assert_eq!(check(&engine, BELT), Err("Not enough reactor fuel"));
@@ -290,7 +290,7 @@ fn a_transit_takes_the_ship_and_everything_aboard_for_fuel() {
     assert_eq!(engine.grids().primary().transform, station);
     assert_eq!(engine.grids().sector_of(GridId::PRIMARY), SectorId::HOME);
     // The drive's fuel, and the tick's own burn.
-    let cost = 1200;
+    let cost = 1203;
     assert_eq!(before - fuel(&engine), cost + 1);
     // It is there at once: nothing slides across the screen.
     let ship = engine.grids().get(SHIP).unwrap();
@@ -386,8 +386,8 @@ fn a_save_with_a_wrong_sector_is_refused() {
     let state = GameEngine::new_demo_scene().sim_state();
     let load = |state| GameEngine::from_sim_state(&state).err().map(|e| e.0);
     let mut nowhere = state.clone();
-    nowhere.grids[2].sector = SectorId(77);
-    assert!(load(nowhere).unwrap().contains("sector 77"));
+    nowhere.grids[2].sector = SectorId(777);
+    assert!(load(nowhere).unwrap().contains("sector 777"));
     let mut split = state;
     split.grids[1].sector = BELT;
     assert!(load(split).unwrap().contains("different sectors"));

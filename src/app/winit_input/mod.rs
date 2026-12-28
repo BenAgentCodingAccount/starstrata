@@ -35,6 +35,9 @@ pub(crate) struct WinitInputHandler {
     pub(crate) last_pressed_zoom_key: Option<KeyCode>,
     /// Whether a menu or screen is open (changes what keys do).
     pub(crate) menu_open: bool,
+    /// Whether the open screen takes the wheel's notches itself, instead of
+    /// its selection moving.
+    pub(crate) wheel_taken: bool,
     /// In the open menu A and D do nothing; only the arrows go left and
     /// right.
     pub(crate) arrows_only: bool,
@@ -129,7 +132,7 @@ impl winit::application::ApplicationHandler<()> for WinitInputHandler {
 
 impl WinitInputHandler {
     /// The scroll wheel moves an open menu's selection, one row per notch
-    /// (up is up). With no menu open its notches are counted, for whatever
+    /// (up is up). With no menu open, or one that zooms, its notches are counted, for whatever
     /// panel is under the mouse.
     fn on_wheel(&mut self, delta: winit::event::MouseScrollDelta) {
         use winit::event::MouseScrollDelta;
@@ -141,7 +144,7 @@ impl WinitInputHandler {
             MouseScrollDelta::LineDelta(_, y) => y < 0.0,
             MouseScrollDelta::PixelDelta(p) => p.y < 0.0,
         };
-        if !self.menu_open {
+        if !self.menu_open || self.wheel_taken {
             self.wheel += i32::from(up) - i32::from(down);
             return;
         }

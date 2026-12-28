@@ -16,8 +16,10 @@ pub struct SectorsDef {
     pub drive_gap: u16,
     /// Tiles an arriving ship keeps from everything.
     pub clearance: u16,
-    pub fuel: TransitFuel,
-    /// How far from home the map goes, in its units.
+    pub trip: TripDef,
+    /// The sun, the planets and the moons.
+    pub system: SystemDef,
+    /// How far from home what counts as round it is, in map units.
     pub radius: u16,
     /// The least between two sites, in map units.
     pub apart: u16,
@@ -43,7 +45,7 @@ pub struct SectorsDef {
 pub struct VeinsDef {
     /// The middling grade near home.
     pub grade: u8,
-    /// One more for every so many map units away.
+    /// One more for every so many ticks of flight from home.
     pub one_more_every: u16,
     /// The most one is above or below that.
     pub spread: u8,
@@ -64,12 +66,112 @@ pub struct SurvivorsDef {
     pub reach: u16,
 }
 
-/// The fuel of one transit.
+/// What going from one site to another takes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TransitFuel {
-    pub base: u32,
-    /// For each unit of the map crossed.
-    pub per_unit: u32,
+pub struct TripDef {
+    /// Ticks for the root of each map unit crossed ([`SectorMap::trip`]).
+    ///
+    /// [`SectorMap::trip`]: crate::game::sector::SectorMap::trip
+    pub pace: u16,
+    /// Fuel for any trip.
+    pub fuel: u32,
+    /// And for each tick of it.
+    pub fuel_per_tick: u32,
+}
+
+/// The bodies of the system and how many sites are by them
+/// ([`crate::game::sector::bodies`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SystemDef {
+    pub sun_size: u16,
+    pub sun_names: Vec<String>,
+    pub planet_names: Vec<String>,
+    pub moon_names: Vec<String>,
+    /// The planets, from the sun outwards.
+    pub planets: Vec<PlanetDef>,
+    /// How many of the outermost a system may be without.
+    pub may_lack: u16,
+    /// Which of them is the home planet, counted from 0.
+    pub home: u16,
+    /// How far out its moons are at most planets, nearest first.
+    pub moon_orbits: Vec<u16>,
+    /// The least and most a moon's radius is.
+    pub moon_size: Span,
+    /// The home moon: its radius, and where it is.
+    pub home_moon: (u16, (i32, i32)),
+    /// Which of `moon_orbits` it has.
+    pub home_moon_orbit: u16,
+    pub belts: Vec<BeltDef>,
+    /// How far in and out of its middle a belt's sites lie.
+    pub belt_width: u16,
+    /// How far from the ground of a body its sites lie.
+    pub out: Span,
+    /// How many sites are along a belt, by a planet, by a moon, and by
+    /// another moon of the home planet.
+    pub along_belt: Span,
+    pub by_planet: Span,
+    pub by_moon: Span,
+    pub by_near_moon: Span,
+}
+
+/// One planet, in map units.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlanetDef {
+    /// How far from the sun.
+    pub orbit: u32,
+    /// Its radius.
+    pub size: u16,
+    /// Whether it is of gas.
+    #[serde(default)]
+    pub giant: bool,
+    /// How many moons it has; the home moon is one more.
+    pub moons: Span,
+}
+
+/// An asteroid belt round the sun.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BeltDef {
+    pub name: String,
+    pub orbit: u32,
+}
+
+impl SystemDef {
+    /// What is wrong with it, if anything.
+    fn fault(&self) -> Option<&'static str> {
+        let span = |(least, most): Span| least <= most;
+        let planets = self.planets.len();
+        let moons: usize = self.planets.iter().map(|p| usize::from(p.moons.1)).sum();
+        let home = usize::from(self.home);
+        // Each planet's moons need rings, the home moon's not among them.
+        let rings = self.planets.iter().enumerate().all(|(i, p)| {
+            span(p.moons)
+                && usize::from(p.moons.1) + usize::from(i == home) <= self.moon_orbits.len()
+        });
+        let counts = [
+            self.along_belt,
+            self.by_planet,
+            self.by_moon,
+            self.by_near_moon,
+        ];
+        if self.sun_names.is_empty() || self.planet_names.len() < planets {
+            return Some("the sun and each planet need a name to pick");
+        }
+        if self.moon_names.len() <= moons {
+            return Some("each moon needs a name to pick");
+        }
+        if home + usize::from(self.may_lack) >= planets {
+            return Some("the home planet must always be there");
+        }
+        if !rings || usize::from(self.home_moon_orbit) >= self.moon_orbits.len() {
+            return Some("each moon of a planet needs one of moon_orbits");
+        }
+        let out = self.belts.iter().all(|b| b.orbit > self.belt_width.into());
+        let ok = counts
+            .into_iter()
+            .chain([self.out, self.moon_size])
+            .all(span);
+        (!out || !ok).then_some("(least, most) the wrong way round, or a belt too near the sun")
+    }
 }
 
 /// The home site.
@@ -106,6 +208,11 @@ pub struct SiteKindDef {
     pub thermal: Span,
     pub em: Span,
     pub radar_rcs: Span,
+    /// How likely a site by any other body is one of these, against the
+    /// other kinds.
+    pub elsewhere: u16,
+    /// And one along a belt.
+    pub in_belt: u16,
     /// The chance of one more each minute of a game, in thousandths.
     pub turns_up: u16,
     /// With this many still unexplored, no more turn up.
@@ -159,6 +266,16 @@ impl SectorsDef {
         if self.veins.one_more_every == 0 || self.veins.grade == 0 {
             return Some("veins need a grade and a distance above 0".into());
         }
+        if let Some(why) = self.system.fault() {
+            return Some(why.into());
+        }
+        if self.trip.pace == 0 {
+            return Some("a trip needs a pace above 0".into());
+        }
+        let all = |of: fn(&SiteKindDef) -> u16| self.kinds.iter().any(|k| of(k) > 0);
+        if !all(|k| k.elsewhere) || !all(|k| k.in_belt) {
+            return Some("some kind of site must be elsewhere, and in a belt".into());
+        }
         let span = |(least, most): Span| least <= most;
         let seen = |s: Span| span(s) && s.1 <= 1000;
         for def in &self.kinds {
@@ -167,7 +284,11 @@ impl SectorsDef {
             if def.turns_up > 1000 {
                 return Some(format!("{:?}: turns_up is 0 to 1000", def.kind));
             }
-            if !span(def.count) || !named || !sees || def.kind == SiteKind::Home {
+            if !span(def.count)
+                || !named
+                || !sees
+                || matches!(def.kind, SiteKind::Home | SiteKind::Orbit)
+            {
                 return Some(format!(
                     "{:?} needs a count, a name for each, and signatures of 0 to 1000",
                     def.kind
@@ -216,5 +337,8 @@ mod tests {
         named(fault(&|d| d.kinds[1].em = (5, 2000)), "Derelict");
         named(fault(&|d| d.derelict.loot[0].item = 999), "bad loot");
         named(fault(&|d| d.away.reach = 0), "reach");
+        named(fault(&|d| d.system.moon_names.truncate(3)), "each moon");
+        named(fault(&|d| d.system.home = 7), "home planet");
+        named(fault(&|d| d.trip.pace = 0), "pace");
     }
 }

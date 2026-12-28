@@ -40,7 +40,7 @@ fn press(engine: &mut GameEngine, ui: &mut UiState, input: StarstrataInput) {
 fn open(engine: &GameEngine, helm: bool, to: SectorId) -> UiState {
     let mut ui = UiState::default();
     let mut map = SystemMapScreen::open(engine, helm);
-    map.chosen = to;
+    map.chosen = MapPick::Site(to);
     ui.screens.push(map);
     ui
 }
@@ -76,7 +76,9 @@ fn a_double_click_on_a_site_goes_there() {
     let mut handler = WinitInputHandler::default();
     let map = SystemMapScreen::open(&engine, true);
     let mut all = (0..720).flat_map(|y| (0..1280).map(move |x| (x as f32, y as f32)));
-    let on = |&at: &(f32, f32)| map.hit_at(at, &engine, (1280, 720)) == MapHit::Site(BELT);
+    let on = |&at: &(f32, f32)| {
+        map.hit_at(at, &engine, (1280, 720)) == MapHit::Pick(MapPick::Site(BELT))
+    };
     let at = all.find(on).expect("its mark");
     for open_after in [true, false] {
         let mut cx = Cx {
@@ -90,6 +92,71 @@ fn a_double_click_on_a_site_goes_there() {
     }
     engine.tick();
     assert_eq!(engine.grids().sector_of(SHIP), BELT);
+}
+
+#[test]
+fn the_wheel_zooms_where_the_mouse_is_and_a_drag_moves_the_plot() {
+    let engine = flying();
+    let mut backend = RenderBackend::new(Box::new(TerminalRenderer::new()));
+    backend.resize(1280, 720).unwrap();
+    let win = (1280, 720);
+    let mut map = SystemMapScreen::open(&engine, false);
+    let camera = |m: &SystemMapScreen| m.glide(&m.view(&engine), win).to;
+    let plot = map_plot(win);
+    let belt = engine.sector_map().get(BELT).unwrap().coords;
+    let at = camera(&map).pixel(plot, belt);
+    let before = camera(&map).scale();
+    map.wheel(2, (at.0 as f32, at.1 as f32), &engine, &mut backend);
+    assert!(camera(&map).scale() > before);
+    assert_eq!(
+        camera(&map).pixel(plot, belt),
+        at,
+        "it stays under the mouse"
+    );
+    // Outside the plot the wheel does nothing.
+    let was = camera(&map);
+    map.wheel(-3, (3.0, 3.0), &engine, &mut backend);
+    assert_eq!(camera(&map), was);
+
+    map.camera.set(Some(Glide::still(was)));
+    let (x, y) = plot.centre();
+    for step in 0..=4 {
+        let to = ((x + 10 * step) as f32, (y - 5 * step) as f32);
+        map.drag(to, &engine, &mut backend);
+    }
+    let moved = camera(&map).pixel(plot, belt);
+    assert!((moved.0 - at.0 - 40).abs() <= 1 && (moved.1 - at.1 + 20).abs() <= 1);
+    // Let go, the mouse moves alone.
+    map.point((x as f32, y as f32), &engine, &mut backend);
+    assert_eq!(camera(&map).pixel(plot, belt), moved);
+    assert!(map.grab.is_none());
+}
+
+#[test]
+fn a_double_click_on_a_planet_shows_it_closer() {
+    let mut engine = flying();
+    let mut map = SystemMapScreen::open(&engine, false);
+    let mut backend = RenderBackend::new(Box::new(TerminalRenderer::new()));
+    backend.resize(1280, 720).unwrap();
+    map.look_at(BodyId::SUN, &engine, &backend);
+    let planet = engine.sector_map().body(BodyId::HOME_PLANET).unwrap();
+    let whole = map.glide(&map.view(&engine), (1280, 720)).to;
+    let (x, y) = whole.pixel(map_plot((1280, 720)), planet.coords);
+    let mut ui = UiState::default();
+    let mut handler = WinitInputHandler::default();
+    for _ in 0..2 {
+        let mut cx = Cx {
+            engine: &mut engine,
+            backend: &mut backend,
+            handler: &mut handler,
+            ui: &mut ui,
+        };
+        let click = Some((x as f32, y as f32));
+        map.handle(StarstrataInput::MouseLeft { x: 0, y: 0 }, click, &mut cx);
+    }
+    assert_eq!(map.chosen, MapPick::Body(BodyId::HOME_PLANET));
+    let to = map.glide(&map.view(&engine), (1280, 720)).to;
+    assert!(to.scale() > 10.0 * whole.scale());
 }
 
 #[test]

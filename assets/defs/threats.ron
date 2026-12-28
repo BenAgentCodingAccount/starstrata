@@ -18,8 +18,10 @@
 //     eva_board_percent:  how often they come over in suits instead of
 //                 docking, in percent
 //     eva_standoff_tiles: how far out their ship waits then
-//   menace: when a raid sets out from a hostile outpost on the system map
-//     (with none there, never):
+//   menace: when a raid sets out from a hostile outpost on the system map,
+//     one by the home planet or its moons (with none there, never):
+//     far_percent: with none of those left, menace grows at this percent of
+//                 its pace, for one of the outposts farther off
 //     calm_ticks: none before this, at the start of a game
 //                 A day is 14400
 //     rest_ticks: after a raid nothing brews for this long
@@ -51,6 +53,7 @@
         calm_ticks: 43200,
         rest_ticks: 144000,
         needed: 1000,
+        far_percent: 15,
         each_minute: 9,
         wealth_per_point: 1500,
         per_ping: 25,

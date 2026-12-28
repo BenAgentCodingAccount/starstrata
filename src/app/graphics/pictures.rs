@@ -9,6 +9,7 @@
 use std::io;
 use std::path::Path;
 
+use starstrata::game::sector::{BodyId, SiteKind};
 use starstrata::game::world::{Position, TileKind};
 use starstrata::render::graphics::frame::{draw_frame_cpu, RenderAssets};
 use starstrata::render::graphics::framebuffer::FrameBuffer;
@@ -594,10 +595,26 @@ impl Shown {
 
     /// Of the sites of the system map every other one resolved, the others
     /// known by kind or as blips.
+    /// The system map looking at `body`, or at the first giant.
+    fn system_map(&mut self, body: Option<BodyId>) {
+        use starstrata::game::sector::BodyKind;
+        self.free();
+        self.know_the_map();
+        let bodies = &self.engine.sector_map().bodies;
+        let giant = || bodies.iter().position(|b| b.kind == BodyKind::Giant);
+        let body = body.unwrap_or_else(|| BodyId(giant().unwrap() as u16));
+        let mut map = super::system_map::SystemMapScreen::open(&self.engine, false);
+        map.look_at(body, &self.engine, &self.backend);
+        self.ui.screens.push(map);
+    }
+
     fn know_the_map(&mut self) {
         use starstrata::game::sector::IntelLevel;
         let mut map = self.engine.sector_map_mut();
         for (i, site) in map.sites.iter_mut().enumerate().skip(2) {
+            if site.kind == SiteKind::Orbit {
+                continue;
+            }
             match i % 4 {
                 1 => (site.intel, site.scan_progress) = (IntelLevel::Blip, 340),
                 3 => (site.intel, site.scan_progress) = (IntelLevel::RoughType, 710),
@@ -972,7 +989,7 @@ fn alerts(s: &mut Shown) {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 149] = [
+const SCENES: [Scene; 152] = [
     // Micrometeoroids seen on their way: the alert, and the log.
     ("meteoroids-coming", |s| {
         s.free();
@@ -1310,6 +1327,17 @@ const SCENES: [Scene; 149] = [
         s.free();
         s.know_the_map();
         s.send(&[I::ItemMenu]);
+    }),
+    // Out from the station's moon: its planet, the whole system, and a
+    // giant with its moons.
+    ("system-map-planet", |s| {
+        s.system_map(Some(BodyId::HOME_PLANET));
+    }),
+    ("system-map-whole", |s| {
+        s.system_map(Some(BodyId::SUN));
+    }),
+    ("system-map-giant", |s| {
+        s.system_map(None);
     }),
     ("system-map-helm", |s| {
         s.mine();

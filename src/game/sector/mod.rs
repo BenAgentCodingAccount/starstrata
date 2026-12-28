@@ -13,7 +13,8 @@
 //! demo with its belt takes well under a millisecond, `examples/bench_tick.rs`,
 //! so there is nothing to save by slowing the far ones down.)
 //!
-//! A sector is the space at one site of the system map ([`sites`]), made
+//! A sector is the space at one site of the system map ([`sites`]; the sun,
+//! planets and moons they are by: [`bodies`]), made
 //! from the site's seed when a ship first arrives ([`places`]: asteroids by
 //! [`belt`], hulls by [`hulks`]). A ship goes from one to another by
 //! [`transit`]. New sites turn up as the game goes on (`turn_up.rs`). The numbers are in `sectors.ron`.
@@ -23,7 +24,9 @@ use serde::{Deserialize, Serialize};
 use crate::game::grid::{Grid, GridId, Grids};
 
 pub mod belt;
+pub mod bodies;
 mod gap;
+mod generate;
 pub mod hulks;
 mod places;
 pub mod sites;
@@ -31,6 +34,7 @@ mod spent;
 pub mod transit;
 mod turn_up;
 
+pub use bodies::{Body, BodyId, BodyKind};
 pub(crate) use gap::nearby;
 pub(crate) use hulks::fit_out;
 pub(crate) use places::{loot as pick_loot, make as make_place};

@@ -9,17 +9,18 @@ use crate::game::crafting::grade::FINEST;
 use crate::game::defs::Defs;
 use crate::game::grid::{GridId, Grids};
 use crate::game::rng::SimRng;
-use crate::game::sector::SectorMap;
+use crate::game::sector::{SectorId, SectorMap};
 use crate::game::world::TileKind;
 
 /// The grade of `ore` in a rock of `kind` on `grid`.
 pub fn vein_grade(world: &World, grids: &Grids, grid: GridId, kind: TileKind, ore: u16) -> u8 {
-    let def = world.resource::<Defs>().sectors.veins;
+    let sectors = &world.resource::<Defs>().sectors;
+    let def = sectors.veins;
     let map = world.resource::<SectorMap>();
     let site = grids.get(grid).and_then(|g| map.get(g.sector));
-    let (seed, coords) = site.map_or((0, (0, 0)), |s| (s.seed, s.coords));
-    let away = i64::from(coords.0).pow(2) + i64::from(coords.1).pow(2);
-    let away = away.unsigned_abs().isqrt() as u32 / u32::from(def.one_more_every);
+    let seed = site.map_or(0, |s| s.seed);
+    let trip = site.and_then(|s| map.trip(sectors, SectorId::HOME, s.id));
+    let away = trip.unwrap_or(0) / u32::from(def.one_more_every);
     // The same for the same asteroid and ore, whoever asks and when.
     let its = u64::from(grid.0) << 16 | u64::from(ore);
     let mut rng = SimRng::new(seed ^ its.wrapping_mul(0x9E37_79B9_7F4A_7C15));
@@ -57,6 +58,7 @@ mod tests {
     fn an_asteroid_has_a_grade_for_each_ore_near_the_middle_and_better_far_out() {
         let mut engine = GameEngine::new_demo_scene();
         let field = engine.grids().iter().map(|g| g.id).last().unwrap();
+        engine.grids_mut().get_mut(field).unwrap().sector = SectorId::ASTEROID_BELT;
         let of = |e: &GameEngine, id, kind, ore| vein_grade(&e.ecs, e.grids(), id, kind, ore);
         let rock = TileKind::AsteroidRock;
         assert_eq!(
@@ -68,10 +70,10 @@ mod tests {
             ids.sum::<u32>() / 200
         };
         let near = mean(&engine);
-        assert!((4..=5).contains(&near), "{near}");
+        assert!((3..=5).contains(&near), "{near}");
         let sector = engine.grids().get(field).unwrap().sector;
         let mut map = engine.ecs.resource_mut::<SectorMap>();
-        map.get_mut(sector).unwrap().coords = (80, 60);
+        map.get_mut(sector).unwrap().coords = (16000, 12000);
         assert!(mean(&engine) >= near + 3);
         let all = vein_grades(&engine.ecs, engine.grids(), field, rock);
         assert!(all.iter().all(|&(ore, _)| ore != 116), "ice has none");

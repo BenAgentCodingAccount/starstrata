@@ -1,5 +1,5 @@
-//! New sites turning up on the system map while a game goes on, so there is
-//! always somewhere left to go. Once a minute each kind of `sectors.ron` has
+//! New sites turning up near home while a game goes on, so there is always
+//! somewhere left to go. Once a minute each kind of `sectors.ron` has
 //! a chance of one more (`turns_up`), unless enough of it are still
 //! unexplored (`open`). Somebody at a beacon calls out, so that is heard at
 //! once; anything else is for the sensors to find.
@@ -8,10 +8,11 @@
 
 use bevy_ecs::world::World;
 
+use super::generate::Spot;
 use super::sites::ROUGH_AT;
-use super::{IntelLevel, SectorId, SectorMap, SiteKind};
+use super::{BodyId, IntelLevel, SectorId, SectorMap, SiteKind};
 use crate::game::activity::other as news;
-use crate::game::defs::{Defs, SiteKindDef};
+use crate::game::defs::Defs;
 use crate::game::rng::SimRng;
 use crate::game::schedule::TickCount;
 
@@ -36,9 +37,12 @@ pub fn turn_up_system(world: &mut World) {
     }
 }
 
-/// How many sites of `kind` there still is something to do at.
+/// How many sites of `kind` near home there still is something to do at.
 fn open(map: &SectorMap, kind: SiteKind) -> usize {
-    let sites = map.sites.iter().filter(|s| s.kind == kind);
+    let sites = map
+        .sites
+        .iter()
+        .filter(|s| s.kind == kind && s.by == BodyId::HOME_MOON);
     sites
         .filter(|s| match kind {
             SiteKind::HostileOutpost | SiteKind::DistressBeacon => !s.cleared,
@@ -54,7 +58,7 @@ fn add(world: &mut World, i: usize) -> SectorId {
     let def = &world.resource::<Defs>().sectors;
     let map = world.resource::<SectorMap>();
     let kind = &def.kinds[i];
-    let mut site = map.site(def, kind, new_name(map, kind, &mut rng), false, &mut rng);
+    let mut site = map.site(def, kind, Spot::Home, false, &mut rng);
     let calls = kind.kind == SiteKind::DistressBeacon;
     (site.intel, site.scan_progress) = match calls {
         true => (IntelLevel::RoughType, ROUGH_AT),
@@ -66,20 +70,6 @@ fn add(world: &mut World, i: usize) -> SectorId {
         news::distress_call(world);
     }
     id
-}
-
-/// A name of `kind` no site has; with all of them taken, one with a number.
-fn new_name(map: &SectorMap, kind: &SiteKindDef, rng: &mut SimRng) -> String {
-    let taken = |name: &str| map.sites.iter().any(|s| s.name == name);
-    let start = rng.range(0, kind.names.len() as u32 - 1) as usize;
-    let names = || kind.names.iter().cycle().skip(start).take(kind.names.len());
-    if let Some(name) = names().find(|n| !taken(n)) {
-        return name.clone();
-    }
-    (2..)
-        .flat_map(|n: u32| names().map(move |name| format!("{name} {n}")))
-        .find(|name| !taken(name))
-        .expect("there is always a higher number")
 }
 
 #[cfg(test)]

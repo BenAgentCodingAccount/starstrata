@@ -83,6 +83,8 @@ pub struct MenaceDef {
     pub rest_ticks: u32,
     /// How much menace makes a raid.
     pub needed: u32,
+    /// At what percent of its pace it grows with only far outposts left.
+    pub far_percent: u32,
     /// How much of it each minute brings by itself.
     pub each_minute: u32,
     /// Credits of what the player owns that add one more a minute.

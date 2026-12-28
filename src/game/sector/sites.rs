@@ -1,15 +1,15 @@
 //! The system map: the sites there are, where each is, what the player's
 //! side knows of it, and what it takes to fly there. Made from a seed when
-//! a game starts ([`SectorMap::generate`]) and saved with it; the place
+//! a game starts ([`SectorMap::generate`], `generate.rs`) and saved with it; the place
 //! behind a site is made when a ship first arrives
 //! ([`super::places`]).
 
 use bevy_ecs::system::Resource;
 use serde::{Deserialize, Serialize};
 
+use super::bodies::{Body, BodyId, BodyKind};
 use super::SectorId;
-use crate::game::defs::{SectorsDef, SiteKindDef, Span};
-use crate::game::rng::SimRng;
+use crate::game::defs::SectorsDef;
 
 /// The map seed of the demo in tests and benchmarks; a new game brings its
 /// own.
@@ -28,6 +28,8 @@ pub enum SiteKind {
     DistressBeacon,
     /// An enemy's base.
     HostileOutpost,
+    /// Empty space by a planet or a moon.
+    Orbit,
 }
 
 impl SiteKind {
@@ -39,6 +41,7 @@ impl SiteKind {
             SiteKind::Derelict => "derelict",
             SiteKind::DistressBeacon => "distress beacon",
             SiteKind::HostileOutpost => "hostile outpost",
+            SiteKind::Orbit => "orbit",
         }
     }
 }
@@ -75,6 +78,8 @@ pub struct SectorSite {
     pub name: String,
     /// Where on the map, in map units; home is (0, 0).
     pub coords: (i32, i32),
+    /// The planet, moon or belt it is by.
+    pub by: BodyId,
     pub kind: SiteKind,
     pub signature: SiteSignature,
     pub intel: IntelLevel,
@@ -141,9 +146,11 @@ impl SectorSite {
     }
 }
 
-/// Every site, by id.
+/// Every site, by id, and the bodies they are by.
 #[derive(Resource, Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct SectorMap {
+    /// The sun first, each after what it goes round.
+    pub bodies: Vec<Body>,
     pub sites: Vec<SectorSite>,
 }
 
@@ -161,10 +168,34 @@ impl SectorMap {
         Some(apart(self.get(a)?.coords, self.get(b)?.coords))
     }
 
+    /// The ticks a ship takes from `a` to `b`: it speeds up half the way and
+    /// slows down the other half, so four times as far takes twice as long.
+    pub fn trip(&self, def: &SectorsDef, a: SectorId, b: SectorId) -> Option<u32> {
+        let far = u64::from(self.distance(a, b)?);
+        let pace = u64::from(def.trip.pace);
+        Some((far * pace * pace).isqrt() as u32)
+    }
+
     /// The fuel a transit from `a` to `b` takes.
     pub fn fuel(&self, def: &SectorsDef, a: SectorId, b: SectorId) -> Option<u32> {
-        let distance = self.distance(a, b)?;
-        Some(def.fuel.base + def.fuel.per_unit * distance)
+        Some(def.trip.fuel + def.trip.fuel_per_tick * self.trip(def, a, b)?)
+    }
+
+    pub fn body(&self, id: BodyId) -> Option<&Body> {
+        self.bodies.get(usize::from(id.0))
+    }
+
+    /// The planet `id` is or goes round; the belt, or the sun, itself.
+    pub fn planet_of(&self, id: BodyId) -> BodyId {
+        match self.body(id) {
+            Some(b) if b.kind == BodyKind::Moon => b.parent.unwrap_or(id),
+            _ => id,
+        }
+    }
+
+    /// Whether site `id` is by the home planet or one of its moons.
+    pub fn is_near_home(&self, site: &SectorSite) -> bool {
+        self.planet_of(site.by) == BodyId::HOME_PLANET
     }
 
     /// What is wrong with a loaded map, if anything.
@@ -172,98 +203,28 @@ impl SectorMap {
         if self.get(SectorId::HOME).map(|s| s.kind) != Some(SiteKind::Home) {
             return Some("the system map has no home".to_string());
         }
+        let lost = |(i, b): (usize, &Body)| match b.parent {
+            None => i != 0,
+            Some(p) => usize::from(p.0) >= i,
+        };
+        if self.bodies.len() <= usize::from(BodyId::HOME_MOON.0)
+            || self.bodies.iter().enumerate().any(lost)
+        {
+            return Some("the system map's sun and planets are wrong".to_string());
+        }
         let ids = (0..).map(SectorId);
         let far = |s: &SectorSite| s.coords.0.abs().max(s.coords.1.abs()) > 100_000;
         self.sites
             .iter()
             .zip(ids)
             .find(|(s, id)| {
-                s.id != *id || s.scan_progress > SCANNED || s.scan_part >= 1000 || far(s)
+                s.id != *id
+                    || self.body(s.by).is_none()
+                    || s.scan_progress > SCANNED
+                    || s.scan_part >= 1000
+                    || far(s)
             })
             .map(|(s, _)| format!("site {} of the system map is wrong", s.id.0))
-    }
-
-    /// The map `seed` makes: home, the first asteroid field, then the sites
-    /// of each kind of `def`, each somewhere of its own.
-    pub fn generate(def: &SectorsDef, seed: u64) -> Self {
-        let mut rng = SimRng::new(seed);
-        let mut map = Self {
-            sites: vec![home(def), first_field(def)],
-        };
-        for kind in &def.kinds {
-            let count = pick(&mut rng, kind.count);
-            let mut names: Vec<&String> = kind.names.iter().collect();
-            for n in 0..count {
-                let at = rng.range(0, names.len() as u32 - 1) as usize;
-                let name = names.swap_remove(at).clone();
-                let site = map.site(def, kind, name, n == 0, &mut rng);
-                map.sites.push(site);
-            }
-        }
-        map
-    }
-
-    /// One more site of `kind`, the `first` of its kind or not.
-    pub(super) fn site(
-        &self,
-        def: &SectorsDef,
-        kind: &SiteKindDef,
-        name: String,
-        first: bool,
-        rng: &mut SimRng,
-    ) -> SectorSite {
-        let field = kind.kind == SiteKind::AsteroidField;
-        let mut chance = |percent: u16| rng.range(1, 100) <= u32::from(percent);
-        let (known, blip) = (chance(def.known_percent), chance(def.blip_percent));
-        let mut site = SectorSite {
-            id: SectorId(self.sites.len() as u16),
-            name,
-            coords: self.free_place(def, rng),
-            kind: kind.kind,
-            signature: SiteSignature {
-                thermal: pick(rng, kind.thermal),
-                em: pick(rng, kind.em),
-                radar_rcs: pick(rng, kind.radar_rcs),
-            },
-            intel: IntelLevel::Unknown,
-            scan_progress: 0,
-            scan_part: 0,
-            hostile_exposure: 0,
-            seed: rng.next_u64(),
-            richness: if field { pick(rng, def.richness) } else { 0 },
-            visited: false,
-            cleared: false,
-        };
-        if field && first && known {
-            site.resolve();
-        } else if blip {
-            site.intel = IntelLevel::Blip;
-            site.scan_progress = BLIP_AT;
-        }
-        site
-    }
-
-    /// Somewhere on the map well apart from every other site; after many
-    /// tries, the best of them.
-    fn free_place(&self, def: &SectorsDef, rng: &mut SimRng) -> (i32, i32) {
-        let radius = i32::from(def.radius);
-        let mut best = ((radius, 0), 0);
-        for _ in 0..TRIES {
-            let mut along = || rng.range(0, 2 * u32::from(def.radius)) as i32 - radius;
-            let at = (along(), along());
-            if apart(at, (0, 0)) > u32::from(def.radius) {
-                continue;
-            }
-            let near = self.sites.iter().map(|s| apart(at, s.coords)).min();
-            let near = near.unwrap_or(u32::MAX);
-            if near >= u32::from(def.apart) {
-                return at;
-            }
-            if near > best.1 {
-                best = (at, near);
-            }
-        }
-        best.0
     }
 }
 
@@ -273,51 +234,8 @@ pub const BLIP_AT: u32 = 200;
 /// The scan progress from which a site's kind is known.
 pub const ROUGH_AT: u32 = 550;
 
-/// Places tried for a site before the best of them will do.
-const TRIES: usize = 200;
-
-fn home(def: &SectorsDef) -> SectorSite {
-    SectorSite {
-        id: SectorId::HOME,
-        name: def.home.name.clone(),
-        coords: (0, 0),
-        kind: SiteKind::Home,
-        signature: SiteSignature::default(),
-        intel: IntelLevel::Resolved,
-        scan_progress: SCANNED,
-        scan_part: 0,
-        hostile_exposure: 0,
-        seed: 0,
-        richness: 0,
-        visited: true,
-        cleared: false,
-    }
-}
-
-fn first_field(def: &SectorsDef) -> SectorSite {
-    let field = &def.first_field;
-    SectorSite {
-        id: SectorId::ASTEROID_BELT,
-        name: field.name.clone(),
-        coords: field.coords,
-        kind: SiteKind::AsteroidField,
-        signature: field.signature,
-        intel: IntelLevel::Resolved,
-        scan_progress: SCANNED,
-        scan_part: 0,
-        hostile_exposure: 0,
-        seed: super::belt::BELT_SEED,
-        richness: field.richness,
-        visited: false,
-        cleared: false,
-    }
-}
-
-fn pick(rng: &mut SimRng, (least, most): Span) -> u16 {
-    rng.range(u32::from(least), u32::from(most)) as u16
-}
-
-fn apart(a: (i32, i32), b: (i32, i32)) -> u32 {
+/// How far apart two places on the map are, in map units, rounded down.
+pub(super) fn apart(a: (i32, i32), b: (i32, i32)) -> u32 {
     let (dx, dy) = (i64::from(a.0 - b.0), i64::from(a.1 - b.1));
     (dx * dx + dy * dy).isqrt() as u32
 }
@@ -332,63 +250,23 @@ mod tests {
     }
 
     #[test]
-    fn the_same_seed_makes_the_same_map() {
-        assert_eq!(map(7), map(7));
-        assert_ne!(map(7), map(8));
-        // Home and the first field are the same whatever the seed.
-        assert_eq!(map(7).sites[..2], map(8).sites[..2]);
-    }
-
-    #[test]
-    fn every_map_starts_with_one_or_two_known_fields_and_the_rest_to_find() {
-        let def = &Defs::builtin().sectors;
-        let mut known = std::collections::BTreeSet::new();
-        for seed in 0..60 {
-            let map = map(seed);
-            assert_eq!(map.fault(), None);
-            assert_eq!(map.sites[0].kind, SiteKind::Home);
-            let away = &map.sites[1..];
-            let resolved: Vec<_> = away
-                .iter()
-                .filter(|s| s.intel == IntelLevel::Resolved)
-                .collect();
-            assert!((1..=2).contains(&resolved.len()), "seed {seed}");
-            assert!(resolved.iter().all(|s| s.kind == SiteKind::AsteroidField));
-            known.insert(resolved.len());
-            assert!(away.iter().all(|s| s.intel != IntelLevel::RoughType));
-            for kind in &def.kinds {
-                let any = away.iter().any(|s| s.kind == kind.kind);
-                assert!(any, "seed {seed}: no {:?}", kind.kind);
-            }
-            // Apart from one another, on the map, each with a name of its own.
-            for (i, a) in map.sites.iter().enumerate() {
-                assert!(apart(a.coords, (0, 0)) <= u32::from(def.radius));
-                for b in &map.sites[i + 1..] {
-                    let between = apart(a.coords, b.coords);
-                    assert!(between >= u32::from(def.apart), "seed {seed}");
-                    assert_ne!(a.name, b.name);
-                }
-            }
-        }
-        assert_eq!(known.len(), 2, "one in some games, two in others");
-    }
-
-    #[test]
     fn fuel_grows_with_the_distance_both_ways() {
         let def = &Defs::builtin().sectors;
         let mut map = map(7);
         let belt = SectorId::ASTEROID_BELT;
         assert_eq!(map.distance(SectorId::HOME, belt), Some(30));
-        assert_eq!(map.fuel(def, SectorId::HOME, belt), Some(1200));
-        assert_eq!(map.fuel(def, belt, SectorId::HOME), Some(1200));
-        map.sites[1].coords = (60, 0);
-        assert_eq!(map.fuel(def, SectorId::HOME, belt), Some(2100));
+        assert_eq!(map.trip(def, SectorId::HOME, belt), Some(301));
+        assert_eq!(map.fuel(def, SectorId::HOME, belt), Some(1203));
+        assert_eq!(map.fuel(def, belt, SectorId::HOME), Some(1203));
+        map.sites[1].coords = (120, 0);
+        assert_eq!(map.trip(def, SectorId::HOME, belt), Some(602));
         assert_eq!(map.fuel(def, SectorId::HOME, SectorId(99)), None);
     }
 
     #[test]
     fn a_site_is_named_only_once_it_is_resolved() {
         let mut site = map(7).sites.pop().unwrap();
+        site.kind = SiteKind::HostileOutpost;
         site.intel = IntelLevel::Blip;
         assert_eq!(site.label(), "Unknown contact");
         site.intel = IntelLevel::RoughType;

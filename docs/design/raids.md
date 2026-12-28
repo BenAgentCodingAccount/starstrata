@@ -84,8 +84,10 @@ raiders do it by themselves to an enemy beside them when they can't shoot.
 
 `menace.rs`; numbers in `threats.ron` `menace`.
 
-- Raids come from the **hostile outposts** on the system map. With none there,
-  none come. An outpost is a place like any other (`sector/places/`): raiders
+- Raids come from the **hostile outposts** on the system map. The ones
+  by the home planet and its moons send them; with all of those cleared, one
+  farther off does, but the menace then grows at `far_percent` of its pace, so
+  raids come a month or so apart. With none anywhere, none come. An outpost is a place like any other (`sector/places/`): raiders
   hold it and their loot is in its stores (`outpost` in `threats.ron`). Once
   somebody of the player's is there and no raider stands, it is **cleared**
   for good. New outposts turn up in time (`turns_up` in `sectors.ron`).
