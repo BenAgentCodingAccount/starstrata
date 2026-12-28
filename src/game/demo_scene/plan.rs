@@ -24,6 +24,8 @@
 //! | `P` | Battery bank with a cable under it | `s` | Stairs up, climbing north |
 //! | `J` | Engine facing south | `*` | Space |
 //! | `c` | Card table | `a` | Arcade cabinet |
+//! | `D` | Morgue tray over cable | `Y` | Morgue slab |
+//! | `I` | Incinerator over cable | `E` | Ejection chute facing east, over cable |
 //!
 //! `^`, `v`, `[` and `]` are Floor with a cable under it and a wall light
 //! hanging over it on the wall to its north, south, west or east
@@ -91,6 +93,10 @@ pub fn glyph(c: char) -> Option<(TileKind, SubfloorSet, Option<Heading>)> {
         'J' => TileKind::Engine,
         'c' => TileKind::CardTable,
         'a' => TileKind::Arcade,
+        'D' => return Some((TileKind::MorgueDrawers, cable, None)),
+        'I' => return Some((TileKind::Incinerator, cable, None)),
+        'E' => return Some((TileKind::EjectionChute, cable, None)),
+        'Y' => TileKind::MorgueSlab,
         '*' => return Some((TileKind::Space, SubfloorSet::EMPTY, None)),
         '^' => return lit(Heading::N),
         'v' => return lit(Heading::S),
@@ -106,7 +112,7 @@ fn facing(c: char) -> Heading {
     match c {
         'K' | 's' => Heading::N,
         '<' => Heading::W,
-        '>' | 'L' => Heading::E,
+        '>' | 'L' | 'E' => Heading::E,
         _ => Heading::S,
     }
 }

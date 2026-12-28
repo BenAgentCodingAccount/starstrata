@@ -98,6 +98,15 @@ pub(crate) fn paint_lower_deck(map: &mut TileMap) {
     border(map, ((73, 94), (99, 101)), ORANGE);
 }
 
+/// Paint the morgue: grey, stripes before the chute and the furnace.
+pub(crate) fn paint_morgue(map: &mut TileMap) {
+    fill(map, ((97, 79), (106, 87)), GREY);
+    border(map, ((97, 79), (106, 87)), TEAL);
+    border(map, ((108, 79), (111, 83)), ORANGE);
+    hazard(map, ((97, 83), (97, 83)), Heading::W);
+    hazard(map, ((109, 80), (109, 80)), Heading::N);
+}
+
 /// Paint the lounge.
 pub(crate) fn paint_upper_deck(map: &mut TileMap) {
     border(map, ((73, 79), (95, 87)), PURPLE);

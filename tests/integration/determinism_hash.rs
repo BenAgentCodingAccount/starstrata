@@ -430,7 +430,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// the alert log and alerts.ron
 /// bodies.ron, morgue machines and their tiles
 /// crew see to the dead, the alert of a full morgue
-const DEMO_SCENE_HASH_1000: u64 = 3278992093888906195;
+/// the morgue under the medbay, one more reactor and its fuel
+const DEMO_SCENE_HASH_1000: u64 = 13668579910384326829;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -704,7 +705,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// the alert log and alerts.ron
 /// bodies.ron, morgue machines and their tiles
 /// crew see to the dead, the alert of a full morgue
-const DEMO_CREW_HASH_3000: u64 = 8985620507905755822;
+/// the morgue under the medbay, one more reactor and its fuel
+const DEMO_CREW_HASH_3000: u64 = 13052656483902141428;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -776,8 +778,8 @@ fn persist_ids_demo_scene_sequential_no_gaps() {
     let lying = LYING.len() + LYING_ON_SHUTTLE.len();
     assert_eq!(
         ids.len(),
-        6 + lying + 28 + 1 + units + carried,
-        "demo scene has 1 player + 5 crew + the items lying about + 28 reactors + the \
+        6 + lying + 29 + 1 + units + carried,
+        "demo scene has 1 player + 5 crew + the items lying about + 29 reactors + the \
          derelict's raider, its storage units, and the outfits and stock they hold"
     );
     for (i, id) in ids.iter().enumerate() {
@@ -915,8 +917,8 @@ fn save_load_demo_scene_preserves_entities_and_hash() {
         "what lies out on the station and the shuttle"
     );
     assert_eq!(
-        reactor_count, 28,
-        "22 reactors on the station (engineering and the hall below), four on the shuttle, one on the outpost and one on the derelict"
+        reactor_count, 29,
+        "23 reactors on the station (engineering and the hall below), four on the shuttle, one on the outpost and one on the derelict"
     );
 
     // Verify hash matches

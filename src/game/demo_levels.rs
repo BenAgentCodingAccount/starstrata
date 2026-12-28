@@ -6,7 +6,8 @@
 //! - **Level −1, the lower deck:** the reactor hall under engineering and the refinery, two
 //!   rows of reactors ([`HALL_REACTORS`]) feeding engineering's network
 //!   through a cable riser. Its underlay is Space (the station hangs in
-//!   space).
+//!   space). Apart from it, under the medbay: the morgue
+//!   ([`crate::game::demo_scene::morgue`]).
 //! - **Level 0:** the station from [`crate::game::demo_scene`].
 //! - **Level +1, the upper deck:** a lounge over the galley and the crew quarters, with
 //!   windows, a 3×2 hole ([`UPPER_DECK_HOLE`]) down to the quarters and a
@@ -18,10 +19,13 @@
 //!
 //! Outside the decks every level is Space. The ways between them: stairs on
 //! level 0 at [`STAIRWELL`] climbing north to the upper deck, and a ladder
-//! at [`LADDER`] on levels 0 and −1.
+//! at [`LADDER`] on levels 0 and −1, and another from the medbay to the
+//! morgue.
 
 use crate::game::demo_scene::{
-    airlock, paint,
+    airlock,
+    morgue::MORGUE_PLAN,
+    paint,
     plan::{lay_air_pipes, lay_water_pipes, Plan},
 };
 use crate::game::heading::Heading;
@@ -73,7 +77,7 @@ pub const LADDER: (u16, u16) = (74, 100);
 
 /// The reactors (entities) in the reactor hall on level −1: in rows either
 /// side of the cable run at y 98 that takes their power to the riser at (86, 100).
-pub const HALL_REACTORS: [(u16, u16); 21] = [
+pub const HALL_REACTORS: [(u16, u16); 22] = [
     (74, 97),
     (76, 97),
     (78, 97),
@@ -90,6 +94,7 @@ pub const HALL_REACTORS: [(u16, u16); 21] = [
     (78, 100),
     (81, 100),
     (83, 100),
+    (85, 100),
     (88, 100),
     (90, 100),
     (93, 100),
@@ -159,9 +164,11 @@ fn lower_deck(w: u16, h: u16) -> TileMap {
     let mut map = TileMap::filled(w, h, TileKind::Space);
     map.set_underlay(Underlay::Space);
     LOWER_DECK_PLAN.draw(&mut map);
+    MORGUE_PLAN.draw(&mut map);
     lay_air_pipes(&mut map);
     lay_water_pipes(&mut map);
     paint::paint_lower_deck(&mut map);
+    paint::paint_morgue(&mut map);
     map
 }
 

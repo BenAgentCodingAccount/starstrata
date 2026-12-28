@@ -6,6 +6,7 @@ mod assistant;
 mod derelict;
 mod fittings;
 mod medbay;
+mod morgue;
 mod pier;
 mod power;
 use crate::game::world::{TileKind, Underlay};
