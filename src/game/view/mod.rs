@@ -66,7 +66,7 @@ pub use choices::{Choice, Choices, Column};
 pub use console::{FuelView, MachineIs, MachineView, Patient};
 pub use equipment::{CarriedRow, ReachedContainer, SlotView, StorageUse};
 pub use fabricators::{Expected, FabLine, FabRecipe, FabSlot, FabricatorView, MakerRow, Preview};
-pub use fallen::Fallen;
+pub use fallen::{BodyView, Fallen};
 pub use farming::{PlantView, TrayView};
 pub use fun::FunView;
 pub use gear::Gear;

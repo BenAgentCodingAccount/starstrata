@@ -20,7 +20,7 @@ use crate::game::activity::other::looted;
 use crate::game::allegiance::allegiance_of;
 use crate::game::defs::Defs;
 use crate::game::equipment::outside::in_reach;
-use crate::game::equipment::{carried, rules, Equipment, Location};
+use crate::game::equipment::{carried, rules, EquipSlot, Equipment, Location};
 use crate::game::grid::GridOwner;
 use crate::game::medical::{is_downed, Body};
 use crate::game::orders::take_commands;
@@ -95,6 +95,24 @@ fn next_of_all(world: &World, from: Entity) -> Option<Entity> {
     let free = filled.iter().filter(|&&(slot, _)| !holds(slot));
     free.min_by_key(|&&(slot, _)| defs.slot(slot).strip_ticks)
         .map(|&(_, item)| item)
+}
+
+/// All `from` has on but what is in the slots `kept` comes off, onto the
+/// floor where they lie.
+pub(crate) fn undress(world: &mut World, from: Entity, kept: &[EquipSlot]) {
+    let Some(&at) = world.get::<Position>(from) else {
+        return;
+    };
+    let worn = world.get::<Equipment>(from);
+    let worn = worn.into_iter().flat_map(|e| e.filled());
+    let off: Vec<Entity> = worn
+        .filter(|(slot, _)| !kept.contains(slot))
+        .map(|(_, item)| item)
+        .collect();
+    for item in off {
+        // What hung on something else is down already.
+        let _ = rules::put_down(world, from, item, u16::MAX, at);
+    }
 }
 
 /// The next `looting` takes off `from`.

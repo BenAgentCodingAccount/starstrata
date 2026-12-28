@@ -33,6 +33,10 @@ pub enum MachineAct {
     Farm,
     /// Work a morgue tray, an incinerator or an ejection chute.
     Holder(HolderAct),
+    /// Have crew burn every dead enemy about, `strip`ped first or as they are.
+    BurnAll {
+        strip: bool,
+    },
     /// Choose other parts for it.
     Parts,
 }

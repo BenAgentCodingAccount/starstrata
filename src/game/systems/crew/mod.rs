@@ -28,7 +28,7 @@ pub fn crew_move_system(world: &mut World, crew: &mut QueryState<CrewIds, With<P
                 crate::game::medical::cuts::stepped(world, grids, entity);
                 // Whom they drag to a bed comes along.
                 if let Some(before) = before {
-                    crate::game::pull::follow(world, entity, before);
+                    crate::game::pull::follow(world, grids, entity, before);
                 }
             }
         }

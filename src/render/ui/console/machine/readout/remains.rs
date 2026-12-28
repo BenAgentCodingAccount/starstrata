@@ -194,6 +194,31 @@ fn incinerator(view: &MachineView, holder: &HolderView, near: bool) -> Readout {
             ..button("BURN", holder.fault.unwrap_or(note), HolderAct::Run, ready)
         },
     );
+    // From anywhere: crew see to it when they are free.
+    let raiders = match holder.strangers {
+        0 => "No dead enemies lie about".to_string(),
+        1 => "1 lies about. Crew do it".to_string(),
+        n => format!("{n} lie about. Crew do it"),
+    };
+    for (name, strip, note) in [
+        ("STRIP & BURN RAIDERS", true, raiders.clone()),
+        (
+            "BURN ALL RAIDERS",
+            false,
+            match holder.strangers {
+                0 => raiders,
+                _ => "Their things burn too!".to_string(),
+            },
+        ),
+    ] {
+        out.keys.push(Button {
+            name: name.to_string(),
+            note,
+            does: MachineAct::BurnAll { strip },
+            live: holder.strangers > 0,
+            main: false,
+        });
+    }
     out.notes.push("Its fumes come out in front of it".into());
     out
 }

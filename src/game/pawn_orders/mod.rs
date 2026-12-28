@@ -28,6 +28,7 @@ use bevy_ecs::component::Component;
 use serde::{Deserialize, Serialize};
 
 use crate::game::construction::SiteAction;
+use crate::game::remains::Deed;
 use crate::game::world::Position;
 
 pub(crate) use attack::target_of;
@@ -86,6 +87,9 @@ pub enum PawnOrder {
         item: Option<u64>,
         at: Position,
     },
+    /// Do `deed` with the dead `body` lying at `at`
+    /// ([`crate::game::remains`]).
+    Body { body: u64, deed: Deed, at: Position },
     /// Go to a tile and stay there, shooting at what comes in sight, until
     /// ordered otherwise.
     Hold(Position),
@@ -123,6 +127,7 @@ impl PawnOrder {
             | Self::Hold(at)
             | Self::Attack { at, .. }
             | Self::Loot { at, .. }
+            | Self::Body { at, .. }
             | Self::Refuel { at, .. }
             | Self::Refine { at, .. }
             | Self::Stock { at, .. }

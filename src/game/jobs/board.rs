@@ -9,6 +9,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
+use super::bodies::on_bodies;
 use super::outside::way_in::{gets_in, shuts_out};
 use super::stacks::{best_item, FreeStacks};
 use super::{by_id, JobAssignment, JobKind, Load};
@@ -16,7 +17,7 @@ use crate::game::blueprint::{blocks, try_promote_blueprint, unclaimed_missing, B
 use crate::game::construction::ConstructionSite;
 use crate::game::crafting::Ware;
 use crate::game::defs::FuelDef;
-use crate::game::fabricator;
+use crate::game::fabricator::{self, Pick};
 use crate::game::grid::Grids;
 use crate::game::medical::hazard::{safe_in_suit, safe_unsuited};
 use crate::game::pawn_orders::{beside, can_stand, stands, PawnOrder};
@@ -73,6 +74,15 @@ pub fn open_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
         &taken,
         looks.then_some(&stacks),
     ));
+    let lacking = stacks.lacking();
+    let taking = |job: &JobKind| matches!(job, JobKind::TakeOff { .. });
+    if looks && !lacking.is_empty() && !taken.iter().any(taking) {
+        // For want of it anywhere else.
+        jobs.extend(on_bodies(world, grids, |e| {
+            let ware = world.get::<Item>(e).map(Ware::of);
+            ware.is_some_and(|ware| lacking.iter().any(|pick| pick.takes(ware)))
+        }));
+    }
     jobs
 }
 
@@ -113,7 +123,7 @@ fn hauls(
 }
 
 /// The jobs nobody has taken that take a space suit ([`super::outside`]):
-/// sites, then what blueprints lack.
+/// sites, then what blueprints lack, then the dead.
 pub(super) fn suit_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
     let taken: Vec<JobKind> = read::with::<JobAssignment>(world)
         .map(|(_, a)| a.job)
@@ -126,6 +136,7 @@ pub(super) fn suit_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
             jobs.extend(hauls(world, &stacks, &taken, (id, bp), target, true));
         }
     }
+    jobs.extend(super::bodies::suit_jobs(world, grids));
     jobs
 }
 
@@ -361,7 +372,11 @@ fn fabricate_jobs(
                 // Only on a tick that looks, and only what was chosen.
                 stacks?;
                 let rank = |i: &Item| (Ware::of(i) == ware).then_some(0);
-                let (source, item) = best_item(world, grids, rank, at, false)?;
+                let found = best_item(world, grids, rank, at, false);
+                if found.is_none() {
+                    stacks?.lacks(Pick::This(ware));
+                }
+                let (source, item) = found?;
                 Some(Load {
                     source,
                     item,

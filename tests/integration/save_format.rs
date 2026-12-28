@@ -240,6 +240,7 @@ fn sample_commands() -> Vec<PlayerCommand> {
         },
         PlayerCommand::Rest { down: true },
         PlayerCommand::Pull { target: Some(3) },
+        PlayerCommand::ThrowOut { target: 3 },
         PlayerCommand::Treat {
             item: 4,
             part: starstrata::game::medical::BodyPart::RightLeg,
@@ -1614,6 +1615,16 @@ fn sample_orders() -> Vec<starstrata::game::pawn_orders::PawnOrder> {
             at,
         },
         PawnOrder::Hold(at),
+        PawnOrder::Body {
+            body: 3,
+            deed: starstrata::game::remains::Deed::Strip,
+            at,
+        },
+        PawnOrder::Body {
+            body: 3,
+            deed: starstrata::game::remains::Deed::Space { strip: true },
+            at,
+        },
         PawnOrder::Bring {
             item: 1,
             kind: 4,
@@ -2003,6 +2014,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // `TileState::Working`), what is to become of bodies (`Remains`), things
     // flung into space (`Flung`, `Drifting::ejected`), `bodies.ron`.
     (137, 0xaa7fce71271f62ce),
+    // 138: crew see to the dead (`JobKind::Body`, `JobKind::TakeOff`,
+    // `PawnOrder::Body`, `Deed::Strip`), `PlayerCommand::ThrowOut`, the alert
+    // of a full morgue.
+    (138, 0x6b62bbd5f504365e),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

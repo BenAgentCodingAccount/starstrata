@@ -79,7 +79,9 @@ fn jobs(snapshot: &RenderSnapshot, engine: &GameEngine) -> Vec<Job> {
         let looting = || looting().map(|l| (l.left, l.total, DECONSTRUCT_FILL));
         let talking = || engine.ecs.get::<Mood>(p.who)?.talk;
         let talking = || talking().map(|t| (t.left, t.total, TREAT_FILL));
-        let (left, total, fill) = treating.or_else(looting).or_else(talking)?;
+        let body = || engine.body_work(p.who);
+        let body = || body().map(|(left, of)| (left, of, TREAT_FILL));
+        let (left, total, fill) = treating.or_else(looting).or_else(talking).or_else(body)?;
         Some(Job {
             at: p.middle,
             done: total.saturating_sub(left),

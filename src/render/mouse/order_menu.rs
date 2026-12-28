@@ -12,6 +12,7 @@ use crate::game::construction::SiteAction;
 use crate::game::fabricator;
 use crate::game::pawn_orders::{can_do, closest_first, OrderQueue, PawnOrder};
 use crate::game::refining;
+use crate::game::remains::Deed;
 use crate::game::view::{OrderTile, TileItem};
 use crate::game::world::Position;
 use crate::game::GameEngine;
@@ -45,6 +46,10 @@ pub enum OrderChoice {
     Things,
     /// The window of what lies under the floor there.
     UnderFloor,
+    /// Have this done with the bodies there, by whom it takes.
+    Bodies(Vec<u64>, Deed),
+    /// Say next where these bodies are to be carried.
+    MoveBodies(Vec<u64>),
     /// Set how it goes by the signal wire under it.
     WireRule,
     /// Choose anew what the plan there is to be made of.
@@ -212,7 +217,12 @@ impl OrderMenu {
             x: self.pixel.0,
             y: self.pixel.1.max(0) as u32,
             title: self.pages[self.page].title.clone(),
-            rows: labels.map(|(i, r)| with_key(&r.label, i)).collect(),
+            rows: labels
+                .map(|(i, r)| {
+                    let key = with_key("", i);
+                    super::body_rows::warned(r).then(&key)
+                })
+                .collect(),
             dimmed: rows.iter().map(|r| !r.able).collect(),
             selected: Some(self.menu.selected),
             size: 1600,
@@ -310,6 +320,13 @@ impl Rows<'_> {
             let rows = std::iter::once(take(None, TAKE_ALL.to_string())).chain(each);
             let title = format!("Take from {}", fallen.name);
             add_page(&mut pages, title, rows.collect());
+        }
+        let dead = match self.engine.sees_things_at(tile.at) {
+            true => self.engine.dead_at(tile.at),
+            false => Vec::new(),
+        };
+        if let Some((title, rows)) = super::body_rows::page(&dead, !self.closest.is_empty()) {
+            add_page(&mut pages, title, rows);
         }
         let into = tile.unit.as_ref().map(|u| u.to_lowercase());
         if tile.floor || into.is_some() {

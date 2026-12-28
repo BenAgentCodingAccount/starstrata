@@ -10,7 +10,7 @@
 mod apply;
 mod assign;
 mod carry_out;
-pub(crate) use carry_out::{walk, Walk};
+pub(crate) use carry_out::{walk, walk_as, Walk};
 mod places;
 mod supplies;
 

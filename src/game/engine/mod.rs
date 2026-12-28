@@ -17,6 +17,7 @@ mod item_orders;
 mod paint;
 mod pawn_orders;
 mod possess;
+mod remains;
 mod schedules;
 
 pub use item_orders::ItemOrder;

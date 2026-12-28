@@ -31,6 +31,7 @@ use bevy_ecs::world::World;
 
 use crate::game::defs::Defs;
 use crate::game::grid::{GridId, Grids, TRANSFORM_UNITS_PER_TILE as TILE};
+use crate::game::heading::Heading;
 use crate::game::medical::exposure::dressed;
 use crate::game::world::{Position, TileKind, TileMap, TileState};
 
@@ -148,6 +149,30 @@ fn covered_tile(grids: &Grids, defs: &Defs, id: GridId, z: i16, (x, y): (i64, i6
     })
 }
 
+/// How far off another grid may be and still be in the way of what is thrown.
+const CLEAR_TILES: i64 = 200;
+
+/// Whether what is thrown from `at` that `way` flies off: the tile beside it
+/// is space, and nothing of this grid or another is in line with it.
+pub fn is_clear(grids: &Grids, defs: &Defs, at: Position, way: Heading) -> bool {
+    let next = at.faced(way).map(|(x, y)| at.with_xy(x, y));
+    let Some(map) = map_of(grids, at).filter(|_| next.is_some_and(|n| is_outside(grids, n))) else {
+        return false;
+    };
+    let (dx, dy) = way.offset();
+    let line = (1..=CLEAR_TILES).map(|n| {
+        let on = |v: u16, d: i8| i64::from(v) + i64::from(d) * n;
+        (on(at.x, dx), on(at.y, dy))
+    });
+    let mut line = line.map(|(x, y)| {
+        let own = u16::try_from(x).ok().zip(u16::try_from(y).ok());
+        let kind = own.and_then(|(x, y)| map.tile(x, y));
+        let built = kind.is_some_and(|k| defs.tile(k).collides);
+        built || covered_tile(grids, defs, at.grid, at.z, (x, y))
+    });
+    !line.any(|built| built)
+}
+
 fn map_of(grids: &Grids, at: Position) -> Option<&TileMap> {
     Some(&grids.get(at.grid)?.level(at.z)?.tile_map)
 }
@@ -157,4 +182,4 @@ mod drift_tests;
 #[cfg(test)]
 pub(crate) mod test_kit;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

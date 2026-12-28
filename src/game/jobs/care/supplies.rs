@@ -4,8 +4,9 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
+use super::super::bodies::on_bodies;
 use super::super::stacks::nearest_item;
-use super::super::{in_hazard, Load};
+use super::super::{can_take_job, in_hazard, JobKind, Load};
 use super::Remedy;
 use crate::game::defs::{Defs, MedicineKind, ReagentDef};
 use crate::game::equipment::carried;
@@ -88,11 +89,7 @@ pub(super) fn supply(
     patient: Entity,
     remedy: Remedy,
 ) -> Option<Supply> {
-    let by_another = matches!(remedy, Remedy::Operate(..) | Remedy::Transfuse);
-    if by_another && who == patient {
-        return None;
-    }
-    if matches!(remedy, Remedy::Operate(..)) && !may_take(world, who, Work::Surgery) {
+    if !can_give(world, who, patient, remedy) {
         return None;
     }
     let here = *world.get::<Position>(who)?;
@@ -118,6 +115,35 @@ pub(super) fn supply(
         }));
     }
     Some(fetch.map_or(Supply::Ready, Supply::Fetch))
+}
+
+fn can_give(world: &World, who: Entity, patient: Entity, remedy: Remedy) -> bool {
+    let operates = matches!(remedy, Remedy::Operate(..));
+    let by_another = operates || remedy == Remedy::Transfuse;
+    !(by_another && who == patient) && (!operates || may_take(world, who, Work::Surgery))
+}
+
+/// The last resort: the first thing `remedy` takes that `who` has not and
+/// that lies nowhere, taken off one of the dead.
+pub(super) fn off_the_dead(
+    world: &World,
+    grids: &Grids,
+    who: Entity,
+    patient: Entity,
+    remedy: Remedy,
+) -> Option<JobKind> {
+    if !can_give(world, who, patient, remedy) {
+        return None;
+    }
+    let here = *world.get::<Position>(who)?;
+    let is_nowhere = |need: &Need| {
+        carries(world, who, need).is_none()
+            && nearest_item(world, grids, |e| holds(world, e, need), here).is_none()
+    };
+    let need = needs(world, who, patient, remedy);
+    let need = need.into_iter().find(is_nowhere)?;
+    let job = on_bodies(world, grids, |item| holds(world, item, &need))?;
+    can_take_job(world, grids, who, &job).then_some(job)
 }
 
 /// Something `who` has on them that is what `need` says.

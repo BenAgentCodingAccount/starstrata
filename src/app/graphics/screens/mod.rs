@@ -39,7 +39,7 @@ pub(super) use fabricator::{FabricatorScreen, LastMade};
 pub(super) use item::ItemScreen;
 pub(super) use machine::MachineScreen;
 pub(super) use materials::{LastBuilt, MaterialScreen, Purpose};
-pub(super) use orders::NO_WAY;
+pub(super) use orders::{give_bodies, NO_WAY};
 pub(super) use ship::ShipScreen;
 pub(super) use tile::TileScreen;
 pub(super) use trade::TradeScreen;

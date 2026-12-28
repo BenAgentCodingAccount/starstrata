@@ -32,6 +32,17 @@ pub(crate) enum Walk {
 
 /// Have `who` walk to the nearest of `goals`.
 pub(crate) fn walk(world: &mut World, grids: &Grids, who: Entity, goals: &[Position]) -> Walk {
+    walk_as(world, grids, who, goals, false)
+}
+
+/// [`walk`], going `out` into space too for someone in a suit.
+pub(crate) fn walk_as(
+    world: &mut World,
+    grids: &Grids,
+    who: Entity,
+    goals: &[Position],
+    out: bool,
+) -> Walk {
     let Some(&here) = world.get::<Position>(who) else {
         return Walk::NoWay;
     };
@@ -50,7 +61,7 @@ pub(crate) fn walk(world: &mut World, grids: &Grids, who: Entity, goals: &[Posit
         grids,
         here,
         goals.iter().copied(),
-        false,
+        out,
     );
     match way {
         Some(way) => {

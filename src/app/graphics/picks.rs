@@ -4,12 +4,14 @@
 
 use starstrata::game::engine::ItemOrder;
 use starstrata::game::pawn_orders::ItemUse;
+use starstrata::game::remains::Deed;
 use starstrata::game::world::{PlayerCommand, Position};
 use starstrata::game::GameEngine;
 use starstrata::render::ui::{pick_bar_elements, pick_bar_hit, ItemButton, ItemHit, UiElement};
 use starstrata::render::{RenderBackend, StarstrataInput};
 
 use super::glue::window_to_fb;
+use super::screens::give_bodies;
 use super::state::UiState;
 use crate::app::winit_input::WinitInputHandler;
 
@@ -39,6 +41,11 @@ impl Picks {
         }
     }
 
+    /// The next click says where these are carried.
+    pub fn carry(&mut self, ids: Vec<u64>) {
+        self.carrying = ids;
+    }
+
     pub fn is_carrying(&self) -> bool {
         !self.carrying.is_empty()
     }
@@ -62,15 +69,19 @@ impl Picks {
             *self = Self::default();
         }
         self.ids.retain(|&id| engine.item_at(id).is_some());
-        self.carrying.retain(|&id| engine.item_at(id).is_some());
+        let lies = |id| engine.item_at(id).is_some() || engine.dead(id).is_some();
+        self.carrying.retain(|&id| lies(id));
     }
 
     /// What the badge says while the next click is for carrying.
     pub fn badge(&self, engine: &GameEngine) -> Option<String> {
-        let what = match self.carrying[..] {
+        let what = match &self.carrying[..] {
             [] => return None,
-            [id] => name(engine, id),
-            _ => format!("{} things", self.carrying.len()),
+            &[id] => name(engine, id),
+            all if all.iter().all(|&id| engine.dead(id).is_some()) => {
+                format!("{} bodies", all.len())
+            }
+            all => format!("{} things", all.len()),
         };
         Some(format!(
             "Carry {what}: click where to  ·  right-click or Esc to stop"
@@ -79,7 +90,10 @@ impl Picks {
 }
 
 fn name(engine: &GameEngine, id: u64) -> String {
-    engine.item_view(id).map_or(String::new(), |v| v.row.name)
+    match engine.item_view(id) {
+        Some(item) => item.row.name,
+        None => engine.dead(id).map_or(String::new(), |b| b.name),
+    }
 }
 
 /// Something to do with things.
@@ -253,6 +267,23 @@ pub(super) fn carry_to(
         return;
     };
     let items = std::mem::take(&mut ui.picks.carrying);
+    let (dead, items): (Vec<u64>, Vec<u64>) =
+        items.into_iter().partition(|&id| engine.dead(id).is_some());
+    if !dead.is_empty() {
+        let selected = ui.selection.people(engine);
+        let deed = Deed::Move(at);
+        ui.say(give_bodies(
+            engine,
+            &selected,
+            &dead,
+            deed,
+            append,
+            "Move the body",
+        ));
+    }
+    if items.is_empty() {
+        return;
+    }
     if !order(&items, ItemOrder::CarryTo(at), append, engine, ui) {
         ui.picks.carrying = items;
     }

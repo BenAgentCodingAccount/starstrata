@@ -121,7 +121,8 @@ fn someone_of_ours_down_is_an_alert_until_up_or_dead() {
     assert_eq!(kinds(&engine), [AlertKind::CrewDown]);
     assert_eq!(alert(&engine, AlertKind::CrewDown), Some(at));
     engine.ecs.get_mut::<Body>(who).unwrap().dead = true;
-    assert_eq!(kinds(&engine), [], "the dead are past helping");
+    let dead = [AlertKind::MorgueFull];
+    assert_eq!(kinds(&engine), dead, "past helping, with nowhere to go");
     engine.ecs.get_mut::<Body>(who).unwrap().dead = false;
     engine.ecs.get_mut::<Body>(who).unwrap().knocked_ticks = 0;
     assert_eq!(kinds(&engine), []);

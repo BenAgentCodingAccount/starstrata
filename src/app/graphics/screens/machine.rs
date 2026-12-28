@@ -99,6 +99,11 @@ impl MachineScreen {
         match does {
             MachineAct::Sow(crop) => return cx.engine.sow(self.at, crop),
             MachineAct::SowBeside => return cx.engine.sow_beside(self.at),
+            MachineAct::BurnAll { strip } => {
+                let n = cx.engine.burn_strangers(strip);
+                let bodies = if n == 1 { "body" } else { "bodies" };
+                return cx.ui.say(format!("Crew will burn {n} {bodies}"));
+            }
             _ => {}
         }
         let Some(player) = player_at(cx.engine) else {
@@ -122,6 +127,7 @@ impl MachineScreen {
             | MachineAct::Wire(_)
             | MachineAct::Sow(_)
             | MachineAct::Holder(_)
+            | MachineAct::BurnAll { .. }
             | MachineAct::SowBeside => MenuChoice::Use,
             MachineAct::Farm => MenuChoice::Site(PlayerCommand::Farm),
             MachineAct::Parts => MenuChoice::Parts,

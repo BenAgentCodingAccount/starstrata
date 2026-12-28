@@ -3,6 +3,7 @@
 
 use bevy_ecs::entity::Entity;
 use starstrata::game::pawn_orders::{closest_first, PawnOrder};
+use starstrata::game::remains::Deed;
 use starstrata::game::world::Position;
 use starstrata::game::GameEngine;
 use starstrata::render::graphics::ui_draw::MenuHit;
@@ -123,6 +124,14 @@ impl Screen for OrderMenu {
                 cx.ui.screens.open(screen);
                 Outcome::Close
             }
+            OrderEffect::Choose(OrderRow {
+                choice: OrderChoice::MoveBodies(ids),
+                ..
+            }) => {
+                cx.ui.build.stop();
+                cx.ui.picks.carry(ids);
+                Outcome::Close
+            }
             OrderEffect::Choose(row) => {
                 let selected = cx.ui.selection.people(cx.engine);
                 let append = cx.handler.modifiers.shift_key();
@@ -150,6 +159,9 @@ fn give(
     append: bool,
 ) -> Option<String> {
     match row.choice {
+        OrderChoice::Bodies(ref ids, deed) => {
+            Some(give_bodies(engine, selected, ids, deed, append, &row.label))
+        }
         OrderChoice::MoveHere => {
             let went = engine.order_move(selected, at, append);
             (went == 0).then(|| NO_WAY.to_string())
@@ -201,12 +213,45 @@ fn give(
         | OrderChoice::WireRule
         | OrderChoice::Materials
         | OrderChoice::Parts
+        | OrderChoice::MoveBodies(_)
         | OrderChoice::SystemMap => None,
+    }
+}
+
+/// Order `deed` for the bodies `ids`, and say who sees to it.
+pub(in crate::app::graphics) fn give_bodies(
+    engine: &mut GameEngine,
+    selected: &[Entity],
+    ids: &[u64],
+    deed: Deed,
+    append: bool,
+    label: &str,
+) -> String {
+    let went = engine.order_bodies(selected, ids, deed, append);
+    match went[..] {
+        [who] if ids.len() == 1 => format!("{}: {label}", engine.person_name(who)),
+        [] => {
+            // Nobody of them can: it waits for someone who can.
+            let why = no_body_work(deed);
+            format!("{why}. Crew see to it once they can")
+        }
+        _ => format!("{} people: {label}", went.len()),
     }
 }
 
 pub(in crate::app::graphics) const NO_GUN: &str = "Nobody selected has a loaded gun in hand";
 pub(in crate::app::graphics) const NO_WAY: &str = "Nobody selected can get there";
+
+/// Why nobody can do `deed` with a body as things are.
+fn no_body_work(deed: Deed) -> &'static str {
+    match deed {
+        Deed::Morgue => "Nobody can take them, or there is no morgue tray",
+        Deed::Burn { .. } => "Nobody can, or no incinerator is free with power",
+        Deed::Space { .. } => "Nobody can: no ejection chute is free, and nobody wears a suit",
+        Deed::Move(_) => "Nobody can take them there",
+        Deed::Strip => "Nobody can, or there is nothing left to take",
+    }
+}
 
 /// Why nobody can do `order` as things are.
 fn refusal(order: PawnOrder) -> &'static str {
@@ -220,6 +265,7 @@ fn refusal(order: PawnOrder) -> &'static str {
         PawnOrder::Attack { .. } => NO_GUN,
         PawnOrder::Hold(_) => NO_WAY,
         PawnOrder::Loot { .. } => "There is nothing left to take",
+        PawnOrder::Body { deed, .. } => no_body_work(deed),
         PawnOrder::Farm(_) => "It needs nothing now",
         PawnOrder::ManSensors(_) => "There is nothing left to find",
         PawnOrder::Use { .. } => "It would do nothing for them now",

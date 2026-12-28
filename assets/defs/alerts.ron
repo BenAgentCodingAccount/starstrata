@@ -20,4 +20,5 @@
     (kind: LowFood, name: "Low food", deadly: false, slows: false, again: 300, advice: "Plant more trays, or cook what there is."),
     (kind: NearBreakdown, name: "Near breakdown", deadly: false, slows: false, again: 300, advice: "Their mood page says what weighs on them."),
     (kind: NoMaterials, name: "No materials", deadly: false, slows: false, again: 300, advice: "Something planned waits for what there is too little of."),
+    (kind: MorgueFull, name: "No room in morgue", deadly: false, slows: false, again: 300, advice: "Build another morgue tray (Medical, The dead), or empty a drawer."),
 ]
