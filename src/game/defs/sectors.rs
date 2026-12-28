@@ -208,6 +208,9 @@ pub struct SiteKindDef {
     pub thermal: Span,
     pub em: Span,
     pub radar_rcs: Span,
+    /// The chance that one gives off no heat or radio at all, in percent.
+    #[serde(default)]
+    pub silent_percent: u16,
     /// How likely a site by any other body is one of these, against the
     /// other kinds.
     pub elsewhere: u16,
@@ -224,6 +227,9 @@ pub struct SiteKindDef {
 pub struct DerelictDef {
     pub raider_percent: u16,
     pub stacks: Span,
+    /// How many more there are in one that is cold and silent: nobody has
+    /// been there before.
+    pub untouched: u16,
     pub loot: Vec<LootDef>,
 }
 

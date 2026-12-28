@@ -2,16 +2,16 @@
 
 use bevy_ecs::world::World;
 
-use super::{has_work, NO_POWER};
+use super::{hearing, Hearing, NO_POWER};
 use crate::game::grid::Grids;
-use crate::game::sector::SectorMap;
+use crate::game::sector::{IntelLevel, SectorMap};
 use crate::game::workplace::{faced, level_of, workers};
 use crate::game::world::{Position, TileKind};
 
 impl crate::game::GameEngine {
     /// Whether someone could work at the sensor console at `at` now.
     pub fn console_is_ready(&self, at: Position) -> bool {
-        super::is_ready(&self.ecs, self.grids(), at)
+        super::is_ready(self.grids(), at)
     }
 
     /// Whether there is a sensor console of the player's at `at`, with power
@@ -44,9 +44,9 @@ pub fn status(world: &World, grids: &Grids, at: Position) -> Option<String> {
     }
     let radar = level.radars.get(&at.xy()).copied().unwrap_or_default();
     let busy = || {
-        let grid = grids.get(at.grid)?;
         let map = world.resource::<SectorMap>();
-        Some(has_work(map, world.resource(), grid))
+        let mut left = map.sites.iter().filter(|s| s.intel < IntelLevel::RoughType);
+        left.any(|s| hearing(world, map, grids, s) != Hearing::Nothing)
     };
     Some(match kind {
         TileKind::ActiveRadar if radar.wait > 0 => {
@@ -55,7 +55,7 @@ pub fn status(world: &World, grids: &Grids, at: Position) -> Option<String> {
         TileKind::ActiveRadar => "Ready to ping".to_string(),
         TileKind::SensorConsole if !workers(world, at).is_empty() => "Manned".to_string(),
         TileKind::SensorConsole => "Nobody at it".to_string(),
-        _ if busy() == Some(true) => "Scanning".to_string(),
-        _ => "Nothing left to find in reach".to_string(),
+        _ if busy() => "It hears something".to_string(),
+        _ => "Listening".to_string(),
     })
 }

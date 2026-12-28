@@ -270,7 +270,10 @@ pub fn scanned(world: &mut World, id: SectorId, intel: IntelLevel) {
         IntelLevel::Unknown => return,
         IntelLevel::Blip => "Sensors picked up an unknown contact".to_string(),
         IntelLevel::RoughType => format!("Sensors: a contact looks like {}", a(what)),
-        IntelLevel::Resolved => format!("Sensors identified {}: {}", site.name, a(what)),
+        IntelLevel::Resolved => {
+            let size = crate::game::sector::size_in_words(site.kind, site.tons);
+            format!("Sensors identified {}: {}, {size}", site.name, a(what))
+        }
     };
     let hostile = site.kind == SiteKind::HostileOutpost && intel > IntelLevel::Blip;
     let tone = match intel {
@@ -281,10 +284,15 @@ pub fn scanned(world: &mut World, id: SectorId, intel: IntelLevel) {
     sensors(world, tone, text, Vec::new());
 }
 
-/// The player's active radar at `at` pinged, or tried to without the power.
-pub fn pinged(world: &mut World, at: Position, went: bool) {
+/// The player's active radar at `at` pinged, and something new `answered` or
+/// not; or it tried to without the power.
+pub fn pinged(world: &mut World, at: Position, went: bool, answered: bool) {
     let (tone, text) = match went {
-        true => (Tone::Plain, format!("The active radar{PLACE} pinged")),
+        true if answered => return,
+        true => (
+            Tone::Plain,
+            format!("The active radar{PLACE} pinged: nothing new answered"),
+        ),
         false => (
             Tone::Warning,
             format!("The active radar{PLACE} had too little power to ping"),

@@ -267,6 +267,20 @@ fn orbit(s: ShapeIn, width: f32, rocks: bool) -> vec4<f32> {
     return vec4<f32>(s.color.rgb, s.color.a * (rock * (0.45 + 0.55 * speck(at, 2.0)) + thin * 0.10));
 }
 
+// `wide` degrees wide, a line round it and its fill less the farther out.
+fn cone(s: ShapeIn, wide: f32) -> vec4<f32> {
+    let half = wide / 720.0 * TAU;
+    let far = max(s.a.z, 1.0);
+    let q = s.p - s.a.xy;
+    let r = length(q);
+    let off = fract(atan2(q.x, -q.y) / TAU - s.a.w + 0.5) - 0.5;
+    let past = abs(off) * TAU - half;
+    let side = select(sign(past), sin(past), abs(past) < 1.5) * r;
+    let d = max(side, r - far);
+    let fill = vec4<f32>(s.second.rgb, s.second.a * inside(d) * (1.0 - 0.75 * min(r / far, 1.0)));
+    return over(fill, vec4<f32>(s.color.rgb, s.color.a * inside(abs(d) - 0.75)));
+}
+
 fn orb(s: ShapeIn, seed: f32, look: u32) -> vec4<f32> {
     let far = max(s.a.z, 1.0);
     let q = s.p - s.a.xy;
@@ -339,6 +353,7 @@ fn shape_at(s: ShapeIn, time: f32, since: f32) -> vec4<f32> {
         case 10u: { out = lock(s, time); }
         case 11u: { out = orbit(s, width, n > 0.5); }
         case 12u: { out = orb(s, width * 4.0 * 0.37, u32(n)); }
+        case 13u: { out = cone(s, width * 4.0); }
         default: { out = boot(s, since); }
     }
     // What has no glow of its own ends at its box.

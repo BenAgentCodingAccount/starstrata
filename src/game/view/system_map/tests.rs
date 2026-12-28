@@ -20,7 +20,7 @@ fn known(engine: &mut GameEngine, intel: IntelLevel) -> SectorId {
     let unknown = |s: &&crate::game::sector::SectorSite| s.kind == SiteKind::Derelict;
     let id = map.sites.iter().find(unknown).unwrap().id;
     let site = map.get_mut(id).unwrap();
-    (site.intel, site.scan_progress) = (intel, 600);
+    (site.intel, site.scan_progress) = (intel, 300);
     id
 }
 
@@ -33,7 +33,7 @@ fn a_site_shows_no_more_than_is_known_of_it() {
     known(&mut engine, IntelLevel::Blip);
     let blip = engine.system_map_view(false).site(id).cloned().unwrap();
     assert_eq!((blip.known, blip.fuel), (MapKnown::Blip, None));
-    assert_eq!(blip.scanned, 60);
+    assert_eq!(blip.scanned, 100 * 100 / 350);
 
     known(&mut engine, IntelLevel::RoughType);
     let real = engine.sector_map().get(id).cloned().unwrap();
@@ -46,10 +46,11 @@ fn a_site_shows_no_more_than_is_known_of_it() {
     let all = MapKnown::Resolved {
         kind: real.kind,
         name: real.name,
-        richness: real.richness,
+        tons: real.tons,
+        richness: None,
     };
     let site = view.site(id).unwrap();
-    assert_eq!((&site.known, site.scanning), (&all, false));
+    assert_eq!(site.known, all, "what is in it shows only there");
 }
 
 #[test]
@@ -119,15 +120,17 @@ fn sensors_are_counted_with_and_without_power() {
 }
 
 #[test]
-fn a_site_being_scanned_says_so() {
+fn a_site_that_is_heard_says_so() {
     let mut engine = demo();
     let id = known(&mut engine, IntelLevel::Blip);
-    let scanning = |e: &GameEngine| e.system_map_view(false).site(id).unwrap().scanning;
-    assert!(scanning(&engine));
+    let heard = |e: &GameEngine| e.system_map_view(false).site(id).unwrap().hearing;
+    let mut map = engine.sector_map_mut();
+    map.get_mut(id).unwrap().signature.thermal = 600;
+    assert_eq!(heard(&engine), Hearing::Heard);
     for grid in engine.grids_mut().iter_mut() {
         grid.level_mut(0).unwrap().power.powered.clear();
     }
-    assert!(!scanning(&engine));
+    assert_eq!(heard(&engine), Hearing::Nothing);
 }
 
 #[test]
@@ -159,12 +162,12 @@ fn a_ping_needs_a_radar_with_power_that_has_cooled_down() {
     assert_eq!(ping(&engine).check, Ok(radar));
     let cooling = Radar {
         wait: 95,
-        pinging: false,
+        pinging: None,
     };
     let radars = &mut engine.base_level_mut().radars;
     radars.insert((x, y), cooling);
     let after = ping(&engine);
     assert_eq!((after.check, after.wait), (Err("Cooling down"), 95));
     let burst = engine.defs().sensors.ping().unwrap().power_spike;
-    assert_eq!(after.power, burst);
+    assert_eq!(after.def.power_spike, burst);
 }

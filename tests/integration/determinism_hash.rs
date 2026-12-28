@@ -437,7 +437,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Job badges in characters.ron (the defs are part of the state).
 /// The solar system: its bodies, and sites all over it.
 /// Ships under way are on the map (none here).
-const DEMO_SCENE_HASH_1000: u64 = 937350871060861334;
+/// Sensors listen slowly, pings are aimed, and system maps have silent sites.
+const DEMO_SCENE_HASH_1000: u64 = 17244993795002534089;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -718,7 +719,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Job badges in characters.ron (the defs are part of the state).
 /// The solar system: its bodies, and sites all over it.
 /// Ships under way are on the map (none here).
-const DEMO_CREW_HASH_3000: u64 = 12053299024576302622;
+/// Sensors listen slowly, pings are aimed, and system maps have silent sites.
+const DEMO_CREW_HASH_3000: u64 = 15423271958526293888;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

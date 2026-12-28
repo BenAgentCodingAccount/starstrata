@@ -1245,7 +1245,10 @@ fn sample_state() -> SimState {
                     (4, 5),
                     starstrata::game::sensors::Radar {
                         wait: 12,
-                        pinging: false,
+                        pinging: Some(starstrata::game::sensors::PingAim {
+                            angle: 9000,
+                            width: 30,
+                        }),
                     },
                 )]
                 .into_iter()
@@ -2128,6 +2131,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (143, 0xb406f0779cc6f7cc),
     // 144: ships on their way (`SectorMap::trips`)
     (144, 0xb5849b56da3ac7e5),
+    // 145: aimed pings (`Radar::pinging`), `SectorSite::tons`; in the defs
+    // `SensorDef`, `PingDef` and `SensorsDef` anew,
+    // `SiteKindDef::silent_percent`, `DerelictDef::untouched`
+    (145, 0xe10f067b181acbe0),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

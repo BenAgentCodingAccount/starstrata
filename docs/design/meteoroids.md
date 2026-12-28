@@ -16,8 +16,9 @@ Code: `src/game/meteoroids/`. Numbers: `meteoroids` in `assets/defs/threats.ron`
   A sound wall has 600, so most dent it and now and then one goes through; plain
   windows break, reinforced ones often hold. The air, fires and the plan to mend
   it follow by themselves.
-- **Warning:** `warn_ticks` (20 seconds) ahead, with any powered sensor of the
-  player's in the home sector: the METEOROIDS alert and a message, both saying
+- **Warning:** they are on their way for `warn_ticks` (40 seconds). Any powered
+  sensor of the player's in the home sector sees them half way, and earlier with
+  someone at a sensor console, the better they are the sooner: the METEOROIDS alert and a message, both saying
   where. Without one, the first you hear of it is the hit.
 - Not built: solar flares, radiation, anomalies.
 

@@ -166,10 +166,16 @@ fn only_a_powered_sensor_warns_and_says_where() {
 
     let mut demo = GameEngine::new_demo_scene();
     let shower = picked(&mut demo).unwrap();
-    assert!(shower.seen, "the demo station has a sensor");
-    assert_eq!(shower.left, 200);
+    assert_eq!(shower.left, 400);
     let at = targets(demo.defs(), demo.grids(), &shower)[0];
     demo.ecs.resource_mut::<Meteoroids>().coming = Some(shower);
+    let mut left = 400;
+    while told(&demo).is_none() {
+        demo.tick();
+        left -= 1;
+    }
+    // Halfway with nobody at a console, sooner with someone.
+    assert!((200..=360).contains(&left), "{left}");
     assert_eq!(told(&demo), Some(at));
 }
 

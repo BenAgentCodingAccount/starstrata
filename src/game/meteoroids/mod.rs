@@ -19,7 +19,7 @@ use crate::game::raid::menace::target;
 use crate::game::rng::SimRng;
 use crate::game::schedule::{with_grids, TickCount};
 use crate::game::sector::SectorId;
-use crate::game::sensors::warning;
+use crate::game::sensors::sees_stones;
 use crate::game::structure_damage::hit_tile;
 use crate::game::world::Position;
 
@@ -63,6 +63,9 @@ pub fn meteoroid_system(world: &mut World) {
     };
     if let Some(shower) = &mut state.coming {
         shower.left = shower.left.saturating_sub(1);
+        if shower.left > 0 {
+            with_grids(world, |world, grids| look_out(world, grids, shower));
+        }
         if shower.left == 0 {
             let shower = state.coming.take().expect("it was there");
             with_grids(world, |world, grids| hit(world, grids, &shower));
@@ -98,44 +101,47 @@ fn until_next(world: &mut World) -> u32 {
 pub(crate) fn pick(world: &mut World, grids: &mut Grids) -> Option<Shower> {
     let grid = grids.get(target(world, grids)?)?;
     let def = world.resource::<Defs>().threats.meteoroids;
-    let warned = warning(world, grids, SectorId::HOME) > 0;
-    world
-        .resource_scope::<SimRng, _>(|world, mut rng| {
-            let defs = world.resource::<Defs>();
-            let mut open = lane::all(defs, grid);
-            let mut tries = TRIES;
-            while !open.is_empty() && tries > 0 {
-                tries -= 1;
-                let lane = open.swap_remove(rng.range(0, open.len() as u32 - 1) as usize);
-                if lane.target(defs, grids).is_none() {
-                    continue;
-                }
-                let mut lanes = vec![lane.at];
-                for _ in 1..rng.range(def.stones.0.into(), def.stones.1.into()) {
-                    let aside = rng.range(0, 2 * SPREAD) as i32 - SPREAD as i32;
-                    let beside = u16::try_from(i32::from(lane.at) + aside);
-                    let free = beside.ok().filter(|at| !lanes.contains(at));
-                    lanes.extend(
-                        free.filter(|&at| lane::Lane { at, ..lane }.target(defs, grids).is_some()),
-                    );
-                }
-                return Some(Shower {
-                    grid: lane.grid,
-                    z: lane.z,
-                    way: lane.way,
-                    lanes,
-                    left: def.warn_ticks,
-                    seen: warned,
-                });
+    world.resource_scope::<SimRng, _>(|world, mut rng| {
+        let defs = world.resource::<Defs>();
+        let mut open = lane::all(defs, grid);
+        let mut tries = TRIES;
+        while !open.is_empty() && tries > 0 {
+            tries -= 1;
+            let lane = open.swap_remove(rng.range(0, open.len() as u32 - 1) as usize);
+            if lane.target(defs, grids).is_none() {
+                continue;
             }
-            None
-        })
-        .inspect(|shower| {
-            let at = targets(world.resource::<Defs>(), grids, shower);
-            if shower.seen {
-                news::meteoroids_seen(world, grids, at, shower.left);
+            let mut lanes = vec![lane.at];
+            for _ in 1..rng.range(def.stones.0.into(), def.stones.1.into()) {
+                let aside = rng.range(0, 2 * SPREAD) as i32 - SPREAD as i32;
+                let beside = u16::try_from(i32::from(lane.at) + aside);
+                let free = beside.ok().filter(|at| !lanes.contains(at));
+                lanes.extend(
+                    free.filter(|&at| lane::Lane { at, ..lane }.target(defs, grids).is_some()),
+                );
             }
-        })
+            return Some(Shower {
+                grid: lane.grid,
+                z: lane.z,
+                way: lane.way,
+                lanes,
+                left: def.warn_ticks,
+                seen: false,
+            });
+        }
+        None
+    })
+}
+
+/// The sensors see `shower` coming, the better the watch the sooner.
+fn look_out(world: &mut World, grids: &Grids, shower: &mut Shower) {
+    let all = world.resource::<Defs>().threats.meteoroids.warn_ticks;
+    if shower.seen || shower.left > sees_stones(world, grids, SectorId::HOME, all) {
+        return;
+    }
+    shower.seen = true;
+    let at = targets(world.resource::<Defs>(), grids, shower);
+    news::meteoroids_seen(world, grids, at, shower.left);
 }
 
 /// What the stones of `shower` will hit, as things are now.

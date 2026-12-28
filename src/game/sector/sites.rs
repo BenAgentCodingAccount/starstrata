@@ -96,6 +96,8 @@ pub struct SectorSite {
     pub seed: u64,
     /// Ore veins in each asteroid, for a field; 0 for the rest.
     pub richness: u16,
+    /// How heavy what is there is, in tons.
+    pub tons: u32,
     /// Whether the place has been made: a ship arrived there.
     pub visited: bool,
     /// An outpost whose raiders are all gone: it sends no more raids. A
@@ -121,15 +123,24 @@ impl SectorSite {
         self.scan_part = 0;
     }
 
-    /// Scan it `parts` thousandths of a point further. What is known of it
-    /// now, if that is more than before.
-    pub fn scan(&mut self, parts: u32) -> Option<IntelLevel> {
-        if self.intel == IntelLevel::Resolved {
+    /// Whether it gives off nothing to hear: only a ping finds it.
+    pub fn is_silent(&self) -> bool {
+        (self.signature.thermal, self.signature.em) == (0, 0)
+    }
+
+    /// Scan it `parts` thousandths of a point further, but no more than to
+    /// know `most` of it. What is known of it now, if that is more than
+    /// before.
+    pub fn scan(&mut self, parts: u32, most: IntelLevel) -> Option<IntelLevel> {
+        if self.intel >= most && self.scan_progress >= top_of(most) {
             return None;
         }
         let parts = self.scan_part.saturating_add(parts);
         self.scan_progress += parts / 1000;
         self.scan_part = parts % 1000;
+        if self.scan_progress >= top_of(most) {
+            (self.scan_progress, self.scan_part) = (top_of(most), 0);
+        }
         let intel = match self.scan_progress {
             SCANNED.. => IntelLevel::Resolved,
             ROUGH_AT.. => IntelLevel::RoughType,
@@ -229,6 +240,37 @@ impl SectorMap {
     }
 }
 
+/// How large what is at a site of `kind` is, `tons` heavy.
+pub fn size_in_words(kind: SiteKind, tons: u32) -> String {
+    let (small, large) = match kind {
+        SiteKind::AsteroidField => (40_000, 60_000),
+        _ => (1_200, 2_000),
+    };
+    let how = match tons {
+        t if t < small => "small",
+        t if t < large => "medium",
+        _ => "large",
+    };
+    // As good as a radar can tell.
+    let about = if tons < 10_000 { 50 } else { 1000 };
+    format!("{how}, about {} t", (tons + about / 2) / about * about)
+}
+
+/// The scan progress a site is a blip from, and its kind known from.
+pub fn scan_steps() -> (u32, u32) {
+    (BLIP_AT, ROUGH_AT)
+}
+
+/// The most scan progress there is with no more than `intel` known.
+fn top_of(intel: IntelLevel) -> u32 {
+    match intel {
+        IntelLevel::Unknown => BLIP_AT - 1,
+        IntelLevel::Blip => ROUGH_AT - 1,
+        IntelLevel::RoughType => SCANNED - 1,
+        IntelLevel::Resolved => SCANNED,
+    }
+}
+
 /// The scan progress from which a site is a blip.
 pub const BLIP_AT: u32 = 200;
 
@@ -236,7 +278,7 @@ pub const BLIP_AT: u32 = 200;
 pub const ROUGH_AT: u32 = 550;
 
 /// How far apart two places on the map are, in map units, rounded down.
-pub(super) fn apart(a: (i32, i32), b: (i32, i32)) -> u32 {
+pub fn apart(a: (i32, i32), b: (i32, i32)) -> u32 {
     let (dx, dy) = (i64::from(a.0 - b.0), i64::from(a.1 - b.1));
     (dx * dx + dy * dy).isqrt() as u32
 }

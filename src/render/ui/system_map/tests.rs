@@ -3,6 +3,7 @@
 use super::*;
 use crate::game::grid::GridId;
 use crate::game::sector::{Body, BodyKind};
+use crate::game::sensors::Hearing;
 use crate::game::view::{MapPing, MapSensor, MapShip};
 use crate::game::world::{Position, TileKind};
 
@@ -47,7 +48,7 @@ fn site(id: SectorId, coords: (i32, i32), known: MapKnown) -> MapSite {
         takes: None,
         drive: None,
         scanned: 40,
-        scanning: true,
+        hearing: Hearing::WorkedOn,
         visited: false,
         cleared: false,
         known,
@@ -58,7 +59,8 @@ fn resolved(kind: SiteKind, name: &str, richness: u16) -> MapKnown {
     MapKnown::Resolved {
         kind,
         name: name.to_string(),
-        richness,
+        tons: 1600,
+        richness: Some(richness),
     }
 }
 
@@ -120,7 +122,8 @@ fn view() -> SystemMapView {
         ping: MapPing {
             check: Err("Cooling down"),
             wait: 95,
-            power: 80,
+            from: (0, 0),
+            def: Defs::builtin().sensors.ping().unwrap(),
         },
     }
 }
@@ -136,11 +139,11 @@ fn drawn(view: &SystemMapView, chosen: SectorId) -> Vec<UiElement> {
 
 fn looked_at(view: &SystemMapView, camera: MapCamera, chosen: MapPick) -> Vec<UiElement> {
     let icons = MapIcons::of(Defs::builtin());
-    system_map_elements(view, &icons, WIN, (&camera, chosen), None)
+    system_map_elements(view, &icons, WIN, (&camera, chosen, None), None)
 }
 
 fn hit_near(view: &SystemMapView, chosen: SectorId, at: (i32, i32)) -> MapHit {
-    system_map_hit(view, WIN, (&near(view), MapPick::Site(chosen)), at)
+    system_map_hit(view, WIN, (&near(view), MapPick::Site(chosen), None), at)
 }
 
 fn says(view: &SystemMapView, chosen: SectorId) -> Vec<String> {
@@ -168,16 +171,33 @@ fn button(view: &SystemMapView, chosen: SectorId, text: &str) -> (i32, i32) {
 fn each_level_of_intel_is_drawn_as_much_as_it_is_worth() {
     let view = view();
     let blip = says(&view, BLIP);
-    assert!(has(&blip, "Unknown contact") && has(&blip, "Scanning: 40%"));
+    assert!(has(&blip, "Unknown contact") && has(&blip, "Your crew work out what it is"));
     assert!(!has(&blip, "fuel"));
     let rough = says(&view, ROUGH);
     assert!(has(&rough, "Unidentified hostile outpost"));
     assert!(has(&rough, "Armed enemies"));
     let field = says(&view, FIELD);
-    assert!(has(&field, "Ashfall") && has(&field, "Ore: fair"));
+    assert!(has(&field, "Ashfall") && has(&field, "Ore: fair") && has(&field, "Size: small"));
     assert!(has(&field, "Trip: 1500 fuel (it has 2000)"));
     assert!(has(&field, "Distance from Shuttle: 40"));
-    assert!(!has(&field, "Scan"), "nothing left to scan");
+    assert!(!has(&field, "sensor"), "nothing left to work out");
+    let mut view = view;
+    view.sites[1].known = MapKnown::Resolved {
+        kind: SiteKind::AsteroidField,
+        name: "Ashfall".to_string(),
+        tons: 50_000,
+        richness: None,
+    };
+    let field = says(&view, FIELD);
+    assert!(has(&field, "Size: medium, about 50000 t") && !has(&field, "Ore:"));
+    assert!(has(&field, "once you are there"));
+    for (hearing, words) in [
+        (Hearing::Heard, "sensor console could tell"),
+        (Hearing::Nothing, "a narrow ping"),
+    ] {
+        view.sites[2].hearing = hearing;
+        assert!(has(&says(&view, BLIP), words));
+    }
 }
 
 /// A blip has no picture that would tell what it is.
@@ -300,27 +320,54 @@ fn a_ship_can_be_sent_into_orbit_but_not_to_land() {
     view.at_helm = true;
     view.sites[4].drive = Some(Ok(()));
     let at = side::drive_button(Parts::of(WIN).side).centre();
-    let hit = system_map_hit(&view, WIN, (&camera, MapPick::Body(PLANET)), at);
+    let hit = system_map_hit(&view, WIN, (&camera, MapPick::Body(PLANET), None), at);
     assert_eq!(hit, MapHit::Engage(ORBIT));
     // The sun has none.
-    let hit = system_map_hit(&view, WIN, (&camera, MapPick::Body(BodyId::SUN)), at);
+    let hit = system_map_hit(&view, WIN, (&camera, MapPick::Body(BodyId::SUN), None), at);
     assert_eq!(hit, MapHit::Panel);
 }
 
 #[test]
 fn a_ping_waits_for_a_radar_that_can() {
     let mut view = view();
-    let at = button(&view, FIELD, "Active Ping");
+    let at = button(&view, FIELD, "Aim a ping");
     let lines = says(&view, FIELD);
     assert!(has(&lines, "Cooling down: 10 s"));
-    assert!(has(&lines, "Burst of 80 power. Enemies in reach hear it."));
+    assert!(has(
+        &lines,
+        "Burst of 80 power. Enemies in its cone hear it."
+    ));
     assert_eq!(hit_near(&view, FIELD, at), MapHit::Panel);
-    view.ping = MapPing {
-        check: Ok(Position::primary(3, 3)),
-        wait: 0,
-        power: 80,
-    };
-    assert_eq!(hit_near(&view, FIELD, at), MapHit::Ping);
+    (view.ping.check, view.ping.wait) = (Ok(Position::primary(3, 3)), 0);
+    assert_eq!(hit_near(&view, FIELD, at), MapHit::Aim);
+}
+
+#[test]
+fn an_aimed_ping_follows_the_mouse_and_says_what_it_would_do() {
+    let mut view = view();
+    (view.ping.check, view.ping.wait) = (Ok(Position::primary(3, 3)), 0);
+    let (plot, camera) = (map_plot(WIN), near(&view));
+    let aim = first_aim(&view);
+    let at = camera.pixel(plot, (40, 0));
+    let aim = aim_at(&view, plot, &camera, aim, at);
+    assert_eq!(aim.angle, 16384, "to the right");
+    assert_eq!(
+        aim_at(&view, plot, &camera, aim, camera.pixel(plot, (0, 0))),
+        aim
+    );
+    // Anywhere on the plot a click sends it, on a mark too.
+    let looks = (&camera, MapPick::Site(FIELD), Some(aim));
+    assert_eq!(system_map_hit(&view, WIN, looks, at), MapHit::Ping);
+
+    let (narrow, wide) = (wider(&view, aim, -50), wider(&view, aim, 50));
+    assert_eq!((narrow.width, wide.width), (8, 120));
+    assert_eq!(wider(&view, wide, -50), narrow);
+    let words = |aim| aim::says(&view, aim).to_string();
+    assert!(words(narrow).contains("name and size"), "{}", words(narrow));
+    assert!(words(wide).contains("only finds"), "{}", words(wide));
+    assert!(!words(wide).contains("enemy"));
+    let up = PingAim { angle: 0, ..narrow };
+    assert!(words(up).contains("A known enemy would hear it"));
 }
 
 #[test]

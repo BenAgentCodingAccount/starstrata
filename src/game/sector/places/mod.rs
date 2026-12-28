@@ -20,7 +20,7 @@ use crate::game::read;
 use crate::game::rng::SimRng;
 use crate::game::storage::put_in;
 use crate::game::trig::rotate;
-use crate::game::world::{Item, Position};
+use crate::game::world::{Item, Position, TileKind};
 
 /// How far from where ships arrive a hull lies, in tiles: clear of the ship
 /// and near enough to fly to.
@@ -48,6 +48,38 @@ pub(crate) fn make(world: &mut World, grids: &mut Grids, to: SectorId) {
             }
         }
         SiteKind::HostileOutpost => outpost(world, grids, &site, &mut rng),
+    }
+}
+
+/// The first thing the seed of a wreck or an outpost decides: which it is.
+fn one_of<'a>(hulks: &'a [Hulk], rng: &mut SimRng) -> &'a Hulk {
+    &hulks[rng.range(0, hulks.len() as u32 - 1) as usize]
+}
+
+/// What a tile of rock and one of a hull weigh, in tons.
+const ROCK: u32 = 40;
+const HULL: u32 = 8;
+
+/// How heavy what `seed` makes at a site of `kind` is, in tons.
+pub(super) fn tons(kind: SiteKind, seed: u64, richness: u16) -> u32 {
+    let of = |hulk: &Hulk| {
+        let built = hulk.plan.tiles().filter(|t| t.2 != ' ').count();
+        built as u32 * HULL
+    };
+    let mut rng = SimRng::new(seed);
+    match kind {
+        SiteKind::Home | SiteKind::Orbit => 0,
+        SiteKind::AsteroidField => {
+            let rocks = asteroid_belt(seed, richness);
+            let solid = |map: &crate::game::world::TileMap| {
+                let tiles = map.cells().0.iter();
+                tiles.filter(|&&k| k != TileKind::Space).count()
+            };
+            rocks.iter().map(|(map, _)| solid(map) as u32).sum::<u32>() * ROCK
+        }
+        SiteKind::Derelict => of(one_of(&WRECKS, &mut rng)),
+        SiteKind::DistressBeacon => of(&BEACON),
+        SiteKind::HostileOutpost => of(one_of(&OUTPOSTS, &mut rng)),
     }
 }
 
@@ -83,10 +115,12 @@ fn put(
 
 /// One of the wrecks, with salvage in its storage and now and then a raider.
 fn derelict(world: &mut World, grids: &mut Grids, site: &SectorSite, rng: &mut SimRng) {
-    let hulk = &WRECKS[rng.range(0, WRECKS.len() as u32 - 1) as usize];
+    let hulk = one_of(&WRECKS, rng);
     let id = put(world, grids, hulk, site, rng);
     let def = world.resource::<Defs>().sectors.derelict.clone();
-    fill(world, id, (def.stacks, &def.loot), rng);
+    let more = if site.is_silent() { def.untouched } else { 0 };
+    let stacks = (def.stacks.0 + more, def.stacks.1 + more);
+    fill(world, id, (stacks, &def.loot), rng);
     let units = units_on(world, id);
     for (&(item, count), &at) in hulk.cargo.iter().zip(units.iter().cycle()) {
         put_in(world, at, item, count);
@@ -101,7 +135,7 @@ fn derelict(world: &mut World, grids: &mut Grids, site: &SectorSite, rng: &mut S
 /// One of the outposts: its raiders at their posts, and what they took from
 /// others in its stores.
 fn outpost(world: &mut World, grids: &mut Grids, site: &SectorSite, rng: &mut SimRng) {
-    let hulk = &OUTPOSTS[rng.range(0, OUTPOSTS.len() as u32 - 1) as usize];
+    let hulk = one_of(&OUTPOSTS, rng);
     let id = put(world, grids, hulk, site, rng);
     if let Some(grid) = grids.get_mut(id) {
         grid.owner = RAIDER_FACTION;

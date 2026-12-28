@@ -1,25 +1,33 @@
-// What finds and identifies the sites of the system map (src/game/sensors).
-// What each draws is its tile's `power_draw` in tiles.ron, what it costs is
-// in structures.ron.
+// What finds the sites of the system map and tells what they are
+// (src/game/sensors). What each draws is its tile's `power_draw` in
+// tiles.ron, what it costs is in structures.ron.
+//
+// A site is a contact from 200 points of scan progress, its kind is known
+// from 550, and its name and size at 1000. Listening gets to 549 by itself,
+// to 999 with someone at a console; only a ping, or going there, does more.
 //
 //   sensors:        one entry per kind of hull sensor:
-//     range:        how far it sees at full strength, in units of the map
-//     reach:        how far it sees at all; past `range` it is weaker the
-//                   farther a site is
-//     thermal_gain, em_gain, rcs_gain:
-//                   how well it picks up a site's heat, radio and radar
-//                   echo: percent of that signature, added up
-//     least:        what it gets of any site in reach, however faint
-//     raid_warning: how many ticks before raiders arrive it sees them coming,
-//                   more with someone at the console
-//     emission:     how much an active one gives itself away to whoever is
-//                   hostile, each ping
+//     thermal_gain, em_gain:
+//                   how well it hears a site's heat and radio: percent of
+//                   that signature, added up. Cold, silent sites have none
+//     raid_warning: how many ticks before raiders arrive it sees them coming
 //     ping:         for an active one, which does nothing until it is told
-//                   to ping: ticks between two, and the power one takes on
-//                   top of its draw, for a tick
-//                   A passive sensor's strength is thousandths of a point of
-//                   scan progress a tick; a ping's is points at once. A site
-//                   is fully scanned at 1000 points.
+//                   to ping, in a cone: ticks between two, the power one
+//                   takes on top of its draw for a tick, how narrow and wide
+//                   the cone can be (degrees), how far the narrowest `reach`es
+//                   (map units) and how many points (`clarity`) it gets of
+//                   something near. Both are less by the root of how much
+//                   wider a cone is; the points by up to three quarters
+//                   at the end of its reach, and by the site's radar echo.
+//                   `emission`: how much whoever is hostile and in it hears
+//   near:           within this many map units a site is as loud as it gets
+//   quietest:       one that is less than this from so far off is not heard:
+//                   a hot one reaches some 3500 units, a wreck 500
+//   rate:           how fast listening goes: with the station's and the
+//                   shuttle's sensors and someone at a console, what is loud
+//                   and near home is known by kind in one or two days
+//   manned_percent: with someone at a console a ping gets this much more, and
+//                   attacks are seen this much earlier, on top of their skill
 //   shift_ticks:    crew stay at a sensor console this long before they are
 //                   free for other work again
 //   practice_ticks: ticks at a console that count once as Sensors work done
@@ -27,12 +35,19 @@
 (
     sensors: [
         // Heat and light: asteroids in the sun, a base's reactors.
-        (kind: Telescope, range: 45, reach: 150, thermal_gain: 80, rcs_gain: 5, least: 140, raid_warning: 600),
+        (kind: Telescope, thermal_gain: 80, raid_warning: 600),
         // Listens: beacons, and anyone who talks.
-        (kind: PassiveRadar, range: 45, reach: 150, em_gain: 75, least: 140, raid_warning: 900),
+        (kind: PassiveRadar, em_gain: 75, raid_warning: 900),
         // Shouts, and hears the echo: whatever is cold and dark.
-        (kind: ActiveRadar, range: 60, reach: 150, rcs_gain: 40, least: 60, raid_warning: 1200, emission: 100, ping: Some((cooldown_ticks: 300, power_spike: 80))),
+        (kind: ActiveRadar, raid_warning: 1200, ping: Some((
+            cooldown_ticks: 300, power_spike: 80,
+            widths: (8, 120), reach: 3600, clarity: 1600, emission: 100,
+        ))),
     ],
+    near: 45,
+    quietest: 7,
+    rate: 40,
+    manned_percent: 25,
     shift_ticks: 300,
     practice_ticks: 10,
 )

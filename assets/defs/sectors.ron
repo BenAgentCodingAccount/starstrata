@@ -20,7 +20,7 @@
 //   radius:        how far from home the sites round it go, in map units
 //   apart:         the least there is between two sites
 //   known_percent: chance that a second asteroid field is known at the start
-//   blip_percent:  chance that any other site starts as a blip, not unknown
+//   blip_percent:  chance that any other site by home that is not silent starts as a blip, not unknown
 //   home, away:    where an arriving ship's middle goes, in tiles of the
 //                  place's own space, or as near there as is clear, looked
 //                  for up to `reach` tiles off
@@ -30,7 +30,8 @@
 //                  `in_belt`, names to pick from (numbered when they run
 //                  out), and the ranges
 //                  of what sensors see of one, each 0 to 1000: heat, radio
-//                  and radar echo; then how new ones turn up during a
+//                  and radar echo, and the chance that it is silent, which only
+//                  a ping finds (`silent_percent`); then how new ones turn up during a
 //                  game: the chance each minute, in thousandths, and how
 //                  many may be unexplored before no more do
 //   veins:         how good ore is (its grade, 1 to 10): `grade` near home, one
@@ -39,7 +40,7 @@
 //                  more in a rare ore vein
 //   richness:      ore veins in each asteroid of a field, (least, most)
 //   derelict:      what a derelict holds: the chance of an armed raider,
-//                  how many stacks, and what they may be, by weight
+//                  how many stacks, how many more in a silent one, and what they may be, by weight
 //   survivors:     who waits at a distress beacon: how many, how hungry
 //                  (medical.ron `hunger`), how badly hurt, and how near
 //                  (tiles) one of the player's must come to take them in
@@ -77,7 +78,7 @@
         ],
         belt_width: 260,
         out: (14, 55),
-        along_belt: (7, 9),
+        along_belt: (9, 11),
         by_planet: (2, 3),
         by_moon: (1, 2),
         by_near_moon: (2, 3),
@@ -85,7 +86,7 @@
     radius: 70,
     apart: 12,
     known_percent: 50,
-    blip_percent: 45,
+    blip_percent: 25,
     // Ships arrive north-east of the station.
     home: (name: "Home", arrival: (164, 60), reach: 100),
     away: (arrival: (0, 0), reach: 70),
@@ -109,7 +110,7 @@
             kind: Derelict,
             count: (2, 3), elsewhere: 5, in_belt: 2,
             names: ["Halcyon", "Meridian", "Old Constance", "Vagrant", "Pale Harbour", "Long Patience", "Second Wind", "Marguerite", "Iron Lady", "Quiet Tuesday", "Northern Star", "Prosperity", "Empty Promise", "Cormorant", "Hard Bargain", "The Usual", "Evening Tide", "Resolute", "Lucky Strike", "Grey Heron", "Last Orders", "Wayfarer", "Santa Rosalia", "Bright Idea", "Tamsin's Folly", "Unsinkable", "Kittiwake", "Good Neighbour"],
-            thermal: (40, 160), em: (40, 200), radar_rcs: (550, 950),
+            thermal: (40, 160), em: (40, 200), radar_rcs: (550, 950), silent_percent: 75,
             turns_up: 40, open: 3,
         ),
         (
@@ -123,13 +124,13 @@
             kind: HostileOutpost,
             count: (1, 2), elsewhere: 2, in_belt: 1,
             names: ["Redoubt", "The Kennel", "Black Anchorage", "Gallows Point", "The Larder", "Cutter's Rest", "Wolfpack Hold", "Tollgate", "The Abattoir", "Red Lantern"],
-            thermal: (650, 950), em: (450, 850), radar_rcs: (400, 700),
+            thermal: (650, 950), em: (450, 850), radar_rcs: (400, 700), silent_percent: 45,
             turns_up: 12, open: 2,
         ),
     ],
     derelict: (
         raider_percent: 50,
-        stacks: (5, 9),
+        stacks: (5, 9), untouched: 4,
         loot: [
             (item: 95, count: (1, 3), weight: 5), // Fuel Canister
             (item: 6, count: (1, 5), weight: 4),  // Machine Parts

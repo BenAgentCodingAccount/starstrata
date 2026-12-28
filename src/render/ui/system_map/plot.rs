@@ -7,6 +7,7 @@ use super::globe::globe;
 use super::scene::{mark_of, marks, radius, Mark};
 use super::{crumbs, kind, name, MapIcons, MapPick};
 use crate::game::sector::{Body, BodyId, BodyKind, SectorId};
+use crate::game::sensors::{Hearing, PingAim};
 use crate::game::view::{MapKnown, MapSite, SystemMapView};
 use crate::render::sprite_registry::MapIcon;
 use crate::render::ui::console::see_through;
@@ -22,12 +23,13 @@ pub fn elements(
     view: &SystemMapView,
     icons: &MapIcons,
     plot: Rect,
-    (cam, chosen): (&MapCamera, MapPick),
+    (cam, chosen, aim): (&MapCamera, MapPick, Option<PingAim>),
     cursor: Option<(i32, i32)>,
 ) -> Vec<UiElement> {
     let mut out = vec![round(plot, theme::SPACE, theme::EDGE, theme::CUT)];
     let inner = plot.inset(1, 1);
     out.extend(ways(view, inner, cam));
+    out.extend(aim.map(|aim| super::aim::cone(view, inner, cam, aim)));
     let marks = marks(view, plot, cam);
     let on = mark_of(view, cam, &marks, chosen);
     if let Some(to) = target_place(view, chosen) {
@@ -231,8 +233,8 @@ fn count(mark: &Mark) -> (Vec<UiElement>, Option<Rect>) {
 }
 
 /// A site's mark: a faint disc with a question mark for a blip; its kind's
-/// picture, on a plain back until it is resolved; how far it is scanned
-/// under it until then.
+/// picture, on a plain back until it is resolved; under a blip how far its
+/// kind is worked out.
 fn site_mark(icons: &MapIcons, r: Rect, site: &MapSite) -> Vec<UiElement> {
     let mut out = Vec::new();
     match kind(site) {
@@ -257,11 +259,11 @@ fn site_mark(icons: &MapIcons, r: Rect, site: &MapSite) -> Vec<UiElement> {
             }));
         }
     }
-    if !matches!(site.known, MapKnown::Resolved { .. }) {
+    if site.known == MapKnown::Blip {
         let at = Rect::new(r.x, r.bottom() + 1, r.w as i32, 6);
-        let fill = match site.scanning {
-            true => theme::ACCENT_EDGE,
-            false => theme::TEXT_OFF,
+        let fill = match site.hearing {
+            Hearing::WorkedOn => theme::ACCENT_EDGE,
+            _ => theme::TEXT_OFF,
         };
         out.extend(bar(at, (site.scanned.into(), 100), fill));
     }
