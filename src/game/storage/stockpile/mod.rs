@@ -19,8 +19,10 @@ use crate::game::pawn_orders::can_stand;
 use crate::game::world::Position;
 use crate::game::Defs;
 
+mod nearest;
 mod target;
 
+pub use nearest::KnownPiles;
 pub use target::Stockpiles;
 
 #[cfg(test)]

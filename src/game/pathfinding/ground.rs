@@ -118,25 +118,59 @@ impl<'a, T: Clone + Default> Ground<'a, T> {
             let (Ok(x), Ok(y)) = (u16::try_from(x), u16::try_from(y)) else {
                 continue;
             };
-            let Some(i) = known.index(x, y) else {
-                continue;
-            };
-            let (kind, state) = (known.tiles[i], known.states[i]);
-            let (walkable, cost) = kinds[kind as usize];
-            let sealed = matches!(state, Some(TileState::Airlock { sealed: true }));
             let n = p.with_xy(x, y);
-            if walkable && !sealed && !(known.objects && known.level.blocked_by_object(x, y)) {
-                let closed = kind == TileKind::Door
-                    && matches!(state, Some(TileState::Door { open: false }));
-                let door = if closed { DOOR_EXTRA_COST } else { 0 };
-                out.push((n, cost + door));
-            } else if (sealed || known.docked)
-                && crate::game::airlock::crew_would_open(grids, defs, n)
-            {
-                // Crew cycle an airlock as they open a door.
-                out.push((n, cost + DOOR_EXTRA_COST));
+            if let Some(cost) = known.entering(grids, defs, &kinds, n) {
+                out.push((n, cost));
             }
         }
+    }
+
+    /// Leave the hull and sealed airlocks alone, wherever the search starts.
+    pub fn stay_inside(&mut self) {
+        self.outside = false;
+    }
+
+    /// The places with a step to `p` for someone inside, with its cost:
+    /// [`Self::steps_from`] turned round. Nobody walks over some of them (a
+    /// wall), but someone may stand there to start with. From one nobody
+    /// walks over themselves, none.
+    pub fn steps_onto(&mut self, p: Position, out: &mut Vec<(Position, u32)>) {
+        let (grids, defs, kinds) = (self.grids, self.defs, self.kinds);
+        let known = self.known(p);
+        let Some(cost) = known.entering(grids, defs, &kinds, p) else {
+            return;
+        };
+        // Near stairs, ladders and docks a step there may have none back.
+        let mut there = Vec::new();
+        let mut leads = |q: Position| {
+            there.clear();
+            steps_across(grids, defs, false, q, &mut there);
+            let onto = there.iter().filter(|(n, _)| *n == p);
+            onto.map(|&(_, cost)| cost).min().map(|cost| (q, cost))
+        };
+        if known.is_plain(grids, p) {
+            for (dx, dy) in NEIGHBORS {
+                let (x, y) = (i32::from(p.x) + dx, i32::from(p.y) + dy);
+                let (Ok(x), Ok(y)) = (u16::try_from(x), u16::try_from(y)) else {
+                    continue;
+                };
+                let q = p.with_xy(x, y);
+                if known.index(x, y).is_none() {
+                    continue;
+                }
+                match known.is_plain(grids, q) {
+                    true => out.push((q, cost)),
+                    false => out.extend(leads(q)),
+                }
+            }
+            return;
+        }
+        let around = NEIGHBORS
+            .into_iter()
+            .filter_map(|(dx, dy)| grids.docks.neighbour(p, (dx as i8, dy as i8)));
+        let ways = vertical::vertical_moves(grids, defs, p);
+        let around = around.chain(ways.into_iter().map(|(q, _)| q));
+        out.extend(around.filter(|&q| is_on(grids, q)).filter_map(&mut leads));
     }
 }
 
@@ -170,6 +204,30 @@ impl<'a, T: Clone + Default> Known<'a, T> {
             ],
             kept: PerTile::new(map.width(), map.height()),
         }
+    }
+
+    /// What it costs to enter `n`, a tile of this level, from beside it;
+    /// `None` where crew can't. `kinds` are [`Ground::kinds`].
+    #[inline]
+    fn entering(
+        &self,
+        grids: &Grids,
+        defs: &Defs,
+        kinds: &[(bool, u32); TileKind::ALL.len()],
+        n: Position,
+    ) -> Option<u32> {
+        let i = self.index(n.x, n.y)?;
+        let (kind, state) = (self.tiles[i], self.states[i]);
+        let (walkable, cost) = kinds[kind as usize];
+        let sealed = matches!(state, Some(TileState::Airlock { sealed: true }));
+        if walkable && !sealed && !(self.objects && self.level.blocked_by_object(n.x, n.y)) {
+            let closed =
+                kind == TileKind::Door && matches!(state, Some(TileState::Door { open: false }));
+            return Some(cost + if closed { DOOR_EXTRA_COST } else { 0 });
+        }
+        // Crew cycle an airlock as they open a door.
+        ((sealed || self.docked) && crate::game::airlock::crew_would_open(grids, defs, n))
+            .then_some(cost + DOOR_EXTRA_COST)
     }
 
     /// Where tile `(x, y)` is in the lists; `None` off the map.

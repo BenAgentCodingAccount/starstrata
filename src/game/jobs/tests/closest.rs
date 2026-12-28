@@ -166,3 +166,26 @@ fn the_shortest_way_is_that_of_a_search_to_every_goal() {
     }
     assert!(found > 50, "{found}");
 }
+
+#[test]
+fn air_judged_once_for_the_exposed_is_as_judged_for_each() {
+    use crate::game::jobs::{in_hazard, needs_protection};
+    use crate::game::medical::hazard::HazardCheck;
+    let engine = demo();
+    let (world, grids) = (&engine.ecs, engine.grids());
+    let exposed: Vec<(Entity, Position)> = read::with::<CrewRole>(world)
+        .filter(|(e, _)| HazardCheck::new(world, e.id()).is_unprotected())
+        .map(|(e, _)| (e.id(), *e.get::<Position>().unwrap()))
+        .collect();
+    let (mut bad, mut good) = (0, 0);
+    for at in places(&engine, 53) {
+        let judged = needs_protection(world, grids, at);
+        for &(who, here) in &exposed {
+            // Where they stand is fine, so only the job's place counts.
+            assert!(!in_hazard(world, grids, who, here, here));
+            assert_eq!(in_hazard(world, grids, who, here, at), judged, "{at:?}");
+            *if judged { &mut bad } else { &mut good } += 1;
+        }
+    }
+    assert!(bad > 0 && good > 0, "{bad} {good}");
+}

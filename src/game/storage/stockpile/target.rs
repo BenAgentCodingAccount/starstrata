@@ -17,12 +17,12 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use super::{order, zones, StockpileFilter};
+use super::nearest::{nearest, KnownPiles};
+use super::{zones, StockpileFilter};
 use crate::game::equipment::{room_ahead, StorageUnit};
 use crate::game::fast_hash::{FastMap, FastSet};
 use crate::game::grid::Grids;
-use crate::game::pathfinding::{find_nearest_across, MAX_SEARCH_NODES};
-use crate::game::pawn_orders::{beside, can_stand};
+use crate::game::pawn_orders::can_stand;
 use crate::game::read;
 use crate::game::world::{Item, Position};
 use crate::game::Defs;
@@ -97,6 +97,42 @@ impl Stockpiles {
         item: Entity,
         from: Position,
     ) -> Option<Position> {
+        let defs = world.resource::<Defs>();
+        let tiers = self.tiers(world, grids, item)?;
+        let mut tiers = tiers.iter().filter(|tier| !tier.is_empty());
+        tiers.find_map(|tier| nearest(defs, grids, from, tier))
+    }
+
+    /// [`Self::target`] for something that lies inside, with what is `known`
+    /// of the ways from there ([`Self::refresh`]ed since anything changed).
+    pub fn target_known(
+        &self,
+        world: &World,
+        grids: &Grids,
+        (item, from): (Entity, Position),
+        known: &mut KnownPiles,
+    ) -> Option<Position> {
+        let defs = world.resource::<Defs>();
+        let kind = world.get::<Item>(item)?.item_type_id;
+        let all = || {
+            let takes = |t: &&(Position, StockpileFilter, _)| defs.stockpile_takes(t.1, kind);
+            self.tiles.iter().filter(takes).map(|t| t.0).collect()
+        };
+        let tiers = self.tiers(world, grids, item)?;
+        let mut tiers = tiers.iter().filter(|tier| !tier.is_empty());
+        tiers.find_map(|tier| known.nearest(defs, grids, (from, kind), tier, all))
+    }
+
+    /// Have `known` forget what no longer holds.
+    pub fn refresh(&self, grids: &Grids, known: &mut KnownPiles) {
+        known.refresh(
+            grids,
+            self.tiles.iter().map(|&(at, filter, _)| (at, filter)),
+        );
+    }
+
+    /// The tiles that take `item` now, by the tiers above.
+    fn tiers(&self, world: &World, grids: &Grids, item: Entity) -> Option<[Vec<Position>; 4]> {
         let kind = world.get::<Item>(item)?.item_type_id;
         let defs = world.resource::<Defs>();
         let mut tiers: [Vec<Position>; 4] = Default::default();
@@ -120,10 +156,7 @@ impl Stockpiles {
                 tiers[tier].push(at);
             }
         }
-        tiers
-            .iter()
-            .filter(|tier| !tier.is_empty())
-            .find_map(|tier| nearest(defs, grids, from, tier))
+        Some(tiers)
     }
 
     /// How many of `item` the storage unit on `at` takes now, if there is
@@ -132,34 +165,4 @@ impl Stockpiles {
         let unit = crate::game::storage::unit_at(world, at)?;
         Some(room_ahead(world, item, unit, 0))
     }
-}
-
-/// Of `tiles`, the nearest to `from` by steps: a tile someone can stand on
-/// when they reach it, one they can't (a storage unit) from beside it.
-fn nearest(defs: &Defs, grids: &Grids, from: Position, tiles: &[Position]) -> Option<Position> {
-    let goals: FastSet<Position> = tiles.iter().copied().collect();
-    let from_beside = |q: &Position| !can_stand(defs, grids, *q);
-    let from_beside: FastSet<Position> = tiles.iter().copied().filter(from_beside).collect();
-    // Where the search may end: most places it comes to are not worth more
-    // than this one look.
-    let ends: FastSet<Position> = from_beside
-        .iter()
-        .flat_map(|&q| beside(q).map(|(p, _)| p))
-        .chain(tiles.iter().copied())
-        .collect();
-    let mut found = None;
-    find_nearest_across(grids, defs, from, MAX_SEARCH_NODES, |p| {
-        if !ends.contains(&p) {
-            return false;
-        }
-        let beside_it = (!from_beside.is_empty())
-            .then(|| beside(p).map(|(q, _)| q))
-            .into_iter()
-            .flatten()
-            .filter(|q| from_beside.contains(q))
-            .min_by_key(|&q| order(q));
-        found = goals.contains(&p).then_some(p).or(beside_it);
-        found.is_some()
-    })?;
-    found
 }

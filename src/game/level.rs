@@ -80,6 +80,8 @@ pub struct Level {
     /// The tiles objects block walking on ([`crate::game::objects`]):
     /// derived from the objects, rebuilt every tick, never saved.
     blocked_by_objects: std::collections::BTreeSet<(u16, u16)>,
+    /// Bumped when `blocked_by_objects` comes out different. Never saved.
+    objects_generation: u64,
 }
 
 impl Level {
@@ -101,7 +103,17 @@ impl Level {
 
     /// Replace the tiles objects block walking on.
     pub fn set_blocked_by_objects(&mut self, tiles: impl IntoIterator<Item = (u16, u16)>) {
-        self.blocked_by_objects = tiles.into_iter().collect();
+        let tiles = tiles.into_iter().collect();
+        if self.blocked_by_objects != tiles {
+            self.blocked_by_objects = tiles;
+            self.objects_generation += 1;
+        }
+    }
+
+    /// Counts the changes of which tiles objects block, for caches of ways
+    /// over the level.
+    pub fn objects_generation(&self) -> u64 {
+        self.objects_generation
     }
 
     /// A level over `tile_map` with empty air, light and power and no
@@ -128,6 +140,7 @@ impl Level {
             tile_overrides: BTreeMap::new(),
             overrides_generation: 0,
             blocked_by_objects: std::collections::BTreeSet::new(),
+            objects_generation: 0,
         }
     }
 
