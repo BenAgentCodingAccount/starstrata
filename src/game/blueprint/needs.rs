@@ -8,7 +8,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use serde::{Deserialize, Serialize};
 
-use super::{blueprint_of, claimed, free_claims, staged, Blueprint, Claimed};
+use super::{blueprint_of, claimed, free_claims, staged, Blueprint, Claimed, Claims};
 use crate::game::building::MadeOf;
 use crate::game::construction::SiteAction;
 use crate::game::crafting::parts::fitted_at;
@@ -172,7 +172,7 @@ pub fn came(world: &mut World, id: u64, ware: Ware) {
 }
 
 /// `needs` less what `there` is, each thing counted once.
-fn less(needs: &[Need], mut there: Vec<(Ware, u16)>) -> Vec<Need> {
+pub(super) fn less(needs: &[Need], mut there: Vec<(Ware, u16)>) -> Vec<Need> {
     let left = needs.iter().filter_map(|&need| {
         let mut count = need.count;
         for (ware, n) in &mut there {
@@ -187,7 +187,7 @@ fn less(needs: &[Need], mut there: Vec<(Ware, u16)>) -> Vec<Need> {
     left.collect()
 }
 
-fn wares(stacks: impl Iterator<Item = Claimed>) -> Vec<(Ware, u16)> {
+pub(super) fn wares<'a>(stacks: impl Iterator<Item = &'a Claimed>) -> Vec<(Ware, u16)> {
     let mut all: BTreeMap<Ware, u16> = BTreeMap::new();
     for stack in stacks {
         let n = all.entry(stack.ware).or_default();
@@ -225,7 +225,7 @@ pub fn missing(world: &World, bp: Entity) -> Vec<Need> {
     let Some((id, at, blueprint)) = blueprint_of(world, bp) else {
         return Vec::new();
     };
-    less(&blueprint.needs, wares(staged(world, id, at).into_iter()))
+    less(&blueprint.needs, wares(staged(world, id, at).iter()))
 }
 
 /// [`missing`], by kind: `(kind, count)`.
@@ -242,7 +242,8 @@ pub fn unclaimed_missing(world: &World, bp: Entity) -> Vec<Need> {
         return Vec::new();
     };
     let there = |c: &Claimed| c.claim.hauler.is_some() || c.is_staged(at);
-    less(&blueprint.needs, wares(claimed(world, id).filter(there)))
+    let there: Vec<Claimed> = claimed(world, id).filter(there).collect();
+    less(&blueprint.needs, wares(there.iter()))
 }
 
 /// How many of `ware` a hauler should still bring to the blueprint `bp`.
@@ -254,10 +255,10 @@ pub fn wants(world: &World, bp: Entity, ware: Ware) -> u16 {
 
 /// How many of each thing blueprints are still to be brought of just that:
 /// set aside, though nobody has claimed it yet.
-pub fn set_aside(world: &World) -> BTreeMap<Ware, u32> {
+pub fn set_aside(world: &World, claims: &Claims) -> BTreeMap<Ware, u32> {
     let mut all = BTreeMap::new();
     for (bp, _) in read::with::<Blueprint>(world) {
-        for need in unclaimed_missing(world, bp.id()) {
+        for need in claims.unclaimed_missing(world, bp.id()) {
             if let Pick::This(ware) = need.pick {
                 *all.entry(ware).or_default() += u32::from(need.count);
             }
@@ -269,12 +270,13 @@ pub fn set_aside(world: &World) -> BTreeMap<Ware, u32> {
 /// All that is for blueprints: what is set aside, and what was claimed for
 /// one already, wherever it is.
 pub fn spoken_for(world: &World) -> BTreeMap<Ware, u32> {
-    let mut all = set_aside(world);
+    let claims = Claims::of(world);
+    let mut all = set_aside(world, &claims);
     for (bp, _) in read::with::<Blueprint>(world) {
         let Some(id) = bp.get::<PersistId>() else {
             continue;
         };
-        for stack in claimed(world, id.0) {
+        for stack in claims.of_plan(id.0) {
             *all.entry(stack.ware).or_default() += u32::from(stack.count);
         }
     }

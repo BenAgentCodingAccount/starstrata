@@ -11,14 +11,16 @@ use std::collections::BTreeMap;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::{EntityRef, World};
 
-use crate::game::blueprint::set_aside;
+use crate::game::blueprint::{set_aside, Claims};
 use crate::game::crafting::Ware;
 use crate::game::equipment::{Contents, StorageUnit};
 use crate::game::fabricator::Pick;
-use crate::game::fast_hash::FastMap;
+use crate::game::fast_hash::{FastMap, FastSet};
 use crate::game::grid::Grids;
 use crate::game::left_alone::LeftAlone;
-use crate::game::pathfinding::{find_nearest_across, find_nearest_out, MAX_SEARCH_NODES};
+use crate::game::pathfinding::{
+    find_nearest_across, find_nearest_out, walkable_from, MAX_SEARCH_NODES,
+};
 use crate::game::pawn_orders::{beside, can_stand};
 use crate::game::reservations::ReservedFor;
 use crate::game::world::{Item, PersistId, Position};
@@ -42,6 +44,9 @@ pub(super) struct FreeStacks<'a> {
     by_kind: OnceCell<FastMap<u16, BTreeMap<Ware, Found>>>,
     /// What is set aside for building with.
     set_aside: OnceCell<BTreeMap<Ware, u32>>,
+    claims: OnceCell<Claims>,
+    /// Everywhere one can walk to from places nothing was found from.
+    regions: RefCell<Vec<FastSet<Position>>>,
     /// What was asked for that there is none of within reach.
     lacking: RefCell<Vec<Pick>>,
 }
@@ -53,6 +58,8 @@ impl<'a> FreeStacks<'a> {
             grids,
             by_kind: OnceCell::new(),
             set_aside: OnceCell::new(),
+            claims: OnceCell::new(),
+            regions: RefCell::default(),
             lacking: RefCell::default(),
         }
     }
@@ -79,7 +86,13 @@ impl<'a> FreeStacks<'a> {
         };
         let places = all.iter().filter(free).flat_map(|(_, f)| &f.places);
         let places: Vec<Place> = places.copied().collect();
-        let found = nearest_of(self.world, self.grids, &places, to, out);
+        let found = match !out && self.cut_off(&places, to) {
+            true => None,
+            false => nearest_of(self.world, self.grids, &places, to, out),
+        };
+        if found.is_none() && !out && !places.is_empty() {
+            self.look(to);
+        }
         // What is all set aside is not lacking.
         if found.is_none()
             && all
@@ -89,6 +102,31 @@ impl<'a> FreeStacks<'a> {
             self.lacks(pick);
         }
         found
+    }
+
+    /// Whether surely nobody can bring any of `places` to `to`: it is
+    /// somewhere looked round before that they are neither in nor beside.
+    fn cut_off(&self, places: &[Place], to: Position) -> bool {
+        let near = |region: &FastSet<Position>, at: Position| {
+            region.contains(&at) || beside(at).any(|(p, _)| region.contains(&p))
+        };
+        let regions = self.regions.borrow();
+        let mut around = regions.iter().filter(|r| r.contains(&to));
+        around.any(|r| !places.iter().any(|&(at, _)| near(r, at)))
+    }
+
+    /// Work out where one can walk to from `to`, unless it was.
+    fn look(&self, to: Position) {
+        let known = |regions: &[FastSet<Position>]| regions.iter().any(|r| r.contains(&to));
+        if !known(&self.regions.borrow()) {
+            let region = walkable_from(self.grids, self.world.resource(), to);
+            self.regions.borrow_mut().extend(region);
+        }
+    }
+
+    /// What is claimed for each blueprint.
+    pub fn claims(&self) -> &Claims {
+        self.claims.get_or_init(|| Claims::of(self.world))
     }
 
     /// There is none of what `pick` takes within reach.
@@ -120,7 +158,8 @@ impl<'a> FreeStacks<'a> {
     }
 
     fn set_aside(&self) -> &BTreeMap<Ware, u32> {
-        self.set_aside.get_or_init(|| set_aside(self.world))
+        self.set_aside
+            .get_or_init(|| set_aside(self.world, self.claims()))
     }
 }
 

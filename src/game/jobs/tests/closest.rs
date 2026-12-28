@@ -141,3 +141,28 @@ fn nobody_walks_where_someone_in_the_same_place_cannot() {
     assert_eq!(best, by_the_rule(&engine, &free, &job));
     assert!(best.is_some());
 }
+
+#[test]
+fn the_shortest_way_is_that_of_a_search_to_every_goal() {
+    use crate::game::pathfinding::find_path_across;
+    use crate::game::pawn_orders::{beside, can_stand, shortest_path};
+    let engine = demo();
+    let (defs, grids) = (engine.defs(), engine.grids());
+    let mut all = places(&engine, 13);
+    all.retain(|&p| p.grid == GridId::PRIMARY && can_stand(defs, grids, p));
+    let mut found = 0;
+    for &from in all.iter().step_by(all.len() / 12) {
+        for &to in all.iter().step_by(all.len() / 25) {
+            let goals = || beside(to).map(|(p, _)| p);
+            let ways = goals().filter_map(|goal| find_path_across(grids, defs, from, goal));
+            let want = ways.min_by_key(Vec::len);
+            found += usize::from(want.is_some());
+            assert_eq!(
+                shortest_path(defs, grids, from, goals(), false),
+                want,
+                "{from:?} to {to:?}"
+            );
+        }
+    }
+    assert!(found > 50, "{found}");
+}

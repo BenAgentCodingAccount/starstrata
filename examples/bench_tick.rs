@@ -149,10 +149,20 @@ fn crowd(able: bool) -> GameEngine {
 /// be taken down in cells with no way in.
 const PLANNED: usize = 60;
 const WALLED_IN: usize = 12;
+const MANY_PLANNED: usize = 600;
 
 /// The demo with its crew free to work, and a lot to build: blueprints over
 /// its floor that lack steel there is little of, and sites nobody can get to.
 fn building_demo() -> GameEngine {
+    planned_demo(PLANNED)
+}
+
+/// The same with far more planned than there is steel or hands for.
+fn big_plan_demo() -> GameEngine {
+    planned_demo(MANY_PLANNED)
+}
+
+fn planned_demo(planned: usize) -> GameEngine {
     use starstrata::game::construction::{ConstructionSite, SiteAction, Structure};
     let mut engine = GameEngine::new_demo_scene();
     engine.release_player();
@@ -172,10 +182,14 @@ fn building_demo() -> GameEngine {
         }
     }
     let floor = |&(x, y): &(u16, u16)| map.tile(x, y) == Some(TileKind::Floor);
-    let planned: Vec<_> = tiles.filter(floor).step_by(23).take(PLANNED).collect();
+    let plans: Vec<_> = tiles
+        .filter(floor)
+        .step_by(if planned > PLANNED { 5 } else { 23 })
+        .take(planned)
+        .collect();
     let action = SiteAction::Build(Structure::Wall);
     let grids = std::mem::take(engine.grids_mut());
-    for (x, y) in planned {
+    for (x, y) in plans {
         let at = Position::primary(x, y);
         starstrata::game::blueprint::place_blueprint(&mut engine.ecs, &grids, at, action, false);
     }
@@ -302,6 +316,11 @@ fn main() {
         ticks,
         &format!("building site ({PLANNED} blueprints, {WALLED_IN} sites walled in)"),
         building_demo,
+    );
+    bench(
+        ticks,
+        &format!("big plan ({MANY_PLANNED} blueprints)"),
+        big_plan_demo,
     );
     // The flying scene must really fly, or it measures nothing.
     let mut check = flying_demo();

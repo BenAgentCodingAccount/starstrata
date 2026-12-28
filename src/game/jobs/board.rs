@@ -13,7 +13,7 @@ use super::bodies::on_bodies;
 use super::outside::way_in::{gets_in, shuts_out};
 use super::stacks::{best_item, FreeStacks};
 use super::{by_id, JobAssignment, JobKind, Load};
-use crate::game::blueprint::{blocks, try_promote_blueprint, unclaimed_missing, Blueprint, Need};
+use crate::game::blueprint::{blocks, try_promote_blueprint, Blueprint, Claims, Need};
 use crate::game::construction::ConstructionSite;
 use crate::game::crafting::Ware;
 use crate::game::defs::FuelDef;
@@ -33,7 +33,15 @@ use crate::game::{read, Defs};
 /// Turn every blueprint on the player's grids that has all it needs into a
 /// site, in `PersistId` order.
 pub fn promote_ready(world: &mut World, grids: &Grids) {
-    for (_, bp, _) in blueprints(world, grids) {
+    let mut ready = blueprints(world, grids);
+    if ready.is_empty() {
+        return;
+    }
+    // One made a site uses and frees only what is claimed for itself, so it
+    // makes none of the others ready.
+    let claims = Claims::of(world);
+    ready.retain(|&(_, bp, _)| claims.has_all(world, bp));
+    for (_, bp, _) in ready {
         try_promote_blueprint(world, grids, bp);
     }
 }
@@ -44,46 +52,60 @@ pub fn promote_ready(world: &mut World, grids: &Grids) {
 pub const SUPPLY_LOOK_TICKS: u64 = 5;
 
 /// The jobs nobody has taken, in the order they are handed out.
+#[cfg(test)]
 pub fn open_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
+    let mut all = Vec::new();
+    offer_jobs(world, grids, |job| {
+        all.push(job);
+        true
+    });
+    all
+}
+
+/// Offer the jobs nobody has taken, one after another in the order they are
+/// handed out, until `offer` says it wants no more: what a job takes is
+/// searched for, so those nobody is left for are never worked out.
+pub fn offer_jobs(world: &World, grids: &Grids, mut offer: impl FnMut(JobKind) -> bool) {
     let taken: Vec<JobKind> = read::with::<JobAssignment>(world)
         .map(|(_, a)| a.job)
         .collect();
     let tick = world.get_resource::<TickCount>().map_or(0, |t| t.0);
     let looks = tick.is_multiple_of(SUPPLY_LOOK_TICKS);
     let stacks = FreeStacks::new(world, grids);
-    let mut jobs = match looks {
-        true => {
-            let mut jobs = refuel_jobs(world, grids, &taken, &stacks);
-            jobs.extend(stock_jobs(world, grids, &taken, &stacks));
-            jobs.extend(farm_jobs(world, grids, &taken));
-            jobs
-        }
-        false => Vec::new(),
-    };
+    let mut all = |jobs: Vec<JobKind>| jobs.into_iter().all(&mut offer);
+    if looks
+        && !(all(refuel_jobs(world, grids, &taken, &stacks))
+            && all(stock_jobs(world, grids, &taken, &stacks))
+            && all(farm_jobs(world, grids, &taken)))
+    {
+        return;
+    }
     for (bp_id, bp, at) in blueprints(world, grids) {
         if let Some(target) = drop_target(world, grids, bp, at) {
-            jobs.extend(hauls(world, &stacks, &taken, (bp_id, bp), target, false));
+            if !all(hauls(world, &stacks, &taken, (bp_id, bp), target, false)) {
+                return;
+            }
         }
     }
-    let sites = open_sites(world, grids, &taken);
-    jobs.extend(sites.into_iter().filter(|j| !needs_suit(world, grids, j)));
-    jobs.extend(refine_jobs(world, grids, &taken, looks.then_some(&stacks)));
-    jobs.extend(fabricate_jobs(
-        world,
-        grids,
-        &taken,
-        looks.then_some(&stacks),
-    ));
+    let mut sites = open_sites(world, grids, &taken);
+    sites.retain(|j| !needs_suit(world, grids, j));
+    let found = looks.then_some(&stacks);
+    if !(all(sites)
+        && all(refine_jobs(world, grids, &taken, found))
+        && all(fabricate_jobs(world, grids, &taken, found)))
+    {
+        return;
+    }
     let lacking = stacks.lacking();
     let taking = |job: &JobKind| matches!(job, JobKind::TakeOff { .. });
     if looks && !lacking.is_empty() && !taken.iter().any(taking) {
         // For want of it anywhere else.
-        jobs.extend(on_bodies(world, grids, |e| {
+        let job = on_bodies(world, grids, |e| {
             let ware = world.get::<Item>(e).map(Ware::of);
             ware.is_some_and(|ware| lacking.iter().any(|pick| pick.takes(ware)))
-        }));
+        });
+        all(job.into_iter().collect());
     }
-    jobs
 }
 
 /// What is still to be brought to `target` for the blueprint `bp` that
@@ -118,7 +140,7 @@ fn hauls(
             target,
         })
     };
-    let missing = unclaimed_missing(world, bp).into_iter();
+    let missing = stacks.claims().unclaimed_missing(world, bp).into_iter();
     missing.filter_map(haul).collect()
 }
 

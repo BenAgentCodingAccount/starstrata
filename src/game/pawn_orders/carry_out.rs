@@ -736,9 +736,37 @@ pub(crate) fn shortest_path(
     goals: impl Iterator<Item = Position>,
     out: bool,
 ) -> Option<Vec<Position>> {
-    goals
-        .filter_map(|goal| find_path_out(grids, defs, from, goal, out))
-        .min_by_key(Vec::len)
+    // The nearest in a straight line first, up to the first that can't be
+    // closer than the best so far: most need no search.
+    let mut goals: Vec<(usize, usize, Position)> = goals
+        .enumerate()
+        .filter_map(|(i, goal)| Some((straight(grids, from, goal)?, i, goal)))
+        .collect();
+    goals.sort_unstable_by_key(|&(least, i, _)| (least, i));
+    let mut best: Option<(usize, usize, Vec<Position>)> = None;
+    for (least, i, goal) in goals {
+        if best.as_ref().is_some_and(|b| (least, i) > (b.0, b.1)) {
+            break;
+        }
+        if let Some(path) = find_path_out(grids, defs, from, goal, out) {
+            if best.as_ref().is_none_or(|b| (path.len(), i) < (b.0, b.1)) {
+                best = Some((path.len(), i, path));
+            }
+        }
+    }
+    best.map(|(.., path)| path)
+}
+
+/// How many tiles `to` is from `from` as the crow flies, along the tiles;
+/// no way there has fewer steps. `None` when no docks join their grids.
+fn straight(grids: &Grids, from: Position, to: Position) -> Option<usize> {
+    let docks = &grids.docks;
+    if docks.root(from.grid) != docks.root(to.grid) {
+        return None;
+    }
+    let tile = |p: Position| docks.to_root_tile(p.grid, i32::from(p.x), i32::from(p.y));
+    let ((x, y), (to_x, to_y)) = (tile(from), tile(to));
+    Some((x.abs_diff(to_x) + y.abs_diff(to_y)) as usize)
 }
 
 /// How many steps `from` is from `at`, or from beside it when nobody can
@@ -762,13 +790,7 @@ pub(crate) fn least_steps(
     from: Position,
     at: Position,
 ) -> Option<usize> {
-    let docks = &grids.docks;
-    if docks.root(from.grid) != docks.root(at.grid) {
-        return None;
-    }
-    let tile = |p: Position| docks.to_root_tile(p.grid, i32::from(p.x), i32::from(p.y));
-    let ((x, y), (to_x, to_y)) = (tile(from), tile(at));
-    let straight = (x.abs_diff(to_x) + y.abs_diff(to_y)) as usize;
+    let straight = straight(grids, from, at)?;
     // Beside it will do where nobody can stand on it.
     let beside = usize::from(!can_stand(defs, grids, at));
     Some(straight.saturating_sub(beside))

@@ -9,7 +9,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use super::board::{open_jobs, promote_ready, sensor_jobs};
+use super::board::{offer_jobs, promote_ready, sensor_jobs};
 use super::{job_cost, may_start, JobAssignment, JobKind};
 use crate::game::clock::is_on_shift;
 use crate::game::engine::PossessedActor;
@@ -56,13 +56,19 @@ pub(crate) fn assign(world: &mut World, grids: &Grids, people: &[Entity]) {
     }
     let mut known = Regions::default();
     let mut able = in_good_air(world, grids, &free);
-    for job in open_jobs(world, grids) {
-        if able.is_empty() {
-            break;
-        }
-        if let Some(i) = best_for(world, grids, &able, &job, &mut known) {
-            take(world, &mut free, able.remove(i), job);
-        }
+    // Who takes a job changes nothing for the others, so they all start once
+    // it is known who does what.
+    let mut takers: Vec<(Entity, JobKind)> = Vec::new();
+    if !able.is_empty() {
+        offer_jobs(world, grids, |job| {
+            if let Some(i) = best_for(world, grids, &able, &job, &mut known) {
+                takers.push((able.remove(i), job));
+            }
+            !able.is_empty()
+        });
+    }
+    for (who, job) in takers {
+        take(world, &mut free, who, job);
     }
     let still_free = free.len();
     let piles = super::carried::stow(world, grids, &mut free);

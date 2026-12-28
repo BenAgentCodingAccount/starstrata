@@ -108,11 +108,17 @@ fn what_is_chosen_is_set_aside() {
     let owned = Owned::now(&engine.ecs, engine.grids());
     let free: u32 = owned.free_of(STEEL).map(|(_, n)| n).sum();
     assert_eq!(owned.of(STEEL) - free, 1);
-    assert_eq!(set_aside(&engine.ecs).get(&STEEL.into()), Some(&1));
+    assert_eq!(
+        set_aside(&engine.ecs, &Claims::of(&engine.ecs)).get(&STEEL.into()),
+        Some(&1)
+    );
     assert!(u32::from(count) > 1);
     // Not once it is to be of something else.
     assert!(engine.choose_materials(at(3, 3), &[titanium()], &[]));
-    assert_eq!(set_aside(&engine.ecs).get(&STEEL.into()), None);
+    assert_eq!(
+        set_aside(&engine.ecs, &Claims::of(&engine.ecs)).get(&STEEL.into()),
+        None
+    );
 }
 
 #[test]
