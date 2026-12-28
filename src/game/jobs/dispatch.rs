@@ -18,7 +18,7 @@ use crate::game::fast_hash::{FastMap, FastSet};
 use crate::game::grid::Grids;
 use crate::game::medical::hazard::HazardCheck;
 use crate::game::medical::{Body, Treating};
-use crate::game::pathfinding::walkable_from;
+use crate::game::pathfinding::{walkable_from, Steps, Toward};
 use crate::game::pawn_orders::{least_steps, path_ends, steps_to, GraceWait, OrderQueue};
 use crate::game::spacewalk;
 use crate::game::test_room::Crew;
@@ -207,6 +207,8 @@ pub(super) fn best_for(
     nearest.sort_unstable();
     let mut best: Option<(usize, std::cmp::Reverse<u8>, usize)> = None;
     let ends = path_ends(defs, grids, job.start());
+    // One search back from the job tells for everyone inside.
+    let mut toward = Toward::new(grids, defs, job.start());
     for (least, i) in nearest {
         if best.is_some_and(|(cost, ..)| least > cost) {
             break;
@@ -224,7 +226,16 @@ pub(super) fn best_for(
         if inside && known.cut_off(here, &ends) {
             continue;
         }
-        let Some(cost) = steps_to(defs, grids, here, job.start(), out) else {
+        let steps = match toward.as_mut().filter(|_| inside) {
+            Some(toward) => toward.steps(here),
+            None => Steps::Unsure,
+        };
+        let cost = match steps {
+            Steps::Many(cost) => Some(cost),
+            Steps::NoWay => None,
+            Steps::Unsure => steps_to(defs, grids, here, job.start(), out),
+        };
+        let Some(cost) = cost else {
             if inside {
                 known.look(grids, defs, here);
             }

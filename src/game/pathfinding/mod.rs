@@ -22,9 +22,11 @@ mod ground;
 #[cfg(test)]
 mod tests;
 mod tiles;
+mod toward;
 
 use ground::Ground;
 use tiles::PerTile;
+pub use toward::{Steps, Toward};
 
 /// Maximum number of tiles that may be expanded before the search gives up.
 pub const MAX_SEARCH_NODES: usize = 20_000;

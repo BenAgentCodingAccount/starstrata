@@ -27,7 +27,7 @@ use crate::game::read;
 use crate::game::reservations::ReservedFor;
 use crate::game::schedule::TickCount;
 use crate::game::spacewalk::{can_stay, is_outside};
-use crate::game::storage::stockpile::Stockpiles;
+use crate::game::storage::stockpile::{KnownPiles, Stockpiles};
 use crate::game::storage::unit_at;
 use crate::game::world::{Item, PersistId, Position};
 use crate::game::Defs;
@@ -85,9 +85,10 @@ pub(super) fn surveyed(world: &World, grids: &Grids) -> Stockpiles {
 /// Tidy jobs for at most `wanted` haulers, from at most [`TIDY_LOOKS`]
 /// stacks, those taken by other jobs left alone. Empty without
 /// stockpiles. `piles` are the stockpiles as they are now ([`surveyed`]),
-/// if someone looked already.
+/// if someone looked already. What is learned of the ways to them is kept in
+/// the world for the next tick ([`KnownPiles`]).
 pub(crate) fn tidy_jobs(
-    world: &World,
+    world: &mut World,
     grids: &Grids,
     wanted: usize,
     piles: Option<Stockpiles>,
@@ -103,7 +104,22 @@ pub(crate) fn tidy_jobs(
     if stacks.is_empty() {
         return Vec::new();
     }
-    let mut piles = piles.unwrap_or_else(|| surveyed(world, grids));
+    let mut known = world.remove_resource::<KnownPiles>().unwrap_or_default();
+    let piles = piles.unwrap_or_else(|| surveyed(world, grids));
+    let jobs = jobs_for(world, grids, wanted, (&stacks, piles), &mut known);
+    world.insert_resource(known);
+    jobs
+}
+
+/// The jobs of [`tidy_jobs`] for the `stacks` whose turn it is.
+fn jobs_for(
+    world: &World,
+    grids: &Grids,
+    wanted: usize,
+    (stacks, mut piles): (&[(Entity, Position)], Stockpiles),
+    known: &mut KnownPiles,
+) -> Vec<JobKind> {
+    piles.refresh(grids, known);
     let turn = world.get_resource::<TickCount>().map_or(0, |t| t.0);
     let start = usize::try_from(turn).unwrap_or(0) % stacks.len().max(1);
     let looked = stacks
@@ -116,7 +132,7 @@ pub(crate) fn tidy_jobs(
         if jobs.len() == wanted {
             break;
         }
-        let Some(target) = piles.target(world, grids, item, source) else {
+        let Some(target) = piles.target_known(world, grids, (item, source), known) else {
             continue;
         };
         let stack = world.get::<Item>(item).map_or(0, |i| i.stack_count);
