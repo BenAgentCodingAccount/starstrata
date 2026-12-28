@@ -308,7 +308,7 @@ fn it_stops_without_power_and_goes_on_where_it_was() {
 
 #[test]
 fn out_of_reach_behind_it_or_walled_in_it_does_nothing() {
-    let mut far = mining(8);
+    let mut far = mining(12);
     let mut blocked = mining(3);
     let ship = blocked.grids_mut().get_mut(SHIP).unwrap();
     let map = &mut ship.level_mut(0).unwrap().tile_map;
@@ -323,6 +323,14 @@ fn out_of_reach_behind_it_or_walled_in_it_does_nothing() {
         ticks(engine, 150);
         assert_eq!((rocks(engine), ore_count(engine)), (before, 0));
     }
+}
+
+#[test]
+fn it_reaches_rock_across_a_wide_gap() {
+    let mut engine = mining(8);
+    let before = rocks(&engine);
+    ticks(&mut engine, 150);
+    assert_eq!(before - rocks(&engine), 1);
 }
 
 #[test]

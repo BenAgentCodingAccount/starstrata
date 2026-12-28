@@ -424,7 +424,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated because crew keep hours by the ship's clock (day.ron), not 300-tick phases.
 /// tiredness and sleep in the definitions (day.ron, mood.ron)
 /// fun in the definitions and the lounge's games
-const DEMO_SCENE_HASH_1000: u64 = 6822245430130677368;
+/// Mining modules reach 10 tiles, not 6 (their definition is part of the hash).
+const DEMO_SCENE_HASH_1000: u64 = 8245878952036333348;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -692,7 +693,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated because crew keep hours by the ship's clock (day.ron), not 300-tick phases.
 /// tiredness and sleep in the definitions (day.ron, mood.ron)
 /// fun in the definitions and the lounge's games
-const DEMO_CREW_HASH_3000: u64 = 8345258483191960107;
+/// Mining modules reach 10 tiles, not 6 (their definition is part of the hash).
+const DEMO_CREW_HASH_3000: u64 = 10960175757730607127;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

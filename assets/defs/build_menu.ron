@@ -115,7 +115,7 @@
             (what: Structure(ShipFrame), about: "Begins a new ship, docked at an airlock. Build its hull out from there.", goes_on: Some("Space, just outside a free airlock")),
             (what: Structure(Helm), about: "Where a ship is flown from. Take it with E."),
             (what: Structure(Engine), about: "Pushes the ship, whichever way it faces. A heavier ship needs more of them, and a ship with none can't move.", goes_on: Some("Space, against the outside of a hull wall")),
-            (what: Structure(MiningModule), about: "Cuts ore out of asteroids up to 6 tiles ahead of it. Switched on from the helm.", goes_on: Some("Space, against the outside of a hull wall")),
+            (what: Structure(MiningModule), about: "Cuts ore out of asteroids up to 10 tiles ahead of it. Switched on from the helm.", goes_on: Some("Space, against the outside of a hull wall")),
         ]),
         (name: "Finding places", things: [
             (what: Structure(SensorConsole), about: "Where the system map is read. Someone sitting at it makes every sensor here better."),
