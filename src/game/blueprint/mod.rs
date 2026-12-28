@@ -164,7 +164,10 @@ fn any_planned(world: &World, tiles: &[Position]) -> bool {
     };
     let on = |e: &bevy_ecs::world::EntityRef, action| {
         e.get::<Position>().is_some_and(|&p| {
-            tiles.contains(&p) || tiles_of(defs, action, p).iter().any(|t| tiles.contains(t))
+            // Only an object's plan stands for more than its own tile.
+            let object = matches!(action, SiteAction::BuildObject(_));
+            tiles.contains(&p)
+                || object && tiles_of(defs, action, p).iter().any(|t| tiles.contains(t))
         })
     };
     read::with::<Blueprint>(world).any(|(e, b)| on(&e, b.action))

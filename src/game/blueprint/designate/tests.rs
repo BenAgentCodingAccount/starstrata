@@ -246,3 +246,22 @@ fn what_is_built_faces_the_way_it_was_planned() {
         assert_eq!(map.heading(3, 2), way);
     }
 }
+
+#[test]
+fn the_tiles_objects_cover_are_those_an_object_is_found_on() {
+    let engine = GameEngine::new_demo_scene();
+    let covered = covered_tiles(&engine.ecs);
+    let mut found = 0;
+    for grid in engine.grids().iter() {
+        for (z, level) in grid.levels.iter() {
+            let (w, h) = (level.tile_map.width(), level.tile_map.height());
+            for (x, y) in (0..h).flat_map(|y| (0..w).map(move |x| (x, y))) {
+                let at = Position::new(grid.id, x, y, z);
+                let object = crate::game::objects::object_at(&engine.ecs, at);
+                assert_eq!(covered.contains(&at), object.is_some(), "{at:?}");
+                found += usize::from(object.is_some());
+            }
+        }
+    }
+    assert!(found > 4, "{found}");
+}

@@ -12,9 +12,10 @@ use crate::game::construction::ConstructionSite;
 use crate::game::construction::SiteAction;
 use crate::game::defs::Defs;
 use crate::game::facing::{can_face, planned_facing};
+use crate::game::fast_hash::FastSet;
 use crate::game::front::would_be_blocked;
 use crate::game::grid::Grids;
-use crate::game::objects::{object_at, site_options_at};
+use crate::game::objects::{covered_tiles, site_options_at};
 use crate::game::read;
 use crate::game::world::{Heading, PersistId, Position, TileKind};
 
@@ -139,9 +140,10 @@ pub enum Layer {
 }
 
 /// The layer on top at `at`; `None` where there is nothing to take down
-/// (ground, space, an open hole).
-pub fn layer_at(world: &World, grids: &Grids, at: Position) -> Option<Layer> {
-    if object_at(world, at).is_some() {
+/// (ground, space, an open hole). An object stands on the tile if it is
+/// among `covered` ([`covered_tiles`]).
+fn layer_at(grids: &Grids, covered: &FastSet<Position>, at: Position) -> Option<Layer> {
+    if covered.contains(&at) {
         return Some(Layer::Top);
     }
     let map = &grids.get(at.grid)?.level(at.z)?.tile_map;
@@ -163,7 +165,9 @@ pub fn deconstruct_plan(
     b: Position,
 ) -> Vec<(Position, SiteAction)> {
     let tiles = rect_tiles(a, b);
-    let layers: Vec<Option<Layer>> = tiles.iter().map(|&at| layer_at(world, grids, at)).collect();
+    let covered = covered_tiles(world);
+    let layers = tiles.iter().map(|&at| layer_at(grids, &covered, at));
+    let layers: Vec<Option<Layer>> = layers.collect();
     let Some(top) = layers.iter().flatten().max().copied() else {
         return Vec::new();
     };

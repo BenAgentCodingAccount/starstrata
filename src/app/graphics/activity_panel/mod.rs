@@ -41,9 +41,12 @@ pub(super) struct ActivityPanel {
     typing: bool,
     /// The number of the last entry shown, while scrolled back.
     held_at: Option<u64>,
-    /// What `lines` was made from: how many were written, tab and search.
-    made_from: Option<(u64, u64, Option<Topic>, String)>,
-    /// The entries that match, oldest first.
+    /// What `newest` was made from: how many were written, and the first
+    /// one's tick.
+    noted: Option<(u64, u64)>,
+    /// What `lines` was made from: that, the tab and the search.
+    made_from: Option<((u64, u64), Option<Topic>, String)>,
+    /// The entries that match, oldest first; kept up only while it is open.
     lines: Vec<LogLine>,
     newest: Option<LogLine>,
 }
@@ -97,19 +100,13 @@ impl ActivityPanel {
 }
 
 /// Pick the entries that show again if there are new ones or the tab or
-/// the search changed.
+/// the search changed: closed, only the newest shows.
 pub(super) fn refresh(engine: &GameEngine, ui: &mut UiState) {
     let log = engine.activity();
     let panel = &mut ui.activity;
     // The first entry's tick tells one game from another.
     let first = log.entries.front().map_or(0, |e| e.tick);
-    let from = (log.written, first, panel.tab, panel.search.clone());
-    if panel.made_from.as_ref() == Some(&from) {
-        return;
-    }
     let oldest = log.written - log.entries.len() as u64;
-    let search = panel.search.to_lowercase();
-    let words: Vec<&str> = search.split_whitespace().collect();
     let line = |(i, e): (usize, &starstrata::game::activity::Entry)| LogLine {
         number: oldest + i as u64,
         tick: e.tick,
@@ -117,6 +114,16 @@ pub(super) fn refresh(engine: &GameEngine, ui: &mut UiState) {
         tone: e.tone,
         text: e.text.clone(),
     };
+    let written = (log.written, first);
+    if panel.noted.replace(written) != Some(written) {
+        panel.newest = log.entries.back().map(|e| line((log.entries.len() - 1, e)));
+    }
+    let from = (written, panel.tab, panel.search.clone());
+    if !panel.open || panel.made_from.as_ref() == Some(&from) {
+        return;
+    }
+    let search = panel.search.to_lowercase();
+    let words: Vec<&str> = search.split_whitespace().collect();
     let wanted = |e: &starstrata::game::activity::Entry| {
         let text = || e.text.to_lowercase();
         panel.tab.is_none_or(|t| t == e.topic)
@@ -127,7 +134,6 @@ pub(super) fn refresh(engine: &GameEngine, ui: &mut UiState) {
     };
     let entries = log.entries.iter().enumerate();
     panel.lines = entries.filter(|(_, e)| wanted(e)).map(line).collect();
-    panel.newest = log.entries.back().map(|e| line((log.entries.len() - 1, e)));
     panel.made_from = Some(from);
 }
 
