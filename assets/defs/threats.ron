@@ -7,7 +7,12 @@
 //     from_tiles: how far out it is first seen, in tiles
 //     speed:      how far it moves a tick, in 1/65536 tiles (16384 is 2.5
 //                 tiles a second)
-//     cut_ticks:  how long they cut at a wall when no airlock is free
+//     breach_ticks: how long they try to break in, by a charge or a cutter
+//                 (items.ron), before they give up
+//     charge_percent: how often they bring charges rather than a cutter, in
+//                 percent
+//     gear:       how good their guns are, (least, most) out of 1000, where
+//                 a plain one from your own fabricator is about 550
 //     stay_ticks: how long they stay aboard at the most
 //     loot_stacks: how many stacks each robber takes
 //     eva_board_percent:  how often they come over in suits instead of
@@ -16,6 +21,7 @@
 //   menace: when a raid sets out from a hostile outpost on the system map
 //     (with none there, never):
 //     calm_ticks: none before this, at the start of a game
+//                 A day is 14400
 //     rest_ticks: after a raid nothing brews for this long
 //     needed:     how much menace makes a raid. Each minute brings
 //                 `each_minute`, one more for every `wealth_per_point`
@@ -28,13 +34,16 @@
 //                 beating its raid counts as hearing `grudge` more
 //     travel_ticks: how long they fly before they are here; sensors see
 //                 them on the way (`raid_warning` in sensors.ron)
+//   outpost: who holds one, (least, most), and what is in its stores
+//     gear:       how good the guns and armour there are, as for raiders
+//     fine_gear, fine_percent: the same for a good find, and how often one is
 (
-    raid: (people: 4, from_tiles: 60, speed: 16384, cut_ticks: 150, stay_ticks: 1800, loot_stacks: 3, eva_board_percent: 35, eva_standoff_tiles: 12),
+    raid: (people: 4, from_tiles: 60, speed: 16384, breach_ticks: 1200, charge_percent: 50, gear: (100, 350), stay_ticks: 1800, loot_stacks: 3, eva_board_percent: 35, eva_standoff_tiles: 12),
     menace: (
-        calm_ticks: 18000,
-        rest_ticks: 6000,
+        calm_ticks: 43200,
+        rest_ticks: 144000,
         needed: 1000,
-        each_minute: 30,
+        each_minute: 9,
         wealth_per_point: 1500,
         per_ping: 25,
         people: (3, 7),
@@ -47,6 +56,9 @@
     outpost: (
         guards: (3, 6),
         stacks: (10, 16),
+        gear: (300, 550),
+        fine_gear: (650, 750),
+        fine_percent: 8,
         loot: [
             (item: 106, count: (1, 1), weight: 2),  // Rifle
             (item: 108, count: (1, 1), weight: 2),  // Shotgun

@@ -108,7 +108,7 @@ pub struct ItemDef {
     /// bare foot that steps on it. Default: not sharp.
     #[serde(default)]
     pub sharp: Option<super::SharpDef>,
-    /// Hitting someone with it. Nothing reads it yet. Default: none.
+    /// Hitting someone with it (`crate::game::melee`). Default: none.
     #[serde(default)]
     pub melee: Option<super::MeleeDef>,
     /// Throwing it at someone. Nothing reads it yet. Default: none.
@@ -122,6 +122,10 @@ pub struct ItemDef {
     /// Default: it doesn't.
     #[serde(default)]
     pub explodes: Option<super::ExplosionDef>,
+    /// Stuck on a wall it blows a hole in it (`crate::game::breach`).
+    /// Default: it doesn't.
+    #[serde(default)]
+    pub charge: Option<super::ChargeDef>,
 }
 
 /// One stack a container starts with.
@@ -213,6 +217,20 @@ impl Defs {
                     "items.ron: {} needs a mass_g and a volume_ml above 0",
                     item.name
                 ));
+            }
+            if item.melee.is_some_and(|m| m.damage == 0 || m.ticks == 0) {
+                return Err(format!(
+                    "items.ron: {}: melee: damage and ticks above 0",
+                    item.name
+                ));
+            }
+            if let Some(c) = &item.charge {
+                if c.fuse_ticks == 0 || c.breach.0 == 0 || c.breach.1 == 0 {
+                    return Err(format!(
+                        "items.ron: {}: charge: fuse_ticks and breach above 0",
+                        item.name
+                    ));
+                }
             }
             if let Some(s) = &item.storage {
                 if s.capacity_ml == 0 || s.max_item_ml == 0 || s.max_item_ml > s.capacity_ml {

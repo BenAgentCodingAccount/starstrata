@@ -8,15 +8,16 @@ use bevy_ecs::world::World;
 
 use super::{craft, entry, raids, Aim, Raid, Raids, Stage};
 use crate::game::allegiance::allegiance_of;
+use crate::game::breach::{charge, is_tool, order::can};
 use crate::game::defs::Defs;
 use crate::game::equipment::{carried, rules, Contents, EquipSlot, Equipment, StorageUnit};
 use crate::game::grid::Grids;
+use crate::game::guns::ammo;
 use crate::game::medical::is_downed;
 use crate::game::pawn_orders::{OrderQueue, PawnOrder};
 use crate::game::people::people;
 use crate::game::persist_index::by_id;
 use crate::game::read;
-use crate::game::visitors;
 use crate::game::world::{Item, PersistId, Position};
 use crate::game::worth::stack_worth;
 
@@ -33,6 +34,9 @@ pub(crate) enum Role {
     /// Runs for the craft, and shoots from inside it, at the unarmed too
     /// only if `kills`.
     Leaving { kills: bool },
+    /// Not in yet: stays put while one of them breaks through, and shoots as
+    /// those leaving do.
+    Waiting { kills: bool },
 }
 
 /// The part the person with `PersistId` `id` has in a raid, if any.
@@ -44,6 +48,9 @@ pub(crate) fn role(world: &World, id: u64) -> Option<Role> {
                 kills: aim == Aim::Kill,
             }
         }
+        (Stage::Crossing { .. } | Stage::Breaching { .. }, aim) => Role::Waiting {
+            kills: aim == Aim::Kill,
+        },
         (_, Aim::Rob) => Role::Robber,
         (_, Aim::Kill) => Role::Killer,
     })
@@ -109,6 +116,14 @@ fn bag(world: &World, who: Entity) -> Option<Entity> {
     world.get::<Equipment>(who)?.get(EquipSlot::Back)
 }
 
+/// What is in `who`'s bag besides what they break in with, and rounds.
+fn loot(world: &World, who: Entity) -> Vec<Entity> {
+    let inside = bag(world, who).map_or(&[][..], |bag| carried::contents(world, bag));
+    let gear = |item: Entity| is_tool(world, item) || ammo::clip_def(world, item).is_some();
+    let loot = inside.iter().copied().filter(|&item| !gear(item));
+    loot.collect()
+}
+
 /// A robber with no armed enemy in sight and no orders goes for the stack
 /// worth most to them: by what they could take of it, less the farther off
 /// it is. With enough, or nothing left they would take, they wait in the
@@ -122,19 +137,14 @@ pub(crate) fn rob(world: &mut World, grids: &Grids, who: Entity, id: u64) {
         return;
     };
     let raid = &raids(world)[i];
-    // Those who drifted over to an airlock don't wait for the rest.
-    let goes = match raid.stage {
-        Stage::Aboard { .. } => true,
-        Stage::Crossing { .. } => {
-            !is_in_craft(world, raid, who) && visitors::is_port(grids, &raid.link)
-        }
-        _ => false,
-    };
-    if !goes {
+    if !matches!(raid.stage, Stage::Aboard { .. }) {
         return;
     }
     let enough = usize::from(world.resource::<Defs>().threats.raid.loot_stacks);
-    let has = bag(world, who).map_or(enough, |bag| carried::contents(world, bag).len());
+    let has = match bag(world, who) {
+        Some(_) => loot(world, who).len(),
+        None => enough,
+    };
     let wanted = !raid.sated.contains(&id) && has < enough;
     let loot = wanted.then(|| best_loot(world, grids, raid, who)).flatten();
     if let Some((item, from)) = loot {
@@ -184,6 +194,25 @@ fn best_loot(world: &World, grids: &Grids, raid: &Raid, who: Entity) -> Option<(
         })
         .max_by_key(|&(score, id, _)| (score, id))
         .map(|(_, id, at)| (id.0, at))
+}
+
+/// The first of them who has a charge or a cutter breaks through the way in,
+/// from the craft or, having drifted over, from outside. False when nobody
+/// can.
+pub(super) fn breach(world: &mut World, grids: &Grids, raid: &Raid) -> bool {
+    let at = raid.link.parent.position();
+    if charge::on(world, at).is_some() {
+        return true;
+    }
+    let docked = grids.docks.parent_link(raid.ship).is_some();
+    let able = up(world, raid)
+        .into_iter()
+        .find(|&who| (docked || !is_in_craft(world, raid, who)) && can(world, grids, who, at));
+    let Some(who) = able else {
+        return false;
+    };
+    send(world, who, PawnOrder::Breach { at });
+    true
 }
 
 /// Send everyone still up back into the craft. Whether any are still out.
@@ -243,8 +272,7 @@ fn order(world: &mut World, who: Entity, order: PawnOrder) {
 pub(super) fn worth_in_craft(world: &World, raid: &Raid) -> u64 {
     let ids = raid.crew.iter().filter_map(|&id| by_id(world, id));
     ids.filter(|&who| is_in_craft(world, raid, who))
-        .filter_map(|who| bag(world, who))
-        .flat_map(|bag| carried::contents(world, bag).to_vec())
+        .flat_map(|who| loot(world, who))
         .map(|item| stack_worth(world, item))
         .sum()
 }

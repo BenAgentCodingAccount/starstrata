@@ -4,7 +4,7 @@ use super::*;
 use crate::game::medical::exposure::dressed;
 use crate::game::medical::Body;
 use crate::game::spacewalk::{can_stay, is_outside, is_suited};
-use crate::game::world::{TileKind, TileState};
+use crate::game::world::TileKind;
 use crate::game::GameEngine;
 
 fn send_over(engine: &mut GameEngine, aim: Aim, people: u16) -> GridId {
@@ -36,7 +36,7 @@ fn gas(engine: &GameEngine, who: Entity) -> u64 {
 }
 
 #[test]
-fn from_off_the_hull_they_drift_over_catch_hold_and_come_in() {
+fn from_off_the_hull_they_drift_over_catch_hold_and_break_in() {
     let mut engine = station(true);
     let ship = send_over(&mut engine, Aim::Kill, 4);
     let them = crew(&engine);
@@ -47,7 +47,7 @@ fn from_off_the_hull_they_drift_over_catch_hold_and_come_in() {
     let link = raids(&engine.ecs)[0].link;
     let there = visitors::off(engine.grids(), &link, standoff);
     let (mut held, mut met) = ([false; 4], [false; 4]);
-    until(&mut engine, 500, |e| {
+    until(&mut engine, 900, |e| {
         assert_eq!(e.grids().get(ship).map(|g| g.transform), there);
         for (i, &who) in them.iter().enumerate() {
             held[i] |= adrift(e, who).is_some();
@@ -64,27 +64,30 @@ fn from_off_the_hull_they_drift_over_catch_hold_and_come_in() {
         }
         met.contains(&true)
     });
-    // They went in through the airlock without letting the air out.
-    let map = &engine.grids().primary().level(0).unwrap().tile_map;
-    let sealed = Some(TileState::Airlock { sealed: true });
-    assert_eq!(map.state(21, 8), sealed);
+    // Nobody cycled the airlock: it is gone, and the air with it.
+    let level = engine.grids().primary().level(0).unwrap();
+    assert_eq!(level.tile_map.tile(21, 8), Some(TileKind::Floor));
+    until(&mut engine, 600, |e| {
+        let atmos = &e.grids().primary().level(0).unwrap().atmos;
+        atmos.mix(5, 8).pressure_pa() < 90_000
+    });
 }
 
 #[test]
-fn with_no_airlock_they_hold_on_outside_and_cut() {
+fn with_no_airlock_they_hold_on_outside_and_break_through_a_wall() {
     let mut engine = station(false);
     send_over(&mut engine, Aim::Kill, 3);
     let them = crew(&engine);
-    let cutting = |e: &GameEngine| matches!(raids(&e.ecs)[0].stage, Stage::Cutting { .. });
+    let cutting = |e: &GameEngine| matches!(raids(&e.ecs)[0].stage, Stage::Breaching { .. });
     until(&mut engine, 900, cutting);
     for &who in &them {
         let at = *engine.ecs.get::<Position>(who).expect("caught hold");
         assert!(can_stay(engine.grids(), engine.defs(), at));
     }
-    until(&mut engine, 200, aboard);
+    until(&mut engine, 700, aboard);
     let way = raids(&engine.ecs)[0].link.parent.position();
     let map = &engine.grids().primary().level(0).unwrap().tile_map;
-    assert_eq!(map.tile(way.x, way.y), Some(TileKind::Airlock));
+    assert_eq!(map.tile(way.x, way.y), Some(TileKind::Floor));
     until(&mut engine, 300, |e| {
         let mut places = them.iter().filter_map(|&w| e.ecs.get::<Position>(w));
         places.any(|&at| !is_outside(e.grids(), at) && at != way)
@@ -96,7 +99,7 @@ fn robbers_are_fetched_with_their_loot() {
     let mut engine = station(true);
     lay(&mut engine, (10, 5), 100, 10);
     let ship = send_over(&mut engine, Aim::Rob, 2);
-    until(&mut engine, 900, aboard);
+    until(&mut engine, 1500, aboard);
     until(&mut engine, 3000, |e| {
         e.grids().docks.parent_link(ship).is_some()
     });

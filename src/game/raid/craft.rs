@@ -2,17 +2,19 @@
 //! so it fits against any stretch of hull.
 
 use bevy_ecs::entity::Entity;
+use bevy_ecs::world::Mut;
 use bevy_ecs::world::World;
 
-use crate::game::ai::raiders::spawn_raider;
+use crate::game::ai::raiders::{shoddy, spawn_raider};
 use crate::game::atmosphere::Atmosphere;
 use crate::game::defs::Defs;
 use crate::game::demo_scene::plan::Plan;
 use crate::game::dock::PortRef;
-use crate::game::equipment::{despawn_tree, EquipSlot, Equipment};
+use crate::game::equipment::{despawn_tree, Contents, EquipSlot, Equipment};
 use crate::game::grid::{GridId, GridOwner, GridTransform, Grids};
 use crate::game::level::{Level, Levels};
 use crate::game::power::fuel::ReactorFuel;
+use crate::game::rng::SimRng;
 use crate::game::sector::SectorId;
 use crate::game::spawn_with_id;
 use crate::game::world::{Decoration, PersistId, Position, TileKind, TileMap, Underlay};
@@ -56,6 +58,13 @@ const SUIT: [(EquipSlot, u16); 3] = [
     (EquipSlot::Head, 28),
     (EquipSlot::SuitStorage, 22),
 ];
+
+/// What they break in with: charges, or a cutter and spare cells for it, as
+/// (item kind, count). The first [`WITH_TOOLS`] of them carry it on their
+/// backs.
+const CHARGES: [(u16, u16); 1] = [(167, 2)];
+const CUTTER: [(u16, u16); 2] = [(111, 1), (89, 2)];
+const WITH_TOOLS: usize = 2;
 
 /// Where the raiders stand, those nearest the airlock first.
 pub(super) const PLACES: [(u16, u16); 7] = [(2, 1), (1, 1), (3, 1), (2, 2), (1, 2), (3, 2), (2, 4)];
@@ -110,16 +119,27 @@ pub(super) fn spawn_raiders(
     (people, suited): (u16, bool),
 ) -> (GridId, Vec<u64>) {
     let id = spawn(world, grids, at, side, (CRAFT_NAME, &PLAN));
+    let def = world.resource::<Defs>().threats.raid;
+    let blast = world.resource_mut::<SimRng>().range(1, 100) <= def.charge_percent.into();
     let crew = PLACES
         .iter()
         .take(usize::from(people))
-        .map(|&(x, y)| {
+        .enumerate()
+        .map(|(i, &(x, y))| {
             let who = spawn_raider(world, Position::new(id, x, y, 0), side);
             // Loot goes on their back, so the tank does not.
             give(world, who, EquipSlot::Back, BACKPACK);
             for (slot, kind) in SUIT.into_iter().filter(|_| suited) {
                 give(world, who, slot, kind);
             }
+            if i < WITH_TOOLS {
+                for &(kind, count) in if blast { &CHARGES[..] } else { &CUTTER[..] } {
+                    pack(world, who, kind, count);
+                }
+            }
+            world.resource_scope(|world, mut rng: Mut<SimRng>| {
+                shoddy(world, who, def.gear, &mut rng);
+            });
             who
         })
         .collect::<Vec<_>>();
@@ -128,6 +148,22 @@ pub(super) fn spawn_raiders(
         .filter_map(|who| world.get::<PersistId>(who).map(|p| p.0))
         .collect();
     (id, ids)
+}
+
+/// Put `count` new `kind`, one by one, in the backpack of `who`.
+fn pack(world: &mut World, who: Entity, kind: u16, count: u16) {
+    let bag = world
+        .get::<Equipment>(who)
+        .and_then(|e| e.get(EquipSlot::Back));
+    let Some(bag) = bag else { return };
+    for _ in 0..count {
+        let item = world.resource::<Defs>().new_item(kind, 1);
+        let item = spawn_with_id(world, item);
+        let held = world.get::<Contents>(bag);
+        let mut held = held.map_or(Vec::new(), |c| c.0.clone());
+        held.push(item);
+        world.entity_mut(bag).insert(Contents(held));
+    }
 }
 
 /// Put a new `kind` in the `slot` of `who`, in place of what is there.

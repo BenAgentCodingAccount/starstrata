@@ -272,6 +272,7 @@ fn refusal(order: PawnOrder) -> &'static str {
         PawnOrder::Fabricate { .. } => "It takes more skill than they have",
         PawnOrder::Attack { .. } => NO_GUN,
         PawnOrder::Hold(_) => NO_WAY,
+        PawnOrder::Breach { .. } => "It takes a breaching charge, or a cutter with a cell",
         PawnOrder::Loot { .. } => "There is nothing left to take",
         PawnOrder::Body { deed, .. } => no_body_work(deed),
         PawnOrder::Farm(_) => "It needs nothing now",

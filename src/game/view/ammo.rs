@@ -39,6 +39,8 @@ pub struct StanceView {
     pub ready: bool,
     /// There is something in it to shoot.
     pub loaded: bool,
+    /// It is a cutter: it goes on for as long as the button is held.
+    pub cutter: bool,
     /// How far off the aim a shot may go to either side, in hundredths of
     /// a degree.
     pub spread: u32,
@@ -54,6 +56,7 @@ impl GameEngine {
             wielded: stance.wielded,
             ready: stance.wait == 0,
             loaded: ammo::can_shoot(&self.ecs, gun),
+            cutter: crate::game::breach::cut::is_cutter(&self.ecs, gun),
             spread: spread(&self.ecs, who)?,
         })
     }

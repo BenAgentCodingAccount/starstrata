@@ -176,7 +176,7 @@ pub fn can_shoot(world: &World, item: Entity) -> bool {
 /// Use up one round (or shot) of the gun `item`: the chambered one, with
 /// the next chambered after it, or one of what feeds it. False when there
 /// is none.
-pub(super) fn spend(world: &mut World, item: Entity) -> bool {
+pub(in crate::game) fn spend(world: &mut World, item: Entity) -> bool {
     let Some(mut load) = gun_load(world, item) else {
         return false;
     };

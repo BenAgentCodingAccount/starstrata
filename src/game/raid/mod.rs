@@ -1,6 +1,8 @@
 //! Raids: a craft full of armed people comes for one of the player's
-//! stations, docks at a free airlock or cuts through the outer wall, or waits
-//! off it while they drift over in suits ([`eva`]), and they come aboard, to rob it or to kill (`docs/design/raids.md`).
+//! stations, clamps on over a free airlock or the outer wall, or waits off it
+//! while they drift over in suits ([`eva`]). Nobody opens for them: they blow
+//! or cut their way in ([`breach`]) and come aboard, to rob it or to kill
+//! (`docs/design/raids.md`).
 //! Numbers: `threats.ron`.
 //!
 //! - When, from where and how many: [`menace`]. Sensors see them coming.
@@ -18,6 +20,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::game::activity::other as news;
 use crate::game::ai::raiders::RAIDER_FACTION;
+use crate::game::breach;
 use crate::game::defs::Defs;
 use crate::game::dock::{self, DockLink};
 use crate::game::grid::{GridId, GridOwner, Grids};
@@ -26,7 +29,7 @@ use crate::game::rng::SimRng;
 use crate::game::schedule::with_grids;
 use crate::game::sector::SectorId;
 use crate::game::visitors;
-use crate::game::world::Position;
+use crate::game::world::{Position, TileState};
 
 pub(crate) mod craft;
 mod crew;
@@ -83,8 +86,8 @@ pub struct Raid {
     pub from: Option<SectorId>,
     pub aim: Aim,
     pub mode: EntryMode,
-    /// How the craft docks: `link.parent` is the way in, an airlock or a wall
-    /// that will be one.
+    /// How the craft docks, clamped on: `link.parent` is the way in, an
+    /// airlock or a wall.
     pub link: DockLink,
     /// The raiders, by `PersistId`.
     pub crew: Vec<u64>,
@@ -101,8 +104,8 @@ pub struct Raid {
 pub enum Stage {
     /// On its way; for how many ticks something has been in its way.
     Coming { stuck: u16 },
-    /// At the wall, cutting: ticks left.
-    Cutting { left: u16 },
+    /// At the way in, breaking through: ticks until they give up.
+    Breaching { left: u16 },
     /// Docked, for how many ticks yet at the most.
     Aboard { left: u16 },
     /// Going back to the craft; it goes without the rest when no ticks are
@@ -181,7 +184,10 @@ pub fn launch_by(
     );
     world.insert_resource(rng);
     let port = found?;
-    let link = DockLink::new(port, craft::port(grids.next_id()));
+    let link = DockLink {
+        clamped: true,
+        ..DockLink::new(port, craft::port(grids.next_id()))
+    };
     let start = visitors::off(grids, &link, def.from_tiles)?;
     let sector = grids.sector_of(target);
     let (ship, crew) = craft::spawn_raiders(
@@ -210,8 +216,8 @@ pub fn launch_by(
     Some(ship)
 }
 
-/// Raids brew and go on: crafts that are there dock, cut their way in first
-/// if they must; raiders take what they came for and leave; raids that are
+/// Raids brew and go on: crafts that are there clamp on and raiders break in;
+/// they take what they came for and leave; raids that are
 /// over are forgotten.
 pub fn raid_system(world: &mut World) {
     with_grids(world, |world, grids| {
@@ -266,11 +272,19 @@ fn go_on(world: &mut World, grids: &mut Grids, raid: &mut Raid) -> Option<Stage>
                 false => depart(world, grids, raid),
             }
         }
-        Stage::Cutting { left: 0 } => {
-            flight::cut(world, grids, raid.link.parent.position());
-            board(world, grids, raid)
+        Stage::Breaching { left } => {
+            if !crew::any_up(world, raid) {
+                return beaten(world, grids, raid);
+            }
+            if !breach::is_shut(world.resource(), grids, raid.link.parent.position()) {
+                return board(world, raid);
+            }
+            if left > 0 && crew::breach(world, grids, raid) {
+                return Some(Stage::Breaching { left: left - 1 });
+            }
+            // Those in the open have nowhere to go back to.
+            depart(world, grids, raid)
         }
-        Stage::Cutting { left } => Some(Stage::Cutting { left: left - 1 }),
         Stage::Aboard { left } => {
             if !crew::any_up(world, raid) {
                 return beaten(world, grids, raid);
@@ -294,8 +308,7 @@ fn go_on(world: &mut World, grids: &mut Grids, raid: &mut Raid) -> Option<Stage>
                 Flown::Blocked => false,
             };
             // It can't get to them: they are left behind, and it stays.
-            let docks = there && visitors::is_port(grids, &raid.link);
-            if !docks || dock::join(grids, raid.link).is_err() {
+            if !there || !clamp(grids, raid) {
                 return taken(grids, raid);
             }
             Some(Stage::Leaving { left: LEAVE_TICKS })
@@ -345,24 +358,38 @@ fn flown(grids: &Grids, raid: &Raid, tiles: u16, stuck: u16) -> Flown {
     }
 }
 
-/// At the way in: aboard by an airlock, or first they cut one.
-fn enter(world: &mut World, grids: &mut Grids, raid: &Raid) -> Option<Stage> {
-    if visitors::is_port(grids, &raid.link) {
-        return board(world, grids, raid);
+/// The craft of `raid` clamps on over the way in and opens its own airlock.
+/// Whether it could.
+fn clamp(grids: &mut Grids, raid: &Raid) -> bool {
+    if !dock::can_clamp(grids, &raid.link.parent) || dock::join(grids, raid.link).is_err() {
+        return false;
     }
-    let ticks = world.resource::<Defs>().threats.raid.cut_ticks;
-    news::raid_cutting(world, grids, raid.link.parent.position());
-    Some(Stage::Cutting { left: ticks })
+    let nose = raid.link.child;
+    let level = grids.get_mut(nose.grid).and_then(|g| g.level_mut(nose.z));
+    level.is_some_and(|l| {
+        let open = TileState::Airlock { sealed: false };
+        l.tile_map.set_state(nose.tile.0, nose.tile.1, open).is_ok()
+    })
 }
 
-/// They come aboard, their craft docked unless they drifted over. Over when
-/// it can't after all.
-fn board(world: &mut World, grids: &mut Grids, raid: &Raid) -> Option<Stage> {
-    let docks = raid.mode == EntryMode::Dock;
-    let is_port = visitors::is_port(grids, &raid.link);
-    if docks && (!is_port || dock::join(grids, raid.link).is_err()) {
+/// At the way in, clamped on unless they drifted over: straight aboard by an
+/// airlock left open, else they have to break through. Over when the craft
+/// can't clamp on after all.
+fn enter(world: &mut World, grids: &mut Grids, raid: &Raid) -> Option<Stage> {
+    if raid.mode == EntryMode::Dock && !clamp(grids, raid) {
         return None;
     }
+    let at = raid.link.parent.position();
+    if !breach::is_shut(world.resource(), grids, at) {
+        return board(world, raid);
+    }
+    news::raid_breaching(world, grids, at);
+    let left = world.resource::<Defs>().threats.raid.breach_ticks;
+    Some(Stage::Breaching { left })
+}
+
+/// The way in is open: they come aboard.
+fn board(world: &mut World, raid: &Raid) -> Option<Stage> {
     news::raid_aboard(world, raid.link.parent.position());
     mood::everyone_remembers(world, mood::Cause::Raided, None);
     let left = world.resource::<Defs>().threats.raid.stay_ticks;

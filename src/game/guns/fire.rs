@@ -13,6 +13,7 @@ use super::path::Point;
 use super::stance::{self, Stance};
 use super::trace::{self, ShotEnd, ShotTrace};
 use super::weapon::Weapon;
+use crate::game::breach::cut::cut;
 use crate::game::crafting::gear;
 use crate::game::defs::{scaled, Defs, ShotDef, Stat, MAX_SPREAD, PLAIN};
 use crate::game::equipment::stock;
@@ -34,6 +35,8 @@ pub enum FireRefusal {
     Empty,
     /// It is aimed at the shooter's own tile.
     OwnTile,
+    /// It is a cutter, and nothing it can cut is there.
+    NothingThere,
 }
 
 /// The farthest off a point can be aimed at, in 1/65536 tiles: past any
@@ -70,6 +73,9 @@ pub fn fire(
     }
     if stance.wait > 0 {
         return Err(FireRefusal::NotReady);
+    }
+    if def.cutter {
+        return cut(world, grids, (who, gun, from), &def, aim);
     }
     let spread = stance::spread(world, who).unwrap_or(0);
     if !ammo::spend(world, gun) {
@@ -237,7 +243,7 @@ pub(crate) fn stray(world: &mut World, spread: u32) -> u16 {
 }
 
 /// Turn `who` towards `off`: the longer way, sideways when equal.
-fn face(world: &mut World, who: Entity, (x, y): Point) {
+pub(crate) fn face(world: &mut World, who: Entity, (x, y): Point) {
     let to = if x.abs() >= y.abs() {
         (x.signum() as i8, 0)
     } else {

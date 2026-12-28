@@ -89,6 +89,9 @@ pub(super) struct UiState {
     pub suit: super::suit_panel::SuitPanel,
     /// The helm controls last sent to the engine, while piloting.
     pub helm_sent: Option<(i8, i8, i8)>,
+    /// The left button went down on the world with a cutter in hand: it cuts
+    /// until it is let go of.
+    pub cutting: bool,
     /// The WASD walk of the possessed person.
     pub walk: super::walk::Walk,
     /// The hovered tile's look, kept until the cursor moves to another tile

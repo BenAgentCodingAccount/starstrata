@@ -948,7 +948,29 @@ fn alerts(s: &mut Shown) {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 143] = [
+const SCENES: [Scene; 144] = [
+    // Two charges on a wall, one of them about to go off.
+    ("breaching-charge", |s| {
+        use starstrata::game::breach::ArmedCharge;
+        use starstrata::game::world::{Position, TileKind};
+        s.free();
+        let at = |x, y| Position::primary(x, y);
+        for x in 74..80 {
+            let map = s.engine.tile_map_mut();
+            map.set_tile(x, 90, TileKind::Wall).unwrap();
+        }
+        for (x, left) in [(76, 40), (78, 8)] {
+            let armed = ArmedCharge {
+                item: 167,
+                push: (0, -1),
+                left,
+            };
+            starstrata::game::spawn_with_id(&mut s.engine.ecs, (at(x, 90), armed));
+        }
+        s.compose();
+        let cam = glue::camera(&mut s.backend).unwrap();
+        cam.set_position(77.5, 90.5);
+    }),
     ("flying-off", |s| {
         use starstrata::game::ai::raiders::{spawn_raider, RAIDER_FACTION};
         use starstrata::game::remains::flung::Flung;

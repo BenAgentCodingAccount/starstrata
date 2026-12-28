@@ -119,7 +119,7 @@ fn next(world: &World, grids: &Grids, who: Entity) -> Option<Load> {
     };
     let own = has
         .iter()
-        .find(|c| ammo::gun_def(world, c.item).is_some())
+        .find(|c| is_shooter(world, c.item))
         .and_then(|c| kind_of(world, c.item));
     let Some(gun) = own else {
         return rules.guns.iter().find_map(|&gun| {
@@ -174,7 +174,7 @@ pub(super) fn take_up(world: &mut World, grids: &Grids, who: Entity, item: u64) 
         under.taken.push(item);
     }
     world.entity_mut(who).insert(under);
-    if ammo::gun_def(world, it).is_some() {
+    if is_shooter(world, it) {
         in_hand(world, who, it);
     } else if !wear(world, who, it) {
         put_by(world, who, it);
@@ -198,8 +198,23 @@ fn wear(world: &mut World, who: Entity, item: Entity) -> bool {
     slots.any(|slot| rules::equip(world, who, item, slot).is_ok())
 }
 
+/// Whether `item` is a gun to fight with, not a cutter.
+fn is_shooter(world: &World, item: Entity) -> bool {
+    ammo::gun_def(world, item).is_some_and(|g| !g.cutter)
+}
+
+/// `who`, with no gun they can shoot in hand, draws one they carry.
+pub(crate) fn draw(world: &mut World, who: Entity) {
+    let ready =
+        |c: &carried::Carried| is_shooter(world, c.item) && ammo::has_ammo_for(world, who, c.item);
+    let found = carried::carried(world, who).into_iter().find(ready);
+    if let Some(gun) = found {
+        in_hand(world, who, gun.item);
+    }
+}
+
 /// Have `gun` in the active hand, whatever was there put by.
-fn in_hand(world: &mut World, who: Entity, gun: Entity) {
+pub(crate) fn in_hand(world: &mut World, who: Entity, gun: Entity) {
     let Some(active) = world.get::<Equipment>(who).map(|e| e.active.slot()) else {
         return;
     };

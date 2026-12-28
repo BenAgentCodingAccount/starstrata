@@ -456,8 +456,8 @@ fn the_plasma_cutter_goes_through_walls_and_no_other_gun_does() {
 }
 
 #[test]
-fn the_plasma_cutter_reaches_three_tiles() {
-    for (x, reached) in [(8, true), (10, false)] {
+fn the_plasma_cutter_burns_whoever_is_beside_and_nobody_farther() {
+    for (x, reached) in [(6, true), (7, false)] {
         let mut engine = range(CUTTER);
         let target = person(&mut engine, x, 10);
         fire_at(&mut engine, i64::from(x) * 100 + 50, 1025);

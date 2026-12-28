@@ -11,7 +11,8 @@
 //! - Raiders ([`crate::game::raid`]) who came to rob shoot only at the armed
 //!   and else go for loot; on their way out they run.
 //! - Orders come first: someone with orders is never moved, and shoots
-//!   back only while standing still with a gun; someone sent after an enemy
+//!   back only while standing still with a gun (or strikes whoever is beside
+//!   them, [`crate::game::melee`], as everyone does who can't shoot); someone sent after an enemy
 //!   ([`PawnOrder::Attack`](crate::game::pawn_orders::PawnOrder)) goes for that one.
 //!
 //! Anyone it moves, stops or keeps shooting is [`Engaged`] for the tick,
@@ -33,9 +34,11 @@ use crate::game::defs::Defs;
 use crate::game::engine::PossessedActor;
 use crate::game::grid::{GridOwner, Grids};
 use crate::game::guns::{ammo, stance};
+use crate::game::jobs::arms::draw;
 use crate::game::medical::is_downed;
+use crate::game::melee::{fight_back, Swing};
 use crate::game::mood::breakdown::is_broken;
-use crate::game::pawn_orders::{target_of, OrderQueue};
+use crate::game::pawn_orders::{target_of, OrderQueue, PawnOrder};
 use crate::game::raid::Role;
 use crate::game::schedule::with_grids;
 use crate::game::world::Path;
@@ -77,6 +80,12 @@ pub fn combat_system(world: &mut World) {
     danger::refresh(world, &fighters);
 }
 
+/// Whether `who` is breaking in just now, cutter in hand.
+fn is_breaching(world: &World, who: Entity) -> bool {
+    let queue = world.get::<OrderQueue>(who);
+    queue.is_some_and(|q| matches!(q.orders.front(), Some(PawnOrder::Breach { .. })))
+}
+
 /// What `me` does this tick.
 fn decide(world: &mut World, grids: &Grids, fighters: &[Fighter], me: &Fighter) {
     let defs = world.resource::<Defs>();
@@ -85,8 +94,23 @@ fn decide(world: &mut World, grids: &Grids, fighters: &[Fighter], me: &Fighter) 
         .copied()
         .collect();
     let role = crate::game::raid::role(world, me.id);
-    if matches!(role, Some(Role::Robber | Role::Leaving { kills: false })) {
-        seen.retain(|foe| is_armed(world, foe.who));
+    if matches!(
+        role,
+        Some(Role::Robber | Role::Leaving { kills: false } | Role::Waiting { kills: false })
+    ) {
+        // One who hits them with a wrench will do too.
+        seen.retain(|foe| is_armed(world, foe.who) || world.get::<Swing>(foe.who).is_some());
+    }
+    let faction = matches!(me.side, GridOwner::Faction(_));
+    if !is_armed(world, me.who) {
+        if faction && !is_breaching(world, me.who) {
+            draw(world, me.who);
+        }
+        let panics = encounter::is_panicking(world, me.who) || is_broken(world, me.who);
+        if !seen.is_empty() && !panics {
+            let foes: Vec<Entity> = seen.iter().map(|f| f.who).collect();
+            fight_back(world, grids, me.who, &foes);
+        }
     }
     if role == Some(Role::Robber) {
         if seen.is_empty() {
@@ -103,15 +127,14 @@ fn decide(world: &mut World, grids: &Grids, fighters: &[Fighter], me: &Fighter) 
         seen.retain(|foe| !is_downed(world, foe.who));
         return encounter::respond(world, grids, fighters, me, &seen);
     }
-    if matches!(role, Some(Role::Leaving { .. })) && !ordered {
-        // In the craft already: they only cover the others.
+    if matches!(role, Some(Role::Leaving { .. } | Role::Waiting { .. })) && !ordered {
+        // In the craft already, or not in yet: they only cover the others.
         world.entity_mut(me.who).insert(Engaged { foe_seen: false });
         if is_armed(world, me.who) && !seen.is_empty() {
             fight(world, grids, fighters, me, &seen, false);
         }
         return;
     }
-    let faction = matches!(me.side, GridOwner::Faction(_));
     if seen.is_empty() {
         if faction && !ordered {
             advance(world, grids, fighters, me);
@@ -119,7 +142,7 @@ fn decide(world: &mut World, grids: &Grids, fighters: &[Fighter], me: &Fighter) 
         }
         return;
     }
-    let armed = stance::gun_in_hand(world, me.who)
+    let armed = stance::shooter_in_hand(world, me.who)
         .is_some_and(|gun| ammo::has_ammo_for(world, me.who, gun));
     if let Some(target) = target_of(world, me.who) {
         let one: Vec<Fighter> = seen.iter().copied().filter(|f| f.id == target).collect();

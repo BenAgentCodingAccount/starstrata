@@ -30,7 +30,7 @@ use crate::game::reservations::{delivered, ReservedFor};
 use crate::game::world::{Path, PersistId, Position};
 use crate::game::{equipment::rules, skills, spacewalk, Defs};
 
-mod arms;
+pub(crate) mod arms;
 pub mod board;
 mod bodies;
 pub(crate) mod care;

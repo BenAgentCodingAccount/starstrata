@@ -32,6 +32,7 @@ mod alerts;
 mod armor;
 mod blood_bag;
 mod bodies;
+mod breach;
 mod build_menu;
 mod characters;
 mod crafting;
@@ -88,6 +89,7 @@ pub use alerts::{AlertDef, AlertKind};
 pub use armor::{ArmorDef, ArmorRating};
 pub use blood_bag::BloodBagDef;
 pub use bodies::BodiesDef;
+pub use breach::{ChargeDef, HotGas};
 pub use build_menu::{BuildCategory, BuildGroup, BuildThing, Buildable};
 pub use characters::{CharacterDef, Who};
 pub use crafting::{

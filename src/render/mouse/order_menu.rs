@@ -307,6 +307,7 @@ impl Rows<'_> {
             });
         }
         self.site_rows(tile, &mut pages);
+        self.breach_row(tile, &mut pages);
         if self.engine.refit_at(tile.at).is_some() {
             pages[0].rows.push(OrderRow {
                 label: super::menu::PARTS.to_string(),
@@ -384,6 +385,17 @@ impl Rows<'_> {
             choice: OrderChoice::Attack(foe),
             ..row.without_need_when_able()
         });
+    }
+
+    /// Something shut there, while anyone who could go has something to break
+    /// through it with.
+    fn breach_row(&self, tile: &OrderTile, pages: &mut [Page]) {
+        if self.engine.is_shut_at(tile.at) && self.engine.can_break_in(&self.closest) {
+            let order = PawnOrder::Breach { at: tile.at };
+            let needs = "a breaching charge or a loaded cutter";
+            let row = self.row("Breach here".to_string(), needs, order);
+            pages[0].rows.push(row.without_need_when_able());
+        }
     }
 
     /// Standing guard, and taking up arms.

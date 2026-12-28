@@ -34,6 +34,7 @@ impl GameEngine {
         let Some(who) = self.player() else {
             return jobs;
         };
+        jobs.extend(self.violence_by_hand(who, at));
         let fits = self.fits_by_hand(who, at);
         if has_site(&self.ecs, at) {
             jobs.extend(fits);

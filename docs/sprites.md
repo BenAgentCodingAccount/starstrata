@@ -120,6 +120,7 @@ throwaway test sprites in a temporary folder.
 | `sprites/entities/items/wrench.png` | 64×64 | 0.66×0.66 | middle of its tile, or its `Spot` | No | No (transparent) | Wrench items (`items.ron`, id 1) |
 | `sprites/entities/items/ration.png` | 64×64 | 0.66×0.66 | middle of its tile, or its `Spot` | No | No (transparent) | Ration items (`items.ron`, id 2) |
 | `sprites/entities/items/battery.png` | 64×64 | 0.66×0.66 | middle of its tile, or its `Spot` | No | No (transparent) | Battery items (`items.ron`, id 3) |
+| `sprites/entities/items/breaching_charge.png` | 64×64 | 0.66×0.66 | middle of its tile, or its `Spot`; on the wall it is stuck to | No | No (transparent) | Breaching charges (`items.ron`, id 167) |
 | `sprites/entities/reactor.png` | 128×128 | 2×2 | (0.25, 1.0) | No | No (transparent) | Reactor decorations (`decorations.ron`, kind 1) |
 | `sprites/entities/fixtures/wall_light_s.png` (`_n`, `_e`), `wall_light_off_*` | 64×64 | 1×1 | (0.5, 1.0) | **Yes** (west mirrors `_e`) | No (transparent) | Wall lights (`fixtures.ron`), lit and dark, drawn on the tile in front of their wall per heading they shine toward: `_s` hugs the top edge (wall to the north), `_n` the bottom, `_e` the left |
 

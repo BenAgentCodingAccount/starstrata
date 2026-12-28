@@ -3,12 +3,12 @@ use crate::game::allegiance::allegiance_of;
 use crate::game::medical::Body;
 use crate::game::persist_index::by_id;
 use crate::game::sector::{SectorMap, SiteKind};
-use crate::game::world::{Position, TileKind, TileMap, TileState};
+use crate::game::world::{Position, TileKind, TileMap};
 use crate::game::GameEngine;
 
 /// A walled 20 by 12 room full of air in open space, with an airlock in its
 /// east wall if `airlock`, and one of the crew.
-pub(super) fn station(airlock: bool) -> GameEngine {
+pub(crate) fn station(airlock: bool) -> GameEngine {
     let mut map = TileMap::filled(24, 16, TileKind::Space);
     for y in 2..14 {
         for x in 2..22 {
@@ -65,13 +65,16 @@ pub(super) fn aboard(engine: &GameEngine) -> bool {
 }
 
 #[test]
-fn a_raider_craft_docks_at_the_free_airlock_and_they_come_in() {
+fn a_raider_craft_clamps_on_over_the_free_airlock_and_they_break_in() {
     let mut engine = station(true);
     let ship = launch_at(&mut engine).unwrap();
-    let took = until(&mut engine, 400, aboard);
+    let took = until(&mut engine, 700, aboard);
     assert!(took > 200, "{took}: seen some way off");
     let link = *engine.grids().docks.parent_link(ship).unwrap();
     assert_eq!(link.parent.tile, (21, 8));
+    // Nobody opened it for them: it is gone.
+    let map = &engine.grids().primary().level(0).unwrap().tile_map;
+    assert_eq!(map.tile(21, 8), Some(TileKind::Floor));
     let crew = raids(&engine.ecs)[0].crew.clone();
     assert_eq!(crew.len(), 4);
     until(&mut engine, 200, |engine| {
@@ -83,7 +86,7 @@ fn a_raider_craft_docks_at_the_free_airlock_and_they_come_in() {
 }
 
 #[test]
-fn with_no_airlock_free_they_cut_through_a_wall() {
+fn with_no_airlock_free_they_come_through_a_wall_and_the_air_goes_when_they_do() {
     let mut engine = station(false);
     let ship = launch_at(&mut engine).unwrap();
     let walls = |engine: &GameEngine| {
@@ -98,8 +101,25 @@ fn with_no_airlock_free_they_cut_through_a_wall() {
     let link = *engine.grids().docks.parent_link(ship).unwrap();
     let map = &engine.grids().primary().level(0).unwrap().tile_map;
     let (x, y) = link.parent.tile;
-    assert_eq!(map.tile(x, y), Some(TileKind::Airlock));
-    assert!(matches!(map.state(x, y), Some(TileState::Airlock { .. })));
+    assert_eq!(map.tile(x, y), Some(TileKind::Floor));
+    // Their craft plugs the hole for as long as it is there.
+    let air = |e: &GameEngine| {
+        let atmos = &e.grids().primary().level(0).unwrap().atmos;
+        atmos.mix(5, 8).pressure_pa()
+    };
+    for _ in 0..200 {
+        engine.tick();
+    }
+    assert!(air(&engine) > 80_000, "{}", air(&engine));
+    with_grids(&mut engine.ecs, |world, grids| {
+        visitors::cast_off(world, grids, ship, &link);
+        let away = grids.get_mut(ship).unwrap();
+        away.transform.x += 40 * crate::game::grid::TRANSFORM_UNITS_PER_TILE;
+    });
+    for _ in 0..800 {
+        engine.tick();
+    }
+    assert!(air(&engine) < 40_000, "{}", air(&engine));
 }
 
 #[test]
@@ -113,7 +133,7 @@ fn nobody_comes_where_there_is_nobody_to_find_or_no_way_in() {
 fn beaten_their_craft_is_the_player_s() {
     let mut engine = station(true);
     let ship = launch_at(&mut engine).unwrap();
-    until(&mut engine, 400, aboard);
+    until(&mut engine, 700, aboard);
     for id in raids(&engine.ecs)[0].crew.clone() {
         let who = by_id(&engine.ecs, id).unwrap();
         assert!(!allegiance_of(&engine.ecs, who).is_player());
@@ -138,6 +158,76 @@ fn a_raid_goes_on_the_same_after_a_load() {
     }
     assert!(!raids(&engine.ecs).is_empty());
     assert_eq!(engine.canonical_hash(), loaded.canonical_hash());
+}
+
+#[test]
+fn raids_are_ten_days_apart_and_more_however_rich_the_station() {
+    let def = Defs::builtin();
+    let (menace, day) = (&def.threats.menace, 14_400);
+    assert!(menace.calm_ticks >= 3 * day);
+    assert!(menace.rest_ticks >= 10 * day);
+    // From nothing to setting out, with nothing drawing them.
+    let slow = menace.needed / menace.each_minute * 600;
+    assert!(menace.rest_ticks + slow <= 15 * 14_400 + 14_400 / 2);
+}
+
+#[test]
+fn with_charges_or_a_cutter_docked_or_in_suits_they_break_in() {
+    for (percent, mode, airlock) in [
+        (0, EntryMode::Dock, true),
+        (0, EntryMode::Dock, false),
+        (0, EntryMode::EvaBoard, true),
+        (0, EntryMode::EvaBoard, false),
+        (100, EntryMode::Dock, false),
+        (100, EntryMode::EvaBoard, true),
+    ] {
+        let mut engine = station(airlock);
+        let mut defs = engine.ecs.resource_mut::<Defs>();
+        defs.threats.raid.charge_percent = percent;
+        with_grids(&mut engine.ecs, |world, grids| {
+            launch_by(world, grids, GridId::PRIMARY, (None, Aim::Kill, 4), mode)
+        });
+        let breaching = |e: &GameEngine| matches!(raids(&e.ecs)[0].stage, Stage::Breaching { .. });
+        until(&mut engine, 900, breaching);
+        let took = until(&mut engine, 500, aboard);
+        let slow = took > 100;
+        assert_eq!(slow, percent == 0, "{mode:?} {airlock}: {took}");
+        let at = raids(&engine.ecs)[0].link.parent.tile;
+        let map = &engine.grids().primary().level(0).unwrap().tile_map;
+        assert_eq!(map.tile(at.0, at.1), Some(TileKind::Floor));
+        until(&mut engine, 200, |e| {
+            let crew = &raids(&e.ecs).first().expect("in there yet").crew;
+            let mut at = crew.iter().filter_map(|&id| {
+                let who = by_id(&e.ecs, id)?;
+                e.ecs.get::<Position>(who).copied()
+            });
+            at.any(|at| at.grid == GridId::PRIMARY && at.x < 21 && at.x > 2)
+        });
+    }
+}
+
+#[test]
+fn what_raiders_carry_is_worse_than_plain_work_of_one_s_own() {
+    use crate::game::crafting::gear::mult;
+    use crate::game::defs::Stat;
+    let mut engine = station(true);
+    launch_at(&mut engine).unwrap();
+    let crew = raids(&engine.ecs)[0].crew.clone();
+    let mut guns = 0;
+    for id in crew {
+        let who = by_id(&engine.ecs, id).unwrap();
+        for it in crate::game::equipment::carried(&engine.ecs, who) {
+            let kind = engine.ecs.get::<crate::game::world::Item>(it.item);
+            if kind.unwrap().item_type_id == 85 {
+                guns += 1;
+                // One fresh from items.ron, or of middling parts, is 1000.
+                let damage = mult(&engine.ecs, it.item, Stat::Damage);
+                assert!((750..950).contains(&damage), "{damage}");
+                assert!(mult(&engine.ecs, it.item, Stat::SpreadMult) > 1050);
+            }
+        }
+    }
+    assert_eq!(guns, 4);
 }
 
 /// `count` of `kind` on the floor at `at`.
@@ -172,7 +262,7 @@ fn robbers_take_what_is_worth_most_leave_the_unarmed_be_and_are_gone() {
     });
     let ship = ship.unwrap();
     let before = engine.grids().next_id();
-    until(&mut engine, 400, aboard);
+    until(&mut engine, 700, aboard);
     until(&mut engine, 2600, |e| raids(&e.ecs).is_empty());
     assert_eq!(count_of(&engine, 100), 0, "the alloy went with them");
     assert!(engine.grids().get(ship).is_none(), "and so did their craft");
@@ -180,10 +270,6 @@ fn robbers_take_what_is_worth_most_leave_the_unarmed_be_and_are_gone() {
     assert!(!crate::game::medical::is_downed(&engine.ecs, crew));
     let mut left = crate::game::read::with::<Position>(&engine.ecs);
     assert!(left.all(|(_, at)| at.grid == GridId::PRIMARY));
-    // The airlock they came by is shut behind them.
-    let map = &engine.grids().primary().level(0).unwrap().tile_map;
-    let shut = matches!(map.state(21, 8), Some(TileState::Airlock { sealed: true }));
-    assert!(shut);
     let loaded = GameEngine::from_sim_state(&engine.sim_state()).unwrap();
     assert_eq!(loaded.grids().next_id(), before);
     assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
@@ -225,8 +311,8 @@ fn raids_come_only_after_the_calm_and_only_while_an_outpost_stands() {
         engine.ecs.resource::<Raids>().coming.clone()
     };
     assert_eq!(setting_out(true, 1000), None, "too early");
-    assert_eq!(setting_out(false, 40_000), None, "nobody to send one");
-    let coming = setting_out(true, 40_000).unwrap();
+    assert_eq!(setting_out(false, 44_000), None, "nobody to send one");
+    let coming = setting_out(true, 44_000).unwrap();
     assert_eq!(coming.aim, Aim::Rob, "it never heard of anyone");
     assert!(coming.people >= 3);
 }
@@ -234,7 +320,7 @@ fn raids_come_only_after_the_calm_and_only_while_an_outpost_stands() {
 #[test]
 fn a_raid_on_its_way_arrives_and_a_rest_follows_it() {
     let mut engine = threatened(true);
-    overdue(&mut engine, 40_000);
+    overdue(&mut engine, 44_000);
     let coming = |e: &GameEngine| e.ecs.resource::<Raids>().coming.is_some();
     until(&mut engine, 601, coming);
     assert_eq!(expected(&engine.ecs), None, "no sensors");
@@ -245,11 +331,9 @@ fn a_raid_on_its_way_arrives_and_a_rest_follows_it() {
         let who = by_id(&engine.ecs, id).unwrap();
         engine.ecs.get_mut::<Body>(who).unwrap().knocked_ticks = 9000;
     }
-    until(&mut engine, 700, aboard);
-    engine.tick();
-    engine.tick();
+    until(&mut engine, 700, |e| raids(&e.ecs).is_empty());
     let raids = engine.ecs.resource::<Raids>();
-    assert!(raids.here.is_empty() && raids.rest > 5000);
+    assert!(raids.here.is_empty() && raids.rest > 140_000);
     // Beaten, the outpost holds it against them.
     let map = engine.ecs.resource::<SectorMap>();
     let site = map

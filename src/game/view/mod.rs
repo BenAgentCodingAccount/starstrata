@@ -17,6 +17,7 @@ mod alerts;
 mod ammo;
 mod blueprints;
 mod body_sheet;
+mod breaking_in;
 pub mod build_choices;
 mod by_hand;
 pub mod choices;
@@ -206,6 +207,19 @@ impl GameEngine {
                 let kind = ThingKind::Decoration(decoration.kind);
                 things.push(Thing {
                     kind,
+                    position,
+                    heading: Heading::S,
+                    gear: Gear::NONE,
+                    possessed: false,
+                    lying: None,
+                    spot: Default::default(),
+                });
+            }
+        }
+        for (entity, charge) in with::<crate::game::breach::ArmedCharge>(&self.ecs) {
+            if let Some((position, _)) = on_here(&entity) {
+                things.push(Thing {
+                    kind: ThingKind::Item(charge.item),
                     position,
                     heading: Heading::S,
                     gear: Gear::NONE,

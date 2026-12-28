@@ -1,7 +1,8 @@
 //! One progress bar over every job under way, with its percentage: on each
 //! building site work has begun on (one bar, however many work on it) and
 //! each refinery and fabricator with its work begun, and
-//! above each person treating someone or talking them down. Screen-sized and never darkened, so
+//! above each person treating someone or talking them down; and the fuse of
+//! each breaching charge set off. Screen-sized and never darkened, so
 //! they read at any zoom; none where the possessed person can't see.
 
 use crate::game::construction::SITE_WORK;
@@ -15,6 +16,7 @@ use crate::render::snapshot::{Color, RenderSnapshot, SiteView};
 use crate::render::ui::{UiElement, BUILD_FILL, DECONSTRUCT_FILL};
 
 const TREAT_FILL: Color = (90, 180, 250, 255);
+const FUSE_FILL: Color = (255, 96, 48, 255);
 const TRACK: Color = (20, 20, 28, 220);
 /// The narrowest a bar gets, in pixels, zoomed out.
 const LEAST_WIDTH: f32 = 14.0;
@@ -91,6 +93,13 @@ fn jobs(snapshot: &RenderSnapshot, engine: &GameEngine) -> Vec<Job> {
         })
     }));
     let machines = engine.machines_in_view().into_iter();
+    out.extend(engine.armed_in_view().into_iter().map(|c| Job {
+        at: c.middle,
+        done: c.total.saturating_sub(c.left),
+        total: c.total,
+        fill: FUSE_FILL,
+        person: false,
+    }));
     out.extend(machines.map(|r| Job {
         at: r.middle,
         done: r.pct as u16,

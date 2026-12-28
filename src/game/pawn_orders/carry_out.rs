@@ -10,6 +10,7 @@ use bevy_ecs::world::World;
 use super::{item_use, GraceWait, OrderQueue, PawnOrder, GRACE_TICKS};
 use crate::game::blueprint::blocks;
 use crate::game::blueprint::{affords, needs_at};
+use crate::game::breach;
 use crate::game::construction::{ConstructionSite, SiteAction};
 use crate::game::defs::Defs;
 use crate::game::equipment::{carried, outside, rules, ItemPlace, Location, StorageUnit};
@@ -96,6 +97,12 @@ pub(crate) fn run(
                 errand::Went::No => errand::leave(world, body, deed),
             }
             done(world, who, holder);
+            return;
+        }
+        PawnOrder::Breach { at } => {
+            if !breach::order::step(world, grids, who, at) {
+                done(world, who, holder);
+            }
             return;
         }
         // There they stay.
@@ -381,6 +388,9 @@ fn commands_for(
         }
         PawnOrder::Body { body, deed, .. } => {
             return errand::can(world, grids, who, body, deed).then_some(None)
+        }
+        PawnOrder::Breach { at } => {
+            return breach::order::can(world, grids, who, at).then_some(None)
         }
         PawnOrder::PickUp { item, from } => pick_up_command(world, who, item, from)?,
         PawnOrder::Drop { item, at } => put_down_command(world, who, item, at)?,

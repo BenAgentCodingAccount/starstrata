@@ -5,9 +5,10 @@
 //! other airlocks they open: `crate::game::airlock`.
 
 use super::{DockLink, PortRef};
+use crate::game::airlock::bars;
 use crate::game::atmosphere::holds_air;
 use crate::game::defs::Defs;
-use crate::game::grid::Grids;
+use crate::game::grid::{GridOwner, Grids};
 use crate::game::world::{Position, TileKind, TileState};
 
 /// Below this pressure a room counts as having no air.
@@ -64,15 +65,18 @@ pub fn sealed_docked_airlock(grids: &Grids, defs: &Defs, at: Position) -> bool {
 }
 
 /// If `at` is a docked port's airlock with either side sealed, unseal both
-/// it and the port across. Returns the ports it unsealed, for the one
+/// it and the port across, but for one that bars people of `side`
+/// ([`crate::game::airlock::bars`]). Returns the ports it unsealed, for the one
 /// going through to seal again behind them; empty for anything else.
-pub fn open_docked_airlocks(grids: &mut Grids, at: Position) -> Vec<Position> {
+pub fn open_docked_airlocks(grids: &mut Grids, at: Position, side: GridOwner) -> Vec<Position> {
     let Some(link) = grids.docks.link_at(at).copied() else {
         return Vec::new();
     };
     let mut opened = Vec::new();
-    for side in [link.parent, link.child] {
-        let port = side.position();
+    for port in [link.parent, link.child].map(|p| p.position()) {
+        if bars(grids, port, side) {
+            continue;
+        }
         let map = grids
             .get_mut(port.grid)
             .and_then(|g| g.level_mut(port.z))

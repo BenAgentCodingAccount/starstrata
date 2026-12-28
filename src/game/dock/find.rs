@@ -133,9 +133,30 @@ pub(super) fn first_that_docks(
     Err(first_refusal.unwrap_or("No free port in range"))
 }
 
+/// Whether a craft can clamp on over `side`: there is something there, with
+/// open space outside it.
+pub(crate) fn can_clamp(grids: &Grids, side: &PortRef) -> bool {
+    let Some(level) = grids.get(side.grid).and_then(|g| g.level(side.z)) else {
+        return false;
+    };
+    let map = &level.tile_map;
+    let out = |v: u16, n: i8| v.checked_add_signed(i16::from(n));
+    let outside = match (
+        out(side.tile.0, side.normal.0),
+        out(side.tile.1, side.normal.1),
+    ) {
+        (Some(x), Some(y)) => map.tile(x, y),
+        _ => None,
+    };
+    let here = map.tile(side.tile.0, side.tile.1);
+    here.is_some_and(|kind| kind != TileKind::Space)
+        && outside.is_none_or(|kind| kind == TileKind::Space)
+}
+
 /// Drop every link whose port on either side is no longer that port: an
 /// airlock with the same one outside side (deconstructed, say, or built
-/// round). A link never outlives its ports, so nobody walks, and no air or
+/// round), or, [clamped](DockLink::clamped) on, with nothing left to hold on
+/// to. A link never outlives its ports, so nobody walks, and no air or
 /// power passes, through a port that is gone. Returns the dropped links;
 /// their grids keep their transforms, as on undock.
 pub fn drop_broken_links(grids: &mut Grids) -> Vec<DockLink> {
@@ -150,7 +171,13 @@ pub fn drop_broken_links(grids: &mut Grids) -> Vec<DockLink> {
         .docks
         .links()
         .iter()
-        .filter(|l| !still_port(grids, &l.parent) || !still_port(grids, &l.child))
+        .filter(|l| {
+            let parent = match l.clamped {
+                true => can_clamp(grids, &l.parent),
+                false => still_port(grids, &l.parent),
+            };
+            !parent || !still_port(grids, &l.child)
+        })
         .copied()
         .collect();
     for link in &broken {

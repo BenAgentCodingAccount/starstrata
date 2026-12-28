@@ -22,7 +22,7 @@ use crate::game::world::{PersistId, PlayerCommand, Position};
 /// round, else reload. Returns the command given, if any (next tick's, by
 /// [`give_next_tick`]).
 pub fn engage(world: &mut World, who: Entity, target: Position) -> Option<PlayerCommand> {
-    let gun = stance::gun_in_hand(world, who)?;
+    let gun = stance::shooter_in_hand(world, who)?;
     if !shooting_tick(world, who) {
         return None;
     }

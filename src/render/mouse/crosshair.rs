@@ -73,6 +73,7 @@ mod tests {
         wielded: false,
         ready: true,
         loaded: true,
+        cutter: false,
         spread: 1000,
     };
 

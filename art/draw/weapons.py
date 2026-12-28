@@ -223,6 +223,21 @@ def plasma_cutter(c):
     text(c, 8, 9.5, ORANGE[1], 8)
 
 
+def breaching_charge(c):
+    c.add(box(4, 8, 28, 25, 2), GUN, 2, round=1.8)
+    for y in (10, 18):
+        c.add(box(6, y, 26, y + 5.5, 1.4), ORANGE, 3, round=1.6)
+        c.flat(line(7.5, y + 1, 24, y + 1, .4), ORANGE[5], only=True)
+    c.add(box(12, 6, 20, 27, 1.2), GUN, 4, round=1.6)
+    c.rect(13.5, 8.5, 5, 4, GUN[1]).rect(14, 9, 4, 3, RED[3]).rect(14, 9, 2, 1, RED[5])
+    for y in (15, 17, 19):
+        c.rect(14, y, 4, 1, GUN[1]).rect(14, y, 4, .5, STEEL[5])
+    c.add(circle(16, 23.6, 1.6), RED, 4, round=1.2)
+    c.flat(path([(8, 8.5), (9, 5), (13, 5), (14, 7)], .5), YELLOW[4])
+    c.flat(path([(24, 8.5), (23, 5), (19, 5), (18, 7)], .5), TEAL[4])
+    screws(c, GUN, (5.5, 9.5), (26.5, 9.5), (5.5, 23.5), (26.5, 23.5), base=4)
+
+
 def rifle_magazine(c):
     c.add(line(14, 6, 21, 5, 1.5), YELLOW, 4, round=1.4)
     c.add(poly((10, 7), (22, 6.4), (23, 15), (26, 25), (14, 28), (11, 17)), GUN, 3, round=1.8)

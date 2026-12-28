@@ -53,7 +53,7 @@ pub fn alarm(world: &World) -> bool {
 
 /// Whether `who` has a gun in hand they can shoot.
 pub fn is_armed(world: &World, who: Entity) -> bool {
-    stance::gun_in_hand(world, who).is_some_and(|gun| ammo::has_ammo_for(world, who, gun))
+    stance::shooter_in_hand(world, who).is_some_and(|gun| ammo::has_ammo_for(world, who, gun))
 }
 
 /// Whether `who` fights when the alarm goes: skilled enough in it, or with a
@@ -63,7 +63,7 @@ pub fn is_fighter(world: &World, who: Entity) -> bool {
     let level = world
         .get::<Skills>(who)
         .map_or(0, |s| s.level(Skill::Combat));
-    level >= least || stance::gun_in_hand(world, who).is_some()
+    level >= least || stance::shooter_in_hand(world, who).is_some()
 }
 
 /// Whether `who` should be getting arms now.

@@ -31,7 +31,7 @@ Space Station 13-style guns: held in a hand, raised into a two-handed stance, ai
    - *Shotgun*: shells loaded by hand; one shell is six pellets (`pellets`, `pellet_spread`), deadly close and weak far off. The activity log tells of each pellet that hits and none that misses; each teaches as little as a trigger pull.
    - *Submachine gun*: fast and weak, 30 pistol rounds, good in one hand.
    - *Antique laser*, the captain's: a charge of its own that comes back by itself (`GunFeed::Own`), so it takes no ammunition.
-   - *Plasma cutter*: reaches three tiles and cuts through walls, doors and windows (`demolition_pct`); a cell is just over one wall.
+   - *Plasma cutter*: no gun any more: it cuts the tile beside it for as long as it is held there (see `raids.md`, *Breaking in*); a cell is one wall.
 
 ## Build order
 

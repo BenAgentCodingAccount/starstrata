@@ -155,7 +155,7 @@ side by side in the inventory, which keeps it low enough to see the person.
 ## The resource readout
 
 `ResourceGroup` (`src/game/view/resources/group.rs`) puts each item in one broad
-group: Materials, Fuel and batteries, Food, Medical items, Weapons and ammo,
+group: Materials, Fuel and batteries, Food, Medical items, Weapons,
 Tools, Clothing and gear, Other items. Materials and fuel have a line for each
 kind by default; the others are one line, with the full list in a tooltip. The
 player can change that for each group, or pin or hide a kind. The choices are in

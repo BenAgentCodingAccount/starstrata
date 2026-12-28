@@ -222,7 +222,14 @@ fn left_click(
     backend: &mut RenderBackend,
     ui: &mut UiState,
 ) {
+    let on = tile_under(backend, fx, fy).filter(|&tile| ui.sees(tile) && !piloting);
+    let on = on.and_then(|(x, y)| Some(engine.player_position()?.with_xy(x, y)));
+    if let Some(command) = on.and_then(|at| engine.break_or_hit(at)) {
+        engine.enqueue(command);
+        return;
+    }
     let held = engine.player().and_then(|p| engine.stance_of(p));
+    ui.cutting = held.is_some_and(|gun| gun.cutter) && !piloting;
     if let Some(gun) = held.filter(|_| !piloting) {
         let point = camera(backend).map(|cam| cam.screen_to_world(fx, fy));
         if let (Some(point), Some(at)) = (point, engine.player_position()) {
