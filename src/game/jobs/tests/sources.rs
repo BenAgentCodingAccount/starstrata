@@ -142,3 +142,36 @@ fn a_reactor_never_waits_on_fuel_out_of_reach_nor_holds_up_other_jobs() {
         "{jobs:?}"
     );
 }
+
+#[test]
+fn only_as_many_jobs_are_worked_out_as_somebody_wants() {
+    let (mut engine, _) = room();
+    loose(&mut engine, STEEL, 5, Position::primary(8, 8));
+    for x in [2, 4, 6] {
+        blueprint(&mut engine, (x, 6), wall());
+    }
+    let all = board(&mut engine);
+    assert_eq!(all.len(), 3);
+    let mut offered = Vec::new();
+    board::offer_jobs(&engine.ecs, engine.grids(), |job| {
+        offered.push(job);
+        offered.len() < 2
+    });
+    assert_eq!(offered, all[..2]);
+}
+
+#[test]
+fn what_is_cut_off_from_one_place_is_still_found_from_another() {
+    let (mut engine, _) = room();
+    // A wall right across: steel on the one side, plans on both.
+    let map = &mut engine.base_level_mut().tile_map;
+    for x in 1..map.width() - 1 {
+        map.set_tile(x, 4, TileKind::Wall).unwrap();
+    }
+    let steel = Position::primary(8, 8);
+    loose(&mut engine, STEEL, 5, steel);
+    for at in [(2, 2), (5, 2), (3, 6), (7, 2), (6, 6)] {
+        blueprint(&mut engine, at, wall());
+    }
+    assert_eq!(haul_sources(&mut engine), [steel, steel]);
+}

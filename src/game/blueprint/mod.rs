@@ -203,18 +203,18 @@ pub fn cancel_blueprint(world: &mut World, bp: Entity) {
 /// site with no progress takes its place. Returns the site.
 pub fn try_promote_blueprint(world: &mut World, grids: &Grids, bp: Entity) -> Option<Entity> {
     let (id, at, blueprint) = blueprint_of(world, bp)?;
-    if !missing_materials(world, bp).is_empty() || !can_be_done(world, grids, at, blueprint.action)
-    {
+    let action = blueprint.action;
+    let mut needs = blueprint.needs.clone();
+    if !missing_materials(world, bp).is_empty() || !can_be_done(world, grids, at, action) {
         return None;
     }
     let defs = world.resource::<Defs>();
-    if blocks(defs, blueprint.action) {
-        let tiles = tiles_of(defs, blueprint.action, at);
+    if blocks(defs, action) {
+        let tiles = tiles_of(defs, action, at);
         if (tiles.into_iter()).any(|t| crate::game::systems::person_at(world, t)) {
             return None;
         }
     }
-    let mut needs = blueprint.needs.clone();
     needs.retain(|n| n.count > 0);
     let used = needs::use_up(world, id, at, &needs);
     let (made, parts) = needs::built_of(world, &needs, &used);
@@ -222,7 +222,7 @@ pub fn try_promote_blueprint(world: &mut World, grids: &Grids, bp: Entity) -> Op
     let facing = world.get::<Heading>(bp).copied();
     world.despawn(bp);
     let site = ConstructionSite {
-        action: blueprint.action,
+        action,
         progress: 0,
     };
     let site = crate::game::spawn_with_id(world, (at, site));
@@ -288,24 +288,27 @@ impl Claimed {
 
 /// Every item stack claimed for `id`.
 fn claimed(world: &World, id: u64) -> impl Iterator<Item = Claimed> + '_ {
-    read::with::<ReservedFor>(world)
-        .filter(move |(_, c)| c.owner == id)
-        .filter_map(|(e, &claim)| {
-            let item = e.get::<Item>()?;
-            Some(Claimed {
-                item: e.id(),
-                id: e.get::<PersistId>().map_or(u64::MAX, |p| p.0),
-                ware: Ware::of(item),
-                count: item.stack_count,
-                at: e.get::<Position>().copied(),
-                claim,
-            })
+    all_claimed(world).filter(move |c| c.claim.owner == id)
+}
+
+/// Every item stack claimed for anything.
+fn all_claimed(world: &World) -> impl Iterator<Item = Claimed> + '_ {
+    read::with::<ReservedFor>(world).filter_map(|(e, &claim)| {
+        let item = e.get::<Item>()?;
+        Some(Claimed {
+            item: e.id(),
+            id: e.get::<PersistId>().map_or(u64::MAX, |p| p.0),
+            ware: Ware::of(item),
+            count: item.stack_count,
+            at: e.get::<Position>().copied(),
+            claim,
         })
+    })
 }
 
 /// The blueprint `bp`: its `PersistId`, its tile and itself.
-fn blueprint_of(world: &World, bp: Entity) -> Option<(u64, Position, Blueprint)> {
-    let blueprint = world.get::<Blueprint>(bp)?.clone();
+fn blueprint_of(world: &World, bp: Entity) -> Option<(u64, Position, &Blueprint)> {
+    let blueprint = world.get::<Blueprint>(bp)?;
     Some((
         world.get::<PersistId>(bp)?.0,
         *world.get::<Position>(bp)?,
@@ -313,9 +316,11 @@ fn blueprint_of(world: &World, bp: Entity) -> Option<(u64, Position, Blueprint)>
     ))
 }
 
+mod claims;
 pub mod designate;
 mod needs;
 
+pub use claims::Claims;
 pub use needs::{
     affords, awaits, built_of, came, choose, in_transit_counts, missing, missing_materials,
     needs_at, set_aside, set_picks, spoken_for, staged_counts, unclaimed_missing, usual, wants,
