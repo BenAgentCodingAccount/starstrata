@@ -138,6 +138,7 @@ pub mod airlock;
 mod crops;
 mod derelict;
 mod lying;
+pub mod morgue;
 mod outpost;
 pub(crate) mod paint;
 pub mod pier;

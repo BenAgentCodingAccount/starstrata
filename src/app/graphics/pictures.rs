@@ -903,7 +903,7 @@ fn alerts(s: &mut Shown) {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 139] = [
+const SCENES: [Scene; 141] = [
     ("flying-off", |s| {
         use starstrata::game::ai::raiders::{spawn_raider, RAIDER_FACTION};
         use starstrata::game::remains::flung::Flung;
@@ -946,6 +946,22 @@ const SCENES: [Scene; 139] = [
         morgue(s, 2, &[Act::Load]);
     }),
     ("dead-orders", dead_orders),
+    ("morgue-level", |s| {
+        s.engine.release_player();
+        assert!(s.engine.look_at_next_level(false));
+        glue::start_camera(&mut s.backend, &s.engine);
+        let cam = glue::camera(&mut s.backend).unwrap();
+        cam.set_position(104.0, 83.0);
+    }),
+    ("morgue-inside", |s| {
+        let who = s.engine.player().unwrap();
+        let at = Position::new(starstrata::game::GridId::PRIMARY, 101, 84, -1);
+        s.engine.ecs.entity_mut(who).insert(at);
+        for _ in 0..3 {
+            s.engine.tick();
+        }
+        glue::settle_camera(&mut s.backend, &s.engine);
+    }),
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", alerts),

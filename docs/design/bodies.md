@@ -10,5 +10,5 @@ Agreed with the maintainer 2026-12-28.
 - **What is on a body counts as stock** for jobs, as the last resort and never with an enemy about: others' dead before the player's own, never the basic clothes of the player's own, never out of a drawer.
 - **Ejection chute:** stands in a hull wall, open space behind. What is put in shoots straight out a second later with a puff of the room's air; it takes a little power. A living person (a downed enemy, or the possessed themselves) drifts as any spacewalker does.
 - **Thrown into space:** by the nearest chute; with none, by someone in a suit from an airlock, along a clear straight line. A body or item then is on no grid, collides with nothing, is drawn beneath every grid, shrinks from full to half size on its way, tumbles and dims, and is gone at the sector's edge after about a minute.
-- **The morgue** is under the medbay on the station's lower level, dim, with drawers, a slab and a chute; the incinerator has a room of its own beside it with a vent.
+- **The morgue** (`src/game/demo_scene/morgue.rs`) is under the medbay on the station's lower level, reached by a ladder from there, dim, with drawers, a slab and a chute; the incinerator has a room of its own beside it with a vent.
 - **Going up and down stairs** no longer breaks a pull.

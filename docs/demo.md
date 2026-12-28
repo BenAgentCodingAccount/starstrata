@@ -166,7 +166,7 @@ An **incinerator** burns what is put into it and all they have on, in half a min
 
 Crew go through the pockets of the dead for what they need and can find nowhere else, others' first; the clothes your own are left in stay on them.
 
-The stairs climb north to the **upper deck** (level +1), the lounge: its card table at (77, 84) and arcade cabinets at (81, 80) and (84, 80) are where the crew spend their free hours; walk back south onto the stairwell to drop down onto them. The ladder goes down to the **reactor hall** (level −1), with `Page Down` / `Page Up` or the right-click menu on your own tile.
+The stairs climb north to the **upper deck** (level +1), the lounge: its card table at (77, 84) and arcade cabinets at (81, 80) and (84, 80) are where the crew spend their free hours; walk back south onto the stairwell to drop down onto them. The ladder goes down to the **reactor hall** (level −1), with `Page Down` / `Page Up` or the right-click menu on your own tile. A second ladder, in the medbay at (98, 84), goes down to the **morgue**: dim, with five trays, two slabs, an ejection chute through the west hull, and the incinerator behind a door.
 
 ### Stockpiles at the start
 
@@ -376,7 +376,7 @@ South-east of the station, at tile (154, 118), drifts a dead ship nobody owns (1
 
 Fly the shuttle over, dock it at the port, and send crew across with orders: they cycle a docked port's airlocks themselves. (Inside the station too: they open a sealed airlock and seal it again behind them while the air on both sides is safe; one onto space, or a room without air, they leave shut.) Pick-up and deconstruct orders work on it, but nothing on it is mended or rebuilt by itself (only the player's grids are). With nobody possessed, `[` and `]` point the camera at each grid in turn.
 
-The station has three levels (`docs/design/z-levels.md`): the reactor hall under engineering and the refinery (level −1), with 21 of the station's 22 reactors, the station (level 0) and the upper deck over the crew quarters (level +1), with a 3×2 hole in its floor. Anything standing on a hole falls to the level below, one level per tick. Through a hole (or down a ladder) you see the level below, darker, up to three levels down, and hovering the hole names what is down there. The HUD shows your level in the top-right corner, under the speed buttons.
+The station has three levels (`docs/design/z-levels.md`): the reactor hall under engineering and the refinery (level −1), with 22 of the station's 23 reactors, and apart from it the morgue under the medbay, the station (level 0) and the upper deck over the crew quarters (level +1), with a 3×2 hole in its floor. Anything standing on a hole falls to the level below, one level per tick. Through a hole (or down a ladder) you see the level below, darker, up to three levels down, and hovering the hole names what is down there. The HUD shows your level in the top-right corner, under the speed buttons.
 
 ### Tile colors (graphics) / glyphs (terminal)
 
@@ -498,7 +498,7 @@ Construction lets you place walls, doors, machines and other structures, or deco
 | Player | 2 | `@` | Starts at (90, 90) — center of corridor; one of the crew, an Assistant |
 | Crew | 3 | `c` | Five more crew with shift routines (see **Crew behavior** below) |
 | Items | 4 | `!` | On the armoury's, galley's and medbay's tables, engineering's and storage's floors; two guns aboard the shuttle (`src/game/demo_scene/lying.rs`) |
-| Reactor | 5 | `R` | Engineering at (80, 98), 21 in the reactor hall, four in the shuttle |
+| Reactor | 5 | `R` | Engineering at (80, 98), 22 in the reactor hall, four in the shuttle |
 
 The player is controlled by you. Items and the reactor are stationary. Crew follow shift routines (see below).
 

@@ -404,15 +404,15 @@ mod tests {
         let status = engine.power_status();
         // One network: every room's cable run, joined through the corridor,
         // with engineering's reactor and, through the risers, the reactor
-        // hall's 21 below, and the decks' lights.
+        // hall's 22 below, and the decks' lights.
         assert_eq!(status.networks.len(), 1);
         let net = &status.networks[0];
-        assert_eq!(net.supply, 22 * 20);
+        assert_eq!(net.supply, 23 * 20);
         // The two suit rooms' pumps are off. 4 machines x 8, the telescope and passive radar (3 each), the active radar (4) and
         // two consoles x 2, the medbay's sleeper (6) and body scanner (4), two rechargers x 4,
-        // the refinery (40), the fabricator (2), 20 air intakes and 13 vents x 1, two air
-        // supplies x 8, the ice melter (3), an oxygen generator (2) (the decks' too), 60 wall lights here and 19 on
-        // the decks x 2, 21 hydroponics trays, the stove and the lounge's two arcade cabinets x 1.
+        // the refinery (40), the fabricator (2), 22 air intakes and 14 vents x 1, two air
+        // supplies x 8, the ice melter (3), an oxygen generator (2) (the decks' too), 60 wall lights here and 21 on
+        // the decks x 2, the morgue's incinerator (4) and ejection chute (1), 21 hydroponics trays, the stove and the lounge's two arcade cabinets x 1.
         assert_eq!(
             net.demand,
             4 * 8
@@ -425,17 +425,19 @@ mod tests {
                 + 2 * 4
                 + 40
                 + 2
-                + 20
-                + 13
+                + 22
+                + 14
                 + 2 * 8
                 + 3
                 + 2
-                + (60 + 19) * 2
+                + (60 + 21) * 2
                 + 2
+                + 4
+                + 1
                 + 21
                 + 1
         );
-        assert_eq!((net.machines, net.powered_machines), (78, 76));
+        assert_eq!((net.machines, net.powered_machines), (88, 86));
         assert_eq!(status.powered.len(), 68);
         assert_eq!(
             status.powered_fixtures.len(),

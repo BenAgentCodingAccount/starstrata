@@ -8,6 +8,9 @@ use crate::game::GameEngine;
 /// The darkest any walkable tile of the demo may be.
 const MIN_LIGHT: u8 = 7;
 
+/// The morgue is dim, but nobody is in the dark there.
+const MIN_MORGUE_LIGHT: u8 = 2;
+
 #[test]
 fn every_walkable_tile_of_every_grid_is_lit() {
     let mut engine = GameEngine::new_demo_scene();
@@ -30,7 +33,13 @@ fn every_walkable_tile_of_every_grid_is_lit() {
                         continue;
                     }
                     let lit = level.light.light(x, y).level;
-                    if lit < MIN_LIGHT {
+                    let morgue = &crate::game::demo_scene::morgue::MORGUE_PLAN;
+                    let in_morgue = z == -1 && morgue.tiles().any(|t| (t.0, t.1) == (x, y));
+                    let least = match in_morgue {
+                        true => MIN_MORGUE_LIGHT,
+                        false => MIN_LIGHT,
+                    };
+                    if lit < least {
                         dark.push((grid.id.0, z, x, y, lit));
                     }
                 }

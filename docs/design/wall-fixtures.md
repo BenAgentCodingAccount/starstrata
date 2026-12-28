@@ -22,4 +22,4 @@ A light is an entity on layer 0, drawn before items, at the heading it shines to
 
 ## Demo
 
-Every grid of the demo is fully lit: each room has a cable run round its walls with wall lights over it, so every walkable tile has light 7 or more, and every light and machine has power with at least a fifth to spare (`src/game/demo_scene/tests/power.rs`). The floor plans mark a light as `^`, `v`, `[` or `]` (cable, with a light on the wall north, south, west or east; `src/game/demo_scene/plan.rs`). The station's power comes from engineering's reactor and the reactor hall's 14 below.
+Every grid of the demo is fully lit: each room has a cable run round its walls with wall lights over it, so every walkable tile has light 7 or more (2 in the morgue, dim on purpose), and every light and machine has power with at least a fifth to spare (`src/game/demo_scene/tests/power.rs`). The floor plans mark a light as `^`, `v`, `[` or `]` (cable, with a light on the wall north, south, west or east; `src/game/demo_scene/plan.rs`). The station's power comes from engineering's reactor and the reactor hall's 22 below.
