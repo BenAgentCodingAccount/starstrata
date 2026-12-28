@@ -354,8 +354,8 @@ fn a_raid_on_its_way_arrives_and_a_rest_follows_it() {
     let coming = |e: &GameEngine| e.ecs.resource::<Raids>().coming.is_some();
     until(&mut engine, 601, coming);
     assert_eq!(expected(&engine.ecs), None, "no sensors");
-    let took = until(&mut engine, 1900, |e| !raids(&e.ecs).is_empty());
-    assert!((1700..=1810).contains(&took), "{took}");
+    let took = until(&mut engine, 2500, |e| !raids(&e.ecs).is_empty());
+    assert!((2300..=2410).contains(&took), "{took}");
     assert_eq!(expected(&engine.ecs), None);
     for id in raids(&engine.ecs)[0].crew.clone() {
         let who = by_id(&engine.ecs, id).unwrap();

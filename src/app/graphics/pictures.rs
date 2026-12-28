@@ -626,6 +626,16 @@ impl Shown {
         self.ui.screens.push(map);
     }
 
+    /// The map by the station's moon with a ping aimed up and to the right.
+    fn aim_ping(&mut self) {
+        self.free();
+        self.know_the_map();
+        let mut map = super::system_map::SystemMapScreen::open(&self.engine, false);
+        map.look_at(BodyId::HOME_MOON, &self.engine, &self.backend);
+        map.aim_toward((700, 200), &self.engine, &mut self.backend);
+        self.ui.screens.push(map);
+    }
+
     /// Of the sites of the system map every other one resolved, the others
     /// known by kind or as blips.
     fn know_the_map(&mut self) {
@@ -1009,7 +1019,7 @@ fn alerts(s: &mut Shown) {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 154] = [
+const SCENES: [Scene; 155] = [
     // Micrometeoroids seen on their way: the alert, and the log.
     ("meteoroids-coming", |s| {
         s.free();
@@ -1023,6 +1033,7 @@ const SCENES: [Scene; 154] = [
     ("meteoroid-hits", |s| {
         s.free();
         s.engine.debug_meteoroids();
+        s.engine.tick();
         let at = s.engine.alerts().iter().map(|a| a.at).next().unwrap();
         s.engine.look_at_place(at);
         for _ in 0..200 {
@@ -1358,6 +1369,10 @@ const SCENES: [Scene; 154] = [
     }),
     ("system-map-giant", |s| {
         s.system_map(None);
+    }),
+    // A ping being aimed, from the station's moon.
+    ("system-map-aim", |s| {
+        s.aim_ping();
     }),
     ("under-way", |s| {
         s.under_way();

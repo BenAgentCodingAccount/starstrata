@@ -2,14 +2,15 @@
 //! no more of each than it knows, the player's ships, the hull sensors and
 //! the active radar's ping.
 
-use crate::game::defs::Defs;
+use crate::game::defs::{Defs, PingDef};
 use crate::game::engine::GameEngine;
 use crate::game::grid::{Grid, GridId};
 use crate::game::sector::{
-    drive_fuel, trip::Trip, Body, BodyId, Drive, IntelLevel, SectorId, SectorSite, SiteKind,
-    SCANNED,
+    drive_fuel, scan_steps, trip::Trip, Body, BodyId, Drive, IntelLevel, SectorId, SectorSite,
+    SiteKind,
 };
-use crate::game::sensors::{is_scanned, working_consoles};
+use crate::game::sensors::RadarView;
+use crate::game::sensors::{hearing, working_consoles, Hearing};
 use crate::game::workplace::workers;
 use crate::game::world::{Position, TileKind};
 
@@ -20,11 +21,14 @@ pub enum MapKnown {
     Blip,
     /// Its kind.
     Rough(SiteKind),
-    /// All of it. `richness` is the ore veins in each asteroid of a field.
+    /// What it is, and how heavy (in tons), as a ping tells. `richness`, the
+    /// ore veins in each asteroid of a field, is known only to those who have
+    /// been there.
     Resolved {
         kind: SiteKind,
         name: String,
-        richness: u16,
+        tons: u32,
+        richness: Option<u16>,
     },
 }
 
@@ -47,10 +51,10 @@ pub struct MapSite {
     /// drive for it now, or why not; `None` with the map opened elsewhere,
     /// and for where the ship is.
     pub drive: Option<Result<(), &'static str>>,
-    /// How far it is scanned, in percent.
+    /// Of a blip, how far its kind is worked out, in percent.
     pub scanned: u32,
-    /// A sensor is scanning it now.
-    pub scanning: bool,
+    /// Whether the sensors hear it, and someone listens.
+    pub hearing: Hearing,
     pub visited: bool,
     /// An outpost nobody holds any more.
     pub cleared: bool,
@@ -93,10 +97,12 @@ pub struct MapSensor {
 pub struct MapPing {
     /// The radar that can ping now, or why none can.
     pub check: Result<Position, &'static str>,
+    /// Where that radar is on the map.
+    pub from: (i32, i32),
     /// Ticks until the first radar has cooled down; 0 for none cooling.
     pub wait: u32,
-    /// The power it takes on top, for a tick.
-    pub power: u32,
+    /// What a ping takes and gets.
+    pub def: PingDef,
 }
 
 /// The system map as the player's side knows it.
@@ -176,7 +182,7 @@ impl GameEngine {
             manned: ours()
                 .flat_map(working_consoles)
                 .any(|at| !workers(&self.ecs, at).is_empty()),
-            ping: self.map_ping(),
+            ping: self.map_ping(here),
             ships,
             from,
         }
@@ -204,7 +210,8 @@ impl GameEngine {
             IntelLevel::Resolved => MapKnown::Resolved {
                 kind: site.kind,
                 name: site.name.clone(),
-                richness: site.richness,
+                tons: site.tons,
+                richness: site.visited.then_some(site.richness),
             },
         };
         let map = self.sector_map();
@@ -219,22 +226,27 @@ impl GameEngine {
             fuel: map.fuel(def, here, site.id).filter(|_| known_way),
             takes: map.trip(def, here, site.id).filter(|_| known_way),
             drive: drive.filter(|_| away).map(|d| d.check(&self.ecs, site.id)),
-            scanned: site.scan_progress * 100 / SCANNED,
-            scanning: site.intel < IntelLevel::Resolved
-                && is_scanned(map, self.defs(), self.grids(), site),
+            scanned: {
+                let (blip, rough) = scan_steps();
+                let got = site.scan_progress.clamp(blip, rough) - blip;
+                got * 100 / (rough - blip)
+            },
+            hearing: hearing(&self.ecs, map, self.grids(), site),
             visited: site.visited,
             cleared: site.cleared,
             known,
         })
     }
 
-    /// The first radar that can ping; else why the one nearest to it can't.
-    fn map_ping(&self) -> MapPing {
+    /// The radar that can ping, best one in sector `here`; else why the one
+    /// nearest to it can't.
+    fn map_ping(&self, here: SectorId) -> MapPing {
         let radars = self.radars();
-        let ready = radars.iter().find(|r| r.check.is_ok());
+        let sector = |r: &&RadarView| self.grids().sector_of(r.at.grid);
+        let ready = radars.iter().filter(|r| r.check.is_ok());
+        let ready = ready.min_by_key(|r| sector(r) != here);
         let cooling = radars.iter().filter(|r| r.wait > 0).min_by_key(|r| r.wait);
         let first = ready.or(cooling).or(radars.first());
-        let ping = self.defs().sensors.ping();
         MapPing {
             check: match first {
                 None => Err("No active radar"),
@@ -244,7 +256,10 @@ impl GameEngine {
                 Some(_) => 0,
                 None => cooling.map_or(0, |r| r.wait),
             },
-            power: ping.map_or(0, |p| p.power_spike),
+            from: first
+                .and_then(|r| self.sector_map().coords(sector(&r)))
+                .unwrap_or((0, 0)),
+            def: self.defs().sensors.ping().unwrap_or_default(),
         }
     }
 }

@@ -250,25 +250,29 @@ A **hostile outpost** is held by three to six raiders, and what they took from o
 - It opens at the moon the ship is by. The **wheel** zooms where the mouse is, from a few sites out to the whole system, and a **drag** moves it. The buttons over it at the left are the way back out: the system, the planet, the moon. At the right are zoom buttons and **Ship**, back to where it is. A double click on a planet or moon goes to it.
 - Farther out, the sites round a moon or planet are a number by it, and so are a planet's moons once they are too close to tell apart. A small ship stands by the place each of your ships is at, and the station's sign by home.
 - Click a planet or moon to see what is known round it. At a helm, a ship can go into orbit there.
-- A site nobody knows of is not on it. An unknown contact is a "?"; one known by its kind has that kind's picture small in a disc, and "asteroid field?" by it; an identified one has its full picture and its name. The bar under the first two is how far it is scanned, bright while a sensor is on it.
-- Click a site, or go round what is shown with the arrow keys, to see what is known of it: how rich its ore is, who may be there, how far it is from your ship and what fuel and time the trip takes.
+- A site nobody knows of is not on it. An unknown contact is a "?", with a bar under it for how far its kind is worked out, bright while someone does; one known by its kind has that kind's picture small in a disc, and "asteroid field?" by it; an identified one has its full picture and its name.
+- Click a site, or go round what is shown with the arrow keys, to see what is known of it: how large it is, how rich its ore is and who may be there (once you have been there), how far it is from your ship and what fuel and time the trip takes.
 - A ship under way is on the line between the two places. Open the map at its helm to **Turn round** (Enter), as often as you like: it has as far to go back as it has come, and the fuel is not given back.
 - **Engage drive** sends the ship at whose helm the map was opened. Opened anywhere else, the map flies nothing: each ship gets its destination at its own helm.
-- Under it are how many telescopes, radars and consoles there are and have power, and **Active Ping**. It can be clicked while an active radar has the power and has cooled down; beside it is what it costs, and why not when it can't.
+- Under it are how many telescopes, radars and consoles there are and have power, and **Aim a ping**. It can be clicked while an active radar has the power and has cooled down; beside it is what it costs, and why not when it can't.
+- **Aiming:** the ping's cone turns with the mouse. The **wheel** makes it narrower, which goes farther and tells more, or wider; the line below says how far it reaches, what it would tell, and whether an enemy you know of would hear it. A **click** on the map sends it, **Esc** or the button stops. With keys: left and right turn it, up and down narrow and widen it, Enter sends it.
 
 ### Hull sensors
 
-The other sites are found and identified by sensors on the outside of a hull. The station and the shuttle each start with one of every kind: the station's on command's south wall at (64, 103), (67, 103) and (70, 103), the shuttle's across its stern. Command has two **sensor consoles** and the shuttle has one beside its helm. More can be built (build window, Ship & Defence), as a mining module is: on a Space tile against a hull wall with floor behind it and a cable in or beside that wall. They work on a ship too, from wherever it is.
+The other sites are found by sensors on the outside of a hull. The station and the shuttle each start with one of every kind: the station's on command's south wall at (64, 103), (67, 103) and (70, 103), the shuttle's across its stern. Command has two **sensor consoles** and the shuttle has one beside its helm. More can be built (build window, Ship & Defence), as a mining module is: on a Space tile against a hull wall with floor behind it and a cable in or beside that wall. They work on a ship too, from wherever it is.
 
-| Sensor | Best at | Costs |
+| Sensor | What it does | Costs |
 |---|---|---|
-| **Telescope** | heat and light: asteroid fields, reactors | 4 steel sheets, 2 cable coils, 1 machine parts |
-| **Passive radar** | radio: beacons, outposts | 4 steel sheets, 6 cable coils, 1 machine parts |
-| **Active radar** | cold, dark hulls: derelicts | 6 steel sheets, 6 cable coils, 2 machine parts |
+| **Telescope** | sees heat: asteroid fields, reactors | 4 steel sheets, 2 cable coils, 1 machine parts |
+| **Passive radar** | hears radio: beacons, outposts | 4 steel sheets, 6 cable coils, 1 machine parts |
+| **Active radar** | pings, when told to: anything, also what is cold and silent | 6 steel sheets, 6 cable coils, 2 machine parts |
 
-- **Any one of them is enough.** A site goes from an unknown contact to a rough kind (enough to fly there) to fully identified, name and all. One passive sensor takes about three minutes over a site it is good at, several times that over others. Two find twice as much. The messages and the activity log say what they find.
-- **The active radar pings when told to.** That takes a burst of 80 power on top of its draw: battery banks help (20 each). **Active Ping** on the system map does it. It learns a lot at once about every site in reach, then cools down for 30 seconds. A hostile outpost in reach hears it, and raids come the sooner for it.
-- **Someone at the sensor console** makes that grid's sensors better, 5% for each level of Engineering, and learns from it. Idle crew sit there by themselves, half a minute at a time, while there is something left to find, the best engineer of them first; from the free camera, right-click it with someone selected and "Man the sensors" keeps them there. Possessed, face it and press **E**.
+- **Telescopes and passive radars listen** all round, all the time, and slowly notice that something is there: an unknown contact. They never tell more by themselves, and of what is far off only the loudest is heard: for the other planets, go there with a ship.
+- **Someone at the sensor console** works out what kind of thing a contact is, enough to fly there. With somebody there the loud things near home are known by kind in one or two days. Never a name, a size or what is in it. They also see raiders and meteoroids coming a quarter earlier, make pings tell more, and are better at all of it with Engineering, which they learn there.
+- **Idle crew** sit there by themselves, half a minute at a time, while there is a contact to work out. To have someone keep watch all the time, right-click the console with them selected and "Man the sensors". Possessed, face it and press **E**.
+- **About a third of the sites are silent:** dead wrecks, which nobody has emptied yet, and raiders who hide. Only a ping finds them, and nothing hints at where they are.
+- **A ping** tells everything in its cone at once: narrow and near, the name, kind and size; wide or far, only the kind, or that something is there. It takes a burst of 80 power on top of the radar's draw (battery banks help, 20 each), then the radar cools down for 30 seconds. A hostile outpost in the cone and in its reach hears it, and raids come the sooner for it.
+- **What is in a place,** and who, shows only once you have been there.
 
 The numbers are in `assets/defs/sensors.ron`.
 

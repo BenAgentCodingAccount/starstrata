@@ -101,7 +101,7 @@ raiders do it by themselves to an enemy beside them when they can't shoot.
   they are from is annoyed (it heard many pings, or had its raiders beaten):
   then they mostly kill.
 - **Warning:** they fly `travel_ticks`. A sensor with power sees them
-  `raid_warning` ticks (`sensors.ron`) before they arrive, more with somebody
-  skilled at the console: the RAID COMING alert and a message.
+  `raid_warning` ticks (`sensors.ron`) before they arrive, a quarter more with
+  somebody at the console, and more again the better they are: the RAID COMING alert and a message.
 - They go for the player's first station in the home sector with somebody
   aboard.

@@ -428,7 +428,7 @@ fn commands_for(
             (room > 0).then_some(PlayerCommand::Stock { item })?
         }
         PawnOrder::ManSensors(at) => {
-            crate::game::sensors::is_ready(world, grids, at).then_some(PlayerCommand::ManSensors)?
+            crate::game::sensors::is_ready(grids, at).then_some(PlayerCommand::ManSensors)?
         }
         PawnOrder::Farm(at) => {
             let chore = crate::game::farming::chore_at(world.resource(), grids, at);

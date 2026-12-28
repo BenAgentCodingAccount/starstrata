@@ -3,7 +3,8 @@
 
 use super::{kind, name};
 use crate::game::sector::trip::how_long;
-use crate::game::sector::{BodyId, BodyKind, SiteKind};
+use crate::game::sector::{size_in_words, BodyId, BodyKind, SiteKind};
+use crate::game::sensors::Hearing;
 use crate::game::view::{MapKnown, MapSite, SystemMapView};
 use crate::render::ui::widgets::{bar, boxed, button, label, Ink, Look, Rich};
 use crate::render::ui::{theme, Align, Rect, UiElement};
@@ -106,13 +107,13 @@ pub fn body_elements(
         None if view.trip().is_some() => out.extend(turn_back(side, cursor)),
         None => {}
     }
-    out.push(hint(view, side));
     out
 }
 
-/// The keys, at the foot.
-fn hint(view: &SystemMapView, side: Rect) -> UiElement {
+/// The keys, at the foot; others while a ping is being `aimed`.
+pub fn hint(view: &SystemMapView, aimed: bool, side: Rect) -> UiElement {
     let says = match view.at_helm {
+        _ if aimed => "Arrows: turn and widen    Esc: stop",
         true => "Wheel: zoom    Drag: move    Enter: engage",
         false => "Wheel: zoom    Drag: move    Arrows: choose",
     };
@@ -151,43 +152,51 @@ pub fn elements(
         ));
         y += LINE;
     }
-    if !matches!(site.known, MapKnown::Resolved { .. }) {
-        let says = match site.scanning {
-            true => format!("Scanning: {}%", site.scanned),
-            false => format!("Scanned {}%, no sensor on it now", site.scanned),
+    if site.known == MapKnown::Blip {
+        let lines = match site.hearing {
+            Hearing::WorkedOn => ["Your crew work out what it is", ""],
+            Hearing::Heard => [
+                "The sensors hear it. Someone at a",
+                "sensor console could tell what it is",
+            ],
+            Hearing::Nothing => [
+                "Too quiet to hear from here:",
+                "a narrow ping would tell more",
+            ],
         };
-        out.push(label(
-            inner(y + 6),
-            Align::Left,
-            theme::BODY,
-            theme::TEXT_DIM,
-            says,
-        ));
+        for says in lines.into_iter().filter(|s| !s.is_empty()) {
+            let (size, dim) = (theme::SMALL, theme::TEXT_DIM);
+            out.push(label(inner(y + 6), Align::Left, size, dim, says));
+            y += 20;
+        }
         let at = Rect {
             h: 10,
-            ..inner(y + 6 + LINE)
+            ..inner(y + 14)
         };
         out.extend(bar(at, (site.scanned.into(), 100), theme::ACCENT_EDGE));
     }
     out.extend(drive(view, site, side, cursor));
-    out.push(hint(view, side));
     out
 }
 
 /// What it is, in a few lines.
 fn what(site: &MapSite) -> Vec<Rich> {
     let Some(kind) = kind(site) else {
-        return vec!["Something is there. A sensor will tell what.".into()];
+        return vec!["Something is there".into()];
     };
     let mut out = Vec::new();
-    if let MapKnown::Resolved { richness, .. } = site.known {
+    if let MapKnown::Resolved { tons, richness, .. } = site.known {
         let words = kind.words();
         let first = words[..1].to_uppercase() + &words[1..];
         // Home's name says it.
         if kind != SiteKind::Home {
             out.push(Rich::inked(first, Ink::of_site(kind)));
         }
-        if kind == SiteKind::AsteroidField {
+        if !matches!(kind, SiteKind::Home | SiteKind::Orbit) {
+            let size = size_in_words(kind, tons);
+            out.push(format!("Size: {size}").into());
+        }
+        if let (SiteKind::AsteroidField, Some(richness)) = (kind, richness) {
             let how = match richness {
                 RICH.. => "rich",
                 FAIR.. => "fair",
@@ -200,6 +209,9 @@ fn what(site: &MapSite) -> Vec<Rich> {
     out.extend(match kind {
         SiteKind::Home => Some("Your station".into()),
         SiteKind::Orbit => Some("Empty space round it".into()),
+        SiteKind::AsteroidField | SiteKind::Derelict if !site.visited => {
+            Some("What it holds shows once you are there".into())
+        }
         SiteKind::AsteroidField => None,
         SiteKind::Derelict => {
             Some(Rich::from("Salvage. ").ink(Ink::Warn, "Someone armed may be aboard."))
@@ -209,7 +221,10 @@ fn what(site: &MapSite) -> Vec<Rich> {
         SiteKind::HostileOutpost if site.cleared => {
             Some("You cleared it: no more raids from there".into())
         }
-        SiteKind::HostileOutpost => Some(Rich::inked("Armed enemies hold it", Ink::Warn)),
+        SiteKind::HostileOutpost => Some(Rich::inked(
+            "Armed enemies, nobody knows how many",
+            Ink::Warn,
+        )),
     });
     out
 }

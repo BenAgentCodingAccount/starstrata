@@ -46,7 +46,8 @@
 //     stones:     how many are in one, (least, most)
 //     damage:     what each does to the wall, window or machine it hits,
 //                 (least, most); a wall has 600 (tiles.ron)
-//     warn_ticks: how long before they hit a powered sensor sees them
+//     warn_ticks: how long they are on their way; a powered sensor sees them
+//                 halfway, and earlier with someone at a console
 (
     raid: (people: 4, from_tiles: 60, speed: 16384, breach_ticks: 1200, charge_percent: 50, gear: (100, 350), stay_ticks: 1800, loot_stacks: 3, eva_board_percent: 35, eva_standoff_tiles: 12),
     menace: (
@@ -62,9 +63,9 @@
         annoyed_at: 1500,
         kill_percent: 60,
         grudge: 500,
-        travel_ticks: 1800,
+        travel_ticks: 2400,
     ),
-    meteoroids: (calm_ticks: 72000, every_ticks: (115200, 201600), stones: (1, 3), damage: (120, 700), warn_ticks: 200),
+    meteoroids: (calm_ticks: 72000, every_ticks: (115200, 201600), stones: (1, 3), damage: (120, 700), warn_ticks: 400),
     outpost: (
         guards: (3, 6),
         stacks: (10, 16),

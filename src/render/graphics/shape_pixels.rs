@@ -130,6 +130,11 @@ impl Drawn {
                 let angle = f32::from(light) / 360.0 * TAU;
                 faded(self.orb(q, (far as f32).max(1.0), angle), self.boxed(p))
             }
+            Kind::Cone { middle, far, angle } => {
+                let q = (p.0 - middle.0 as f32, p.1 - middle.1 as f32);
+                let turn = f32::from(angle) / 65536.0;
+                faded(self.cone(q, (far as f32).max(1.0), turn), self.boxed(p))
+            }
         }
     }
 
@@ -271,6 +276,23 @@ impl Drawn {
         let m = (q.0.abs() + q.1.abs()) * std::f32::consts::FRAC_1_SQRT_2;
         out = stroke(out, on, (m - half * 0.27).abs() - line * 0.5, 1.0);
         stroke(out, hot, m - half * 0.12, breath)
+    }
+
+    fn cone(&self, q: Point, far: f32, turn: f32) -> Pixel {
+        // `width` is in quarters of a pixel, and here of a degree.
+        let half = self.width * 4.0 / 720.0 * TAU;
+        let r = q.0.hypot(q.1);
+        let off = (q.0.atan2(-q.1) / TAU - turn + 0.5).rem_euclid(1.0) - 0.5;
+        let past = off.abs() * TAU - half;
+        // Out from its sides, and from its far end.
+        let side = if past.abs() < 1.5 {
+            past.sin() * r
+        } else {
+            past.signum() * r
+        };
+        let d = side.max(r - far);
+        let fill = faded(self.off, inside(d) * (1.0 - 0.75 * (r / far).min(1.0)));
+        over(fill, faded(self.on, inside(d.abs() - 0.75)))
     }
 
     fn orbit(&self, q: Point, far: f32, wide: f32) -> Pixel {
@@ -498,6 +520,18 @@ mod tests {
             "from the right"
         );
         assert_eq!(at(orb(0), 100, 145)[3], 0, "no more than it is large");
+    }
+
+    #[test]
+    fn a_cone_is_filled_the_way_it_points() {
+        let plot = Rect::new(0, 0, 200, 200);
+        let looks = (ON, (200, 200, 200, 200));
+        let cone = |angle| Shape::cone(plot, ((100, 100), 80), (angle, 40), looks);
+        assert!(at(cone(0), 100, 60)[3] > 60, "up");
+        assert_eq!(at(cone(0), 100, 140)[3], 0);
+        assert_eq!(at(cone(0), 100, 15)[3], 0, "past its end");
+        assert!(at(cone(16384), 140, 100)[3] > 60, "a quarter turn is right");
+        assert_eq!(at(cone(16384), 100, 60)[3], 0);
     }
 
     #[test]

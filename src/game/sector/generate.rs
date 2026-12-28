@@ -116,23 +116,32 @@ impl SectorMap {
             Spot::Home => BodyId::HOME_MOON,
             Spot::By(id) => id,
         };
+        let richness = if field { pick(rng, def.richness) } else { 0 };
+        let seed = rng.next_u64();
+        let silent = rng.range(1, 100) <= u32::from(kind.silent_percent);
+        let mut heard = |of| if silent { 0 } else { pick(rng, of) };
+        let (thermal, em) = (heard(kind.thermal), heard(kind.em));
+        // A base that hides is plated against radar too.
+        let hides = silent && kind.kind == SiteKind::HostileOutpost;
+        let radar_rcs = pick(rng, kind.radar_rcs) / if hides { 3 } else { 1 };
         let mut site = SectorSite {
             name: self.new_name(kind, rng),
             coords: self.free_place(def, by, rng),
             signature: SiteSignature {
-                thermal: pick(rng, kind.thermal),
-                em: pick(rng, kind.em),
-                radar_rcs: pick(rng, kind.radar_rcs),
+                thermal,
+                em,
+                radar_rcs,
             },
             intel: IntelLevel::Unknown,
             scan_progress: 0,
-            seed: rng.next_u64(),
-            richness: if field { pick(rng, def.richness) } else { 0 },
+            seed,
+            richness,
+            tons: super::places::tons(kind.kind, seed, richness),
             ..plain(self.next_id(), kind.kind, by)
         };
         if at_home && field && first && known {
             site.resolve();
-        } else if at_home && blip {
+        } else if at_home && blip && !silent {
             site.intel = IntelLevel::Blip;
             site.scan_progress = BLIP_AT;
         }
@@ -213,6 +222,7 @@ fn plain(id: SectorId, kind: SiteKind, by: BodyId) -> SectorSite {
         hostile_exposure: 0,
         seed: 0,
         richness: 0,
+        tons: 0,
         visited: false,
         cleared: false,
     }
@@ -235,6 +245,7 @@ fn first_field(def: &SectorsDef) -> SectorSite {
         signature: field.signature,
         seed: super::belt::BELT_SEED,
         richness: field.richness,
+        tons: super::places::tons(kind, super::belt::BELT_SEED, field.richness),
         ..plain(id, kind, BodyId::HOME_MOON)
     }
 }

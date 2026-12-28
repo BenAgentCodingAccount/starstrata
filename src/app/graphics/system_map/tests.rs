@@ -213,3 +213,50 @@ fn using_a_console_mans_it_and_opens_the_map() {
     let on = engine.ecs.get::<WorkingOn>(who).map(|w| w.0);
     assert_eq!(on, Some(console));
 }
+
+/// Aimed, the wheel turns no camera, the mouse turns the cone, and a click
+/// sends it.
+#[test]
+fn a_ping_is_aimed_with_the_mouse_and_sent_with_a_click() {
+    let mut engine = GameEngine::new_demo_scene();
+    engine.tick();
+    let mut backend = RenderBackend::new(Box::new(TerminalRenderer::new()));
+    backend.resize(1280, 720).unwrap();
+    let win = (1280, 720);
+    let mut map = SystemMapScreen::open(&engine, false);
+    let camera = |m: &SystemMapScreen, e: &GameEngine| m.glide(&m.view(e), win).to;
+    let was = camera(&map, &engine);
+    map.toggle_aim(&engine, win);
+    let first = map.aim.expect("the demo has a radar");
+    let from = was.pixel(map_plot(win), map.view(&engine).ping.from);
+    let below = (from.0 as f32, (from.1 + 60) as f32);
+    map.point(below, &engine, &mut backend);
+    map.wheel(3, below, &engine, &mut backend);
+    let aim = map.aim.unwrap();
+    assert_eq!(aim.angle, 32768, "straight down");
+    assert!(aim.width < first.width);
+    assert_eq!(camera(&map, &engine), was);
+    let mut ui = UiState::default();
+    let mut handler = WinitInputHandler::default();
+    let mut act = |map: &mut SystemMapScreen, engine: &mut GameEngine, input, click| {
+        let mut cx = Cx {
+            engine,
+            backend: &mut backend,
+            handler: &mut handler,
+            ui: &mut ui,
+        };
+        map.handle(input, click, &mut cx)
+    };
+    act(&mut map, &mut engine, StarstrataInput::Right, None);
+    assert!(map.aim.unwrap().angle > aim.angle, "keys turn it too");
+    // Back stops aiming first, and does not close the map.
+    let out = act(&mut map, &mut engine, StarstrataInput::Back, None);
+    assert!(matches!(out, Outcome::Stay) && map.aim.is_none());
+    map.toggle_aim(&engine, win);
+    assert_eq!(map.aim.unwrap().width, aim.width, "as wide as the last");
+    let click = StarstrataInput::MouseLeft { x: 0, y: 0 };
+    act(&mut map, &mut engine, click, Some(below));
+    assert!(map.aim.is_none());
+    let sent = engine.radars().into_iter().any(|r| r.check.is_err());
+    assert!(sent, "a radar was told to ping");
+}

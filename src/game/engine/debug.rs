@@ -34,10 +34,14 @@ impl GameEngine {
         places.len()
     }
 
-    /// Send micrometeoroids now, seen or not as the sensors have it.
+    /// Send micrometeoroids now, half way here: any powered sensor of the
+    /// player's sees them on the next tick.
     pub fn debug_meteoroids(&mut self) {
-        let shower =
+        let mut shower =
             crate::game::schedule::with_grids(&mut self.ecs, crate::game::meteoroids::pick);
+        if let Some(shower) = &mut shower {
+            shower.left /= 2;
+        }
         self.ecs
             .resource_mut::<crate::game::meteoroids::Meteoroids>()
             .coming = shower;

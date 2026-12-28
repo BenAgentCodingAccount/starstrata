@@ -3,9 +3,10 @@
 //! it down to one moon ([`camera`]; what shows at each zoom: [`scene`]), the
 //! way back out over it ([`crumbs`]), what is known of the one chosen and the drive's button at its
 //! side ([`side`]), and the sensors with the radar's ping under them
-//! ([`strip`]). Laid out, drawn and hit-tested here; what a click does is
+//! ([`strip`]), which is aimed on the plot ([`aim`]). Laid out, drawn and hit-tested here; what a click does is
 //! the window game's.
 
+mod aim;
 mod camera;
 mod crumbs;
 mod globe;
@@ -14,6 +15,7 @@ mod scene;
 mod side;
 mod strip;
 
+pub use aim::{aim_at, first_aim, wider};
 pub use camera::MapCamera;
 
 use super::console::{frame, open_over};
@@ -21,6 +23,7 @@ use super::widgets::{self, Ink, Rich};
 use super::{theme, Rect, UiElement};
 use crate::game::defs::Defs;
 use crate::game::sector::{BodyId, SectorId, SiteKind};
+use crate::game::sensors::PingAim;
 use crate::game::view::{MapKnown, MapSite, SystemMapView};
 use crate::render::snapshot::SpriteId;
 use crate::render::sprite_registry::{MapIcon, SpriteRegistry};
@@ -52,7 +55,9 @@ pub enum MapHit {
     Zoom {
         closer: bool,
     },
-    /// Have the active radar ping.
+    /// Start to aim the active radar's ping, or stop.
+    Aim,
+    /// Send the ping the way it is aimed.
     Ping,
     /// Engage the ship's drive for the site.
     Engage(SectorId),
@@ -177,7 +182,7 @@ pub fn target(view: &SystemMapView, pick: MapPick) -> Option<&MapSite> {
 pub fn system_map_hit(
     view: &SystemMapView,
     win: (u32, u32),
-    (camera, chosen): (&MapCamera, MapPick),
+    (camera, chosen, aim): (&MapCamera, MapPick, Option<PingAim>),
     (x, y): (i32, i32),
 ) -> MapHit {
     let parts = Parts::of(win);
@@ -187,8 +192,9 @@ pub fn system_map_hit(
     if widgets::close_button(parts.panel).contains(x, y) {
         return MapHit::Close;
     }
-    if strip::ping_button(parts.strip).contains(x, y) && view.ping.check.is_ok() {
-        return MapHit::Ping;
+    if strip::ping_button(parts.strip).contains(x, y) && (aim.is_some() || view.ping.check.is_ok())
+    {
+        return MapHit::Aim;
     }
     if side::drive_button(parts.side).contains(x, y) {
         let to = target(view, chosen).filter(|s| s.drive == Some(Ok(())));
@@ -203,6 +209,7 @@ pub fn system_map_hit(
         return MapHit::Panel;
     }
     crumbs::hit(view, parts.plot, camera, (x, y))
+        .or_else(|| aim.map(|_| MapHit::Ping))
         .or_else(|| {
             let marks = scene::marks(view, parts.plot, camera);
             scene::pick_at(&marks, (x, y)).map(MapHit::Pick)
@@ -210,12 +217,12 @@ pub fn system_map_hit(
         .unwrap_or(MapHit::Plot)
 }
 
-/// The window, what is `chosen` marked, what is under `cursor` brighter.
+/// The window, with the ping's cone while it is aimed, what is `chosen` marked, what is under `cursor` brighter.
 pub fn system_map_elements(
     view: &SystemMapView,
     icons: &MapIcons,
     win: (u32, u32),
-    (camera, chosen): (&MapCamera, MapPick),
+    (camera, chosen, aim): (&MapCamera, MapPick, Option<PingAim>),
     cursor: Option<(i32, i32)>,
 ) -> Vec<UiElement> {
     let parts = Parts::of(win);
@@ -228,7 +235,7 @@ pub fn system_map_elements(
         view,
         icons,
         parts.plot,
-        (camera, chosen),
+        (camera, chosen, aim),
         cursor,
     ));
     out.extend(crumbs::elements(view, parts.plot, camera, cursor));
@@ -239,7 +246,8 @@ pub fn system_map_elements(
             .unwrap_or_default(),
         MapPick::Body(id) => side::body_elements(view, id, parts.side, cursor),
     });
-    out.extend(strip::elements(view, parts.strip, cursor));
+    out.push(side::hint(view, aim.is_some(), parts.side));
+    out.extend(strip::elements(view, aim, parts.strip, cursor));
     out.push(UiElement::Shape(open_over(parts.panel)));
     out
 }

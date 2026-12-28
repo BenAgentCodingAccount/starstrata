@@ -5,7 +5,7 @@ use super::*;
 use crate::game::atmosphere::Atmosphere;
 use crate::game::jobs::{JobAssignment, JobKind};
 use crate::game::pawn_orders::PawnOrder;
-use crate::game::sector::sites::{SiteSignature, SCANNED};
+use crate::game::sector::sites::{SiteSignature, BLIP_AT, ROUGH_AT};
 use crate::game::skills::{Practice, Skills};
 use crate::game::test_support::*;
 use crate::game::world::{Decoration, Heading, SubfloorKind, TileMap, WorkingOn};
@@ -78,8 +78,8 @@ const LOUD: SiteSignature = SiteSignature {
     radar_rcs: 100,
 };
 const DARK: SiteSignature = SiteSignature {
-    thermal: 30,
-    em: 20,
+    thermal: 0,
+    em: 0,
     radar_rcs: 800,
 };
 
@@ -89,6 +89,37 @@ fn site(engine: &GameEngine) -> &SectorSite {
 
 fn progress(engine: &GameEngine) -> u32 {
     site(engine).scan_progress * 1000 + site(engine).scan_part
+}
+
+/// The narrowest ping at the site, which lies to the right.
+const AT_IT: PingAim = PingAim {
+    angle: 16384,
+    width: 8,
+};
+
+/// Someone who is at the console for good, `level` good at it.
+fn keeps_watch(engine: &mut GameEngine, level: u8) -> Entity {
+    let who = crew(engine, level);
+    let console = Position::primary(CONSOLE.0, CONSOLE.1);
+    engine.tick();
+    assert!(engine.order_now(who, PawnOrder::ManSensors(console)));
+    for _ in 0..100 {
+        engine.tick();
+    }
+    assert_eq!(engine.ecs.get::<WorkingOn>(who), Some(&WorkingOn(console)));
+    who
+}
+
+/// Put the site `points` of scan progress on.
+fn set_progress(engine: &mut GameEngine, points: u32) {
+    let mut map = engine.sector_map_mut();
+    let site = map.get_mut(SITE).unwrap();
+    (site.scan_progress, site.scan_part) = (points, 0);
+    site.intel = match points {
+        ROUGH_AT.. => IntelLevel::RoughType,
+        BLIP_AT.. => IntelLevel::Blip,
+        _ => IntelLevel::Unknown,
+    };
 }
 
 fn radar() -> Position {
@@ -109,59 +140,69 @@ fn banks(engine: &mut GameEngine, count: u16) {
     }
 }
 
-/// Ticks until the site is resolved, pinging whenever it can.
-fn ticks_to_resolve(engine: &mut GameEngine) -> u32 {
-    let mut seen = vec![IntelLevel::Unknown];
-    for tick in 0..20_000 {
-        let _ = engine.ping(radar());
-        engine.tick();
-        let intel = site(engine).intel;
-        if seen.last() != Some(&intel) {
-            seen.push(intel);
-        }
-        if intel == IntelLevel::Resolved {
-            assert_eq!(site(engine).scan_progress, SCANNED);
-            assert!(seen.is_sorted());
-            return tick;
-        }
-    }
-    panic!("not resolved: {:?}", site(engine));
-}
-
-/// Nobody mans anything: the crew of a bare engine are none.
-fn alone(kind: TileKind, signature: SiteSignature) -> u32 {
-    let mut engine = room(&[kind], 2, signature, 30);
-    if kind == TileKind::ActiveRadar {
-        banks(&mut engine, 4);
-    }
-    engine.tick();
-    ticks_to_resolve(&mut engine)
+#[test]
+fn listening_alone_finds_but_never_tells_what() {
+    let mut engine = room(&[TileKind::Telescope], 2, HOT, 30);
+    set_progress(&mut engine, BLIP_AT - 1);
+    let listen = |e: &mut GameEngine, ticks| (0..ticks).for_each(|_| e.tick());
+    listen(&mut engine, 200);
+    assert_eq!(site(&engine).intel, IntelLevel::Blip);
+    set_progress(&mut engine, ROUGH_AT - 1);
+    listen(&mut engine, 400);
+    assert_eq!(site(&engine).intel, IntelLevel::Blip, "nobody listens");
+    assert_eq!(site(&engine).scan_progress, ROUGH_AT - 1);
+    // With someone at the console its kind, and never more.
+    keeps_watch(&mut engine, 4);
+    listen(&mut engine, 100);
+    assert_eq!(site(&engine).intel, IntelLevel::RoughType);
+    set_progress(&mut engine, 999);
+    listen(&mut engine, 200);
+    assert_eq!(site(&engine).intel, IntelLevel::RoughType);
 }
 
 #[test]
-fn any_one_sensor_resolves_any_site_and_each_is_best_at_its_own() {
+fn each_listens_best_for_its_own_and_none_hears_the_silent() {
+    let of = |kind, signature| {
+        let mut engine = room(&[kind], 2, signature, 30);
+        for _ in 0..200 {
+            engine.tick();
+        }
+        progress(&engine)
+    };
     use TileKind::{ActiveRadar, PassiveRadar, Telescope};
-    let of = |signature| [Telescope, PassiveRadar, ActiveRadar].map(|k| alone(k, signature));
-    let (hot, loud, dark) = (of(HOT), of(LOUD), of(DARK));
-    assert!(hot[0] < hot[1] && hot[0] < hot[2], "{hot:?}");
-    assert!(loud[1] < loud[0] && loud[1] < loud[2], "{loud:?}");
-    assert!(dark[2] * 3 < dark[0] && dark[2] * 3 < dark[1], "{dark:?}");
-    // About three minutes at ten ticks a second.
-    assert!((1500..2100).contains(&hot[0]), "{hot:?}");
-    assert!((1500..2100).contains(&loud[1]), "{loud:?}");
+    assert!(of(Telescope, HOT) > of(PassiveRadar, HOT));
+    assert!(of(PassiveRadar, LOUD) > of(Telescope, LOUD));
+    for kind in [Telescope, PassiveRadar, ActiveRadar] {
+        assert_eq!(of(kind, DARK), 0, "{kind:?}");
+    }
+    assert_eq!(of(ActiveRadar, HOT), 0, "it only pings");
 }
 
 #[test]
 fn the_steps_of_what_is_known_are_told() {
-    let mut engine = room(&[TileKind::Telescope], 1, HOT, 30);
-    ticks_to_resolve(&mut engine);
+    let mut engine = room(&[TileKind::ActiveRadar], 2, DARK, 30);
+    banks(&mut engine, 4);
+    engine.tick();
+    for (points, aim) in [(0, 120), (0, 30), (0, 8)] {
+        set_progress(&mut engine, points);
+        engine.base_level_mut().radars.clear();
+        banks(&mut engine, 4);
+        engine.tick();
+        let aim = PingAim {
+            width: aim,
+            ..AT_IT
+        };
+        engine.ping(radar(), aim).unwrap();
+        engine.tick();
+    }
     let log = &engine
         .ecs
         .resource::<crate::game::activity::ActivityLog>()
         .entries;
     let told: Vec<&str> = log.iter().map(|e| e.text.as_str()).collect();
-    let name = &site(&engine).name;
-    let identified = format!("Sensors identified {name}: a derelict");
+    let found = site(&engine);
+    let size = crate::game::sector::size_in_words(found.kind, found.tons);
+    let identified = format!("Sensors identified {}: a derelict, {size}", found.name);
     let steps = [
         "Sensors picked up an unknown contact",
         "Sensors: a contact looks like a derelict",
@@ -182,14 +223,14 @@ fn without_power_or_out_of_reach_nothing_is_found() {
         TileKind::ActiveRadar,
     ];
     let mut dead = room(&all, 0, HOT, 30);
-    let mut far = room(&all[..2], 2, HOT, 1000);
+    let mut far = room(&all[..2], 2, HOT, 9000);
     for _ in 0..200 {
         dead.tick();
         far.tick();
     }
     assert_eq!((progress(&dead), progress(&far)), (0, 0));
     let radar = Position::primary(HUNG.0 + 2, HUNG.1);
-    assert_eq!(dead.ping(radar), Err(NO_POWER));
+    assert_eq!(dead.ping(radar, AT_IT), Err(NO_POWER));
     dead.tick();
     assert_eq!(progress(&dead), 0);
 }
@@ -212,27 +253,27 @@ fn two_sensors_find_twice_as_much() {
 fn a_ping_takes_a_burst_from_the_batteries_and_then_cools_down() {
     let mut engine = room(&[TileKind::ActiveRadar], 1, DARK, 30);
     engine.tick();
-    let weak = engine.ping(radar());
+    let weak = engine.ping(radar(), AT_IT);
     assert!(weak.is_err(), "one reactor alone can't");
     banks(&mut engine, 4);
     engine.tick();
     let stored = |e: &GameEngine| e.base_level().batteries.values().sum::<u32>();
     let before = stored(&engine);
-    assert_eq!(engine.ping(radar()), Ok(()));
+    assert_eq!(engine.ping(radar(), AT_IT), Ok(()));
     assert_eq!(progress(&engine), 0, "it is for the tick to do");
     engine.tick();
     assert!(stored(&engine) < before);
     let got = progress(&engine);
-    assert!(got >= 300_000, "{got}");
-    assert!(engine.ping(radar()).is_err(), "cooling down");
+    assert_eq!(got, 1_000_000, "a narrow one tells all of it");
+    assert!(engine.ping(radar(), AT_IT).is_err(), "cooling down");
     let wait = engine.radars()[0].wait;
     assert_eq!(wait, engine.defs().sensors.ping().unwrap().cooldown_ticks);
     for _ in 0..wait {
-        assert!(engine.ping(radar()).is_err());
+        assert!(engine.ping(radar(), AT_IT).is_err());
         engine.tick();
     }
     assert_eq!(progress(&engine), got, "no ping, nothing more");
-    assert_eq!(engine.ping(radar()), Ok(()));
+    assert_eq!(engine.ping(radar(), AT_IT), Ok(()));
 }
 
 #[test]
@@ -244,14 +285,26 @@ fn a_ping_is_heard_by_a_hostile_outpost_and_brings_nobody() {
     engine.sector_map_mut().get_mut(SITE).unwrap().kind = SiteKind::HostileOutpost;
     engine.tick();
     let before = people(&engine);
-    engine.ping(radar()).unwrap();
+    engine.ping(radar(), AT_IT).unwrap();
     for _ in 0..50 {
         engine.tick();
     }
     let exposed = site(&engine).hostile_exposure;
-    let emission = engine.defs().sensors.of(TileKind::ActiveRadar).unwrap();
-    assert_eq!(exposed, emission.emission);
+    let emission = engine.defs().sensors.ping().unwrap().emission;
+    assert_eq!(exposed, emission);
     assert_eq!(people(&engine), before);
+    // Pinged the other way they hear nothing, and are not found.
+    let mut away = room(&[TileKind::ActiveRadar], 2, DARK, 30);
+    banks(&mut away, 4);
+    away.sector_map_mut().get_mut(SITE).unwrap().kind = SiteKind::HostileOutpost;
+    away.tick();
+    let left = PingAim {
+        angle: 49152,
+        width: 120,
+    };
+    away.ping(radar(), left).unwrap();
+    away.tick();
+    assert_eq!((site(&away).hostile_exposure, progress(&away)), (0, 0));
     // Nor does anyone who is not hostile, or a sensor that only listens.
     assert!(engine.sector_map().sites[..2]
         .iter()
@@ -273,29 +326,36 @@ fn crew(engine: &mut GameEngine, level: u8) -> Entity {
 }
 
 #[test]
-fn crew_man_the_console_learn_and_make_the_sensors_better() {
+fn crew_man_the_console_while_there_is_a_contact_to_work_out() {
     let mut engine = room(&[TileKind::Telescope], 2, HOT, 30);
     let who = crew(&mut engine, 4);
     let console = Position::primary(CONSOLE.0, CONSOLE.1);
+    let sits = |e: &GameEngine| e.ecs.get::<WorkingOn>(who) == Some(&WorkingOn(console));
+    for _ in 0..60 {
+        engine.tick();
+    }
+    assert!(!sits(&engine), "nothing found, nothing to work out");
+    set_progress(&mut engine, BLIP_AT);
     for _ in 0..100 {
         engine.tick();
     }
     let job = engine.ecs.get::<JobAssignment>(who).map(|j| j.job);
     assert_eq!(job, Some(JobKind::ManSensors { console }));
-    assert_eq!(engine.ecs.get::<WorkingOn>(who), Some(&WorkingOn(console)));
-    let before = progress(&engine);
-    engine.tick();
-    let manned = progress(&engine) - before;
+    assert!(sits(&engine));
+    // Ten ticks have one listening in them.
+    let gets = |e: &mut GameEngine| {
+        set_progress(e, BLIP_AT);
+        (0..10).for_each(|_| e.tick());
+        progress(e) - BLIP_AT * 1000
+    };
+    let manned = gets(&mut engine);
     let mut nobody = room(&[TileKind::Telescope], 2, HOT, 30);
     nobody.tick();
-    nobody.tick();
-    let before = progress(&nobody);
-    nobody.tick();
-    let alone = progress(&nobody) - before;
+    let alone = gets(&mut nobody);
     assert_eq!(manned, alone * 120 / 100);
     assert!(engine.ecs.get::<Practice>(who).is_some());
-    // With all found there is nothing to sit there for.
-    engine.sector_map_mut().get_mut(SITE).unwrap().resolve();
+    // With its kind known there is nothing to sit there for.
+    set_progress(&mut engine, ROUGH_AT);
     for _ in 0..10 {
         engine.tick();
     }
@@ -303,9 +363,39 @@ fn crew_man_the_console_learn_and_make_the_sensors_better() {
     assert!(engine.ecs.get::<JobAssignment>(who).is_none());
 }
 
+/// Sent there, someone keeps watch with nothing to work out: attacks are
+/// seen earlier, and a ping tells more.
+#[test]
+fn a_watch_is_kept_by_order_and_is_worth_it() {
+    let sensors = [TileKind::ActiveRadar];
+    let ping = |watched: bool| {
+        let mut engine = room(&sensors, 2, DARK, 30);
+        banks(&mut engine, 4);
+        engine.tick();
+        if watched {
+            keeps_watch(&mut engine, 0);
+        }
+        let sector = engine.grids().primary().sector;
+        let warned = warning(&engine.ecs, engine.grids(), sector);
+        let wide = PingAim { width: 60, ..AT_IT };
+        engine.ping(radar(), wide).unwrap();
+        engine.tick();
+        (warned, progress(&engine))
+    };
+    let (alone, watched) = (ping(false), ping(true));
+    assert_eq!(alone.0, 1200);
+    assert!(watched.0 >= alone.0 * 125 / 100 && watched.1 >= alone.1 * 124 / 100);
+}
+
+/// A contact that takes long to work out.
+fn hold_a_contact(engine: &mut GameEngine) {
+    set_progress(engine, BLIP_AT);
+}
+
 #[test]
 fn the_most_skilled_goes_to_the_console_not_the_nearest() {
     let mut engine = room(&[TileKind::Telescope], 2, HOT, 30);
+    hold_a_contact(&mut engine);
     let skilled = crew(&mut engine, 4);
     // Right in front of it.
     spawn_crew_at(&mut engine, CONSOLE.0, CONSOLE.1 + 1);
@@ -324,6 +414,7 @@ fn the_most_skilled_goes_to_the_console_not_the_nearest() {
 #[test]
 fn a_shift_ends_and_other_work_comes_first() {
     let mut engine = room(&[TileKind::Telescope], 2, HOT, 30);
+    hold_a_contact(&mut engine);
     let who = crew(&mut engine, 4);
     let shift = engine.defs().sensors.shift_ticks;
     let mut sat = 0;
@@ -340,6 +431,7 @@ fn a_shift_ends_and_other_work_comes_first() {
 #[test]
 fn orders_send_them_to_a_console_and_away_from_it() {
     let mut engine = room(&[TileKind::Telescope], 2, HOT, 30);
+    hold_a_contact(&mut engine);
     let who = crew(&mut engine, 4);
     let console = Position::primary(CONSOLE.0, CONSOLE.1);
     let shift = engine.defs().sensors.shift_ticks;
@@ -382,7 +474,8 @@ fn what_is_found_and_a_radar_cooling_down_are_saved() {
     for _ in 0..60 {
         engine.tick();
     }
-    engine.ping(radar()).unwrap();
+    let part = site(&engine).scan_part;
+    engine.ping(radar(), AT_IT).unwrap();
     // Told to ping but not done yet, and then cooling down.
     for ticks in [0, 5] {
         for _ in 0..ticks {
@@ -399,7 +492,7 @@ fn what_is_found_and_a_radar_cooling_down_are_saved() {
         assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
         assert!(!loaded.base_level().radars.is_empty());
     }
-    assert!(site(&engine).hostile_exposure > 0 && site(&engine).scan_part > 0);
+    assert!(site(&engine).hostile_exposure > 0 && part > 0);
     let mut state = engine.sim_state();
     let radars = &mut state.grids[0].levels[0].radars;
     radars.values_mut().for_each(|r| r.wait = 1_000_000);
@@ -420,4 +513,58 @@ fn the_best_powered_sensor_says_how_early_raiders_are_seen() {
     assert_eq!(warned(&[PassiveRadar], 0), 0, "no power");
     assert_eq!(warned(&[Telescope], 1), 600);
     assert_eq!(warned(&[Telescope, PassiveRadar], 2), 900);
+}
+
+/// How long the neighbourhood takes to be roughly known, with the demo's
+/// sensors and someone always at the console: one or two days of what can
+/// be heard, and a good part never without a ping.
+#[test]
+fn the_neighbourhood_takes_a_day_or_two_and_some_of_it_a_ping() {
+    use crate::game::defs::Defs;
+    use crate::game::sector::BodyId;
+    const DAY: u32 = 14_400;
+    let defs = Defs::builtin();
+    let kinds = [TileKind::Telescope, TileKind::PassiveRadar];
+    let (mut days, mut silent, mut all, mut far) = (Vec::new(), 0, 0, Vec::new());
+    for seed in 0..40 {
+        let map = SectorMap::generate(&defs.sectors, seed);
+        for site in map
+            .sites
+            .iter()
+            .skip(2)
+            .filter(|s| s.kind != SiteKind::Orbit)
+        {
+            let away = map.distance(SectorId::HOME, site.id).unwrap();
+            all += 1;
+            if site.is_silent() {
+                silent += 1;
+                continue;
+            }
+            // The station's and the shuttle's.
+            let of = kinds.map(|k| {
+                defs.sensors
+                    .heard(defs.sensors.of(k).unwrap(), site.signature, away)
+            });
+            let each = 2 * of.iter().sum::<u32>();
+            let takes = (ROUGH_AT * 1000).checked_div(each).map(|n| n * 10);
+            match site.by == BodyId::HOME_MOON {
+                true => days.push(takes.unwrap_or(u32::MAX)),
+                false => far.push(takes.unwrap_or(u32::MAX)),
+            }
+        }
+    }
+    days.sort_unstable();
+    far.sort_unstable();
+    let at = |v: &[u32], pct: usize| v[(v.len() - 1) * pct / 100] as f32 / DAY as f32;
+    let said = format!(
+        "near {:?}, far {:?}, silent {silent} of {all}",
+        [10, 50, 90, 100].map(|p| at(&days, p)),
+        [2, 10, 25, 50].map(|p| at(&far, p)),
+    );
+    assert!(
+        (0.7..1.6).contains(&at(&days, 50)) && at(&days, 90) < 2.5,
+        "{said}"
+    );
+    assert!((25..=42).contains(&(silent * 100 / all)), "{said}");
+    assert!(at(&far, 2) > 1.5, "{said}");
 }

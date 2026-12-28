@@ -424,19 +424,30 @@ data cables through ports.
 - **Where.** On Space against a hull, as a mining module hangs
   (`mining::mount`); power comes through that wall. Each looks out from the
   sector its grid is in. Only the player's count.
-- **What one gets** of a site (`SensorDef::strength`) is its gains times the
-  site's signature, at least `least`, full within `range` and falling as one
-  over the distance up to `reach`. It adds up in thousandths of a point as the
-  site's `scan_progress` and `scan_part`, which alone decide its `IntelLevel`
-  (`SectorSite::scan`). So sensors add up and their order never matters.
-- **A ping** is told between ticks (`GameEngine::ping`) and marked in
-  `Level::radars` (saved, with the wait after it). `power_system` reads the
-  burst from `sensors::draws` as it does a fabricator's; `sensor_system`, after
-  it, scans if the radar got it. Hostile outposts in reach keep count in
-  `hostile_exposure`; nothing reads that yet.
+- **Listening** (`SensorsDef::heard`), once a second: the site's heat and
+  radio by the sensor's gains, full within `near` and falling as one over the
+  distance; nothing below `quietest`; the root of what is left, so that
+  faint ones are not so much slower. It adds up in thousandths of a point as
+  the site's `scan_progress` and `scan_part`, which alone decide its
+  `IntelLevel` (`SectorSite::scan`), up to a blip, or its kind with someone at a
+  console of that grid. So sensors add up and their order never matters.
+- **Silent sites** (`SectorSite::is_silent`) have no heat and no radio at all;
+  `silent_percent` in `sectors.ron` says how many of a kind.
+- **A ping** is told between ticks (`GameEngine::ping`), with where it goes
+  (`PingAim`: a binary angle and whole degrees, so every machine agrees on what
+  is in it), and marked in `Level::radars` (saved, with the wait after it).
+  `power_system` reads the burst from `sensors::draws` as it does a
+  fabricator's; `sensor_system`, after it, pings if the radar got it. Reach and
+  what it tells both fall by the root of the cone's width. Hostile outposts in it
+  keep count in `hostile_exposure`, which raids read (`docs/design/raids.md`).
 - **The console** is worked at as a refinery is. `JobKind::ManSensors` is
-  handed out after everything else, tidying too, and ends with the shift
-  (`shift_ticks`), so other work gets its turn. Nobody bleeding takes it.
+  handed out after everything else, tidying too, while a contact is heard whose
+  kind nobody knows, and ends with the shift (`shift_ticks`), so other work gets
+  its turn. Nobody bleeding takes it. Those ordered there stay with nothing to
+  work out: attacks are seen earlier and pings tell more (`manned_percent`).
+- **What the map tells** of an identified site is its name, kind and weight
+  (`SectorSite::tons`, from its seed); its ore and who may be there show once a
+  ship has been there.
 
 ### Refineries as built
 

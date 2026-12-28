@@ -39,6 +39,7 @@ pub use bodies::{Body, BodyId, BodyKind};
 pub(crate) use gap::nearby;
 pub(crate) use hulks::fit_out;
 pub(crate) use places::{loot as pick_loot, make as make_place};
+pub use sites::{apart, scan_steps, size_in_words};
 pub use sites::{IntelLevel, SectorMap, SectorSite, SiteKind, SiteSignature, SCANNED};
 pub use spent::spent_system;
 pub use transit::{

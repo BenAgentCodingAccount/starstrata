@@ -61,6 +61,15 @@ pub enum Kind {
         far: i32,
         light: i16,
     },
+    /// A cone from `middle` out to `far` pixels, as much of it as is in the
+    /// box: `width` degrees wide, its middle pointing `angle` (binary,
+    /// clockwise from up). Filled with `second`, less the farther out, with
+    /// a line of `color` round it.
+    Cone {
+        middle: (i32, i32),
+        far: i32,
+        angle: u16,
+    },
 }
 
 /// What a [`Kind::Orb`] is.
@@ -206,6 +215,18 @@ impl Shape {
             .pieces(orb as u8)
     }
 
+    /// A cone, as much of it as is in `within`; see [`Kind::Cone`].
+    pub fn cone(
+        within: Rect,
+        (middle, far): ((i32, i32), i32),
+        (angle, wide): (u16, u8),
+        (line, fill): (Rgba, Rgba),
+    ) -> Self {
+        let middle = (middle.0 - within.x, middle.1 - within.y);
+        let kind = Kind::Cone { middle, far, angle };
+        Self::new(within, kind, line, fill).width(wide)
+    }
+
     pub fn glow(self, glow: u8) -> Self {
         Self { glow, ..self }
     }
@@ -278,6 +299,15 @@ impl Shape {
             Kind::Orb { middle, far, light } => (
                 12,
                 [middle.0 as f32, middle.1 as f32, far as f32, light.into()],
+            ),
+            Kind::Cone { middle, far, angle } => (
+                13,
+                [
+                    middle.0 as f32,
+                    middle.1 as f32,
+                    far as f32,
+                    f32::from(angle) / 65536.0,
+                ],
             ),
         };
         let word = kind
