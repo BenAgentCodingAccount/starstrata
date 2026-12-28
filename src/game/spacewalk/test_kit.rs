@@ -46,6 +46,7 @@ pub(crate) fn adrift_at(engine: &mut GameEngine, who: Entity, (x, y): (i64, i64)
         rcs_armed: false,
         left_grid: None,
         left_cleared: false,
+        ejected: false,
     };
     engine.ecs.entity_mut(who).remove::<Position>().insert(body);
 }

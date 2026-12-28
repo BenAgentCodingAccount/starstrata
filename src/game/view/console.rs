@@ -102,6 +102,8 @@ pub enum MachineIs {
         next: Option<Option<u8>>,
         most_kpa: u32,
     },
+    /// A morgue tray, an incinerator or an ejection chute.
+    Holder(super::HolderView),
     /// A hydroponics tray.
     Tray(super::farming::TrayView),
     Bed {
@@ -183,6 +185,10 @@ impl GameEngine {
             (None, kind) if crate::game::signals::SENDERS.contains(&kind) => {
                 let view = super::signals::wired(self, at)?;
                 (defs.tile(kind).name.clone(), MachineIs::Wired(view))
+            }
+            (None, kind) if crate::game::remains::holder::Kind::of(kind).is_some() => {
+                let is = MachineIs::Holder(self.holder_view(at)?);
+                (defs.tile(kind).name.clone(), is)
             }
             (None, TileKind::Hydroponics) => {
                 let is = MachineIs::Tray(super::farming::tray(

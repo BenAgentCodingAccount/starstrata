@@ -15,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from draw import clothing, crops, effects, food, furniture, games, ground, held, hull, machines, materials  # noqa: E402
+from draw import clothing, crops, effects, food, furniture, games, ground, held, hull, machines, materials, morgue  # noqa: E402
 from draw import medical, openings, organs, paint, people, tools, ways, weapons, worn  # noqa: E402
 from draw.finish import item, on_deck  # noqa: E402
 from kit import Canvas  # noqa: E402
@@ -128,7 +128,13 @@ def tiles():
     plain += [(games, "arcade")]
     plain += [(furniture, n) for n in ("lamp", "locker", "table", "bunk", "medical_bed", "operating_table",
                                        "iv_stand", "sleeper", "body_scanner", "hydroponics", "vent")]
+    plain += [(morgue, n) for n in ("morgue_drawers", "morgue_slab", "incinerator")]
     for h in HEADINGS:
+        for name in ("morgue_drawers", "incinerator"):
+            f = getattr(morgue, name)
+            yield f"tiles/{name}_on_{h}", lambda f=f, h=h: on_deck(lambda c: f(c, h, True))
+        for lit, on in (("", False), ("_on", True)):
+            yield f"tiles/ejection_chute{lit}_{h}", lambda h=h, on=on: _bare(lambda c: morgue.ejection_chute(c, h, on))
         for module, name in switched + plain:
             f = getattr(module, name)
             yield f"tiles/{name}_{h}", lambda f=f, h=h: on_deck(lambda c: f(c, h))

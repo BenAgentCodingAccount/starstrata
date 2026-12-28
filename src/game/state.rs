@@ -197,6 +197,13 @@ pub enum ComponentRecord {
     Encounter(crate::game::ai::encounter::Encounter),
     /// `TurnedBack`: work left alone for an enemy near it. SAVE_VERSION 135+.
     TurnedBack(crate::game::ai::encounter::danger::TurnedBack),
+    /// `Holder`: what a morgue tray, an incinerator or a chute holds.
+    /// SAVE_VERSION 137+.
+    Holder(crate::game::remains::holder::Holder),
+    /// `Remains`: how things stand with a body. SAVE_VERSION 137+.
+    Remains(crate::game::remains::Remains),
+    /// `Flung`: something flying off into space. SAVE_VERSION 137+.
+    Flung(crate::game::remains::flung::Flung),
 }
 
 /// Record of a character's `Equipment`.

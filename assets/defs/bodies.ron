@@ -1,0 +1,37 @@
+// The dead, and what is thrown into space (docs/design/bodies.md). Ten ticks
+// are a second.
+//
+//   drawers:        how many a morgue tray has, one body in each
+//   shut_after:     how long a drawer crew lay someone in stays open
+//   prepare_ticks:  preparing one of the crew's own for a drawer takes this
+//                   long, less with skill in medicine
+//   prepare_within: how far from the drawer they are prepared at most, in
+//                   steps
+//   kept:           what the crew's own keep on in their drawer
+//   look_ticks:     how often crew look for what there is to do for the dead
+//   again_after:    until they try again what did not work
+//   burn_ticks:     how long the incinerator takes
+//   burn_co2, burn_heat: what it lets out in front of it each tick
+//   eject_after:    from the button to the shot of an ejection chute
+//   puff:           the most of each gas that goes out with it
+//   fling_speed:    how fast things leave, in 1/65536 tiles a tick: a minute
+//                   to the edge of a sector
+//   fling_spin:     the most they turn, in 1/65536 of a turn a tick
+//   sinks_to:       how big they look at the edge, in percent
+(
+    drawers: 3,
+    shut_after: 15,
+    prepare_ticks: 200,
+    prepare_within: 10,
+    kept: [Jumpsuit, Shoes],
+    look_ticks: 10,
+    again_after: 200,
+    burn_ticks: 300,
+    burn_co2: 60,
+    burn_heat: 200,
+    eject_after: 10,
+    puff: 4000,
+    fling_speed: 52429,
+    fling_spin: 500,
+    sinks_to: 50,
+)

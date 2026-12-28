@@ -31,6 +31,7 @@ use crate::game::world::TileKind;
 mod alerts;
 mod armor;
 mod blood_bag;
+mod bodies;
 mod build_menu;
 mod characters;
 mod crafting;
@@ -86,6 +87,7 @@ mod wrecks;
 pub use alerts::{AlertDef, AlertKind};
 pub use armor::{ArmorDef, ArmorRating};
 pub use blood_bag::BloodBagDef;
+pub use bodies::BodiesDef;
 pub use build_menu::{BuildCategory, BuildGroup, BuildThing, Buildable};
 pub use characters::{CharacterDef, Who};
 pub use crafting::{
@@ -633,6 +635,8 @@ pub struct Defs {
     pub traits: TraitsDef,
     /// The alerts, in the order they are shown in (`alerts.ron`).
     pub alerts: Vec<AlertDef>,
+    /// What is done with the dead (`bodies.ron`).
+    pub bodies: BodiesDef,
     /// How far sounds are heard (`sounds.ron`).
     pub sounds: Vec<SoundDef>,
     /// What a refinery makes of each ore.
@@ -664,7 +668,7 @@ pub struct Defs {
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 44] = [
+const BUILTIN: [(&str, &str); 45] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -769,6 +773,10 @@ const BUILTIN: [(&str, &str); 44] = [
     (
         "alerts.ron",
         include_str!("../../../assets/defs/alerts.ron"),
+    ),
+    (
+        "bodies.ron",
+        include_str!("../../../assets/defs/bodies.ron"),
     ),
     (
         "sounds.ron",
@@ -884,6 +892,7 @@ impl Defs {
             morale: one("morale.ron", &text)?,
             traits: one("traits.ron", &text)?,
             alerts: one("alerts.ron", &text)?,
+            bodies: one("bodies.ron", &text)?,
             sounds: one("sounds.ron", &text)?,
             refining: one("refining.ron", &text)?,
             fabricator: one("fabricator.ron", &text)?,
@@ -1014,6 +1023,9 @@ impl Defs {
         self.validate_stockpiles()?;
         self.validate_skills()?;
         self.validate_alerts()?;
+        if let Some(fault) = self.bodies.fault() {
+            return Err(format!("bodies.ron: {fault}"));
+        }
         self.validate_day()?;
         self.validate_mood()?;
         self.validate_morale()?;

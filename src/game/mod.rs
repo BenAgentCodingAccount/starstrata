@@ -71,6 +71,7 @@ pub mod pull;
 pub mod raid;
 pub mod read;
 pub mod refining;
+pub mod remains;
 pub mod repair;
 pub mod reservations;
 pub mod rng;

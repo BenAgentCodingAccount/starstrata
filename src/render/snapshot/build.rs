@@ -2,6 +2,7 @@
 //! other grid's level at the same world level posed around it, and the
 //! player's HUD data.
 
+use super::flung::flung_layers;
 use super::ground::{GroundCache, LevelGround, Shown};
 use super::site_menu::{site_label, site_menu_at};
 use super::*;
@@ -75,6 +76,9 @@ pub(super) fn pose_grids(snapshot: &mut RenderSnapshot, engine: &GameEngine, t: 
         layer.tile_up = layer.pose.angle;
         true
     });
+    for flung in &mut layers.flung {
+        flung.pose(t, &view_transform);
+    }
     layers.afloat = afloat(engine, t);
 }
 
@@ -141,6 +145,7 @@ pub(super) fn build_unposed(engine: &GameEngine, kept: &mut GroundCache) -> Rend
                 tile_fade: None,
             })
             .collect(),
+        flung: flung_layers(engine),
         ..GridLayers::default()
     };
 

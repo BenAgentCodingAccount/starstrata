@@ -6,10 +6,12 @@ use bevy_ecs::entity::Entity;
 use crate::game::engine::GameEngine;
 use crate::game::grid::TRANSFORM_UNITS_PER_TILE as TILE;
 use crate::game::people::people;
+use crate::game::read::with;
+use crate::game::remains::flung::Flung;
 use crate::game::spacewalk::drift::Drifting;
 use crate::game::spacewalk::push_off::can_push_off;
-use crate::game::view::Thing;
-use crate::game::world::{Heading, MoveIntent, PersistId, PlayerCommand};
+use crate::game::view::{Gear, Thing, ThingKind};
+use crate::game::world::{Heading, Item, MoveIntent, PersistId, PlayerCommand};
 
 /// Someone adrift at the world level in view.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,7 +41,9 @@ impl GameEngine {
     /// adrift.
     pub fn glides(&self) -> bool {
         let drifts = |b: &AdriftBody| (b.body.vx, b.body.vy, b.body.ang_vel) != (0, 0, 0);
-        self.grids().iter().any(|g| g.moving()) || self.adrift_in_view().iter().any(drifts)
+        self.grids().iter().any(|g| g.moving())
+            || self.adrift_in_view().iter().any(drifts)
+            || !self.flung_in_view().is_empty()
     }
 
     /// Everyone adrift in the sector and at the world level in view, by
@@ -63,6 +67,32 @@ impl GameEngine {
             })
             .collect();
         found.sort_by_key(|b| b.id);
+        found
+    }
+
+    /// Everything flung into space in the sector in view, by `PersistId`,
+    /// with how it looks at tile `(0, 0)` of [`Flung::pose`].
+    pub fn flung_in_view(&self) -> Vec<(u64, Flung, Thing)> {
+        let sector = self.view_grid().sector;
+        let mut found: Vec<(u64, Flung, Thing)> = with::<Flung>(&self.ecs)
+            .filter(|(_, flung)| flung.sector == sector)
+            .filter_map(|(e, flung)| {
+                let thing = match e.get::<Item>() {
+                    Some(item) => Thing {
+                        kind: ThingKind::Item(item.item_type_id),
+                        position: (0, 0),
+                        heading: Heading::S,
+                        gear: Gear::NONE,
+                        possessed: false,
+                        lying: None,
+                        spot: Default::default(),
+                    },
+                    None => self.person_thing(&e, (0, 0), Heading::S),
+                };
+                Some((e.get::<PersistId>()?.0, *flung, thing))
+            })
+            .collect();
+        found.sort_by_key(|f| f.0);
         found
     }
 

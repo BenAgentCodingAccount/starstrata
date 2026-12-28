@@ -9,6 +9,7 @@ use self::readout::Readout;
 use super::{frame, open_over, see_through, Deck, Key};
 use crate::game::medical::Reagent;
 use crate::game::pipes::SetFitting;
+use crate::game::remains::holder::HolderAct;
 use crate::game::signals::SetWired;
 use crate::game::view::MachineView;
 use crate::render::ui::shape::{Kind, Shape};
@@ -30,6 +31,8 @@ pub enum MachineAct {
     SowBeside,
     /// See to the tray by hand.
     Farm,
+    /// Work a morgue tray, an incinerator or an ejection chute.
+    Holder(HolderAct),
     /// Choose other parts for it.
     Parts,
 }

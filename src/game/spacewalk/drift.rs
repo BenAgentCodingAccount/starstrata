@@ -53,6 +53,9 @@ pub struct Drifting {
     pub left_grid: Option<(GridId, u16)>,
     /// Whether they have been out of reach of that grid's hull.
     pub left_cleared: bool,
+    /// Whether a chute shot them out: once dead they fly off
+    /// ([`crate::game::remains::flung`]). SAVE_VERSION 137+.
+    pub ejected: bool,
 }
 
 impl Drifting {

@@ -91,6 +91,7 @@ pub(crate) fn launch(world: &mut World, grids: &Grids, who: Entity, (px, py): (i
         rcs_armed: false,
         left_grid: Some((here.grid, def.regrab_cooldown_ticks)),
         left_cleared: false,
+        ejected: false,
     };
     if let Some(mut path) = world.get_mut::<Path>(who) {
         // Emptied, not removed: crew without one never walk again.
@@ -110,6 +111,25 @@ pub(crate) fn launch(world: &mut World, grids: &Grids, who: Entity, (px, py): (i
         .remove::<(Position, WorkingOn, Piloting, Pulling, Treating, Lying)>()
         .insert(body);
     true
+}
+
+/// `who`, in a chute at their place, is shot out of it by `push` of its
+/// grid: they drift from the tile beyond it.
+pub(crate) fn eject(world: &mut World, grids: &Grids, who: Entity, push: (i64, i64)) {
+    let Some(grid) = world
+        .get::<Position>(who)
+        .and_then(|here| grids.get(here.grid))
+    else {
+        return;
+    };
+    let angle = grid.transform.angle;
+    let one = |v: i64| v.signum() * TILE;
+    let (ox, oy) = rotate(one(push.0), one(push.1), angle);
+    launch(world, grids, who, rotate(push.0, push.1, angle));
+    if let Some(mut body) = world.get_mut::<Drifting>(who) {
+        (body.x, body.y) = (body.x + ox, body.y + oy);
+        body.ejected = true;
+    }
 }
 
 /// How the point `at` of `grid` (its own tile space) moves, in the sector.

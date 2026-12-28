@@ -147,11 +147,25 @@ pub enum TileVisual {
     CardTable,
     /// Arcade cabinet.
     Arcade,
+    /// Morgue tray, all drawers in.
+    MorgueDrawers,
+    /// Morgue tray with a drawer out.
+    MorgueDrawersOpen,
+    /// Morgue slab.
+    MorgueSlab,
+    /// Incinerator, cold.
+    Incinerator,
+    /// Incinerator, burning.
+    IncineratorLit,
+    /// Ejection chute.
+    EjectionChute,
+    /// Ejection chute about to go off.
+    EjectionChuteLit,
 }
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 72] = [
+    pub const ALL: [TileVisual; 79] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -224,6 +238,13 @@ impl TileVisual {
         TileVisual::RoofAirlock,
         TileVisual::CardTable,
         TileVisual::Arcade,
+        TileVisual::MorgueDrawers,
+        TileVisual::MorgueDrawersOpen,
+        TileVisual::MorgueSlab,
+        TileVisual::Incinerator,
+        TileVisual::IncineratorLit,
+        TileVisual::EjectionChute,
+        TileVisual::EjectionChuteLit,
     ];
 
     /// What this visual adds to its tile kind's sprite key: the state of
@@ -238,7 +259,10 @@ impl TileVisual {
             | TileVisual::RefineryOff
             | TileVisual::FabricatorOff
             | TileVisual::SensorConsoleOff => "_off",
-            TileVisual::SignalSwitchOn => "_on",
+            TileVisual::SignalSwitchOn
+            | TileVisual::MorgueDrawersOpen
+            | TileVisual::IncineratorLit
+            | TileVisual::EjectionChuteLit => "_on",
             TileVisual::LadderUp => "_up",
             TileVisual::LadderDown => "_down",
             TileVisual::LadderBoth => "_both",
@@ -364,6 +388,10 @@ impl TileVisual {
             TileVisual::ShipFrame => TileKind::ShipFrame,
             TileVisual::CardTable => TileKind::CardTable,
             TileVisual::Arcade => TileKind::Arcade,
+            TileVisual::MorgueDrawers | TileVisual::MorgueDrawersOpen => TileKind::MorgueDrawers,
+            TileVisual::MorgueSlab => TileKind::MorgueSlab,
+            TileVisual::Incinerator | TileVisual::IncineratorLit => TileKind::Incinerator,
+            TileVisual::EjectionChute | TileVisual::EjectionChuteLit => TileKind::EjectionChute,
             TileVisual::BrokenWindow => TileKind::BrokenWindow,
             TileVisual::BrokenMachine => TileKind::BrokenMachine,
             TileVisual::Roof
@@ -448,6 +476,13 @@ impl TileVisual {
             TileVisual::RoofAirlock => 69,
             TileVisual::CardTable => 70,
             TileVisual::Arcade => 71,
+            TileVisual::MorgueDrawers => 72,
+            TileVisual::MorgueDrawersOpen => 73,
+            TileVisual::MorgueSlab => 74,
+            TileVisual::Incinerator => 75,
+            TileVisual::IncineratorLit => 76,
+            TileVisual::EjectionChute => 77,
+            TileVisual::EjectionChuteLit => 78,
         }
     }
 }
@@ -521,6 +556,19 @@ pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
         (TileKind::ShipFrame, _) => TileVisual::ShipFrame,
         (TileKind::CardTable, _) => TileVisual::CardTable,
         (TileKind::Arcade, _) => TileVisual::Arcade,
+        (TileKind::MorgueDrawers, Some(TileState::Working { on: true })) => {
+            TileVisual::MorgueDrawersOpen
+        }
+        (TileKind::Incinerator, Some(TileState::Working { on: true })) => {
+            TileVisual::IncineratorLit
+        }
+        (TileKind::EjectionChute, Some(TileState::Working { on: true })) => {
+            TileVisual::EjectionChuteLit
+        }
+        (TileKind::MorgueDrawers, _) => TileVisual::MorgueDrawers,
+        (TileKind::MorgueSlab, _) => TileVisual::MorgueSlab,
+        (TileKind::Incinerator, _) => TileVisual::Incinerator,
+        (TileKind::EjectionChute, _) => TileVisual::EjectionChute,
         (TileKind::BrokenWindow, _) => TileVisual::BrokenWindow,
         (TileKind::BrokenMachine, _) => TileVisual::BrokenMachine,
     }

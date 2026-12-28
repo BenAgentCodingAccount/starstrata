@@ -211,10 +211,12 @@ fn level_from_record(record: &LevelRecord, defs: &Defs) -> Result<Level, LoadErr
         let tile = tile_map.tile(ts.x, ts.y);
         // A door's or an airlock's state belongs on a door or an airlock;
         // a machine's on whatever tile can be switched (defs decide).
+        use crate::game::remains::holder::Kind;
         let fits = match ts.state {
             TileState::Door { .. } => tile == Some(TileKind::Door),
             TileState::Airlock { .. } => tile == Some(TileKind::Airlock),
             TileState::Machine { .. } => true,
+            TileState::Working { .. } => tile.is_some_and(|k| Kind::of(k).is_some()),
         };
         if !fits {
             return Err(bad(format!(

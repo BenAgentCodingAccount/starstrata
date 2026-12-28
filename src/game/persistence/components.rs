@@ -121,6 +121,9 @@ pub(crate) const CODECS: [Codec; ComponentRecord::KINDS] = [
     codec::<crate::game::traits::Traits>(),
     codec::<crate::game::ai::encounter::Encounter>(),
     codec::<crate::game::ai::encounter::danger::TurnedBack>(),
+    codec::<crate::game::remains::holder::Holder>(),
+    codec::<crate::game::remains::Remains>(),
+    codec::<crate::game::remains::flung::Flung>(),
 ];
 
 /// Every saved component of `entity`, in [`CODECS`] order.
@@ -443,6 +446,24 @@ impl Persist for crate::game::ai::encounter::danger::TurnedBack {
     }
 }
 
+impl Persist for crate::game::remains::holder::Holder {
+    fn record(&self, _: &World) -> ComponentRecord {
+        ComponentRecord::Holder(self.clone())
+    }
+}
+
+impl Persist for crate::game::remains::Remains {
+    fn record(&self, _: &World) -> ComponentRecord {
+        ComponentRecord::Remains(*self)
+    }
+}
+
+impl Persist for crate::game::remains::flung::Flung {
+    fn record(&self, _: &World) -> ComponentRecord {
+        ComponentRecord::Flung(*self)
+    }
+}
+
 impl Persist for crate::game::sleep::Rest {
     fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::Rest(self.clone())
@@ -640,7 +661,7 @@ impl LoadContext<'_> {
 
 impl ComponentRecord {
     /// How many kinds of component a save keeps: the length of `CODECS`.
-    pub const KINDS: usize = 61;
+    pub const KINDS: usize = 64;
 
     /// The variant's place in declaration order, which is its place in
     /// `CODECS` and in an entity's list of records.
@@ -707,6 +728,9 @@ impl ComponentRecord {
             Self::Traits(_) => 58,
             Self::Encounter(_) => 59,
             Self::TurnedBack(_) => 60,
+            Self::Holder(_) => 61,
+            Self::Remains(_) => 62,
+            Self::Flung(_) => 63,
         }
     }
 
@@ -881,6 +905,18 @@ impl ComponentRecord {
             }
             Self::TurnedBack(kept) => {
                 entity.insert(kept.clone());
+            }
+            Self::Holder(kept) => {
+                entity.insert(kept.clone());
+            }
+            Self::Remains(kept) => {
+                entity.insert(*kept);
+            }
+            Self::Flung(kept) => {
+                if entity.contains::<Position>() {
+                    return Err("flying off, and on a grid as well".to_string());
+                }
+                entity.insert(*kept);
             }
             Self::Rest(rest) => {
                 entity.insert(rest.clone());

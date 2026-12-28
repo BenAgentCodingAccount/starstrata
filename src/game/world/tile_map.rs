@@ -167,6 +167,15 @@ pub enum TileKind {
     CardTable,
     /// Arcade cabinet: a game for one; uses power.
     Arcade,
+    /// Morgue tray: three drawers, a body in each
+    /// ([`crate::game::remains::holder`]).
+    MorgueDrawers,
+    /// Morgue slab: the dead are prepared on it.
+    MorgueSlab,
+    /// Incinerator: burns what is put into it.
+    Incinerator,
+    /// Ejection chute in a hull wall: shoots what is put into it into space.
+    EjectionChute,
     /// Broken window: the empty frame a window leaves, with jagged glass.
     /// Slow to climb through, and lets air and shots pass. What it was is
     /// in [`TileMap::wreck`]; it deconstructs to Floor.
@@ -202,6 +211,9 @@ impl TileKind {
                 | TileKind::Engine
                 | TileKind::Stove
                 | TileKind::Arcade
+                | TileKind::MorgueDrawers
+                | TileKind::Incinerator
+                | TileKind::EjectionChute
                 | TileKind::WaterMelter
                 | TileKind::AirSupply
                 | TileKind::GasFilter
@@ -217,7 +229,11 @@ impl TileKind {
     pub fn is_lain_in(self) -> bool {
         matches!(
             self,
-            TileKind::Bunk | TileKind::MedicalBed | TileKind::OperatingTable | TileKind::Sleeper
+            TileKind::Bunk
+                | TileKind::MedicalBed
+                | TileKind::OperatingTable
+                | TileKind::Sleeper
+                | TileKind::MorgueSlab
         )
     }
 
@@ -260,7 +276,7 @@ impl TileKind {
     }
 
     /// Every tile kind, in declaration order.
-    pub const ALL: [TileKind; 59] = [
+    pub const ALL: [TileKind; 63] = [
         TileKind::Wall,
         TileKind::Floor,
         TileKind::Door,
@@ -318,6 +334,10 @@ impl TileKind {
         TileKind::ShipFrame,
         TileKind::CardTable,
         TileKind::Arcade,
+        TileKind::MorgueDrawers,
+        TileKind::MorgueSlab,
+        TileKind::Incinerator,
+        TileKind::EjectionChute,
         TileKind::BrokenWindow,
         TileKind::BrokenMachine,
     ];
@@ -352,6 +372,9 @@ pub enum TileState {
     /// For every kind that [`TileKind::is_switched`]; one with no
     /// `TileState` counts as on.
     Machine { on: bool },
+    /// Whether a morgue tray has a drawer out, or an incinerator or a chute
+    /// is at work (`crate::game::remains::holder`). It has no say in power.
+    Working { on: bool },
 }
 
 impl TileState {
@@ -361,6 +384,7 @@ impl TileState {
             TileState::Door { .. } => TileKind::Door,
             TileState::Airlock { .. } => TileKind::Airlock,
             TileState::Machine { .. } => TileKind::Machine,
+            TileState::Working { .. } => TileKind::Incinerator,
         }
     }
 
@@ -369,7 +393,7 @@ impl TileState {
         match self {
             TileState::Door { open } => !open,
             TileState::Airlock { sealed } => *sealed,
-            TileState::Machine { .. } => false,
+            TileState::Machine { .. } | TileState::Working { .. } => false,
         }
     }
 }
@@ -767,6 +791,9 @@ pub fn initial_state(kind: TileKind) -> Option<TileState> {
     match kind {
         TileKind::Door => Some(TileState::Door { open: false }),
         TileKind::SignalSwitch => Some(TileState::Machine { on: false }),
+        TileKind::MorgueDrawers | TileKind::Incinerator | TileKind::EjectionChute => {
+            Some(TileState::Working { on: false })
+        }
         TileKind::Airlock => Some(TileState::Airlock { sealed: true }),
         _ => None,
     }
@@ -795,6 +822,9 @@ pub fn blocks_movement(kind: TileKind, state: Option<TileState>) -> bool {
         | TileKind::WaterTank
         | TileKind::Stove
         | TileKind::Arcade
+        | TileKind::MorgueDrawers
+        | TileKind::Incinerator
+        | TileKind::EjectionChute
         | TileKind::Engine
         | TileKind::ShipFrame => true,
         TileKind::Door | TileKind::Airlock => state.is_none_or(|s| s.blocks_movement()),
@@ -867,6 +897,10 @@ pub fn discriminant_to_tile(byte: u8) -> Result<TileKind, &'static str> {
         57 => Ok(TileKind::ShipFrame),
         58 => Ok(TileKind::CardTable),
         59 => Ok(TileKind::Arcade),
+        60 => Ok(TileKind::MorgueDrawers),
+        61 => Ok(TileKind::MorgueSlab),
+        62 => Ok(TileKind::Incinerator),
+        63 => Ok(TileKind::EjectionChute),
         _ => Err("invalid tile discriminant"),
     }
 }
@@ -935,5 +969,9 @@ pub fn tile_to_discriminant(kind: TileKind) -> u8 {
         TileKind::ShipFrame => 57,
         TileKind::CardTable => 58,
         TileKind::Arcade => 59,
+        TileKind::MorgueDrawers => 60,
+        TileKind::MorgueSlab => 61,
+        TileKind::Incinerator => 62,
+        TileKind::EjectionChute => 63,
     }
 }

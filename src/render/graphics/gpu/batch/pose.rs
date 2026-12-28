@@ -55,6 +55,17 @@ impl Pose {
         self.sin == 0.0 && self.cos == 1.0
     }
 
+    /// This pose with everything on the grid drawn `size` times as large,
+    /// its tile (0, 0)'s corner staying put. Only for drawing: such a pose
+    /// can't be [`Self::unapply`]'d.
+    pub fn shrunk(self, size: f32) -> Pose {
+        Pose {
+            cos: self.cos * size,
+            sin: self.sin * size,
+            ..self
+        }
+    }
+
     /// Map a point of the grid into the frame.
     pub fn apply(&self, x: f32, y: f32) -> (f32, f32) {
         (

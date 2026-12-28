@@ -496,6 +496,41 @@ fn all_grids_layers_draw_together_deepest_first() {
     assert_eq!(order.last(), Some(&(0, true)), "the upper deck last");
 }
 
+#[test]
+fn what_flies_off_into_space_is_drawn_first_and_smaller() {
+    use crate::game::remains::flung::Flung;
+    let mut engine = GameEngine::new_demo_scene();
+    let who = engine.player().unwrap();
+    engine.release_player();
+    let tile = crate::game::TRANSFORM_UNITS_PER_TILE;
+    let flung = Flung {
+        sector: engine.view_grid().sector,
+        x: 80 * tile,
+        y: 90 * tile,
+        vx: tile,
+        vy: 0,
+        angle: 0,
+        spin: 0,
+        flown: 50,
+        of: 100,
+    };
+    engine
+        .ecs
+        .entity_mut(who)
+        .remove::<crate::game::world::Position>()
+        .insert(flung);
+    let snapshot = build_snapshot(&engine);
+    let others = other_stacks(&snapshot);
+    let own = stack_views(&snapshot, &snapshot);
+    let layers = layers_back_to_front(&others, &own, Uprights::all(Pose::IDENTITY));
+    let first = &layers[0];
+    assert_eq!(first.layer.entities.len(), 1, "them, beneath every grid");
+    assert_eq!(first.pose.cos, 0.75, "half way to half their size");
+    let ahead = first.pose.apply(0.5, 0.5).0 - first.pose.dx;
+    assert_eq!(ahead, 0.375);
+    assert!(layers[1..].iter().all(|l| l.layer.width > 1));
+}
+
 /// The demo seen from aboard a grid whose dock tree's up is turned `up`
 /// from it (as if docked that way round), the camera turned to match.
 fn aboard_turned(up: u16) -> (RenderSnapshot, Camera) {

@@ -146,6 +146,10 @@ fn demo_map_contains_all_7_tile_kinds() {
                     | TileKind::Table
                     | TileKind::CardTable
                     | TileKind::Arcade
+                    | TileKind::MorgueDrawers
+                    | TileKind::MorgueSlab
+                    | TileKind::Incinerator
+                    | TileKind::EjectionChute
                     | TileKind::Bunk
                     | TileKind::Locker
                     | TileKind::Hydroponics
