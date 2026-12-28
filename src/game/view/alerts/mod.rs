@@ -29,6 +29,8 @@
 //!   down) but alive.
 //! - No materials: something the player planned is to be made of what there
 //!   is too little of; it waits, or is chosen anew.
+//! - No room in morgue: one of the player's own dead lies about, and no
+//!   drawer is free.
 
 use bevy_ecs::entity::Entity;
 
@@ -45,6 +47,8 @@ use crate::game::people::people;
 use crate::game::power::fault::ReactorFault;
 use crate::game::power::fuel::fuel_of;
 use crate::game::read;
+use crate::game::remains::holder::{room, Kind};
+use crate::game::remains::{is_own, places};
 use crate::game::world::{Decoration, Heading, PersistId, Position, TileKind, TileMap};
 
 /// An alert and where to look for it.
@@ -105,6 +109,7 @@ impl GameEngine {
             (AlertKind::RaidComing, self.raid_coming()),
             (AlertKind::CrewDown, self.crew_down()),
             (AlertKind::NoMaterials, self.plan_short()),
+            (AlertKind::MorgueFull, self.without_drawer()),
         ];
         let each = |(kind, all): (AlertKind, Vec<Found>)| {
             all.into_iter().map(move |(at, who, what)| Alert {
@@ -176,6 +181,25 @@ impl GameEngine {
         short
             .map(|(id, bp, at)| (at, Some(id), named(bp)))
             .collect()
+    }
+
+    /// The crew's dead who lie about, while no drawer is free.
+    fn without_drawer(&self) -> Vec<Found> {
+        let (world, grids) = (&self.ecs, self.grids());
+        let dead = people(world).filter(|e| e.get::<Body>().is_some_and(|b| b.dead));
+        let mut dead: Vec<(u64, Entity, Position)> = dead
+            .filter_map(|e| Some((e.get::<PersistId>()?.0, e.id(), *e.get::<Position>()?)))
+            .filter(|&(_, who, at)| self.players(at.grid) && is_own(world, who))
+            .collect();
+        if dead.is_empty() {
+            return Vec::new();
+        }
+        let drawers = places::units(grids, Kind::Drawers).into_iter();
+        let free: usize = drawers.map(|(at, _)| room(world, Kind::Drawers, at)).sum();
+        dead.sort_unstable_by_key(|d| d.0);
+        // Those there is a drawer for are on their way there.
+        let without = dead.into_iter().skip(free);
+        without.map(|(_, who, at)| self.about(who, at)).collect()
     }
 
     fn low_fuel(&self) -> Vec<Found> {

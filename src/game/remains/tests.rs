@@ -16,18 +16,18 @@ use crate::game::GameEngine;
 
 /// The machine under test, facing south but for the chute, which faces the
 /// room from its west wall; and the tile before each.
-const AT: (u16, u16) = (6, 4);
-const FRONT: (u16, u16) = (6, 5);
-const CHUTE: (u16, u16) = (0, 6);
+pub(super) const AT: (u16, u16) = (6, 4);
+pub(super) const FRONT: (u16, u16) = (6, 5);
+pub(super) const CHUTE: (u16, u16) = (0, 6);
 const BEFORE_CHUTE: (u16, u16) = (1, 6);
 
-fn at((x, y): (u16, u16)) -> Position {
+pub(super) fn at((x, y): (u16, u16)) -> Position {
     Position::primary(x, y)
 }
 
 /// A 12 x 12 room full of air with a `kind` at [`AT`] and a chute, both
 /// powered, and someone of the player's possessed at `stands`.
-fn room(kind: TileKind, stands: (u16, u16)) -> (GameEngine, Entity) {
+pub(super) fn room(kind: TileKind, stands: (u16, u16)) -> (GameEngine, Entity) {
     let mut map = TileMap::filled(12, 12, TileKind::Floor);
     for i in 0..12 {
         for (x, y) in [(i, 0), (i, 11), (0, i), (11, i)] {
@@ -55,21 +55,21 @@ fn room(kind: TileKind, stands: (u16, u16)) -> (GameEngine, Entity) {
 }
 
 /// A dead raider at `(x, y)`.
-fn body(engine: &mut GameEngine, (x, y): (u16, u16)) -> Entity {
+pub(super) fn body(engine: &mut GameEngine, (x, y): (u16, u16)) -> Entity {
     let who = raider(engine, (x, y));
     engine.ecs.get_mut::<Body>(who).unwrap().dead = true;
     who
 }
 
-fn raider(engine: &mut GameEngine, place: (u16, u16)) -> Entity {
+pub(super) fn raider(engine: &mut GameEngine, place: (u16, u16)) -> Entity {
     spawn_raider(&mut engine.ecs, at(place), RAIDER_FACTION)
 }
 
-fn id(engine: &GameEngine, e: Entity) -> u64 {
+pub(super) fn id(engine: &GameEngine, e: Entity) -> u64 {
     engine.ecs.get::<PersistId>(e).unwrap().0
 }
 
-fn give(engine: &mut GameEngine, place: (u16, u16), act: HolderAct) {
+pub(super) fn give(engine: &mut GameEngine, place: (u16, u16), act: HolderAct) {
     engine.enqueue(PlayerCommand::Holder { at: at(place), act });
     engine.tick();
 }

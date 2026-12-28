@@ -178,6 +178,8 @@ fn two_haulers_never_take_one_stack_for_two_blueprints() {
                 | JobKind::CarryToBed { .. }
                 | JobKind::LieDown { .. }
                 | JobKind::Farm { .. }
+                | JobKind::Body { .. }
+                | JobKind::TakeOff { .. }
                 | JobKind::HaulToStockpile { .. } => None,
             })
             .collect();

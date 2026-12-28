@@ -120,6 +120,9 @@ impl GameEngine {
         let Some(queue) = person.take::<OrderQueue>() else {
             return;
         };
+        if matches!(queue.orders.front(), Some(PawnOrder::Body { .. })) {
+            person.remove::<crate::game::pull::Pulling>();
+        }
         if let Some(mut path) = person.get_mut::<Path>() {
             path.0.clear();
         }

@@ -34,6 +34,8 @@ pub enum MenuChoice {
     Pull(u64),
     /// Let go of what is pulled.
     StopPull,
+    /// Throw the body or item with this id into the space beside the player.
+    ThrowOut(u64),
     /// Hang the held blood bag or bottle with this id on the IV stand.
     HangIv(u64),
     /// Hook the person with this id up to the IV beside them (`true`), or
@@ -279,6 +281,16 @@ impl ContextMenu {
             .collect();
         let at = self.rows.len().saturating_sub(1);
         self.rows.splice(at..at, rows);
+        self.menu = MenuState::new(self.rows.len());
+        self
+    }
+
+    /// Add a row for each of the bodies and things there the player could
+    /// throw into space (`out`: name and id), before Detailed look.
+    pub fn with_throw_out(mut self, out: Vec<(String, u64)>) -> Self {
+        let row = |(name, id)| (format!("Throw {name} into space"), MenuChoice::ThrowOut(id));
+        let at = self.rows.len().saturating_sub(1);
+        self.rows.splice(at..at, out.into_iter().map(row));
         self.menu = MenuState::new(self.rows.len());
         self
     }
@@ -559,6 +571,15 @@ pub fn apply_choice(choice: &MenuChoice, look: &TileLook, player: PlayerAt) -> C
             },
         ),
         MenuChoice::Scan(id) => beside(player, x, y, ClickEffect::Scan(*id)),
+        MenuChoice::ThrowOut(id) => beside(
+            player,
+            x,
+            y,
+            ClickEffect::Enqueue {
+                commands: vec![PlayerCommand::ThrowOut { target: *id }],
+                message: None,
+            },
+        ),
         MenuChoice::Pull(id) => beside(
             player,
             x,

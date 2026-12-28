@@ -58,6 +58,10 @@ pub(crate) fn work(world: &mut World, grids: &Grids, who: Entity) -> bool {
             super::care::carry(world, grids, who, patient, bed);
             return true;
         }
+        (JobKind::Body { body, deed, .. }, _) => {
+            super::bodies::work(world, grids, who, body, deed);
+            return true;
+        }
         (JobKind::LieDown { bed }, _) => {
             super::care::lie(world, grids, who, bed);
             return true;
@@ -218,7 +222,12 @@ fn order_for(
                 from: load.source,
             })
         }
-        (JobKind::CarryToBed { .. } | JobKind::LieDown { .. }, _) => None,
+        (JobKind::CarryToBed { .. } | JobKind::Body { .. } | JobKind::LieDown { .. }, _) => None,
+        (JobKind::TakeOff { body, item, at }, _) => Some(PawnOrder::Loot {
+            who: body,
+            item: Some(item),
+            at,
+        }),
         (JobKind::ManSensors { console }, _) => Some(PawnOrder::ManSensors(console)),
         (JobKind::Farm { tray }, _) => Some(PawnOrder::Farm(tray)),
         (JobKind::WorkSite { site, at }, _) => {
@@ -308,6 +317,8 @@ fn wanted(world: &World, grids: &Grids, job: &JobKind) -> u16 {
         | JobKind::ManSensors { .. }
         | JobKind::Farm { .. }
         | JobKind::CarryToBed { .. }
+        | JobKind::Body { .. }
+        | JobKind::TakeOff { .. }
         | JobKind::LieDown { .. } => 0,
     }
 }
@@ -359,6 +370,8 @@ fn claim_part(world: &mut World, grids: &Grids, who: Entity) -> bool {
         | JobKind::ManSensors { .. }
         | JobKind::Farm { .. }
         | JobKind::CarryToBed { .. }
+        | JobKind::Body { .. }
+        | JobKind::TakeOff { .. }
         | JobKind::LieDown { .. }
         | JobKind::RefineOre { load: None, .. }
         | JobKind::Fabricate { load: None, .. } => return false,
@@ -514,6 +527,7 @@ pub(crate) fn step_done(world: &mut World, who: Entity) {
             | JobKind::ManSensors { .. }
             | JobKind::Farm { .. }
             | JobKind::CarryToBed { .. }
+            | JobKind::Body { .. }
             | JobKind::LieDown { .. }
             | JobKind::RefineOre { load: None, .. }
             | JobKind::Fabricate { load: None, .. },
@@ -521,6 +535,7 @@ pub(crate) fn step_done(world: &mut World, who: Entity) {
         ) => {
             world.entity_mut(who).remove::<JobAssignment>();
         }
+        (JobKind::TakeOff { item, .. }, _) => super::bodies::taken_off(world, who, item),
         (JobKind::HaulToStockpile { .. }, _) => super::tidy::delivered(world, who, assignment),
         // Loaded, it is gone from their hands; still carried, it wasn't.
         (

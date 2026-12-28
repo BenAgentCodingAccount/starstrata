@@ -26,6 +26,7 @@ use crate::game::orders::give_next_tick;
 use crate::game::pathfinding::{crew_can_stand, find_path_out};
 use crate::game::read;
 use crate::game::refining;
+use crate::game::remains::errand;
 use crate::game::repair::Repair;
 use crate::game::spacewalk;
 use crate::game::spots;
@@ -85,6 +86,16 @@ pub(crate) fn run(
             if !super::attack::pursue(world, grids, who, foe) {
                 done(world, who, holder);
             }
+            return;
+        }
+        PawnOrder::Body { body, deed, .. } => {
+            match errand::step(world, grids, who, body, deed) {
+                errand::Went::On => return,
+                errand::Went::Done => {}
+                // It waits for whoever can.
+                errand::Went::No => errand::leave(world, body, deed),
+            }
+            done(world, who, holder);
             return;
         }
         // There they stay.
@@ -367,6 +378,9 @@ fn commands_for(
         PawnOrder::Move(_) | PawnOrder::Hold(_) => return Some(None),
         PawnOrder::Attack { who: foe, .. } => {
             return super::attack::can_attack(world, who, foe).then_some(None)
+        }
+        PawnOrder::Body { body, deed, .. } => {
+            return errand::can(world, grids, who, body, deed).then_some(None)
         }
         PawnOrder::PickUp { item, from } => pick_up_command(world, who, item, from)?,
         PawnOrder::Drop { item, at } => put_down_command(world, who, item, at)?,

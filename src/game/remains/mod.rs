@@ -1,6 +1,7 @@
 //! What becomes of the dead (docs/design/bodies.md): morgue drawers, the
 //! incinerator and the ejection chute ([`holder`]), what is thrown into
-//! space flying off beneath everything ([`flung`]), and who sees to it.
+//! space flying off beneath everything ([`flung`]), where a body is taken
+//! ([`places`]) and seeing to one ([`errand`]).
 //!
 //! [`Remains`] on a body says what is to be done with it and how far that
 //! is. A [`Deed`] is one such thing, done by crew on their own, on orders,
@@ -20,8 +21,10 @@ use crate::game::medical::Body;
 use crate::game::read;
 use crate::game::world::{PersistId, Position};
 
+pub(crate) mod errand;
 pub mod flung;
 pub mod holder;
+pub mod places;
 
 /// Something to do with a body.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -35,6 +38,8 @@ pub enum Deed {
     Space { strip: bool },
     /// Into the incinerator, likewise.
     Burn { strip: bool },
+    /// Take off what they have, and leave them.
+    Strip,
 }
 
 /// How things stand with a body. On those something was done with or is to
@@ -108,5 +113,7 @@ pub(crate) fn def(world: &World) -> &crate::game::defs::BodiesDef {
     &world.resource::<Defs>().bodies
 }
 
+#[cfg(test)]
+mod crew_tests;
 #[cfg(test)]
 mod tests;

@@ -13,7 +13,7 @@
 //! from there. The living are never put in anything. A chute shoots them out
 //! from where they lie, or stand, in front of it.
 //!
-//! [`holder_system`] takes the `Holder` command, burns, shoots out, and
+//! [`holder_system`] takes the `Holder` and `ThrowOut` commands, burns, shoots out, and
 //! shows on the tile whether one is open or at work (`TileState::Working`).
 
 use bevy_ecs::component::Component;
@@ -293,6 +293,52 @@ fn shut(world: &mut World, holder: &mut Holder, front: Position, things: bool) {
     }
 }
 
+/// Crew put `body`, which is in their reach, into the one at `at`: into a
+/// free drawer, which shuts behind it, else the chamber, which then does its
+/// work; the living are shot out of a chute. Returns whether it took them.
+pub(crate) fn put_in(world: &mut World, grids: &Grids, at: Position, body: Entity) -> bool {
+    let Some((kind, front)) = front(grids, at) else {
+        return false;
+    };
+    let mut now = holder(world, kind, at);
+    if room(world, kind, at) == 0 {
+        return false;
+    }
+    match kind {
+        Kind::Drawers => {
+            shut(world, &mut now, front, true);
+            let Some(free) = now.slots.iter().position(Slot::is_empty) else {
+                keep(world, at, now);
+                return false;
+            };
+            // Whoever else lay there would go in in their place.
+            for other in dead_at(world, front) {
+                if other != body {
+                    let slot = &mut now.slots[free];
+                    put_body(world, slot, kind, other);
+                    keep(world, at, now);
+                    return true;
+                }
+            }
+            lift(world, body);
+            world.entity_mut(body).insert(front);
+            now.open = Some(free as u8);
+            now.left = def(world).shut_after;
+        }
+        _ if !is_powered(grids, at) => return false,
+        Kind::Chute if !is_dead(world, body) => {
+            now.rider = world.get::<PersistId>(body).map(|p| p.0);
+            now.left = def(world).eject_after;
+        }
+        _ => {
+            put_body(world, &mut now.slots[0], kind, body);
+            now.left = run_ticks(world, kind);
+        }
+    }
+    keep(world, at, now);
+    true
+}
+
 pub fn run_ticks(world: &World, kind: Kind) -> u16 {
     match kind {
         Kind::Drawers => 0,
@@ -318,7 +364,12 @@ pub fn way_out(grids: &Grids, at: Position) -> Option<Heading> {
 
 /// Holder system: everyone's `Holder` command, then a tick of each, by tile.
 pub fn holder_system(world: &mut World) {
-    let orders = take_commands(world, |c| matches!(c, PlayerCommand::Holder { .. }));
+    let orders = take_commands(world, |c| {
+        matches!(
+            c,
+            PlayerCommand::Holder { .. } | PlayerCommand::ThrowOut { .. }
+        )
+    });
     let mut all: Vec<Position> = read::with_both::<Holder, Position>(world)
         .map(|(_, _, &at)| at)
         .collect();
@@ -333,6 +384,11 @@ pub fn holder_system(world: &mut World) {
                 }
                 all.push(at);
             }
+            if let PlayerCommand::ThrowOut { target } = order.command {
+                if let Err(why) = throw_out(world, grids, order.actor, target) {
+                    notify(world, order.actor, why);
+                }
+            }
         }
         all.sort_unstable_by_key(|at| (at.grid, at.z, at.y, at.x));
         all.dedup();
@@ -340,6 +396,28 @@ pub fn holder_system(world: &mut World) {
             progress(world, grids, at);
         }
     });
+}
+
+/// `who` throws what is called `target` into the space beside them.
+fn throw_out(
+    world: &mut World,
+    grids: &Grids,
+    who: Entity,
+    target: u64,
+) -> Result<(), &'static str> {
+    let what =
+        by_id(world, target).filter(|&w| world.get::<Item>(w).is_some() || is_dead(world, w));
+    let what = what.ok_or("It is gone")?;
+    let near = |world: &World| {
+        let at = world.get::<Position>(what)?;
+        (in_reach(world, who, at) && !is_downed(world, who)).then_some(())
+    };
+    near(world).ok_or("Too far away")?;
+    let here = *world.get::<Position>(who).ok_or("Too far away")?;
+    let way = super::places::way_off(grids, world.resource(), here);
+    let way = way.ok_or("There is no open space beside you")?;
+    super::errand::throw(world, grids, who, what, here, way);
+    Ok(())
 }
 
 /// `who` does `act` with the one at `at`. Says why when they can't.

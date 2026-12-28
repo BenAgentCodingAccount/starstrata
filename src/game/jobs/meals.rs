@@ -8,6 +8,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::board::SUPPLY_LOOK_TICKS;
+use super::bodies::on_bodies;
 use super::stacks::nearest_stack;
 use super::{abort, can_take_job, JobAssignment, JobKind, JobStage, Load};
 use crate::game::equipment::carried;
@@ -39,6 +40,10 @@ pub(super) fn assign(world: &mut World, grids: &Grids, people: &[Entity], free: 
             continue;
         }
         let Some((load, stage)) = meal_for(world, grids, who) else {
+            if let Some(job) = off_the_dead(world, grids, who).filter(|_| !watching) {
+                free.retain(|&f| f != who);
+                world.entity_mut(who).insert(JobAssignment::new(job));
+            }
             continue;
         };
         if watching {
@@ -113,6 +118,15 @@ fn meal_for(world: &World, grids: &Grids, who: Entity) -> Option<(Load, JobStage
         best.find_map(|t| nearest_stack(world, grids, |k| taste(k) == Some(t), here))?
     };
     Some((load(source, item), JobStage::Fetch))
+}
+
+/// With no food anywhere, the starving take some off the dead.
+fn off_the_dead(world: &World, grids: &Grids, who: Entity) -> Option<JobKind> {
+    if appetite(world, who) < Appetite::Starving {
+        return None;
+    }
+    let job = on_bodies(world, grids, |item| food_def(world, item).is_some())?;
+    can_take_job(world, grids, who, &job).then_some(job)
 }
 
 /// A tick of eating the carried `item`: begin, wait, and once it is eaten

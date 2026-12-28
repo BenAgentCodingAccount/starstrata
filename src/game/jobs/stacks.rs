@@ -4,7 +4,7 @@
 //! [`FreeStacks`] goes through the items once for all of them. A single
 //! search ([`nearest_item`]) looks only at what it wants.
 
-use std::cell::OnceCell;
+use std::cell::{OnceCell, RefCell};
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
@@ -42,6 +42,8 @@ pub(super) struct FreeStacks<'a> {
     by_kind: OnceCell<FastMap<u16, BTreeMap<Ware, Found>>>,
     /// What is set aside for building with.
     set_aside: OnceCell<BTreeMap<Ware, u32>>,
+    /// What was asked for that there is none of within reach.
+    lacking: RefCell<Vec<Pick>>,
 }
 
 impl<'a> FreeStacks<'a> {
@@ -51,6 +53,7 @@ impl<'a> FreeStacks<'a> {
             grids,
             by_kind: OnceCell::new(),
             set_aside: OnceCell::new(),
+            lacking: RefCell::default(),
         }
     }
 
@@ -64,7 +67,10 @@ impl<'a> FreeStacks<'a> {
     /// suit, who goes through sealed airlocks and along the hull. Of any of a
     /// kind, not what is all set aside, unless it is `urgent`.
     pub fn nearest_of(&self, pick: Pick, to: Position, out: bool, urgent: bool) -> Option<Place> {
-        let all = self.by_kind().get(&pick.item())?;
+        let Some(all) = self.by_kind().get(&pick.item()) else {
+            self.lacks(pick);
+            return None;
+        };
         let free = |(ware, found): &(&Ware, &Found)| match pick {
             Pick::This(only) => only == **ware,
             Pick::Any(_) => {
@@ -73,7 +79,26 @@ impl<'a> FreeStacks<'a> {
         };
         let places = all.iter().filter(free).flat_map(|(_, f)| &f.places);
         let places: Vec<Place> = places.copied().collect();
-        nearest_of(self.world, self.grids, &places, to, out)
+        let found = nearest_of(self.world, self.grids, &places, to, out);
+        // What is all set aside is not lacking.
+        if found.is_none()
+            && all
+                .keys()
+                .all(|&ware| !pick.takes(ware) || !places.is_empty())
+        {
+            self.lacks(pick);
+        }
+        found
+    }
+
+    /// There is none of what `pick` takes within reach.
+    pub fn lacks(&self, pick: Pick) {
+        self.lacking.borrow_mut().push(pick);
+    }
+
+    /// Everything that was asked for and is not to be had.
+    pub fn lacking(self) -> Vec<Pick> {
+        self.lacking.into_inner()
     }
 
     fn by_kind(&self) -> &FastMap<u16, BTreeMap<Ware, Found>> {

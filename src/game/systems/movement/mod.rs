@@ -113,7 +113,7 @@ fn resolve(world: &mut World, grids: &mut Grids, order: ActorCommand) {
     if world.get::<Position>(actor) != Some(&before) {
         step_wait::after_step(world, grids, actor);
         crate::game::medical::cuts::stepped(world, grids, actor);
-        crate::game::pull::follow(world, actor, before);
+        crate::game::pull::follow(world, grids, actor, before);
     }
 }
 

@@ -7,7 +7,7 @@ use bevy_ecs::world::World;
 use super::super::board::SUPPLY_LOOK_TICKS;
 use super::super::{abort, hurt_by_air, JobAssignment, JobKind, JobStage, Load};
 use super::places::{better, will_do_here};
-use super::supplies::{supply, Supply};
+use super::supplies::{off_the_dead, supply, Supply};
 use super::{our_crew, wants, Remedy};
 use crate::game::ai::Engaged;
 use crate::game::allegiance::allegiance_of;
@@ -92,6 +92,10 @@ fn see_to(world: &World, grids: &Grids, patient: Entity, wants: &[Remedy]) -> Op
         .iter()
         .filter(|w| will_do_somewhere(world, grids, patient, **w));
     let Some(&first) = all.find(suits) else {
+        let off_the_dead = |&w: &Remedy| off_the_dead(world, grids, who, patient, w);
+        if let Some(job) = wants.iter().find_map(off_the_dead) {
+            return Some((who, job));
+        }
         // Nothing to give them: a bed helps the collapsed all the same.
         let bed = better(world, grids, patient, Remedy::Dress(DamageKind::Brute));
         let bed = bed.filter(|_| is_downed(world, patient))?;
@@ -166,7 +170,12 @@ fn get_help(world: &World, grids: &Grids, patient: Entity, wants: &[Remedy]) -> 
         return Some((patient, JobKind::LieDown { bed }));
     }
     let myself = |&w: &Remedy| treat(world, grids, patient, patient, w);
-    Some((patient, wants.iter().find_map(myself)?))
+    let off_the_dead = |&w: &Remedy| off_the_dead(world, grids, patient, patient, w);
+    let job = wants.iter().find_map(myself);
+    Some((
+        patient,
+        job.or_else(|| wants.iter().find_map(off_the_dead))?,
+    ))
 }
 
 /// The first of `wants` that whoever would look after `patient` can do

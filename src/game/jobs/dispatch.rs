@@ -45,6 +45,7 @@ pub(crate) fn assign(world: &mut World, grids: &Grids, people: &[Entity]) {
     if !off.is_empty() {
         super::carried::stow(world, grids, &mut off);
     }
+    super::bodies::assign(world, grids, &mut free);
     super::outside::assign(world, grids, &mut free);
     // Materials in their hands go to what lacks them before anyone fetches
     // more.

@@ -288,6 +288,20 @@ fn left_click(
     }
 }
 
+/// The bodies and loose things at `at` the player could throw into space
+/// from where they stand.
+fn thrown_out(
+    engine: &GameEngine,
+    at: starstrata::game::world::Position,
+    look: &starstrata::game::look::TileLook,
+) -> Vec<(String, u64)> {
+    let dead = engine.dead_at(at).into_iter().map(|b| (b.name, b.id));
+    let things = look.items.iter().map(|i| (i.name.clone(), i.id));
+    let all = dead.chain(things);
+    all.filter(|&(_, id)| !look.dark() && engine.throw_out(id).is_some())
+        .collect()
+}
+
 /// A right click at framebuffer pixel `fb`: open the menu for the tile
 /// under it (only "look" rows while piloting).
 fn right_click(
@@ -317,6 +331,7 @@ fn right_click(
     let menu = ContextMenu::open(&look, (fx as i32, fy as i32), &rows)
         .with_held(held.as_ref())
         .with_pull(pulling)
+        .with_throw_out(thrown_out(engine, at, &look))
         .with_put_down(put_down_row(engine, backend, at, (fx, fy)).filter(|_| !piloting))
         .with_fallen(if piloting {
             Vec::new()

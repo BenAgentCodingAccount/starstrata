@@ -152,6 +152,9 @@ pub enum PlayerCommand {
     /// beside you and pull it behind you; `None` lets go. Consumed by
     /// `movement_system` (`crate::game::pull`).
     Pull { target: Option<u64> },
+    /// Throw the body or loose item `target`, in reach, into the space beside
+    /// them ([`crate::game::remains::errand`]).
+    ThrowOut { target: u64 },
     /// Treat `patient` (a `PersistId` within reach; yourself when `None`)
     /// with the carried item with `PersistId` `item`, aimed at body `part`
     /// (the target zone): a pill, a syringe's load, a medipen, wound care.

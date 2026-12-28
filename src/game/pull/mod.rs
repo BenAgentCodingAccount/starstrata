@@ -7,9 +7,9 @@
 //! [`Pulling`] sits on the puller and names what they pull by `PersistId`.
 //! `movement_system` takes the `Pull` command ([`set`]) and, after each
 //! step, brings the pulled thing along ([`follow`]). The hold breaks when
-//! the thing is no longer beside the tile left behind (it walked off, or
-//! the puller changed level or grid), or when the puller goes down
-//! (`downed_input_system`).
+//! the thing is no longer beside the tile left behind (it walked off), or
+//! when the puller goes down (`downed_input_system`). Up and down stairs and
+//! ladders, and through a dock, it comes along ([`joins`]).
 
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
@@ -17,6 +17,7 @@ use bevy_ecs::world::World;
 use serde::{Deserialize, Serialize};
 
 use crate::game::equipment::outside::in_reach;
+use crate::game::grid::Grids;
 use crate::game::medical::Body;
 use crate::game::read;
 use crate::game::world::{Item, Path, PersistId, Position};
@@ -59,7 +60,7 @@ pub fn set(world: &mut World, who: Entity, target: Option<u64>) -> bool {
 /// is beside that tile (on its grid and level); otherwise the hold breaks.
 /// An item `who` stepped onto stays where it is, still held.
 /// A pulled person's own path is dropped (they were moved off it).
-pub fn follow(world: &mut World, who: Entity, left: Position) {
+pub fn follow(world: &mut World, grids: &Grids, who: Entity, left: Position) {
     let Some(&Pulling(id)) = world.get::<Pulling>(who) else {
         return;
     };
@@ -77,12 +78,7 @@ pub fn follow(world: &mut World, who: Entity, left: Position) {
     if now == Some(at) && world.get::<Item>(thing).is_some() {
         return;
     }
-    let beside = at.grid == left.grid
-        && at.z == left.z
-        && at.x.abs_diff(left.x) <= 1
-        && at.y.abs_diff(left.y) <= 1;
-    let same_level = now.is_some_and(|n| n.grid == left.grid && n.z == left.z);
-    if !beside || !same_level {
+    if !joins(grids, at, left) {
         world.entity_mut(who).remove::<Pulling>();
         return;
     }
@@ -91,6 +87,20 @@ pub fn follow(world: &mut World, who: Entity, left: Position) {
     if let Some(mut path) = world.get_mut::<Path>(thing) {
         path.0.clear();
     }
+}
+
+/// Whether something at `at` can be pulled onto `to`: a tile beside it, one
+/// a level up or down there, for stairs and ladders lead no further, or the
+/// port across a dock.
+fn joins(grids: &Grids, at: Position, to: Position) -> bool {
+    let near = at.grid == to.grid
+        && at.z.abs_diff(to.z) <= 1
+        && at.x.abs_diff(to.x) <= 1
+        && at.y.abs_diff(to.y) <= 1;
+    near || grids
+        .docks
+        .across(at)
+        .is_some_and(|port| port.position() == to)
 }
 
 /// What `who` pulls, by `PersistId`.

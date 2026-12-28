@@ -23,10 +23,12 @@ pub enum AlertKind {
     CrewDown,
     /// Something planned is to be of what there is too little of.
     NoMaterials,
+    /// One of the crew's dead has no drawer to go to.
+    MorgueFull,
 }
 
 impl AlertKind {
-    pub const ALL: [AlertKind; 14] = [
+    pub const ALL: [AlertKind; 15] = [
         Self::Fire,
         Self::ReactorFault,
         Self::LowFuel,
@@ -41,6 +43,7 @@ impl AlertKind {
         Self::RaidComing,
         Self::CrewDown,
         Self::NoMaterials,
+        Self::MorgueFull,
     ];
 }
 

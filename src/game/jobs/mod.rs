@@ -25,12 +25,14 @@ use crate::game::grid::Grids;
 use crate::game::medical::hazard::is_hazard_tile;
 use crate::game::pawn_orders::{beside, can_stand, steps_to};
 pub(crate) use crate::game::persist_index::by_id;
+use crate::game::remains::Deed;
 use crate::game::reservations::{delivered, ReservedFor};
 use crate::game::world::{Path, PersistId, Position};
 use crate::game::{equipment::rules, skills, spacewalk, Defs};
 
 mod arms;
 pub mod board;
+mod bodies;
 pub(crate) mod care;
 mod carried;
 pub mod dispatch;
@@ -42,6 +44,9 @@ mod steps;
 pub mod tidy;
 
 pub(crate) use steps::{mark_acted, step_done, work};
+
+#[cfg(test)]
+pub(crate) use bodies::{on_bodies, sees_to_the_dead};
 
 #[cfg(test)]
 mod tests;
@@ -105,6 +110,11 @@ pub enum JobKind {
     Treat { patient: u64, load: Load },
     /// Drag the collapsed `patient` to `bed` ([`care`]).
     CarryToBed { patient: u64, bed: Position },
+    /// Do `deed` with the dead `body` lying at `at` ([`bodies`]).
+    Body { body: u64, deed: Deed, at: Position },
+    /// Take `item` off the dead `body` at `at`, for want of it anywhere else,
+    /// and lay it down there ([`bodies`]).
+    TakeOff { body: u64, item: u64, at: Position },
     /// Go and lie in `bed` to be looked after ([`care`]).
     LieDown { bed: Position },
     /// Fetch the fire extinguisher `load` names and put out what burns on the
@@ -169,6 +179,8 @@ impl JobKind {
             | Self::ManSensors { console: at }
             | Self::Farm { tray: at }
             | Self::LieDown { bed: at }
+            | Self::Body { at, .. }
+            | Self::TakeOff { at, .. }
             | Self::CarryToBed { bed: at, .. } => at,
             Self::Stock { load, .. }
             | Self::Eat { load }
@@ -217,6 +229,8 @@ impl JobKind {
             | Self::ManSensors { .. }
             | Self::Farm { .. }
             | Self::CarryToBed { .. }
+            | Self::Body { .. }
+            | Self::TakeOff { .. }
             | Self::LieDown { .. } => None,
         }
     }
@@ -239,6 +253,8 @@ impl JobKind {
             | Self::ManSensors { .. }
             | Self::Farm { .. }
             | Self::CarryToBed { .. }
+            | Self::Body { .. }
+            | Self::TakeOff { .. }
             | Self::LieDown { .. } => 0,
         }
     }
@@ -260,6 +276,8 @@ impl JobKind {
             | Self::ManSensors { .. }
             | Self::Farm { .. }
             | Self::CarryToBed { .. }
+            | Self::Body { .. }
+            | Self::TakeOff { .. }
             | Self::LieDown { .. }
             | Self::RefineOre { load: None, .. }
             | Self::Fabricate { load: None, .. } => JobStage::Work,
@@ -393,9 +411,15 @@ pub(crate) fn job_work(world: &World, job: &JobKind) -> Option<skills::Work> {
         JobKind::Farm { .. } => Some(skills::Work::Farm),
         JobKind::Fabricate { load: None, .. } => Some(skills::Work::Fabricate),
         JobKind::Treat { .. } => Some(skills::Work::Treat),
+        // Whoever knows medicine prepares them sooner.
+        JobKind::Body {
+            deed: Deed::Morgue, ..
+        } => Some(skills::Work::Treat),
         JobKind::HaulToBlueprint { .. }
         | JobKind::HaulToStockpile { .. }
         | JobKind::CarryToBed { .. }
+        | JobKind::Body { .. }
+        | JobKind::TakeOff { .. }
         | JobKind::LieDown { .. }
         | JobKind::Stock { .. }
         | JobKind::Eat { .. }
@@ -440,7 +464,7 @@ pub(crate) fn abort(world: &mut World, who: Entity) {
     }
     match assignment.job {
         JobKind::LieDown { .. } => crate::game::medical::rest(world, who, false),
-        JobKind::CarryToBed { .. } => {
+        JobKind::CarryToBed { .. } | JobKind::Body { .. } => {
             world.entity_mut(who).remove::<crate::game::pull::Pulling>();
         }
         _ => {}

@@ -16,7 +16,7 @@ use starstrata::render::graphics::gpu::OffscreenGpu;
 use starstrata::render::graphics::ui_draw::element_menu_layout;
 use starstrata::render::graphics::GraphicsRenderer;
 use starstrata::render::graphics_errors::GraphicsError;
-use starstrata::render::mouse::{ContextMenu, LookScreen};
+use starstrata::render::mouse::{ContextMenu, LookScreen, OrderMenu};
 use starstrata::render::snapshot::RenderSnapshot;
 use starstrata::render::ui::{Popup, QuantityPrompt, Rect, UiElement};
 use starstrata::render::{RenderTarget, StarstrataInput as I};
@@ -174,6 +174,27 @@ fn morgue(s: &mut Shown, n: u16, then: &[starstrata::game::remains::holder::Hold
     glue::settle_camera(&mut s.backend, &s.engine);
     let screen = super::screens::MachineScreen::open(&s.engine, at);
     s.ui.screens.push(screen.expect("a console"));
+}
+
+/// The page of orders for a dead raider in the corridor.
+fn dead_orders(s: &mut Shown) {
+    use starstrata::game::ai::raiders::{spawn_raider, RAIDER_FACTION};
+    s.free();
+    let at = Position::primary(90, 90);
+    let dead = spawn_raider(&mut s.engine.ecs, at, RAIDER_FACTION);
+    let mut body = s
+        .engine
+        .ecs
+        .get_mut::<starstrata::game::medical::Body>(dead);
+    body.as_mut().unwrap().dead = true;
+    glue::settle_camera(&mut s.backend, &s.engine);
+    let selected = s.ui.selection.people(&s.engine);
+    let menu = OrderMenu::open(&s.engine, &selected, at, (300, 200), None);
+    let mut menu = menu.expect("orders");
+    let mut rows = menu.rows().iter();
+    let row = rows.position(|r| r.label.contains("The body of"));
+    menu.choose(row.expect("a row for them"));
+    s.ui.screens.push(menu);
 }
 
 /// Open the console of what [`plant`] put at `x`.
@@ -882,7 +903,7 @@ fn alerts(s: &mut Shown) {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 138] = [
+const SCENES: [Scene; 139] = [
     ("flying-off", |s| {
         use starstrata::game::ai::raiders::{spawn_raider, RAIDER_FACTION};
         use starstrata::game::remains::flung::Flung;
@@ -924,6 +945,7 @@ const SCENES: [Scene; 138] = [
         use starstrata::game::remains::holder::HolderAct as Act;
         morgue(s, 2, &[Act::Load]);
     }),
+    ("dead-orders", dead_orders),
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", alerts),

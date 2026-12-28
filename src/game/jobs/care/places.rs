@@ -56,9 +56,8 @@ fn is_free(world: &World, at: Position, patient: Entity) -> bool {
 /// nearest of the best kind that is free. None in the middle of an
 /// operation or a drip.
 ///
-/// The collapsed are dragged there, so for them it is on their level, for a
-/// hold breaks on stairs, with a way off it on two sides, for the one who
-/// pulls goes over it.
+/// The collapsed are dragged there, so for them it is on their grid, with a
+/// way off it on two sides, for the one who pulls goes over it.
 pub(super) fn better(
     world: &World,
     grids: &Grids,
@@ -73,7 +72,7 @@ pub(super) fn better(
     let dragged = is_downed(world, patient);
     let will_do = |at: Position| {
         let sides = beside(at).filter(|&(side, _)| can_stand(defs, grids, side));
-        !dragged || ((at.grid, at.z) == (here.grid, here.z) && sides.count() >= 2)
+        !dragged || (at.grid == here.grid && sides.count() >= 2)
     };
     let all = places(remedy).iter();
     let better_ones = all.take_while(|&&place| !is_a(grids, here, place));
