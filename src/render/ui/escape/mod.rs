@@ -23,6 +23,9 @@ pub struct ViewSettings {
     pub start_zoom: u32,
     /// How large the menus are: one of [`MENU_SIZES`].
     pub menu_size: u32,
+    /// Whether a serious alert drops the game to 1x (set in the alerts
+    /// window).
+    pub slow_on_alert: bool,
 }
 
 impl Default for ViewSettings {
@@ -30,6 +33,7 @@ impl Default for ViewSettings {
         Self {
             start_zoom: 100,
             menu_size: 100,
+            slow_on_alert: true,
         }
     }
 }

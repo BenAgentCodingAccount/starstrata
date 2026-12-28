@@ -28,6 +28,7 @@ use crate::game::lighting::Light;
 use crate::game::routine::RoutineDef;
 use crate::game::world::TileKind;
 
+mod alerts;
 mod armor;
 mod blood_bag;
 mod build_menu;
@@ -82,6 +83,7 @@ mod turrets;
 mod wound_care;
 mod wrecks;
 
+pub use alerts::{AlertDef, AlertKind};
 pub use armor::{ArmorDef, ArmorRating};
 pub use blood_bag::BloodBagDef;
 pub use build_menu::{BuildCategory, BuildGroup, BuildThing, Buildable};
@@ -629,6 +631,8 @@ pub struct Defs {
     pub morale: MoraleDef,
     /// Personality traits (`traits.ron`).
     pub traits: TraitsDef,
+    /// The alerts, in the order they are shown in (`alerts.ron`).
+    pub alerts: Vec<AlertDef>,
     /// How far sounds are heard (`sounds.ron`).
     pub sounds: Vec<SoundDef>,
     /// What a refinery makes of each ore.
@@ -660,7 +664,7 @@ pub struct Defs {
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 43] = [
+const BUILTIN: [(&str, &str); 44] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -761,6 +765,10 @@ const BUILTIN: [(&str, &str); 43] = [
     (
         "traits.ron",
         include_str!("../../../assets/defs/traits.ron"),
+    ),
+    (
+        "alerts.ron",
+        include_str!("../../../assets/defs/alerts.ron"),
     ),
     (
         "sounds.ron",
@@ -875,6 +883,7 @@ impl Defs {
             mood: one("mood.ron", &text)?,
             morale: one("morale.ron", &text)?,
             traits: one("traits.ron", &text)?,
+            alerts: one("alerts.ron", &text)?,
             sounds: one("sounds.ron", &text)?,
             refining: one("refining.ron", &text)?,
             fabricator: one("fabricator.ron", &text)?,
@@ -1004,6 +1013,7 @@ impl Defs {
         self.validate_subfloor()?;
         self.validate_stockpiles()?;
         self.validate_skills()?;
+        self.validate_alerts()?;
         self.validate_day()?;
         self.validate_mood()?;
         self.validate_morale()?;

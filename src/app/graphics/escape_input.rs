@@ -169,7 +169,7 @@ pub(super) fn replace_game(
     ui.helm_sent = None;
     ui.possession = Default::default();
     ui.selection = Default::default();
-    ui.alerts.forget();
+    ui.alerts = Default::default();
     ui.resources.tally.forget();
     ui.time = Default::default();
     ui.reorient.clear();

@@ -427,7 +427,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Mining modules reach 10 tiles, not 6 (their definition is part of the hash).
 /// The station has a docking bridge, the shuttle at its end, and one more reactor.
 /// 2026-12-28: morale, traits and sounds joined the definitions (hashed with the state).
-const DEMO_SCENE_HASH_1000: u64 = 16751490929135241964;
+/// the alert log and alerts.ron
+const DEMO_SCENE_HASH_1000: u64 = 151531374587554852;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -698,7 +699,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Mining modules reach 10 tiles, not 6 (their definition is part of the hash).
 /// The station has a docking bridge, the shuttle at its end, and one more reactor.
 /// 2026-12-28: morale, traits and sounds joined the definitions (hashed with the state).
-const DEMO_CREW_HASH_3000: u64 = 3111888725212376125;
+/// the alert log and alerts.ron
+const DEMO_CREW_HASH_3000: u64 = 16112091625373745349;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -940,6 +942,7 @@ fn load_old_version_fails_with_version_error() {
         docks: vec![],
         entities: vec![],
         activity: Default::default(),
+        alerts: Default::default(),
         first_free_grid: Default::default(),
         raids: Default::default(),
         trade: Default::default(),

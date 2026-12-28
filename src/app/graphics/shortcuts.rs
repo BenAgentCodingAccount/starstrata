@@ -5,7 +5,6 @@
 use starstrata::game::world::Position;
 use starstrata::game::GameEngine;
 use starstrata::render::input::FreeKey;
-use starstrata::render::rts_bar::alert_label;
 use starstrata::render::RenderBackend;
 
 use super::build_mode::{BuildMode, BuildTool};
@@ -59,17 +58,7 @@ pub(super) fn press(
         }
         FreeKey::Alarm => toggle_alarm(engine),
         FreeKey::Trade => open_trade(engine, ui),
-        FreeKey::NextAlert => {
-            let all = ui.alerts.get().clone();
-            if all.is_empty() {
-                ui.say("No alerts");
-                return;
-            }
-            let alert = all[ui.next_alert % all.len()];
-            ui.next_alert = (ui.next_alert + 1) % all.len();
-            look_at(alert.at, engine, backend);
-            ui.say(alert_label(alert.kind));
-        }
+        FreeKey::NextAlert => super::alerts_panel::next(engine, backend, ui),
     }
 }
 
@@ -185,23 +174,23 @@ mod tests {
 
     #[test]
     fn n_goes_round_the_alerts() {
-        use starstrata::game::view::{Alert, AlertKind};
         let mut s = free();
         s.send(&[I::Free(FreeKey::NextAlert)]);
         assert_eq!(s.ui.current_message(), Some("No alerts"));
-        let alert = |kind, x| Alert {
-            kind,
-            at: Position::primary(x, 90),
-        };
-        let all = vec![
-            alert(AlertKind::LowFuel, 60),
-            alert(AlertKind::Hostiles, 100),
-        ];
-        let now = s.engine.tick_count() + 1;
-        s.ui.alerts.refresh(now, 1, || all);
-        for says in ["LOW FUEL", "HOSTILES", "LOW FUEL"] {
-            s.send(&[I::Free(FreeKey::NextAlert)]);
-            assert_eq!(s.ui.current_message(), Some(says));
+        for who in [0, 1].map(|i| s.engine.roster()[i].who) {
+            let body = s.engine.ecs.get_mut::<starstrata::game::medical::Body>(who);
+            body.unwrap().knocked_ticks = 5000;
         }
+        for _ in 0..10 {
+            s.engine.tick();
+        }
+        let mut said = Vec::new();
+        for _ in 0..3 {
+            s.send(&[I::Free(FreeKey::NextAlert)]);
+            said.push(s.ui.current_message().unwrap().to_string());
+        }
+        assert!(said[0].starts_with("Crew down: "), "{said:?}");
+        assert_ne!(said[0], said[1]);
+        assert_eq!(said[0], said[2]);
     }
 }

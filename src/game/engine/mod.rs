@@ -28,6 +28,7 @@ use bevy_ecs::world::World;
 
 use super::demo_scene::setup_demo_scene;
 use super::test_room::setup_test_room;
+use crate::game::alert_log::{self, AlertLog};
 use crate::game::atmosphere::Atmosphere;
 use crate::game::construction::{ConstructionSite, SiteAction, SITE_WORK};
 use crate::game::grid::{Grid, GridId, GridTransform, Grids};
@@ -121,6 +122,7 @@ impl GameEngine {
         ecs.insert_resource(crate::game::raid::Raids::default());
         ecs.insert_resource(crate::game::crafting::ItemVariants::default());
         ecs.insert_resource(crate::game::activity::ActivityLog::default());
+        ecs.insert_resource(AlertLog::default());
 
         let mut engine = Self {
             ecs,
@@ -789,6 +791,7 @@ impl GameEngine {
         self.orders.put_back(&self.ecs, left);
 
         self.ecs.resource_mut::<TickCount>().0 += 1;
+        self.note_alerts();
 
         if self.debug {
             if let Some(pos) = self.player_position() {
@@ -799,6 +802,15 @@ impl GameEngine {
                     pos.y
                 );
             }
+        }
+    }
+
+    /// Write down what goes wrong now, every few ticks.
+    fn note_alerts(&mut self) {
+        let now = self.tick_count();
+        if now.is_multiple_of(alert_log::EVERY) {
+            let found = self.alerts();
+            self.ecs.resource_mut::<AlertLog>().note(now, found);
         }
     }
 

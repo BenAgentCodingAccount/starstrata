@@ -85,7 +85,7 @@ impl GameEngine {
     }
 
     /// `grid`'s name, with its sector's when the view is in another.
-    fn where_is(&self, grid: &Grid) -> String {
+    pub(super) fn where_is(&self, grid: &Grid) -> String {
         let away = grid.sector != self.view_grid().sector;
         let site = self.sector_map().get(grid.sector).filter(|_| away);
         match site {

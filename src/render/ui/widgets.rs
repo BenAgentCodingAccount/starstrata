@@ -392,6 +392,11 @@ impl Tooltip {
         (w, Self::ROW_H * (lines + 1) + rule + note + 2 * 10, each)
     }
 
+    /// How wide it is drawn.
+    pub fn width(&self) -> i32 {
+        self.size().0
+    }
+
     /// How many rows deep it is: its columns as even as they can be.
     fn lines(&self) -> usize {
         let columns = self.rows.len().div_ceil(Self::COLUMN).max(1);

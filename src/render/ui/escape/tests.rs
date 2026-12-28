@@ -9,12 +9,14 @@ fn menu() -> EscapeMenu {
 const SETTINGS: ViewSettings = ViewSettings {
     start_zoom: 100,
     menu_size: 100,
+    slow_on_alert: true,
 };
 
 fn view(start_zoom: u32, menu_size: u32) -> EscapeEffect {
     EscapeEffect::View(ViewSettings {
         start_zoom,
         menu_size,
+        slow_on_alert: true,
     })
 }
 

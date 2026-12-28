@@ -66,7 +66,7 @@ lines, little glow. Consoles are the loud one ("Consoles", below).
 | Air and what carries it; heat; cold | `Air`, `Hot`, `Cold` | cyan, bright orange, blue-violet |
 | Went well; take care; real danger | `Good`, `Warn`, `Bad` | green, amber, red |
 
-- Red is only for real danger. A warning is amber, an alert's pill too.
+- Red is only for real danger. A warning is amber, an alert's card too.
 - A screen that knows what a word is marks it (`Rich::ink`): the health
   display, the analyzer, the skills panel, the resource readout.
 - Lines the simulation wrote (the log, messages, tooltips, menus) are plain

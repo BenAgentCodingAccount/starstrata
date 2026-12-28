@@ -1,6 +1,6 @@
 //! The ship's clock and everyone's hours, for viewports.
 
-use crate::game::clock::{now, Schedule, ShipTime, Slot, HOURS};
+use crate::game::clock::{now, time_at, Schedule, ShipTime, Slot, HOURS};
 use crate::game::GameEngine;
 
 /// The hours one of the player's people keeps.
@@ -19,6 +19,11 @@ impl GameEngine {
     /// The time on the ship's clock.
     pub fn ship_time(&self) -> ShipTime {
         now(&self.ecs)
+    }
+
+    /// The time on it once `tick` ticks have run.
+    pub fn time_at(&self, tick: u64) -> ShipTime {
+        time_at(&self.defs().day, tick)
     }
 
     /// The hours each of the player's people keeps, in the roster's order.

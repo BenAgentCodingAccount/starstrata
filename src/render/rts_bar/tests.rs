@@ -33,7 +33,6 @@ fn model() -> BarModel {
             (GridId(0), "Station".to_string(), true),
             (GridId(3), "Derelict".to_string(), false),
         ],
-        alerts: vec![AlertKind::LowFuel, AlertKind::CrewDown],
         skills_open: false,
         alarm: false,
         trader: false,
@@ -55,12 +54,11 @@ fn each_group_has_its_row_from_the_bottom_up() {
     let tools = at(BarButton::Tool(BarTool::Build));
     let tab = at(BarButton::Grid(GridId(3)));
     let chip = at(BarButton::Crew(4));
-    let pill = at(BarButton::Alert(1));
     assert_eq!(tools.y, (800 - MARGIN - HEIGHT) as i32);
     assert_eq!(tab.y, tools.y, "the grid tabs follow the tools");
     assert!(tab.x > at(BarButton::Tool(BarTool::Cancel)).x);
-    assert!(chip.y < tools.y && pill.y < chip.y);
-    assert_eq!(bar_top(&m, 1200, 800), pill.y as u32);
+    assert!(chip.y < tools.y);
+    assert_eq!(bar_top(&m, 1200, 800), chip.y as u32);
 }
 
 #[test]
@@ -91,8 +89,7 @@ fn a_click_finds_the_button_drawn_there_and_nothing_elsewhere() {
 }
 
 #[test]
-fn the_pills_and_dots_say_what_is_wrong() {
-    assert_eq!(alert_label(AlertKind::HighCo2), "HIGH CO2");
+fn the_chips_say_who_is_who_and_their_dots_how_they_are() {
     let drawn = bar_elements(&model(), 1200, 800, None);
     let texts: Vec<&str> = drawn.iter().filter_map(UiElement::text).collect();
     for want in [
@@ -103,21 +100,12 @@ fn the_pills_and_dots_say_what_is_wrong() {
         "Station",
         "Derelict",
         "Engineer",
-        "LOW FUEL",
-        "CREW DOWN",
     ] {
         assert!(texts.contains(&want), "{want} in {texts:?}");
     }
     let red = condition_color(Condition::Down);
     let edged = |e: &&UiElement| matches!(e, UiElement::Frame { edge, fill, .. } if *edge == red && *fill != red);
     assert_eq!(drawn.iter().filter(edged).count(), 1, "the medic's chip");
-    // What kills now is red, what will is amber.
-    let backs = |look: Look| {
-        let (fill, ..) = look.colors(false);
-        let is = |e: &&UiElement| matches!(e, UiElement::Frame { fill: f, .. } if *f == fill);
-        drawn.iter().filter(is).count()
-    };
-    assert_eq!((backs(Look::Danger), backs(Look::Caution)), (1, 1));
     assert!(drawn.iter().any(
         |e| matches!(e, UiElement::Frame { fill, rect, .. } if *fill == red && rect.w == DOT)
     ));

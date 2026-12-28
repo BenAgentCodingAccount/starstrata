@@ -1,8 +1,9 @@
-//! Alerts for the free camera's bar: what is going wrong on the player's
-//! side right now, each with where to look. Worked out afresh from the
-//! world when asked (`GameEngine::alerts`), never kept; one of each kind at
-//! most, the first found (grids by id, levels upward, tiles row by row,
-//! people by `PersistId`).
+//! Alerts: what is going wrong on the player's side right now, each with
+//! where to look and whom or what it is about. Worked out afresh from the
+//! world when asked (`GameEngine::alerts`); [`crate::game::alert_log`] asks,
+//! and keeps since when each is so. Every one of each kind, in the order found
+//! (grids by id, levels upward, tiles row by row, people by `PersistId`); of
+//! places near together ([`crate::game::alert_log::NEAR`]) only the first.
 //!
 //! - Fire: something burns on the player's grids.
 //! - Reactor fault: a reactor on the player's grids that went wrong and
@@ -32,9 +33,11 @@
 use bevy_ecs::entity::Entity;
 
 use super::super::engine::GameEngine;
+use crate::game::alert_log::is_near;
 use crate::game::allegiance::allegiance_of;
-use crate::game::atmosphere::{holds_air, Gas};
+use crate::game::atmosphere::{holds_air, Gas, GasMix};
 use crate::game::blueprint::{missing, Blueprint, Need};
+pub use crate::game::defs::AlertKind;
 use crate::game::fabricator::{Owned, Pick};
 use crate::game::grid::{Grid, GridId, GridOwner};
 use crate::game::medical::{Body, Stage};
@@ -44,33 +47,22 @@ use crate::game::power::fuel::fuel_of;
 use crate::game::read;
 use crate::game::world::{Decoration, Heading, PersistId, Position, TileKind, TileMap};
 
-/// What an alert is about.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum AlertKind {
-    Fire,
-    ReactorFault,
-    LowFuel,
-    Vacuum,
-    LowOxygen,
-    HighCo2,
-    LowFood,
-    Hunger,
-    /// Someone may break down soon.
-    NearBreakdown,
-    Breakdown,
-    Hostiles,
-    RaidComing,
-    CrewDown,
-    /// Something planned is to be of what there is too little of.
-    NoMaterials,
-}
-
 /// An alert and where to look for it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Alert {
     pub kind: AlertKind,
     pub at: Position,
+    /// The person or thing it is about, by `PersistId`; `None` for a place.
+    pub who: Option<u64>,
+    /// Who or what that is, or which place, in words.
+    pub what: String,
 }
+
+/// Where an alert is, and [`Alert::who`] and [`Alert::what`].
+pub(super) type Found = (Position, Option<u64>, String);
+
+/// The most plans short of something that are told of.
+const PLANS: usize = 12;
 
 /// Whether `(x, y)` is in a room, whole or with a hole in it, not in a doorway
 /// and not out on the hull: straight lines from it to three sides at least meet something
@@ -97,13 +89,14 @@ impl GameEngine {
     /// What is going wrong on the player's side now, in [`AlertKind`]
     /// order (see the module docs).
     pub fn alerts(&self) -> Vec<Alert> {
+        let [vacuum, low_oxygen, high_co2] = self.bad_air();
         let found = [
             (AlertKind::Fire, self.fire_on_ours()),
             (AlertKind::ReactorFault, self.reactor_fault()),
             (AlertKind::LowFuel, self.low_fuel()),
-            (AlertKind::Vacuum, self.bad_air(AlertKind::Vacuum)),
-            (AlertKind::LowOxygen, self.bad_air(AlertKind::LowOxygen)),
-            (AlertKind::HighCo2, self.bad_air(AlertKind::HighCo2)),
+            (AlertKind::Vacuum, vacuum),
+            (AlertKind::LowOxygen, low_oxygen),
+            (AlertKind::HighCo2, high_co2),
             (AlertKind::LowFood, self.low_food()),
             (AlertKind::Hunger, self.weak_with_hunger()),
             (AlertKind::NearBreakdown, self.breaking(false)),
@@ -113,19 +106,51 @@ impl GameEngine {
             (AlertKind::CrewDown, self.crew_down()),
             (AlertKind::NoMaterials, self.plan_short()),
         ];
-        let found = found.into_iter();
-        found
-            .filter_map(|(kind, at)| Some(Alert { kind, at: at? }))
-            .collect()
+        let each = |(kind, all): (AlertKind, Vec<Found>)| {
+            all.into_iter().map(move |(at, who, what)| Alert {
+                kind,
+                at,
+                who,
+                what,
+            })
+        };
+        found.into_iter().flat_map(each).collect()
+    }
+
+    /// Which place `at` is, in words: its grid, and its level but for 0.
+    fn place_of(&self, at: Position) -> String {
+        let grid = self.grids().get(at.grid);
+        let grid = grid.map_or(String::new(), |g| self.where_is(g));
+        match at.z {
+            0 => grid,
+            z => format!("{grid}, level {z}"),
+        }
+    }
+
+    /// The first of `all` for each lot near together.
+    fn places(&self, all: impl IntoIterator<Item = Position>) -> Vec<Found> {
+        let mut first: Vec<Position> = Vec::new();
+        for at in all {
+            if !first.iter().any(|&f| is_near(f, at)) {
+                first.push(at);
+            }
+        }
+        let found = first.into_iter();
+        found.map(|at| (at, None, self.place_of(at))).collect()
+    }
+
+    /// `who`, at `at`, as an alert is about them.
+    pub(super) fn about(&self, who: Entity, at: Position) -> Found {
+        (at, self.persist_id(who), self.person_name(who))
     }
 
     fn players(&self, grid: GridId) -> bool {
         self.grids().get(grid).is_some_and(|g| g.owner.is_player())
     }
 
-    /// The first plan of the player's that waits for what is gone, though
-    /// it was chosen for it.
-    fn plan_short(&self) -> Option<Position> {
+    /// Plans of the player's that wait for what is gone, though it was chosen
+    /// for them: the first [`PLANS`].
+    fn plan_short(&self) -> Vec<Found> {
         let plans = read::with::<Blueprint>(&self.ecs);
         let plans = plans.filter(|(_, b)| !b.auto);
         let mut plans: Vec<(u64, Entity, Position)> = plans
@@ -133,7 +158,7 @@ impl GameEngine {
             .filter(|&(_, _, at)| self.players(at.grid))
             .collect();
         if plans.is_empty() {
-            return None;
+            return Vec::new();
         }
         plans.sort_unstable_by_key(|p| p.0);
         let owned = Owned::now(&self.ecs, self.grids());
@@ -143,69 +168,86 @@ impl GameEngine {
             Pick::Any(_) => false,
         };
         let waits = |bp| missing(&self.ecs, bp).iter().any(|need| short(bp, need));
-        plans.into_iter().find(|p| waits(p.1)).map(|p| p.2)
-    }
-
-    fn low_fuel(&self) -> Option<Position> {
-        self.first_object(|e| fuel_of(&self.ecs, e).is_some_and(|(left, d)| left < d.warn_below))
-    }
-
-    fn fire_on_ours(&self) -> Option<Position> {
-        let mut fires = self.fires().into_iter();
-        fires.find(|at| self.players(at.grid))
-    }
-
-    fn reactor_fault(&self) -> Option<Position> {
-        self.first_object(|e| self.ecs.get::<ReactorFault>(e).is_some())
-    }
-
-    /// The first placed object on the player's grids that `is` so.
-    fn first_object(&self, is: impl Fn(Entity) -> bool) -> Option<Position> {
-        let mut found: Vec<(u64, Position)> = read::with::<Decoration>(&self.ecs)
-            .filter_map(|(e, _)| Some((e.id(), e.get::<PersistId>()?.0, *e.get::<Position>()?)))
-            .filter(|&(_, _, at)| self.players(at.grid))
-            .filter(|&(e, ..)| is(e))
-            .map(|(_, id, at)| (id, at))
-            .collect();
-        found.sort_unstable_by_key(|&(id, _)| id);
-        found.first().map(|&(_, at)| at)
-    }
-
-    /// The first tile that holds air on the player's grids whose air is
-    /// `kind` (vacuum or too much carbon dioxide), but for plates out on the
-    /// hull ([`is_shut_in`]), and a ship still being built.
-    fn bad_air(&self, kind: AlertKind) -> Option<Position> {
-        let medical = &self.defs().medical;
-        let bad = |air: crate::game::atmosphere::GasMix| match kind {
-            AlertKind::Vacuum => air.pressure_pa() < medical.vacuum.below_pa,
-            AlertKind::LowOxygen => {
-                air.pressure_pa() >= medical.vacuum.below_pa
-                    && air.partial_pa(Gas::O2) < u64::from(medical.breathing.min_oxygen_pa)
-            }
-            _ => {
-                medical
-                    .breathing
-                    .hypercapnia_per_tick(air.partial_pa(Gas::CO2))
-                    > 0
-            }
+        let short = plans.into_iter().filter(|p| waits(p.1)).take(PLANS);
+        let named = |bp| {
+            let action = self.ecs.get::<Blueprint>(bp).map(|b| b.action);
+            action.map_or(String::new(), |a| a.label(self.defs()))
         };
+        short
+            .map(|(id, bp, at)| (at, Some(id), named(bp)))
+            .collect()
+    }
+
+    fn low_fuel(&self) -> Vec<Found> {
+        self.objects_that(|e| fuel_of(&self.ecs, e).is_some_and(|(left, d)| left < d.warn_below))
+    }
+
+    fn fire_on_ours(&self) -> Vec<Found> {
+        let fires = self.fires().into_iter();
+        self.places(fires.filter(|at| self.players(at.grid)))
+    }
+
+    fn reactor_fault(&self) -> Vec<Found> {
+        self.objects_that(|e| self.ecs.get::<ReactorFault>(e).is_some())
+    }
+
+    /// The placed objects on the player's grids that are so.
+    fn objects_that(&self, are: impl Fn(Entity) -> bool) -> Vec<Found> {
+        let mut found: Vec<(u64, Position, u16)> = read::with::<Decoration>(&self.ecs)
+            .filter_map(|(e, d)| {
+                let at = *e.get::<Position>()?;
+                let is = self.players(at.grid) && are(e.id());
+                is.then_some((e.get::<PersistId>()?.0, at, d.kind))
+            })
+            .collect();
+        found.sort_unstable_by_key(|&(id, ..)| id);
+        let name = |kind| self.defs().decoration(kind).map_or("", |d| &d.name);
+        let told = found.into_iter();
+        told.map(|(id, at, kind)| {
+            let what = format!("{}, {}", name(kind), self.place_of(at));
+            (at, Some(id), what)
+        })
+        .collect()
+    }
+
+    /// Where the air on the player's grids is gone, too short of oxygen, and
+    /// too full of carbon dioxide, but for plates out on the hull
+    /// ([`is_shut_in`]) and a ship still being built.
+    fn bad_air(&self) -> [Vec<Found>; 3] {
+        let medical = &self.defs().medical;
+        let wrong = |air: GasMix| {
+            let gone = air.pressure_pa() < medical.vacuum.below_pa;
+            let least = u64::from(medical.breathing.min_oxygen_pa);
+            let foul = &medical.breathing;
+            [
+                gone,
+                !gone && air.partial_pa(Gas::O2) < least,
+                foul.hypercapnia_per_tick(air.partial_pa(Gas::CO2)) > 0,
+            ]
+        };
+        let mut found: [Vec<Position>; 3] = Default::default();
         let ours = |g: &&Grid| g.owner.is_player() && !g.unfinished;
         for grid in self.grids().iter().filter(ours) {
             for (z, level) in grid.levels.iter() {
                 let map = &level.tile_map;
                 for y in 0..map.height() {
                     for x in 0..map.width() {
-                        if holds_air(map, x, y)
-                            && bad(level.atmos.mix(x, y))
-                            && is_shut_in(map, x, y)
-                        {
-                            return Some(Position::new(grid.id, x, y, z));
+                        if !holds_air(map, x, y) {
+                            continue;
+                        }
+                        let wrong = wrong(level.atmos.mix(x, y));
+                        let at = Position::new(grid.id, x, y, z);
+                        for (is, all) in wrong.into_iter().zip(&mut found) {
+                            let told = || all.iter().any(|&a| is_near(a, at));
+                            if is && !told() && is_shut_in(map, x, y) {
+                                all.push(at);
+                            }
                         }
                     }
                 }
             }
         }
-        None
+        found.map(|all| self.places(all))
     }
 
     /// Everyone with a body, by `PersistId`: `(entity, where, side, stage,
@@ -239,7 +281,7 @@ impl GameEngine {
 
     /// Where the first of the player's people is, when there is less food
     /// about than they all need.
-    fn low_food(&self) -> Option<Position> {
+    fn low_food(&self) -> Vec<Found> {
         let (mut heads, mut first) = (0, None);
         for b in self.bodies() {
             if b.2.is_player() && b.3 != Stage::Dead {
@@ -248,19 +290,23 @@ impl GameEngine {
             }
         }
         let need = u64::from(self.defs().medical.hunger.low_per_head) * heads;
-        (self.food_worth() < need).then_some(first).flatten()
+        let first = first.filter(|_| self.food_worth() < need);
+        // Whoever is first: there is one larder.
+        let what = format!("{heads} to feed");
+        first.map(|at| (at, Some(0), what)).into_iter().collect()
     }
 
-    fn weak_with_hunger(&self) -> Option<Position> {
+    fn weak_with_hunger(&self) -> Vec<Found> {
         let weak = |who| {
             let hungry = crate::game::medical::hunger::appetite(&self.ecs, who);
             hungry >= crate::game::medical::hunger::Appetite::Weak
         };
-        let mut found = self.bodies().into_iter();
-        found.find(|b| b.2.is_player() && weak(b.0)).map(|b| b.1)
+        let found = self.bodies().into_iter();
+        let found = found.filter(|b| b.2.is_player() && weak(b.0));
+        found.map(|b| self.about(b.0, b.1)).collect()
     }
 
-    fn hostile_near(&self) -> Option<Position> {
+    fn hostile_near(&self) -> Vec<Found> {
         let docks = &self.grids().docks;
         let coming = |grid| {
             let raids = crate::game::raid::raids(&self.ecs);
@@ -272,26 +318,34 @@ impl GameEngine {
             .filter(|b| b.2.is_player() && b.3 != Stage::Dead)
             .map(|b| docks.root(b.1.grid))
             .collect();
-        bodies
+        let found: Vec<Found> = bodies
             .iter()
             .filter(|b| b.2.is_hostile_to(GridOwner::Player) && !b.4)
-            .find(|b| ours.contains(&docks.root(b.1.grid)) || coming(b.1.grid))
-            .map(|b| b.1)
-            // All of them adrift, on no tile: where they are heading.
-            .or_else(|| crate::game::raid::crossing_to(&self.ecs))
+            .filter(|b| ours.contains(&docks.root(b.1.grid)) || coming(b.1.grid))
+            .map(|b| self.about(b.0, b.1))
+            .collect();
+        if !found.is_empty() {
+            return found;
+        }
+        // All of them adrift, on no tile: where they are heading.
+        let heading = crate::game::raid::crossing_to(&self.ecs).into_iter();
+        let what = |at| format!("Drifting over to {}", self.place_of(at));
+        heading.map(|at| (at, Some(0), what(at))).collect()
     }
 
     /// Somebody of the player's, while raiders are known to be on their way.
-    fn raid_coming(&self) -> Option<Position> {
-        crate::game::raid::expected(&self.ecs)?;
-        let who = self.first_person()?;
-        self.ecs.get::<Position>(who).copied()
+    fn raid_coming(&self) -> Vec<Found> {
+        let coming = crate::game::raid::expected(&self.ecs);
+        let who = coming.and_then(|_| self.first_person());
+        let at = who.and_then(|who| self.ecs.get::<Position>(who));
+        let told = at.map(|&at| (at, Some(0), "Raiders are on their way".to_string()));
+        told.into_iter().collect()
     }
 
-    fn crew_down(&self) -> Option<Position> {
+    fn crew_down(&self) -> Vec<Found> {
         let bodies = self.bodies().into_iter();
-        let mut down = bodies.filter(|b| b.2.is_player() && b.4 && b.3 != Stage::Dead);
-        down.next().map(|b| b.1)
+        let down = bodies.filter(|b| b.2.is_player() && b.4 && b.3 != Stage::Dead);
+        down.map(|b| self.about(b.0, b.1)).collect()
     }
 }
 

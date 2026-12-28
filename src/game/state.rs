@@ -392,6 +392,8 @@ pub struct SimState {
     pub input_buffer: Vec<crate::game::persistence::CommandRecord>,
     /// The activity log. SAVE_VERSION 73+.
     pub activity: crate::game::activity::ActivityLog,
+    /// What goes wrong and what did. SAVE_VERSION 136+.
+    pub alerts: crate::game::alert_log::AlertLog,
     /// The system map. SAVE_VERSION 83+.
     pub system_map: crate::game::sector::SectorMap,
     /// The first grid id not used yet, below which some may be gone.
@@ -510,6 +512,7 @@ mod tests {
             .map(|command| crate::game::persistence::CommandRecord { actor: 1, command })
             .to_vec(),
             activity: Default::default(),
+            alerts: Default::default(),
             first_free_grid: Default::default(),
             raids: Default::default(),
             trade: Default::default(),

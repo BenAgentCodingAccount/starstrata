@@ -134,18 +134,21 @@ impl GameEngine {
         self.people_in_view().into_iter().filter_map(mark).collect()
     }
 
-    /// Where the first of the player's people is who `broken` down, or is near
-    /// it.
-    pub(super) fn breaking(&self, broken: bool) -> Option<Position> {
+    /// The player's people who `broken` down, or are near it.
+    pub(super) fn breaking(&self, broken: bool) -> Vec<super::alerts::Found> {
         let ours = self.roster().into_iter();
-        let mut found = ours.filter(|r| {
+        let found = ours.filter(|r| {
             let mood = self.ecs.get::<Mood>(r.who);
             mood.is_some_and(|m| match broken {
                 true => m.broken.is_some(),
                 false => m.broken.is_none() && m.low > 0,
             })
         });
-        found.find_map(|r| self.ecs.get::<Position>(r.who).copied())
+        let told = |r: super::RosterEntry| {
+            let at = *self.ecs.get::<Position>(r.who)?;
+            Some(self.about(r.who, at))
+        };
+        found.filter_map(told).collect()
     }
 
     /// Talking round each person broken down at `at`, with the odds, for the

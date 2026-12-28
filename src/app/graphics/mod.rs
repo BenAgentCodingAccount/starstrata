@@ -2,6 +2,7 @@
 //! that winit runs; each step it takes lives in its own module.
 
 mod activity_panel;
+mod alerts_panel;
 mod build_mode;
 mod build_palette;
 mod camera_mode;
@@ -86,6 +87,7 @@ pub(crate) fn run_graphics_loop(
             settings: ViewSettings {
                 start_zoom: options.start_zoom,
                 menu_size: options.menu_size,
+                slow_on_alert: options.slow_on_alert,
             },
             windows_scale,
             resources: resource_panel::ResourcePanel {

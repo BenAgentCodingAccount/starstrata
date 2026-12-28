@@ -115,9 +115,6 @@ pub(super) fn compose_frame(
             starstrata::render::ui::action_bar_elements(action, backend.width(), backend.height());
         snapshot.ui.extend(bar);
     }
-    if engine.player().is_none() {
-        super::rts_bar::refresh_alerts(engine, ui);
-    }
     let bar = super::rts_bar::elements(engine, backend, handler, ui);
     snapshot.ui.extend(bar);
     let picks = super::picks::elements(engine, backend, handler, ui);
@@ -131,6 +128,9 @@ pub(super) fn compose_frame(
         let badge = starstrata::render::hud::tool_badge(text, backend.width());
         snapshot.ui.push(badge);
     }
+    super::alerts_panel::refresh(engine, ui);
+    let alerts = super::alerts_panel::elements(engine, backend, handler, ui);
+    snapshot.ui.extend(alerts);
     // Over every other panel.
     let debug = super::debug_menu::elements(engine, backend, handler, ui);
     snapshot.ui.extend(debug);
