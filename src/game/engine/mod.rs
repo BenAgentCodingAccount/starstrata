@@ -194,6 +194,8 @@ impl GameEngine {
         let mut engine = Self::new_demo_scene_with_defs(defs);
         engine.ecs.insert_resource(map);
         crate::game::clock::give_schedules(&mut engine.ecs);
+        crate::game::traits::give_traits(&mut engine.ecs);
+        crate::game::sleep::settle_in(&mut engine.ecs);
         engine
     }
 

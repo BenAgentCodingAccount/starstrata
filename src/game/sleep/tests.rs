@@ -56,9 +56,27 @@ fn everyone_starts_as_rested_as_their_hours_have_them_and_has_a_bunk() {
 }
 
 #[test]
+fn a_new_game_starts_with_everyone_s_bunk_given_out_and_the_night_shift_in_theirs() {
+    let engine = GameEngine::new_game(Defs::builtin().clone(), 1);
+    let mut abed = 0;
+    for member in engine.roster() {
+        let rest = engine.ecs.get::<Rest>(member.who).unwrap();
+        let bunk = rest.bunk.expect("a bunk");
+        if is_asleep(&engine.ecs, member.who) {
+            abed += 1;
+            assert_eq!(engine.ecs.get::<Position>(member.who), Some(&bunk));
+        }
+    }
+    let night = |who: Entity| slot(&engine.ecs, who) == Slot::Sleep;
+    let late = engine.roster().iter().filter(|m| night(m.who)).count();
+    assert!(abed > 0 && abed == late, "{abed} of {late}");
+}
+
+#[test]
 fn they_sleep_the_night_in_their_bunk_and_get_up_for_their_shift() {
     let mut engine = at_hour(21);
     let who = first(&engine);
+    set_level(&mut engine, who, 40);
     ticks(&mut engine, 600);
     ticks(&mut engine, 300);
     assert!(is_asleep(&engine.ecs, who));

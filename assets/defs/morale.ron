@@ -1,0 +1,40 @@
+// Morale (docs/design/reactions.md): what the player's people do when an enemy
+// turns up, and how long it takes them. Odds are in percent and are rolled once
+// an encounter; times are in ticks (ten a second).
+//
+//   nerve: what moves every roll, in points of a percent:
+//     per_mood:    for each point of mood above or below the plain one, in
+//                  hundredths
+//     per_head:    for each one more on their side than the enemy has near,
+//                  or fewer; no more than most_heads in all
+//     (traits add theirs: traits.ron)
+//   react: what someone without the Combat training to always fight does:
+//     fight, panic: the odds at a plain mood and even numbers; else they back
+//                  off. Nerve is added to fight, half of it taken off panic
+//     per_level:   added to fight for each level in Combat
+//   hurt: someone with a gun whose health is below `below` percent goes on
+//     fighting with these odds plus nerve, else falls back
+//   times:
+//     back_off:    how long they only get away, before they work elsewhere
+//     panic:       how long they hide
+//     hold:        how long someone armed waits for an enemy to show again
+//     patrol:      how long they look for it after
+//     armed:       how long after the last sighting they put their arms away
+//     avoid:       how long nobody goes where an enemy was last seen
+//     forget:      after how long unseen the next sighting is a new encounter
+//   patrol_sight:  how far round a patrol's stop counts as looked at, in tiles
+(
+    nerve: (per_mood: 40, per_head: 20, most_heads: 60),
+    react: (fight: 20, panic: 15, per_level: 10),
+    hurt: (below: 50, fight_on: 10),
+    times: (
+        back_off: 50,
+        panic: 300,
+        hold: 100,
+        patrol: 1200,
+        armed: 3000,
+        avoid: 600,
+        forget: 1200,
+    ),
+    patrol_sight: 8,
+)

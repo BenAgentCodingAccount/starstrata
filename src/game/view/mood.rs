@@ -82,8 +82,8 @@ impl GameEngine {
         let thoughts = mood::thoughts(&self.ecs, self.grids(), who);
         Some(MoodSheet {
             points,
-            heading: mood::heading_for(&self.ecs, &thoughts),
-            base: def.base,
+            heading: mood::heading_for(&self.ecs, who, &thoughts),
+            base: mood::plain(&self.ecs, who),
             work_pct: mood::pace_pct(&self.ecs, who),
             rest: self.rest_of(who),
             fun: self.fun_of(who),

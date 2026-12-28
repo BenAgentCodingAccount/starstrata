@@ -1,0 +1,5 @@
+// How far each kind of sound is heard, in tiles, by good ears in good air with
+// nothing between (crate::game::sound works out the rest).
+[
+    (sound: Shout, tiles: 10),
+]

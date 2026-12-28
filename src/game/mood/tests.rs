@@ -39,7 +39,7 @@ fn mood_drifts_to_the_sum_of_the_thoughts() {
     engine.ecs.get_mut::<Body>(who).unwrap().hunger = weak;
     assert!(causes(&engine, who).contains(&Cause::Weak));
     let all = thoughts(&engine.ecs, engine.grids(), who);
-    let to = heading_for(&engine.ecs, &all);
+    let to = heading_for(&engine.ecs, who, &all);
     assert!(to <= 40);
     let before = mood(&engine, who).level;
     second(&mut engine);

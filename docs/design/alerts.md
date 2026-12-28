@@ -1,0 +1,8 @@
+# Alerts
+
+Agreed with the maintainer 2026-12-28.
+
+- A short stack of cards at the right, the most serious and newest first, possessed or not; one a kind with a count. A click looks there, again at the next of them. The mouse over one shows each, since when and what to do.
+- **Dismissing** one hides it until something new joins it, the problem ends and comes back, or its time is up: about 45 seconds for fire, hostiles and vacuum, 2 minutes for fuel, hunger and the hurt, 5 for the rest.
+- A button under them opens a window: **Active** (each listed, dismissed ones marked) and **History**.
+- A serious one that turns up drops the speed to 1x (never pauses; an option turns it off) and its card flashes.

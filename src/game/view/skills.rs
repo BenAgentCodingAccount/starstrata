@@ -35,6 +35,8 @@ pub struct SkillSheet {
     /// Their `PersistId`.
     pub id: u64,
     pub name: String,
+    /// Each of their traits: its name, and what it does.
+    pub traits: Vec<(String, String)>,
     /// One row per skill, in `Skill::ALL` order.
     pub rows: Vec<SkillRow>,
 }
@@ -67,6 +69,9 @@ impl GameEngine {
         Some(SkillSheet {
             id,
             name: self.person_name(who),
+            traits: crate::game::traits::of(&self.ecs, who)
+                .map(|t| (t.name.clone(), t.words.clone()))
+                .collect(),
             rows,
         })
     }

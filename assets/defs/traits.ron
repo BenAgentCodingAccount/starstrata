@@ -1,0 +1,19 @@
+// Personality traits. Everyone gets none to `most` of them, each with the same
+// odds, never two of the same `about`.
+//
+//   nerve:    points of a percent added to every roll of fighting morale
+//             (morale.ron)
+//   mood:     points added to their plain mood (mood.ron)
+//   thoughts: how much these move them, in percent of what it does to others
+(
+    // One in how many people has none, one, two: weights.
+    counts: [3, 4, 2],
+    traits: [
+        (kind: Brave, about: Fighting, name: "Brave", words: "Far likelier to stand and fight", nerve: 30),
+        (kind: Cowardly, about: Fighting, name: "Cowardly", words: "Far likelier to back off or panic", nerve: -30),
+        (kind: Cheerful, about: Outlook, name: "Cheerful", words: "In a better mood by nature", mood: 8),
+        (kind: Gloomy, about: Outlook, name: "Gloomy", words: "In a worse mood by nature", mood: -8),
+        (kind: ColdBlooded, about: Death, name: "Cold-blooded", words: "Bodies and deaths hardly touch them", thoughts: [(Body, 25), (CrewmateDied, 50)]),
+        (kind: Squeamish, about: Death, name: "Squeamish", words: "Bodies and deaths hit them hard", thoughts: [(Body, 200), (CrewmateDied, 140)]),
+    ],
+)

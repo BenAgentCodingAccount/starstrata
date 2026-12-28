@@ -1477,6 +1477,11 @@ const SCENES: [Scene; 131] = [
         s.send(&[I::ToggleSkills]);
         let shown = s.ui.selection.ids()[0];
         let who = s.engine.body_by_id(shown).unwrap();
+        let traits = starstrata::game::traits::Traits(vec![
+            starstrata::game::defs::Trait::Brave,
+            starstrata::game::defs::Trait::Gloomy,
+        ]);
+        s.engine.ecs.entity_mut(who).insert(traits);
         let learnt = starstrata::game::skills::Practice {
             xp: [350, 40, 0, 499, 20],
             grew: [Some(s.engine.tick_count()), None, None, None, None],
