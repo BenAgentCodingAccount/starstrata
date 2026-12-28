@@ -10,7 +10,7 @@ use crate::render::graphics::framebuffer::Color;
 use crate::render::graphics::sprite_renderer::SpriteRenderer;
 use crate::render::graphics_errors::GraphicsError;
 use crate::render::ui::widgets::Rich;
-use crate::render::ui::{theme, Rect, UiElement};
+use crate::render::ui::{theme, Face, Rect, UiElement};
 
 mod frame;
 mod menu;
@@ -79,12 +79,13 @@ pub fn draw_ui<C: Canvas + ?Sized>(
             UiElement::Label {
                 rect,
                 align,
+                face,
                 size,
                 color,
                 text,
             } => {
                 let (size, color) = (*size as f32 / 100.0, Color::from(*color));
-                frame::draw_label(fb, font, *rect, *align, size, color, text)?;
+                frame::draw_label(fb, font, *rect, *align, (*face, size), color, text)?;
             }
             UiElement::Sprite {
                 x,
@@ -191,7 +192,7 @@ fn draw_text_block<C: Canvas + ?Sized>(
     for line in lines {
         let text_x = panel_x + pad_x as i32;
         let ink = |at| frame::ink(line, at, color);
-        font.rasterize_inked(line, (text_x, current_y), size, ink, fb)?;
+        font.rasterize_inked(Face::Words, line, (text_x, current_y), size, ink, fb)?;
         current_y += line_h as i32 + style::LINE_SPACING as i32;
     }
 

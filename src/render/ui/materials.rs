@@ -103,7 +103,7 @@ pub fn material_sheet(
     let asked = || of.slots.iter().enumerate().filter(|(_, s)| s.slot.which);
     let r = panel(win, of.place, asked().count());
     let mut sheet = Sheet::new(cursor);
-    sheet.ui = titled_window(r, &of.title, cursor);
+    sheet.ui = titled_window(r, crate::render::ui::Dept::Engineering, &of.title, cursor);
     sheet.spot(r, MaterialHit::Panel);
     sheet.spot(widgets::close_button(r), MaterialHit::Close);
     let top = r.y + theme::TITLE_H + 8;

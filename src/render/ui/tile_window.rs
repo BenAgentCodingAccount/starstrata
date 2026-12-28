@@ -209,7 +209,12 @@ pub fn tile_elements(
     cursor: Option<(i32, i32)>,
 ) -> Vec<UiElement> {
     let layout = layout(sheet, win);
-    let mut out = titled_window(layout.panel, &sheet.things.name, cursor);
+    let mut out = titled_window(
+        layout.panel,
+        crate::render::ui::Dept::Cargo,
+        &sheet.things.name,
+        cursor,
+    );
     for (r, line) in &layout.lines {
         match line {
             Line::Head(title) => out.extend(heading(*r, title)),

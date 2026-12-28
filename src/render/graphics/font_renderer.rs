@@ -14,14 +14,21 @@ use crate::render::graphics::framebuffer::Color;
 use crate::render::graphics::glyph_cache::GlyphCache;
 use crate::render::graphics::limits::*;
 use crate::render::graphics_errors::{FontError, GraphicsError};
+use crate::render::ui::Face;
 
-/// Font renderer owning a `fontdue::Font` and an LRU [`GlyphCache`].
+/// Set in the key of a glyph of [`Face::Mono`]; a character and a size
+/// leave it clear.
+const MONO_BIT: u64 = 1 << 63;
+
+/// Font renderer owning a `fontdue::Font` for each [`Face`] and an LRU [`GlyphCache`].
 ///
-/// Glyph bitmaps are cached by `(char, size)` key in [`GlyphCache`], and so
+/// Glyph bitmaps are cached by `(face, char, size)` key in [`GlyphCache`], and so
 /// are the metrics of what was drawn.
 #[derive(Debug)]
 pub struct FontRenderer {
     font: fontdue::Font,
+    /// [`Face::Mono`]'s; without it that is drawn in the first.
+    mono: Option<fontdue::Font>,
     cache: GlyphCache,
     metrics: FastMap<u64, fontdue::Metrics>,
 }
@@ -33,13 +40,28 @@ impl FontRenderer {
     /// that panics inside fontdue maps to [`GraphicsError::FontLoad`] rather
     /// than aborting.
     pub fn new(font_bytes: &[u8]) -> Result<Self, GraphicsError> {
+        Ok(FontRenderer {
+            font: Self::parse(font_bytes)?,
+            mono: None,
+            cache: GlyphCache::new(),
+            metrics: FastMap::default(),
+        })
+    }
+
+    /// Take the font of [`Face::Mono`] from its bytes, checked as the first.
+    pub fn add_mono(&mut self, font_bytes: &[u8]) -> Result<(), GraphicsError> {
+        self.mono = Some(Self::parse(font_bytes)?);
+        Ok(())
+    }
+
+    fn parse(font_bytes: &[u8]) -> Result<fontdue::Font, GraphicsError> {
         if font_bytes.len() > MAX_FONT_FILE_BYTES {
             return Err(GraphicsError::InvalidFormat {
                 format: "font file exceeds MAX_FONT_FILE_BYTES",
             });
         }
 
-        let font = panic::catch_unwind(|| {
+        panic::catch_unwind(|| {
             fontdue::Font::from_bytes(font_bytes, fontdue::FontSettings::default())
         })
         .map_err(|_| GraphicsError::FontLoad {
@@ -49,12 +71,6 @@ impl FontRenderer {
         .map_err(|_| GraphicsError::FontLoad {
             path: PathBuf::new(),
             source: FontError("font is malformed"),
-        })?;
-
-        Ok(FontRenderer {
-            font,
-            cache: GlyphCache::new(),
-            metrics: FastMap::default(),
         })
     }
 
@@ -79,14 +95,15 @@ impl FontRenderer {
         color: Color,
         canvas: &mut C,
     ) -> Result<(), GraphicsError> {
-        self.rasterize_inked(text, (x, y), size, |_| color, canvas)
+        self.rasterize_inked(Face::Words, text, (x, y), size, |_| color, canvas)
     }
 
     /// [`Self::rasterize_text`] with the character at each byte of `text`
     /// in the colour `color` gives for it: one line, spaced as if it were
-    /// all one colour.
+    /// all one colour. Both faces stand on the same line: the first one's.
     pub fn rasterize_inked<C: Canvas + ?Sized>(
         &mut self,
+        face: Face,
         text: &str,
         (x, y): (i32, i32),
         size: f32,
@@ -94,10 +111,15 @@ impl FontRenderer {
         canvas: &mut C,
     ) -> Result<(), GraphicsError> {
         let FontRenderer {
-            font,
+            font: words,
+            mono,
             cache,
             metrics: known,
         } = self;
+        let (font, face_bit) = match (face, mono.as_ref()) {
+            (Face::Mono, Some(mono)) => (mono, MONO_BIT),
+            _ => (&*words, 0),
+        };
         if known.len() > MAX_GLYPH_CACHE_ENTRIES {
             known.clear();
         }
@@ -107,7 +129,7 @@ impl FontRenderer {
         let (x, y, size) = (x as f32 * scale, y as f32 * scale, size * scale);
 
         // Line metrics for baseline alignment
-        let (ascent, _descent, _line_gap) = font
+        let (ascent, _descent, _line_gap) = words
             .horizontal_line_metrics(size)
             .map(|m| (m.ascent, m.descent, m.line_gap))
             .unwrap_or((size * 0.8, -size * 0.2, 0.0));
@@ -116,7 +138,7 @@ impl FontRenderer {
         let mut cursor_x: f32 = x;
 
         for (at, ch) in text.char_indices() {
-            let key = ((ch as u64) << 32) | (size.to_bits() as u64);
+            let key = face_bit | ((ch as u64) << 32) | (size.to_bits() as u64);
             let metrics = *known.entry(key).or_insert_with(|| font.metrics(ch, size));
             let glyph_w = metrics.width as u32;
             let glyph_h = metrics.height as u32;
@@ -192,22 +214,36 @@ impl FontRenderer {
     /// `(ascent - descent + line_gap).ceil()` — the same for every string at
     /// a given size, including an empty one.
     pub fn measure_text(&self, text: &str, size: f32) -> (u32, u32) {
+        self.measure_in(Face::Words, text, size)
+    }
+
+    /// [`Self::measure_text`] of `text` in `face`.
+    pub fn measure_in(&self, face: Face, text: &str, size: f32) -> (u32, u32) {
+        let font = self.face(face);
         let mut total_width: f32 = 0.0;
 
         for ch in text.chars() {
-            let metrics = self.font.metrics(ch, size);
+            let metrics = font.metrics(ch, size);
             total_width += metrics.advance_width;
         }
 
         (total_width.ceil() as u32, self.line_height(size))
     }
 
+    /// The font of `face`; the first one without a second.
+    fn face(&self, face: Face) -> &fontdue::Font {
+        match face {
+            Face::Mono => self.mono.as_ref().unwrap_or(&self.font),
+            Face::Words => &self.font,
+        }
+    }
+
     /// How many bytes from the start of `text`, whole characters, are no
-    /// wider than `room` pixels ([`Self::measure_text`]).
-    pub fn fitting(&self, text: &str, size: f32, room: u32) -> usize {
+    /// wider than `room` pixels ([`Self::measure_in`]).
+    pub fn fitting(&self, face: Face, text: &str, size: f32, room: u32) -> usize {
         let mut width: f32 = 0.0;
         let over = text.char_indices().find(|&(_, ch)| {
-            width += self.font.metrics(ch, size).advance_width;
+            width += self.face(face).metrics(ch, size).advance_width;
             width.ceil() as u32 > room
         });
         over.map_or(text.len(), |(at, _)| at)
@@ -347,7 +383,11 @@ mod tests {
         for room in 0..=font.measure_text(text, 16.0).0 + 5 {
             let wide = |at: &usize| font.measure_text(&text[..*at], 16.0).0 > room;
             let longest = ends().take_while(|at| !wide(at)).last();
-            assert_eq!(Some(font.fitting(text, 16.0, room)), longest, "{room}");
+            assert_eq!(
+                Some(font.fitting(Face::Words, text, 16.0, room)),
+                longest,
+                "{room}"
+            );
         }
     }
 
@@ -374,6 +414,37 @@ mod tests {
         for sign in "·—–…°×−→←↑↓▲▼±é".chars() {
             assert!(font.font.has_glyph(sign), "{sign}");
         }
+    }
+
+    #[test]
+    fn the_second_face_is_measured_and_kept_apart() {
+        use crate::render::ui::mono_text_width;
+        let words = include_bytes!("../../../assets/fonts/default.ttf");
+        let mono = include_bytes!("../../../assets/fonts/JetBrainsMono-Regular.ttf");
+        let mut font = FontRenderer::new(words).unwrap();
+        font.add_mono(mono).unwrap();
+        for text in ["1,250 / 3,000", "47%", "NAV-2", "−10"] {
+            let real = font.measure_in(Face::Mono, text, 16.0).0 as i32;
+            assert!((real - mono_text_width(text, 1600)).abs() <= 1, "{text}");
+        }
+        for sign in "·—–…°×−→←↑↓▲▼±é".chars() {
+            assert!(font.face(Face::Mono).has_glyph(sign), "{sign}");
+        }
+        let white = Color::from((255, 255, 255, 255));
+        let mut drawn = |face| {
+            let mut fb = FrameBuffer::new(40, 40).unwrap();
+            let ink = |_| white;
+            font.rasterize_inked(face, "8", (4, 4), 16.0, ink, &mut fb)
+                .unwrap();
+            let row = |y| (0..40).map(move |x| (x, y));
+            let lit = (0..40).flat_map(row);
+            lit.filter(|&(x, y)| fb.pixel(x, y).unwrap().r > 0)
+                .collect::<Vec<_>>()
+        };
+        let first = drawn(Face::Words);
+        assert_ne!(first, drawn(Face::Mono), "the same sign, another glyph");
+        assert_eq!(first, drawn(Face::Words));
+        assert_eq!(font.cache_len(), 2);
     }
 
     #[test]

@@ -154,7 +154,7 @@ pub fn health_doll(view: &HealthView, win: (u32, u32), target: BodyPart) -> Vec<
         w: PANEL_W,
         h: PANEL_H,
     };
-    let mut out = vec![widgets::window(panel)];
+    let mut out = vec![widgets::readout(panel)];
     let placed = |part: BodyPart| {
         let (x, y, w, h) = part_rect(part);
         Rect::new(x0 + x as i32, (y0 + y) as i32, w as i32, h as i32)

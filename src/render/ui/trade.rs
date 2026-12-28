@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 
 use super::console::{frame, open_over};
-use super::widgets::{self, boxed, button, label, Look, Rich, Rows};
+use super::widgets::{self, button, label, Look, Rich, Rows};
 use super::{theme, Align, ItemIcons, Rect, UiElement};
 use crate::game::trade::{TradeRow, TradeView, Ware};
 use crate::game::view::ResourceGroup;
@@ -17,7 +17,7 @@ const ROW_H: i32 = 32;
 /// The most rows in a column, and the fewest there is room for.
 const PAGE: usize = 11;
 const LEAST: usize = 6;
-const STATUS_H: i32 = 34;
+const STATUS_H: i32 = 60;
 const TAB_H: i32 = 30;
 const TABS_H: i32 = TAB_H + theme::GAP;
 /// The names of the columns.
@@ -246,18 +246,23 @@ pub fn trade_elements(
     let over = |r: Rect| cursor.is_some_and(|(x, y)| r.contains(x, y));
     let dim = theme::TEXT_DIM;
     let mut out = frame(panel, &format!("Trade: {}", view.name), "TRD-1", cursor);
-    let top = Rect::new(
-        panel.x + theme::PAD,
-        panel.y + theme::TITLE_H,
-        panel.w as i32 - 2 * theme::PAD,
-        STATUS_H,
-    );
-    let (ours, theirs) = (view.ours, view.theirs);
-    let purse = format!("You have {ours} credits  ·  They have {theirs}");
-    out.push(label(top, Align::Left, theme::BODY, theme::TEXT, purse));
     let secs = view.left / 10;
-    let leaves = format!("Leaves in {}:{:02}", secs / 60, secs % 60);
-    out.push(label(top, Align::Right, theme::BODY, dim, leaves));
+    let figures = [
+        ("You have", view.ours.to_string(), "credits"),
+        ("They have", view.theirs.to_string(), "credits"),
+        ("Leaves in", format!("{}:{:02}", secs / 60, secs % 60), ""),
+    ];
+    let mut at = Rect::new(
+        panel.x + theme::PAD,
+        panel.y + theme::TITLE_H + 6,
+        panel.w as i32 / 3,
+        STATUS_H - 12,
+    );
+    for (name, value, unit) in figures {
+        let (drawn, wide) = widgets::figure(at, name, &value, unit);
+        out.extend(drawn);
+        at.x += wide + 40;
+    }
     for (group, r) in tabs(view, panel) {
         let of = view.rows.iter().filter(|r| r.group == group);
         let chosen = |r: &TradeRow| amounts.get(&r.ware).is_some_and(|&n| n != 0);
@@ -293,12 +298,8 @@ pub fn trade_elements(
     for (i, of) in rows_shown(view, shown, win.0).enumerate() {
         let r = rows.at(i);
         let now = amounts.get(&of.ware).copied().unwrap_or(0);
-        let edge = if now == 0 {
-            theme::EDGE
-        } else {
-            theme::ACCENT_EDGE
-        };
-        out.push(boxed(r, theme::WELL, edge));
+        let whole = Rect::new(r.x, r.y - 2, r.w as i32, ROW_H);
+        out.extend(widgets::table_row(whole, i, now != 0, over(whole)));
         let (amount, color) = match now {
             0 => ("—".to_string(), dim),
             1.. => (format!("Buy {now}"), theme::WARN),

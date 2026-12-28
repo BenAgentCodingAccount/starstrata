@@ -19,6 +19,8 @@ pub const MOST_CARDS: usize = 5;
 const CARD_W: i32 = 236;
 const CARD_H: i32 = 46;
 const BUTTON_H: i32 = 32;
+/// How large the sign on a card is.
+const SIGN: i32 = 18;
 /// Under the clock and the level.
 const TOP: i32 = 104;
 /// The most of a kind its tooltip lists.
@@ -106,23 +108,21 @@ fn draw_card(sheet: &mut Sheet<CardHit>, card: &AlertCard, r: Rect) {
     };
     let (fill, edge, ink) = look.colors(sheet.hovers(r) || card.flash);
     let edge = if card.flash { theme::TEXT } else { edge };
-    sheet.ui.push(widgets::boxed(r, fill, edge));
+    sheet.ui.push(widgets::plate(r, fill, edge));
+    let mark = Rect::new(r.x + 9, r.y + 6, SIGN, SIGN);
+    sheet.ui.extend(widgets::sign(mark, card.deadly));
     sheet.spot(r, CardHit::Look(card.kind));
     let side = 24;
     let close = Rect::new(r.right() - side - 4, r.y + 4, side, side);
-    let words = r.w as i32 - 20 - side;
+    let left = mark.right() + 8;
+    let words = close.x - 4 - left;
     let name = match card.cases.len() {
         0 | 1 => card.name.clone(),
         n => format!("{}  ×{n}", card.name),
     };
-    sheet.say(
-        Rect::new(r.x + 10, r.y + 3, words, 22),
-        Align::Left,
-        ink,
-        name,
-    );
+    sheet.say(Rect::new(left, r.y + 3, words, 22), Align::Left, ink, name);
     if let Some((what, _)) = card.cases.first() {
-        let line = Rect::new(r.x + 10, r.y + 24, words, 18);
+        let line = Rect::new(left, r.y + 24, words, 18);
         let what = super::activity::shorten(what, theme::SMALL, words);
         sheet.note(line, Align::Left, theme::TEXT, what);
     }

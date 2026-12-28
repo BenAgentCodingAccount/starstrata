@@ -1,5 +1,6 @@
-//! Consoles: the glowing displays of a ship's and a station's computers, in
-//! glass, light and thin lines, as the rest of the windows are not. The
+//! Consoles: the displays of a ship's and a station's computers. Their
+//! frames and buttons are flat, as every window's; only what they measure
+//! (dials, the map, the helm's ring) glows and moves. The
 //! parts they are made of are here ([`Deck`]); each console lays its own
 //! out in its own file.
 //!
@@ -12,7 +13,7 @@ pub mod machine;
 use super::shape::{Kind, Shape};
 use super::theme::{self, Rgba};
 use super::widgets::{self, Rich};
-use super::{Align, Rect, UiElement};
+use super::{Align, Dept, Rect, UiElement};
 
 /// "12.3 l".
 pub fn litres(ml: u64) -> String {
@@ -25,33 +26,14 @@ pub const fn see_through(color: Rgba, alpha: u8) -> Rgba {
 }
 
 /// A console's window: a window as any other ([`widgets::titled_window`]),
-/// glowing, with scan lines, bright corners and a `tag` by its close button.
+/// with its `tag` in a box by the close button.
 pub fn frame(r: Rect, title: &str, tag: &str, cursor: Option<(i32, i32)>) -> Vec<UiElement> {
-    let mut out = widgets::titled_window(r, title, cursor);
+    let mut out = widgets::titled_window(r, Dept::of_tag(tag), title, cursor);
     let close = widgets::close_button(r);
-    let tagged = Rect::new(close.x - 130, close.y, 118, close.h as i32);
-    let (small, dim) = (theme::SMALL, theme::HOLO_DIM);
-    out.push(widgets::label(tagged, Align::Right, small, dim, tag));
-    let cut = theme::WINDOW_CUT as u8;
-    let edge = see_through(theme::HOLO, 190);
-    let clear = see_through(theme::GLASS, 0);
-    let glow = Shape::plate(r, [cut, 0, cut, 0], edge, clear).glow(14);
-    let scan = Shape::of(r.inset(2, 2), Kind::Scan, see_through(theme::HOLO, 11));
-    out.extend([glow, scan].map(UiElement::Shape));
-    out.extend(brackets(r, 26).map(|b| UiElement::Shape(b.glow(6))));
+    let w = widgets::chip_width(tag) + 4;
+    let at = Rect::new(close.x - 10 - w, close.y + 3, w, close.h as i32 - 6);
+    out.extend(widgets::chip(at, theme::TEXT_DIM, tag));
     out
-}
-
-/// Bright lines `long` pixels along the two corners of `r` that are whole.
-fn brackets(r: Rect, long: i32) -> [Shape; 4] {
-    let (right, low) = (r.right() - 1, r.bottom() - 1);
-    [
-        ((right - long, r.y), (right, r.y)),
-        ((right, r.y), (right, r.y + long)),
-        ((r.x, low - long), (r.x, low)),
-        ((r.x, low), (r.x + long, low)),
-    ]
-    .map(|(from, to)| Shape::line(from, to, theme::HOLO_BRIGHT).width(8))
 }
 
 /// What covers a console in `r` as it comes on: drawn last.
@@ -123,13 +105,10 @@ impl Deck {
         color: Rgba,
         text: impl Into<Rich>,
     ) {
-        self.out.push(UiElement::Label {
-            rect,
-            align,
-            size: (size * self.percent) as u32,
-            color,
-            text: text.into(),
-        });
+        // Whole pixels, and never too small to read.
+        let size = (self.px(size) * 100).max(theme::SMALL as i32);
+        self.out
+            .push(widgets::label(rect, align, size as u32, color, text));
     }
 
     fn cut(&self, v: i32) -> u8 {
@@ -139,42 +118,18 @@ impl Deck {
     /// A pane of glass with `title` in its corner and `tag` at its right;
     /// what is left of it below them.
     pub fn pane(&mut self, r: Rect, title: &str, tag: &str) -> Rect {
-        let cuts = [self.cut(16), 0, self.cut(16), 0];
-        let edge = see_through(theme::HOLO, 150);
-        self.shape(Shape::plate(r, cuts, edge, theme::GLASS).glow(self.cut(9)));
-        let scan = see_through(theme::HOLO, 13);
-        let inner = r.inset(2, 2);
-        self.shape(Shape::of(inner, Kind::Scan, scan));
-        // Bright brackets at the corners that are whole.
-        for bright in brackets(r, self.px(26)) {
-            self.shape(bright.glow(self.cut(6)));
-        }
+        let cuts = [self.cut(14), 0, self.cut(14), 0];
+        self.shape(Shape::plate(r, cuts, theme::WINDOW_EDGE, theme::GLASS));
+        let tab = Rect::new(r.x + self.px(14), r.y, self.px(48), 3);
+        let room = Dept::of_tag(tag).color();
+        self.shape(Shape::fade(tab, false, room, room));
         let (pad, head) = (self.px(14), self.px(30));
         let line = Rect::new(r.x + pad, r.y + self.px(3), r.w as i32 - 2 * pad, head);
-        // A short bar before the title, clear of the cut corner.
-        let mark = Rect::new(
-            line.x + self.px(4),
-            line.y + self.px(9),
-            self.px(3),
-            self.px(12),
-        );
-        self.shape(Shape::fade(mark, false, theme::HEAT, theme::HEAT));
-        let words = Rect::new(
-            mark.right() + self.px(7),
-            line.y,
-            line.w as i32 - self.px(14),
-            head,
-        );
-        self.text(words, Align::Left, 13, theme::HOLO_BRIGHT, title);
-        self.text(words, Align::Right, 12, theme::HOLO_DIM, tag);
+        self.text(line, Align::Left, 14, theme::HOLO_BRIGHT, title);
+        self.out
+            .push(widgets::mono(line, Align::Right, theme::HOLO_DIM, tag));
         let under = Rect::new(line.x, line.bottom(), line.w as i32, 1);
-        let gone = see_through(theme::HOLO, 0);
-        self.shape(Shape::fade(
-            under,
-            true,
-            see_through(theme::HOLO, 170),
-            gone,
-        ));
+        self.shape(Shape::fade(under, true, theme::EDGE, theme::EDGE));
         let top = under.bottom() + self.px(8);
         Rect::new(line.x, top, line.w as i32, r.bottom() - pad - top)
     }
@@ -187,37 +142,44 @@ impl Deck {
 
     /// A bar in pieces, `filled` thousandths of it lit.
     pub fn meter(&mut self, r: Rect, filled: u16, color: Rgba) {
-        let pieces = (r.w as i32 / self.px(9)).clamp(1, 60) as u8;
-        let mut bar = Shape::meter(r, pieces, filled, color, see_through(color, 40));
-        bar.kind = Kind::Meter {
-            filled,
-            slant: self.px(4) as i8,
-        };
-        self.shape(bar.glow(self.cut(5)));
+        self.out.extend(widgets::meter(r, filled, color));
     }
 
     /// A button: what it does, a word on how that stands, and its key.
     pub fn key(&mut self, r: Rect, (name, note, key): (&str, &str, &str), look: Key) {
         let hovered = self.cursor.is_some_and(|(x, y)| r.contains(x, y));
         let (line, fill, words) = match look {
-            Key::Main | Key::On => (theme::HEAT, theme::HEAT_GLASS, theme::HEAT_BRIGHT),
-            Key::Ready => (theme::HOLO, theme::GLASS_LIT, theme::HOLO_BRIGHT),
-            Key::Off => (see_through(theme::HOLO, 60), theme::GLASS, theme::HOLO_OFF),
+            Key::Main => (theme::HEAT, theme::HEAT_GLASS, theme::HEAT_BRIGHT),
+            Key::On => (theme::ACCENT_LINE, theme::HEAT_GLASS, theme::HEAT_BRIGHT),
+            Key::Ready => (theme::EDGE, theme::GLASS_LIT, theme::HOLO_BRIGHT),
+            Key::Off => (theme::EDGE, theme::SURFACE_OFF, theme::HOLO_OFF),
         };
-        let (fill, glow) = if hovered && look != Key::Off {
-            (see_through(line, 90), 14)
-        } else {
-            (fill, if look == Key::Off { 0 } else { 7 })
+        let fill = match (hovered, look) {
+            (true, Key::Main | Key::On) => theme::ACCENT_HOVER,
+            (true, Key::Ready) => theme::SURFACE_HOVER,
+            _ => fill,
         };
-        let cuts = [self.cut(10), 0, self.cut(10), 0];
-        let plate = Shape::plate(r, cuts, line, fill).glow(self.cut(glow));
-        self.shape(plate.throbs(look == Key::Main));
+        let cut = theme::CUT as u8;
+        let plate = Shape::plate(r, [cut, 0, cut, 0], line, fill);
+        self.shape(plate.throbs(look == Key::Main).width(6));
+        if matches!(look, Key::Main | Key::On) {
+            self.out.push(widgets::on_bar(r, theme::CUT));
+        }
         let inner = r.inset(self.px(14), self.px(5));
         let half = inner.h as i32 / 2;
         let upper = Rect::new(inner.x, inner.y, inner.w as i32, half);
         let lower = Rect::new(inner.x, inner.y + half, inner.w as i32, half);
         self.text(upper, Align::Left, 15, words, name);
-        self.text(upper, Align::Right, 12, see_through(words, 170), key);
+        if !key.is_empty() {
+            let (w, h) = (widgets::chip_width(key), 18);
+            let at = Rect::new(r.right() - 6 - w, r.y + 6, w, h);
+            let color = if look == Key::Off {
+                theme::HOLO_OFF
+            } else {
+                theme::HOLO_DIM
+            };
+            self.out.extend(widgets::chip(at, color, key));
+        }
         let noted = match look {
             Key::Off => theme::HOLO_OFF,
             _ => theme::HOLO_DIM,

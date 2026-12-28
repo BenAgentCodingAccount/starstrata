@@ -240,7 +240,12 @@ pub fn palette_elements(
 ) -> Vec<UiElement> {
     let at = layout(view, win);
     let under = cursor.map(|c| palette_hit(view, win, c));
-    let mut out = titled_window(at.window, "Build", cursor);
+    let mut out = titled_window(
+        at.window,
+        crate::render::ui::Dept::Engineering,
+        "Build",
+        cursor,
+    );
     out.extend(widgets::search_box(
         at.search,
         &view.search,

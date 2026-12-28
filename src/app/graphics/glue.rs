@@ -6,6 +6,7 @@ use starstrata::assets::{embedded_bytes, AssetRoot};
 use starstrata::game::world::Position;
 use starstrata::game::{Defs, GameEngine};
 use starstrata::render::graphics::camera::Camera;
+use starstrata::render::graphics::frame::MONO_FONT;
 use starstrata::render::graphics::gpu::WgpuRenderer;
 use starstrata::render::graphics::softbuffer_renderer::SoftbufferRenderer;
 use starstrata::render::graphics::ui_draw::MenuHit;
@@ -39,6 +40,10 @@ pub(super) fn load_graphics_assets(backend: &mut RenderBackend, defs: &Defs) {
         let font = embedded_bytes(std::path::Path::new("fonts/default.ttf"));
         if let Some(Ok(())) = font.map(|bytes| renderer.assets_mut().load_font(&bytes)) {
             eprintln!("Note: using the font built into the binary");
+        }
+        let mono = embedded_bytes(std::path::Path::new(MONO_FONT));
+        if let Some(Err(e)) = mono.map(|bytes| renderer.assets_mut().load_mono(&bytes)) {
+            eprintln!("Warning: {e}");
         }
     }
 }

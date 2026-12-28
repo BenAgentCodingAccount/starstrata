@@ -292,7 +292,12 @@ pub fn item_elements(
     cursor: Option<(i32, i32)>,
 ) -> Vec<UiElement> {
     let layout = Layout::new(sheet, buttons, win);
-    let mut out = titled_window(layout.panel, &sheet.name, cursor);
+    let mut out = titled_window(
+        layout.panel,
+        crate::render::ui::Dept::Cargo,
+        &sheet.name,
+        cursor,
+    );
     header(&mut out, sheet, &layout);
     if let Some(beside) = &sheet.beside {
         let (small, dim) = (theme::SMALL, theme::TEXT_DIM);

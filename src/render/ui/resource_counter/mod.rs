@@ -17,7 +17,7 @@ pub use menu::{menu_elements, menu_hit, menu_rows, ResourceMenu, ResourceMenuRow
 pub use prefs::{ItemShown, ResourcePrefs};
 pub use tooltip::readout_tooltip;
 
-use super::widgets::{button, label, row_back, window, Ink, Look, Rich};
+use super::widgets::{button, label, readout, row_back, Ink, Look, Rich};
 use super::{filled, theme, Align, ItemIcons, Rect, UiElement};
 use crate::game::view::{Amount, ResourceCategory, ResourceGroup, ResourceRow};
 
@@ -202,7 +202,7 @@ pub fn readout_elements(
     let on_options = under == Some(ReadoutHit::Header);
     let words = Rect::new(LEFT + PAD, TOP, options_rect().x - LEFT - PAD - 4, HEADER_H);
     let mut out = vec![
-        window(back),
+        readout(back),
         label(words, Align::Left, 1700, theme::TEXT, title),
     ];
     out.extend(button(options_rect(), "Options", Look::Normal, on_options));

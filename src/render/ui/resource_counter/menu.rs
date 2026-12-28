@@ -210,7 +210,12 @@ pub fn menu_elements(
     }
     let rows = menu_rows(all, menu);
     let under = cursor.and_then(|at| menu_hit(all, menu, at));
-    let mut out = titled_window(panel_rect(rows.len()), "Resources shown", cursor);
+    let mut out = titled_window(
+        panel_rect(rows.len()),
+        crate::render::ui::Dept::Cargo,
+        "Resources shown",
+        cursor,
+    );
     for (i, row) in rows.into_iter().enumerate() {
         let r = row_rect(i);
         let end = button_rect(r);
