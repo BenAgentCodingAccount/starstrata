@@ -4,12 +4,14 @@
 //! out itself and hit-tests the same boxes.
 
 pub mod rich;
+mod tooltip;
 
 pub use rich::{plain_lines, Ink, Rich, Span};
+pub use tooltip::Tooltip;
 
 use super::shape::Shape;
 use super::theme::{self, Rgba};
-use super::{Align, Rect, UiElement};
+use super::{mono_text_width, Align, Dept, Face, Rect, UiElement};
 
 /// How a button (or tab, chip or row) looks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,8 +43,8 @@ impl Look {
         match (self, hovered) {
             (Look::Normal, false) => (SURFACE, EDGE, TEXT),
             (Look::Normal, true) => (SURFACE_HOVER, WINDOW_EDGE, TEXT),
-            (Look::On, false) => (ACCENT, ACCENT_EDGE, TEXT),
-            (Look::On, true) => (ACCENT_HOVER, ACCENT_EDGE, TEXT),
+            (Look::On, false) => (ACCENT, ACCENT_LINE, TEXT),
+            (Look::On, true) => (ACCENT_HOVER, ACCENT_LINE, TEXT),
             (Look::Danger, false) => (DANGER, DANGER_EDGE, TEXT),
             (Look::Danger, true) => (DANGER_HOVER, DANGER_EDGE, TEXT),
             (Look::Caution, false) => (CAUTION, CAUTION_EDGE, TEXT),
@@ -54,8 +56,11 @@ impl Look {
 
 /// About how wide `text` is at `size`, in pixels: near enough to make room
 /// for it without the font at hand (a [`UiElement::Label`] that turns out
-/// too narrow cuts its text to fit).
+/// too narrow cuts its text to fit). In the face [`label`] gives it.
 pub fn text_width(text: &str, size: u32) -> i32 {
+    if Face::of(text) == Face::Mono {
+        return mono_text_width(text, size);
+    }
     let em = |c: char| match c {
         '\'' | ',' | '.' | ':' | ';' | '·' | ' ' => 224,
         'l' | '|' | 'i' | '!' | 'I' | 'j' => 254,
@@ -75,19 +80,56 @@ pub fn text_width(text: &str, size: u32) -> i32 {
     (ems * u64::from(size)).div_ceil(100_000) as i32
 }
 
-/// One line of text along `rect`, in the middle of its height.
+/// One line of text along `rect`, in the middle of its height: figures in
+/// the figures' face ([`Face::of`]).
 pub fn label(rect: Rect, align: Align, size: u32, color: Rgba, text: impl Into<Rich>) -> UiElement {
+    let text = text.into();
     UiElement::Label {
         rect,
         align,
+        face: Face::of(&text),
         size,
+        color,
+        text,
+    }
+}
+
+/// [`label`] in the figures' face whatever it says: a key or a tag, small.
+pub fn mono(rect: Rect, align: Align, color: Rgba, text: &str) -> UiElement {
+    UiElement::Label {
+        rect,
+        align,
+        face: Face::Mono,
+        size: theme::SMALL,
         color,
         text: text.into(),
     }
 }
 
-/// A box with a line round it.
+/// A small flat box with a key or a tag in it.
+pub fn chip(r: Rect, color: Rgba, text: &str) -> [UiElement; 2] {
+    let back = Shape::plate(r, [0; 4], theme::EDGE, theme::WELL);
+    [UiElement::Shape(back), mono(r, Align::Centre, color, text)]
+}
+
+/// How wide a [`chip`] with `text` is.
+pub fn chip_width(text: &str) -> i32 {
+    (mono_text_width(text, theme::SMALL) + 8).max(20)
+}
+
+/// A flat box with a line round it: a well, a slot, a field.
 pub fn boxed(rect: Rect, fill: Rgba, edge: Rgba) -> UiElement {
+    UiElement::Frame {
+        rect,
+        fill,
+        edge,
+        cut: 0,
+        raised: false,
+    }
+}
+
+/// What a button is drawn on: only what can be clicked has its corners cut.
+pub fn plate(rect: Rect, fill: Rgba, edge: Rgba) -> UiElement {
     UiElement::Frame {
         rect,
         fill,
@@ -97,10 +139,26 @@ pub fn boxed(rect: Rect, fill: Rgba, edge: Rgba) -> UiElement {
     }
 }
 
+/// The bright bar down the left of what is on, clear of its cut corner.
+pub fn on_bar(r: Rect, cut: u32) -> UiElement {
+    let top = r.y + 1 + cut as i32;
+    let bar = Rect::new(r.x + 1, top, 3, r.bottom() - 1 - top);
+    let color = theme::ACCENT_EDGE;
+    UiElement::Shape(Shape::fade(bar, false, color, color))
+}
+
+/// A button without its words, `edge` round it.
+pub fn button_back(r: Rect, look: Look, hovered: bool) -> Vec<UiElement> {
+    let (fill, edge, _) = look.colors(hovered);
+    let mut out = vec![plate(r, fill, edge)];
+    out.extend((look == Look::On).then(|| on_bar(r, theme::CUT)));
+    out
+}
+
 /// A button with `text` in its middle.
 pub fn button(r: Rect, text: &str, look: Look, hovered: bool) -> Vec<UiElement> {
-    let (fill, edge, color) = look.colors(hovered);
-    let mut out = vec![boxed(r, fill, edge)];
+    let color = look.colors(hovered).2;
+    let mut out = button_back(r, look, hovered);
     out.push(label(
         r.inset(6, 0),
         Align::Centre,
@@ -111,26 +169,36 @@ pub fn button(r: Rect, text: &str, look: Look, hovered: bool) -> Vec<UiElement> 
     out
 }
 
-/// A button with `text` at its left and the key that does the same at its
-/// right.
+/// A button with `text` at its left and the key that does the same in a
+/// [`chip`] at its right.
 pub fn key_button(r: Rect, text: &str, key: &str, look: Look, hovered: bool) -> Vec<UiElement> {
-    let (fill, edge, color) = look.colors(hovered);
-    let inner = r.inset(theme::PAD, 0);
-    let key_color = if look == Look::On {
+    let color = look.colors(hovered).2;
+    let mut out = button_back(r, look, hovered);
+    let words = Rect::new(
+        r.x + KEY_PAD,
+        r.y,
+        text_width(text, theme::BODY) + 6,
+        r.h as i32,
+    );
+    out.push(label(words, Align::Left, theme::BODY, color, text));
+    let side = 20;
+    let w = chip_width(key);
+    let at = Rect::new(r.right() - 8 - w, r.centre().1 - side / 2, w, side);
+    let key_color = if look == Look::Off {
         color
     } else {
         theme::TEXT_DIM
     };
-    vec![
-        boxed(r, fill, edge),
-        label(inner, Align::Left, theme::BODY, color, text),
-        label(inner, Align::Right, theme::SMALL, key_color, key),
-    ]
+    out.extend(chip(at, key_color, key));
+    out
 }
+
+/// Before the words of a [`key_button`].
+const KEY_PAD: i32 = 12;
 
 /// How wide a [`key_button`] is.
 pub fn key_button_width(text: &str, key: &str) -> i32 {
-    text_width(text, theme::BODY) + text_width(key, theme::SMALL) + 14 + 2 * theme::PAD
+    KEY_PAD + text_width(text, theme::BODY) + 10 + chip_width(key) + 8
 }
 
 /// How wide a button with `text` is.
@@ -168,7 +236,7 @@ impl Rows {
     }
 }
 
-/// A box to search with, `typing` when keys go to it. Room for a button that
+/// A box to search with, `typing` when keys go to it. Dept for a button that
 /// empties it is left at its right.
 pub fn search_box(r: Rect, search: &str, typing: bool, hovered: bool) -> Vec<UiElement> {
     let edge = match (typing, hovered) {
@@ -196,49 +264,60 @@ pub fn search_box(r: Rect, search: &str, typing: bool, hovered: bool) -> Vec<UiE
 }
 
 /// The background of a row that can be clicked: filled while under the
-/// mouse or chosen.
-pub fn row_back(r: Rect, on: bool, hovered: bool) -> Option<UiElement> {
+/// mouse or chosen, and then with the bar of what is on.
+pub fn row_back(r: Rect, on: bool, hovered: bool) -> Vec<UiElement> {
     let fill = match (on, hovered) {
         (true, false) => theme::ACCENT,
         (true, true) => theme::ACCENT_HOVER,
         (false, true) => theme::SURFACE_HOVER,
-        (false, false) => return None,
+        (false, false) => return Vec::new(),
     };
-    Some(UiElement::Frame {
-        rect: r,
-        fill,
-        edge: fill,
-        cut: theme::CUT,
-        raised: false,
-    })
+    let mut out = vec![boxed(r, fill, fill)];
+    out.extend(on.then(|| on_bar(r, 0)));
+    out
 }
 
-/// A window with no title bar: a readout or a group of buttons.
+/// A window with no title bar, solid: a tooltip or a menu.
 pub fn window(r: Rect) -> UiElement {
+    framed(r, theme::WINDOW)
+}
+
+/// A readout that is always there: the map shows through a little.
+pub fn readout(r: Rect) -> UiElement {
+    framed(r, theme::READOUT)
+}
+
+fn framed(r: Rect, fill: Rgba) -> UiElement {
     UiElement::Frame {
         rect: r,
-        fill: theme::WINDOW,
+        fill,
         edge: theme::WINDOW_EDGE,
         cut: theme::WINDOW_CUT,
         raised: true,
     }
 }
 
-/// Window `r` with `title` in its title bar and a close button there.
-pub fn titled_window(r: Rect, title: &str, cursor: Option<(i32, i32)>) -> Vec<UiElement> {
+/// Window `r` with `title` in its title bar and a close button there, and
+/// the tab of the `dept` it belongs to.
+pub fn titled_window(
+    r: Rect,
+    dept: Dept,
+    title: &str,
+    cursor: Option<(i32, i32)>,
+) -> Vec<UiElement> {
     let close = close_button(r);
     let hovered = cursor.is_some_and(|(x, y)| close.contains(x, y));
     let look = if hovered { Look::Danger } else { Look::Normal };
-    let mut out = titled(r, title, close.x);
+    let mut out = titled(r, dept, title, close.x);
     let (fill, edge, color) = look.colors(hovered);
-    out.push(boxed(close, fill, edge));
+    out.push(plate(close, fill, edge));
     out.push(label(close, Align::Centre, 2400, color, "×"));
     out
 }
 
 /// Window `r` with `title` in its title bar and no close button.
-pub fn plain_titled_window(r: Rect, title: &str) -> Vec<UiElement> {
-    titled(r, title, r.right())
+pub fn plain_titled_window(r: Rect, dept: Dept, title: &str) -> Vec<UiElement> {
+    titled(r, dept, title, r.right())
 }
 
 /// A title as windows show it.
@@ -246,27 +325,21 @@ pub fn title_words(title: &str) -> String {
     title.to_uppercase()
 }
 
-/// The orange mark before a window's title: how wide, with the space after.
-const MARK_W: i32 = 3;
-pub const TITLE_INDENT: i32 = MARK_W + 9;
-
 /// Window `r` and its title, which ends before `end`.
-fn titled(r: Rect, title: &str, end: i32) -> Vec<UiElement> {
+fn titled(r: Rect, dept: Dept, title: &str, end: i32) -> Vec<UiElement> {
     let bar = title_bar(r);
     let left = bar.x + theme::PAD;
-    let mark = Rect::new(left, bar.centre().1 - 7, MARK_W, 15);
-    let words = left + TITLE_INDENT;
-    let text = Rect::new(words, bar.y, end - words - 6, theme::TITLE_H);
+    let text = Rect::new(left, bar.y, end - left - 6, theme::TITLE_H);
+    let tab = Rect::new(r.x + theme::WINDOW_CUT as i32, r.y, 64, 3);
     let mut out = vec![window(r)];
     out.extend(title_back(r));
-    out.push(super::filled(mark, theme::HEAT));
+    out.push(super::filled(tab, dept.color()));
     let title = title_words(title);
     out.push(label(text, Align::Left, theme::TITLE, theme::TEXT, title));
     out
 }
 
-/// The title bar's fill, cut where the window is, and the line under it,
-/// brightest at the title.
+/// The title bar's fill, cut where the window is, and the line under it.
 fn title_back(r: Rect) -> [UiElement; 2] {
     let bar = title_bar(r).inset(1, 1);
     let cuts = [theme::WINDOW_CUT as u8, 0, 0, 0];
@@ -275,10 +348,9 @@ fn title_back(r: Rect) -> [UiElement; 2] {
         h: 1,
         ..bar
     };
-    let line = Shape::fade(under, true, theme::HOLO, theme::EDGE);
     [
         UiElement::Shape(Shape::plate(bar, cuts, (0, 0, 0, 0), theme::TITLE_BAR)),
-        UiElement::Shape(line),
+        super::filled(under, theme::EDGE),
     ]
 }
 
@@ -299,12 +371,11 @@ pub fn close_button(r: Rect) -> Rect {
 /// A group's heading in `r`, with a line after it to `r`'s end.
 pub fn heading(r: Rect, text: &str) -> Vec<UiElement> {
     let text = title_words(text);
-    let from = r.x + text_width(&text, theme::SMALL) + 12;
-    let rule = Rect::new(from, r.centre().1, r.right() - from, 1);
-    let gone = (theme::EDGE.0, theme::EDGE.1, theme::EDGE.2, 0);
+    let from = r.x + text_width(&text, theme::HEADING) + 12;
+    let rule = Rect::new(from, r.centre().1, (r.right() - from).max(0), 1);
     vec![
-        label(r, Align::Left, theme::SMALL, theme::TEXT_HEADING, text),
-        UiElement::Shape(Shape::fade(rule, true, theme::EDGE, gone)),
+        label(r, Align::Left, theme::HEADING, theme::TEXT_HEADING, text),
+        super::filled(rule, theme::EDGE),
     ]
 }
 
@@ -316,7 +387,7 @@ pub fn bar(r: Rect, (done, total): (u64, u64), fill: Rgba) -> Vec<UiElement> {
         rect: r,
         fill: theme::TRACK,
         edge: theme::EDGE,
-        cut: (r.h / 3).min(3),
+        cut: 0,
         raised: false,
     }];
     if w > 0 {
@@ -328,6 +399,71 @@ pub fn bar(r: Rect, (done, total): (u64, u64), fill: Rgba) -> Vec<UiElement> {
             fill,
         ));
     }
+    out
+}
+
+/// A live reading in `r`: `filled` thousandths of its pieces lit in
+/// `color`. (A [`bar`] is how far something has come.)
+pub fn meter(r: Rect, filled: u16, color: Rgba) -> [UiElement; 2] {
+    let back = Shape::plate(r, [0; 4], theme::EDGE, theme::TRACK);
+    let inner = r.inset(2, 2);
+    let pieces = (inner.w / 9).clamp(1, 60) as u8;
+    let off = theme::faint_off(color);
+    let lit = Shape::meter(inner, pieces, filled, color, off);
+    [back, lit].map(UiElement::Shape)
+}
+
+/// The sign of trouble in the square `r`, told by its shape as well as its
+/// colour: a diamond for what kills, a triangle for what to take care of.
+pub fn sign(r: Rect, deadly: bool) -> Vec<UiElement> {
+    if !deadly {
+        return vec![label(r, Align::Centre, theme::TITLE, theme::WARN, "▲")];
+    }
+    let cut = (r.w / 2) as u8;
+    let white = theme::TEXT;
+    let back = Shape::plate(r, [cut; 4], white, white);
+    let ink = theme::DANGER;
+    vec![
+        UiElement::Shape(back),
+        label(r, Align::Centre, theme::BODY, ink, "!"),
+    ]
+}
+
+/// The one figure a window is about, large, under `name` and with `unit`
+/// small after it; about how wide it all is.
+pub fn figure(r: Rect, name: &str, value: &str, unit: &str) -> (Vec<UiElement>, i32) {
+    let name = title_words(name);
+    let wide = text_width(value, theme::DISPLAY) + 4;
+    let high = r.h as i32 - 16;
+    let over = Rect { h: 16, ..r };
+    let big = Rect::new(r.x, r.y + 16, wide, high);
+    let small = text_width(unit, theme::SMALL) + 4;
+    // On the figure's own line, not in the middle of its height.
+    let after = Rect::new(big.right() + 4, big.y + 5, small, high);
+    let all = text_width(&name, theme::HEADING).max(wide + 4 + small);
+    let left = Align::Left;
+    let drawn = vec![
+        label(over, left, theme::HEADING, theme::TEXT_HEADING, name),
+        label(big, left, theme::DISPLAY, theme::TEXT, value),
+        label(after, left, theme::SMALL, theme::TEXT_DIM, unit),
+    ];
+    (drawn, all)
+}
+
+/// The back of line `i` of a table: every other one a little darker, a
+/// hairline under it, lit from end to end under the mouse, and with the
+/// bar of what is on where something is chosen in it.
+pub fn table_row(r: Rect, i: usize, on: bool, hovered: bool) -> Vec<UiElement> {
+    let fill = match (on, hovered) {
+        (true, true) => theme::ACCENT_HOVER,
+        (true, false) => theme::ACCENT,
+        (false, true) => theme::SURFACE,
+        (false, false) if i.is_multiple_of(2) => theme::ZEBRA,
+        _ => theme::WINDOW,
+    };
+    let under = Rect::new(r.x, r.bottom() - 1, r.w as i32, 1);
+    let mut out = vec![super::filled(r, fill), super::filled(under, theme::EDGE)];
+    out.extend(on.then(|| on_bar(r, 0)));
     out
 }
 
@@ -346,114 +482,11 @@ pub fn bar_segments(r: Rect, (done, total): (u32, u32), fill: Rgba) -> Vec<UiEle
             rect: bar_segment(r, i, total),
             fill: color,
             edge: color,
-            cut: 3,
+            cut: 0,
             raised: false,
         }
     };
     (0..total).map(segment).collect()
-}
-
-/// A tooltip: a title, then rows of a name and an amount, with a note
-/// under them.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Tooltip {
-    pub title: Rich,
-    pub rows: Vec<(Rich, Rich)>,
-    pub note: String,
-}
-
-impl Tooltip {
-    const ROW_H: i32 = 24;
-    /// The most rows in one column; more make another.
-    const COLUMN: usize = 20;
-    /// Space between two columns.
-    const BETWEEN: i32 = 28;
-
-    /// Its size, and how wide each column is.
-    fn size(&self) -> (i32, i32, i32) {
-        let row = |(name, amount): &(Rich, Rich)| {
-            text_width(name, theme::BODY) + 28 + text_width(amount, theme::BODY)
-        };
-        let columns = self.rows.len().div_ceil(Self::COLUMN).max(1) as i32;
-        let title = text_width(&self.title, theme::BODY);
-        let note = text_width(&self.note, theme::SMALL);
-        let words = title.max(note).max(180);
-        let rows = self.rows.iter().map(row).max().unwrap_or(0);
-        let gaps = (columns - 1) * Self::BETWEEN;
-        let each = rows.max((words - gaps + columns - 1) / columns);
-        let w = each * columns + gaps + 2 * theme::PAD;
-        let lines = self.lines() as i32;
-        let rule = if lines == 0 { 0 } else { 8 };
-        let note = if self.note.is_empty() {
-            0
-        } else {
-            Self::ROW_H + 4
-        };
-        (w, Self::ROW_H * (lines + 1) + rule + note + 2 * 10, each)
-    }
-
-    /// How wide it is drawn.
-    pub fn width(&self) -> i32 {
-        self.size().0
-    }
-
-    /// How many rows deep it is: its columns as even as they can be.
-    fn lines(&self) -> usize {
-        let columns = self.rows.len().div_ceil(Self::COLUMN).max(1);
-        self.rows.len().div_ceil(columns)
-    }
-
-    /// Drawn under the pointer at `(x, y)`, or over it where there is no
-    /// room below, so that it never hides what is pointed at.
-    pub fn at_pointer(&self, (x, y): (i32, i32), win: (u32, u32)) -> Vec<UiElement> {
-        let h = self.size().1;
-        let below = y + 26;
-        let room = win.1 as i32 - theme::SCREEN_MARGIN;
-        let y = if below + h <= room { below } else { y - h - 14 };
-        self.elements((x + 14, y), win)
-    }
-
-    /// Drawn with its top-left at `(x, y)`, moved to be all in window `win`.
-    pub fn elements(&self, (x, y): (i32, i32), (win_w, win_h): (u32, u32)) -> Vec<UiElement> {
-        let (w, h, each) = self.size();
-        let keep =
-            |at: i32, size: i32, all: u32| at.min(all as i32 - theme::SCREEN_MARGIN - size).max(0);
-        let r = Rect::new(keep(x, w, win_w), keep(y, h, win_h), w, h);
-        let line = |y: i32| Rect::new(r.x + theme::PAD, y, w - 2 * theme::PAD, Self::ROW_H);
-        let mut at = r.y + 10;
-        let mut out = vec![window(r)];
-        let (body, heading) = (theme::BODY, theme::TEXT_HEADING);
-        out.push(label(line(at), Align::Left, body, heading, &self.title));
-        at += Self::ROW_H;
-        let lines = self.lines();
-        if lines > 0 {
-            let rule = Rect {
-                h: 1,
-                ..line(at + 3)
-            };
-            out.push(super::filled(rule, theme::EDGE));
-            at += 8;
-        }
-        for (i, (name, amount)) in self.rows.iter().enumerate() {
-            let (column, down) = ((i / lines) as i32, (i % lines) as i32);
-            let x = r.x + theme::PAD + column * (each + Self::BETWEEN);
-            let row = Rect::new(x, at + down * Self::ROW_H, each, Self::ROW_H);
-            out.push(label(row, Align::Left, body, theme::TEXT, name));
-            out.push(label(row, Align::Right, body, theme::TEXT_DIM, amount));
-        }
-        at += lines as i32 * Self::ROW_H;
-        if !self.note.is_empty() {
-            let color = theme::TEXT_DIM;
-            out.push(label(
-                line(at + 4),
-                Align::Left,
-                theme::SMALL,
-                color,
-                &self.note,
-            ));
-        }
-        out
-    }
 }
 
 #[cfg(test)]

@@ -102,7 +102,7 @@ fn only_the_words_that_matter_are_coloured() {
     );
     let mut all = lines(1);
     all[0].text = format!(
-        "{raider} (Raider) hit {crew} (Engineer) in the left arm with a Pistol: \
+        "{raider} (Raider) hit {crew} (Engineer) hard in the left arm with a Pistol: \
          12.5 brute damage, now gashed (Armour Vest stopped 7.5)"
     );
     all[0].tone = Tone::Bad;

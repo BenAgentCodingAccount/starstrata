@@ -3,10 +3,31 @@
 Every window, menu, button and tooltip is made of the same few parts, so they
 look and act alike. Change the look in one place, not per screen.
 
-**The look:** dark glass, thin blue lines and cut corners, with orange for what
-is on, chosen or open. A title is in capitals after a short orange mark. Yellow
-asks for care, red is danger. Everyday windows are the quiet version: no scan
-lines, little glow. Consoles are the loud one ("Consoles", below).
+**The look:** a flat engineering schematic in the slate of the station's own
+walls. No gradients, no glow round a window. Three clear steps of depth: a dark
+well (`WELL`), the window (`WINDOW`), and what can be clicked (`SURFACE`).
+Orange is what is on, chosen or open: a tinted back and a bright bar at its left
+edge. Blue is only for what is live: dials, meters, the map. Yellow asks for
+care, red is danger.
+
+- **Corners:** a window's are cut (`WINDOW_CUT`) and a button's a little
+  (`CUT`), so a cut corner means it can be clicked. Wells, slots, fields and
+  bars are square.
+- **Two fonts** (`face.rs`): words in Chakra Petch; figures, keys and tags in
+  JetBrains Mono, whose signs are all as wide. `widgets::label` picks by what it
+  is given ("45 min" is a figure, "Level 0" is words); `widgets::mono` says so.
+- **Sizes** are whole pixels: `DISPLAY` for the one figure a window is about
+  (`widgets::figure`), `TITLE`, `BODY`, `HEADING` (in capitals), `SMALL`.
+- **A tab on a window's top edge** has the floor paint of the part of the station
+  it belongs to (`Dept`): blue for command, orange for engineering, olive for
+  cargo and making, teal for medical, green for food, purple for signals, white
+  for the crew.
+- **Trouble is told three ways:** by colour, by a sign's shape and by a word
+  (`widgets::sign`: a diamond is deadly, a triangle asks for care). Dark red,
+  orange and amber are nearly one colour to a colour-blind eye, so never by
+  colour alone.
+- Windows are solid. Only a readout that is always there (`widgets::readout`)
+  lets the map show through a little.
 
 - **Data, not drawing.** A screen gives a list of `UiElement`
   (`src/render/ui/mod.rs`) each frame. `src/render/graphics/ui_draw/` draws
@@ -51,7 +72,7 @@ lines, little glow. Consoles are the loud one ("Consoles", below).
 
 | Words | `Ink` | Colour |
 | --- | --- | --- |
-| One of your people, or a bystander | `Person` | light blue |
+| One of your people, or a bystander | `Person` | soft blue |
 | An enemy | `Foe` | pink |
 | How much something hurt | `Damage` | orange |
 | A body part or organ | `BodyPart` | tan |
@@ -80,17 +101,17 @@ lines, little glow. Consoles are the loud one ("Consoles", below).
 
 ## Consoles
 
-A ship's or a station's computer opens as a console: light on dark glass, thin
-lines and cut corners, blue for what is there and orange for what is on, moves
-or is the thing to do (`src/render/ui/console/`). `Deck` has the parts: panes,
-readings, meters, buttons. Its words are as large as other windows'.
+A ship's or a station's computer opens as a console (`src/render/ui/console/`):
+a window as any other with its tag in a box (PWR-1), round live instruments.
+Only the instruments glow and move. `Deck` has the parts: panes, readings,
+meters, buttons. Its words are as large as other windows'.
 
 - **`Shape`** (`shape.rs`) is what glows: plates, dials, lines, meters. Each is
   one quad, worked out pixel by pixel in `graphics/gpu/shape.wgsl`, and its
   motion comes from the GPU's clock, so a moving console costs the CPU nothing.
   `graphics/shape_pixels.rs` draws the same on the CPU, standing still.
-- **Motion is gentle:** a flicker of a fifth of a second as it opens, a slow
-  band drifting down the glass, and a soft throb on the button that matters now.
+- **Motion is gentle:** a flicker of a fifth of a second as it opens, and a soft
+  throb of the line round the button that matters now, never of its words.
 - **The helm** is no window: it is up round the edges for as long as someone is
   at a helm, and the ship is flown with it on. Its ring shows the nose (white),
   the way the ship goes (orange) and the grids round it. Its buttons are

@@ -212,7 +212,7 @@ pub fn debug_menu_elements(
 ) -> Vec<UiElement> {
     let r = debug_menu_rect(win);
     let (headings, rows) = layout(win);
-    let mut out = titled_window(r, "Debug menu", cursor);
+    let mut out = titled_window(r, crate::render::ui::Dept::None, "Debug menu", cursor);
     let inside = r.inset(PAD, 0);
     for (y, title) in headings
         .into_iter()

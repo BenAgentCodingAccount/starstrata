@@ -7,7 +7,7 @@
 
 use crate::game::grid::GridId;
 use crate::game::view::{Condition, MoodBand};
-use crate::render::ui::widgets::{self, boxed, label, Look};
+use crate::render::ui::widgets::{self, label, Look};
 use crate::render::ui::{mood_color, theme, Align, Rect, UiElement, PRODUCTION_TAB, SKILLS_TAB};
 
 /// Space to the window's edges and between rows.
@@ -99,13 +99,14 @@ fn tool_label(tool: BarTool) -> (&'static str, &'static str) {
     }
 }
 
-/// One button: what it is, its text and key, its look and its dot colour.
+/// One button: what it is, its text and key, its look and how whose it is
+/// stands, for its dot.
 struct Item {
     button: BarButton,
     text: String,
     key: &'static str,
     look: Look,
-    dot: Option<theme::Rgba>,
+    dot: Option<Condition>,
     /// A crew chip's mood, and whose.
     mood: Option<(u64, u8, MoodBand)>,
     /// Starts a new kind of button, a little apart from the last.
@@ -171,7 +172,7 @@ fn groups(model: &BarModel) -> Vec<Vec<Item>> {
             ..Item::new(BarButton::Grid(*id), name, Look::on(*on))
         });
     let crew = model.crew.iter().map(|c| Item {
-        dot: Some(condition_color(c.condition)),
+        dot: Some(c.condition),
         mood: c.mood.map(|(points, band)| (c.id, points, band)),
         ..Item::new(BarButton::Crew(c.id), &c.name, Look::on(c.selected))
     });
@@ -286,18 +287,27 @@ pub fn bar_elements(
             continue;
         };
         let (fill, edge, color) = item.look.colors(hovered);
+        let (how, dot) = (dot, condition_color(dot));
         // Someone hurt or down has the line round their chip say so too.
         let edge = if dot == theme::GOOD { edge } else { dot };
-        out.push(boxed(r, fill, edge));
+        out.push(widgets::plate(r, fill, edge));
+        out.extend((item.look == Look::On).then(|| widgets::on_bar(r, theme::CUT)));
         let inner = r.inset(12, 0);
         let across = DOT as i32;
         let round = Rect::new(inner.x, inner.centre().1 - across / 2, across, across);
-        out.push(UiElement::Frame {
-            rect: round,
-            fill: dot,
-            edge: dot,
-            cut: DOT / 2,
-            raised: false,
+        // Its shape says it too: round, a triangle, a square.
+        out.push(match how {
+            Condition::Hurt => {
+                let around = round.inset(-4, -4);
+                label(around, Align::Centre, theme::BODY, dot, "▲")
+            }
+            _ => UiElement::Frame {
+                rect: round,
+                fill: dot,
+                edge: dot,
+                cut: if how == Condition::Well { DOT / 2 } else { 0 },
+                raised: false,
+            },
         });
         let words = Rect::new(
             round.right() + 8,

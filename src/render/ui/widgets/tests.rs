@@ -8,7 +8,7 @@ fn the_close_button_is_in_the_title_bar() {
     let (bar, close) = (title_bar(r), close_button(r));
     assert!(bar.contains(close.x, close.y));
     assert!(bar.contains(close.right() - 1, close.bottom() - 1));
-    let drawn = titled_window(r, "Skills", None);
+    let drawn = titled_window(r, crate::render::ui::Dept::Crew, "Skills", None);
     assert!(drawn.iter().any(|e| e.text() == Some("SKILLS")));
 }
 

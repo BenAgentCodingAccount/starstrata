@@ -228,7 +228,7 @@ pub fn skills_elements(
         Some(sheet) if view.schedule.is_none() => format!("{:?}: {}", view.page, sheet.name),
         _ => format!("{:?}", view.page),
     };
-    let mut out = titled_window(r, &title, cursor);
+    let mut out = titled_window(r, crate::render::ui::Dept::Crew, &title, cursor);
     let shown = view.sheet.as_ref().map(|s| s.id);
     for (id, chip) in chooser_rects(view, win) {
         let on = cursor.is_some_and(|(x, y)| chip.contains(x, y));

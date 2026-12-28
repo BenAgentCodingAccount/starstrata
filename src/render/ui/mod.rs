@@ -21,8 +21,10 @@ pub mod console;
 mod craft_tip;
 mod death;
 mod debug_menu;
+mod dept;
 mod escape;
 mod fabricator;
+mod face;
 mod helm;
 mod icons;
 mod inventory;
@@ -59,11 +61,13 @@ pub use choice_table::{sorted, SortBy, TableHit, TableState};
 pub use craft_tip::craft_tip;
 pub use death::*;
 pub use debug_menu::*;
+pub use dept::Dept;
 pub use escape::*;
 pub use fabricator::{
     fabricator_area, fabricator_sheet, line_of, listed, FabArea, FabField, FabHit, FabWindow,
     RankedKind, QUEUE_LINES,
 };
+pub use face::{mono_text_width, Face};
 pub use helm::*;
 pub use icons::ItemIcons;
 pub use inventory::*;
@@ -215,6 +219,7 @@ pub enum UiElement {
     Label {
         rect: Rect,
         align: Align,
+        face: Face,
         size: u32, // Stored as integer pixels * 100 for exact comparison
         color: theme::Rgba,
         text: Rich,

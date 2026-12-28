@@ -4,7 +4,7 @@ use super::*;
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::font_renderer::FontRenderer;
 use crate::render::graphics::framebuffer::{Color, FrameBuffer};
-use crate::render::ui::{Align, MenuLook};
+use crate::render::ui::{Align, Face, MenuLook};
 
 #[test]
 fn blend_rect_half_black_over_white() {
@@ -165,8 +165,10 @@ fn draw_menu_highlights_selected_row() {
         fb.pixel(r.right() as u32 - 10, r.centre().1 as u32)
             .unwrap()
     };
-    assert!(at(1).r > 90 && at(1).b < 40, "orange: {:?}", at(1));
-    assert!(at(0).r < 20 && at(2).r < 20, "only that one");
+    let of = |c: theme::Rgba| Color::from(c);
+    assert_eq!(at(1), of(theme::ACCENT), "orange");
+    let back = of(theme::WINDOW);
+    assert!(at(0) == back && at(2) == back, "only that one");
 }
 
 #[test]
@@ -225,6 +227,7 @@ fn a_label_is_cut_to_its_box() {
     let label = |align| UiElement::Label {
         rect: Rect::new(50, 0, 60, 30),
         align,
+        face: Face::Words,
         size: 1600,
         color: (255, 255, 255, 255),
         text: "Far too long for that box".into(),

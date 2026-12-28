@@ -145,18 +145,6 @@ impl Drawn {
         square.max((o.0 + o.1 + cut) * std::f32::consts::FRAC_1_SQRT_2)
     }
 
-    /// The plate's fill, a little lighter towards the top.
-    fn fill(&self, y: f32) -> Pixel {
-        let sheen = 1.18 - 0.36 * (y / self.size.1.max(1.0)).clamp(0.0, 1.0);
-        let [r, g, b, a] = self.off;
-        [
-            (r * sheen).min(1.0),
-            (g * sheen).min(1.0),
-            (b * sheen).min(1.0),
-            a,
-        ]
-    }
-
     fn plate(&self, p: Point, cuts: [f32; 4]) -> Pixel {
         let d = self.plate_edge(p, cuts);
         let mut out = CLEAR;
@@ -165,7 +153,7 @@ impl Drawn {
             let k = (1.0 - low.max(0.0) / 10.0).clamp(0.0, 1.0);
             out[3] = k * k * 0.5 * (1.0 - inside(d));
         }
-        out = over(out, faded(self.fill(p.1), inside(d)));
+        out = over(out, faded(self.off, inside(d)));
         let from_line = (d + self.width * 0.5).abs() - self.width * 0.5;
         let near = glow_at(from_line, self.reach) * if d < 0.0 { 0.5 } else { 1.0 };
         over(out, faded(self.on, inside(from_line).max(near)))
@@ -317,7 +305,7 @@ pub(super) fn draw_shape<C: Canvas + ?Sized>(shape: &Shape, fb: &mut C) {
             let p = ((x - r.x) as f32 + 0.5, (y - r.y) as f32 + 0.5);
             if let Some(m) = row.filter(|m| x == m.x.max(0) && x < m.right()) {
                 let w = (m.right() - x) as u32;
-                fb.blend_rect(x, y, w, 1, color(drawn.fill(p.1)));
+                fb.blend_rect(x, y, w, 1, color(drawn.off));
                 x = m.right();
                 continue;
             }

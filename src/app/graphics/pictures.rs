@@ -413,6 +413,8 @@ impl Shown {
             let font = include_bytes!("../../../assets/fonts/default.ttf");
             let renderer = glue::graphics_renderer(&mut backend).unwrap();
             renderer.assets_mut().load_font(font).unwrap();
+            let mono = include_bytes!("../../../assets/fonts/JetBrainsMono-Regular.ttf");
+            renderer.assets_mut().load_mono(mono).unwrap();
         }
         let dir = tempfile::tempdir().unwrap();
         let mut ui = UiState {
@@ -688,9 +690,13 @@ impl Shown {
                 UiElement::Frame { rect, .. } if !whole(*rect) => out.push(format!("{rect:?}")),
                 UiElement::Shape(shape) if !whole(shape.rect) => out.push(format!("{shape:?}")),
                 UiElement::Label {
-                    rect, size, text, ..
+                    rect,
+                    face,
+                    size,
+                    text,
+                    ..
                 } => {
-                    let wide = font.measure_text(text, *size as f32 / 100.0).0;
+                    let wide = font.measure_in(*face, text, *size as f32 / 100.0).0;
                     if wide > rect.w || !whole(*rect) {
                         out.push(format!("{text:?}: {wide} in {}", rect.w));
                     }

@@ -215,13 +215,7 @@ fn hold(deck: &mut Deck, r: Rect, bearing: u16) {
 
 fn top(deck: &mut Deck, view: &HelmView, r: Rect) {
     let cuts = [0, 0, deck.cut(20), deck.cut(20)];
-    let edge = see_through(theme::HOLO, 150);
-    deck.shape(Shape::plate(r, cuts, edge, theme::GLASS).glow(deck.cut(9)));
-    deck.shape(Shape::of(
-        r.inset(20, 2),
-        Kind::Scan,
-        see_through(theme::HOLO, 13),
-    ));
+    deck.shape(Shape::plate(r, cuts, theme::WINDOW_EDGE, theme::GLASS));
     let half = r.h as i32 / 2;
     let upper = Rect::new(r.x, r.y + deck.px(4), r.w as i32, half);
     let lower = Rect::new(r.x, r.y + half, r.w as i32, half - deck.px(3));

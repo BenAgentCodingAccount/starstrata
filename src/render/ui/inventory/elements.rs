@@ -32,7 +32,12 @@ impl InventoryScreen {
     /// popup is the last element.
     pub fn elements(&self, view: &InventoryView, win: (u32, u32)) -> Vec<UiElement> {
         let layout = self.layout(view, win);
-        let mut out = titled_window(layout.panel, "Inventory", None);
+        let mut out = titled_window(
+            layout.panel,
+            crate::render::ui::Dept::Crew,
+            "Inventory",
+            None,
+        );
         for &(slot, _, _) in &DOLL {
             let r = paperdoll::slot_rect(layout.doll, slot);
             self.slot_box(&mut out, view.slot(slot), r, view);

@@ -10,7 +10,7 @@ use crate::render::graphics::font_renderer::FontRenderer;
 use crate::render::graphics::framebuffer::Color;
 use crate::render::graphics_errors::GraphicsError;
 use crate::render::ui::widgets::{self, row_back, Look, Rich};
-use crate::render::ui::{theme, Align, MenuLook, Rect, UiElement};
+use crate::render::ui::{theme, Align, Face, MenuLook, Rect, UiElement};
 
 /// Where a menu's parts are, as drawn.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -117,7 +117,7 @@ pub fn element_menu_layout(
     };
     let m = parts(element)?;
     let size = m.size as f32 / 100.0;
-    let width = |text: &str| font.measure_text(text, size).0 as i32;
+    let width = |text: &str| font.measure_in(Face::of(text), text, size).0 as i32;
     let line_h = font.line_height(size) as i32;
     // A row's height, the space under it and beside its text.
     let (row_h, gap, side) = match m.look {
@@ -175,7 +175,6 @@ pub fn element_menu_layout(
     };
     let title = widgets::title_words(m.title);
     let title_w = font.measure_text(&title, theme::TITLE as f32 / 100.0).0 as i32
-        + widgets::TITLE_INDENT
         + if m.closable { theme::TITLE_H } else { 0 };
     let hint_w = font.measure_text(m.hint, theme::SMALL as f32 / 100.0).0 as i32;
     let rows_w = match m.look {
@@ -298,9 +297,9 @@ pub(super) fn draw_menu<C: Canvas + ?Sized>(
     let mut under = if m.title.is_empty() {
         vec![widgets::window(layout.panel)]
     } else if layout.close.is_some() {
-        widgets::titled_window(layout.panel, m.title, None)
+        widgets::titled_window(layout.panel, crate::render::ui::Dept::None, m.title, None)
     } else {
-        widgets::plain_titled_window(layout.panel, m.title)
+        widgets::plain_titled_window(layout.panel, crate::render::ui::Dept::None, m.title)
     };
     if let Some(hint) = layout.hint {
         let (size, color) = (theme::SMALL, theme::TEXT_DIM);
@@ -333,14 +332,13 @@ pub(super) fn draw_menu<C: Canvas + ?Sized>(
                 (true, _) => Look::Off,
                 (false, on) => Look::on(on),
             };
-            let (fill, edge, _) = look.colors(false);
-            Some(widgets::boxed(r, fill, edge))
+            widgets::button_back(r, look, false)
         } else if m.look == MenuLook::List {
             row_back(r, chosen && !off, chosen && off)
         } else {
-            None
+            Vec::new()
         };
-        draw_ui(back.as_slice(), &camera, font, fb, None)?;
+        draw_ui(&back, &camera, font, fb, None)?;
         draw_row(&m, i, r, (button, off), font, fb)?;
     }
     Ok(())
@@ -381,13 +379,14 @@ fn draw_row<C: Canvas + ?Sized>(
         Align::Left
     };
     // What is at the right end is never cut; the text before it may be.
-    let right_w = font.measure_text(&right, size).0;
+    let right_w = font.measure_in(Face::of(&right), &right, size).0;
     let room = if right.is_empty() { 0 } else { right_w + 12 };
     let text = Rect {
         w: inner.w.saturating_sub(room),
         ..inner
     };
-    draw_label(fb, font, text, align, size, Color::from(color), &left)?;
+    let face = (Face::of(&left), size);
+    draw_label(fb, font, text, align, face, Color::from(color), &left)?;
     if right.is_empty() {
         return Ok(());
     }
@@ -406,7 +405,7 @@ fn draw_row<C: Canvas + ?Sized>(
         font,
         end,
         Align::Right,
-        size,
+        (Face::of(&right), size),
         Color::from(color),
         &right,
     )?;

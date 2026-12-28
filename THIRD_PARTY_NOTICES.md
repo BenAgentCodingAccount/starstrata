@@ -46,6 +46,13 @@ Optional crates, built only with the `graphics` feature (the window renderer).
 
 ## 4. Bundled Fonts
 
+### `assets/fonts/JetBrainsMono-Regular.ttf` — JetBrains Mono Regular
+
+- **Author / Foundry**: The JetBrains Mono Project Authors (JetBrains)
+- **License**: SIL Open Font License 1.1 (OFL-1.1)
+- **Source**: `JetBrainsMono-Regular.ttf`, unchanged, from [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono)
+- **OFL License Text and Copyright Notice**: See [`assets/fonts/JetBrainsMono-OFL.txt`](assets/fonts/JetBrainsMono-OFL.txt)
+
 ### `assets/fonts/default.ttf` — Chakra Petch Medium
 
 - **Author / Foundry**: The Chakra Petch Project Authors (Cadson Demak)

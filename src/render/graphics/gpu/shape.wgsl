@@ -62,7 +62,8 @@ fn plate_edge(p: vec2<f32>, size: vec2<f32>, cuts: vec4<f32>) -> f32 {
     return max(square, (o.x + o.y + cut) * 0.70710678);
 }
 
-fn plate(s: ShapeIn, reach: f32, width: f32, raised: bool) -> vec4<f32> {
+// `lit` is how strong its line is now.
+fn plate(s: ShapeIn, reach: f32, width: f32, raised: bool, lit: f32) -> vec4<f32> {
     let d = plate_edge(s.p, s.size, s.a);
     var out = vec4<f32>(0.0);
     if (raised) {
@@ -70,14 +71,11 @@ fn plate(s: ShapeIn, reach: f32, width: f32, raised: bool) -> vec4<f32> {
         let k = clamp(1.0 - max(low, 0.0) / 10.0, 0.0, 1.0);
         out = vec4<f32>(0.0, 0.0, 0.0, k * k * 0.5 * (1.0 - inside(d)));
     }
-    // A little lighter towards the top.
-    let sheen = 1.18 - 0.36 * clamp(s.p.y / max(s.size.y, 1.0), 0.0, 1.0);
-    let fill = vec4<f32>(min(s.second.rgb * sheen, vec3<f32>(1.0)), s.second.a * inside(d));
-    out = over(out, fill);
+    out = over(out, vec4<f32>(s.second.rgb, s.second.a * inside(d)));
     let from_line = abs(d + width * 0.5) - width * 0.5;
     // The glow falls outside whole, inside at half its strength.
     let near = glow_at(max(from_line, 0.0), reach) * select(1.0, 0.5, d < 0.0);
-    let line = s.color.a * max(inside(from_line), near);
+    let line = s.color.a * max(inside(from_line), near) * lit;
     return over(out, vec4<f32>(s.color.rgb, line));
 }
 
@@ -236,9 +234,12 @@ fn shape_at(s: ShapeIn, time: f32, since: f32) -> vec4<f32> {
     let reach = f32((s.word >> 8u) & 255u);
     let width = f32((s.word >> 16u) & 255u) * 0.25;
     let n = f32(s.word >> 24u);
+    let kind = s.word & 15u;
+    let throbs = (s.word & 32u) != 0u;
+    let beat = select(1.0, 0.72 + 0.28 * sin(time * 4.2), throbs);
     var out = vec4<f32>(0.0);
-    switch (s.word & 15u) {
-        case 0u: { out = plate(s, reach, width, raised); }
+    switch (kind) {
+        case 0u: { out = plate(s, reach, width, raised, beat); }
         case 1u: { out = arc(s, reach, width, n); }
         case 2u: { out = line(s, reach, width); }
         case 3u: { out = meter(s, reach, n); }
@@ -256,13 +257,13 @@ fn shape_at(s: ShapeIn, time: f32, since: f32) -> vec4<f32> {
         default: { out = boot(s, since); }
     }
     // What has no glow of its own ends at its box.
-    let k = s.word & 15u;
-    if (k >= 5u && k <= 8u) {
+    if (kind >= 5u && kind <= 8u) {
         let edge = max(max(-s.p.x, s.p.x - s.size.x), max(-s.p.y, s.p.y - s.size.y));
         out.a = out.a * inside(edge);
     }
-    if ((s.word & 32u) != 0u) {
-        out.a = out.a * (0.72 + 0.28 * sin(time * 4.2));
+    // Of a plate only the line throbs: what is written on it stays clear.
+    if (kind != 0u) {
+        out.a = out.a * beat;
     }
     return out;
 }

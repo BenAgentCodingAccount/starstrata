@@ -162,7 +162,12 @@ fn draw_row(sheet: &mut Sheet<AlertsWindowHit>, r: Rect, row: &AlertRow, active:
         (false, true) => theme::BAD,
         (false, false) => theme::WARN,
     };
-    sheet.say(part(r.x + 10, NAME_W), Align::Left, ink, row.name.as_str());
+    if !row.dismissed {
+        let mark = Rect::new(r.x + 8, r.centre().1 - 8, 16, 16);
+        sheet.ui.extend(widgets::sign(mark, row.deadly));
+    }
+    let name = part(r.x + 32, NAME_W - 22);
+    sheet.say(name, Align::Left, ink, row.name.as_str());
     let when = part(end - SINCE_W - 10, SINCE_W);
     let what = part(r.x + 10 + NAME_W, when.x - r.x - NAME_W - 20);
     let words = super::super::activity::shorten(&row.what, theme::BODY, what.w as i32);

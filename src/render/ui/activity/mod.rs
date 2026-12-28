@@ -239,7 +239,7 @@ pub fn activity_elements(
     if !view.open {
         return closed(view, words, r, under.is_some());
     }
-    let mut out = widgets::plain_titled_window(r, "Activity log");
+    let mut out = widgets::plain_titled_window(r, crate::render::ui::Dept::Command, "Activity log");
     out.extend(search_box(view, r, under));
     let look = if under == Some(LogHit::Toggle) {
         theme::SURFACE_HOVER
@@ -279,7 +279,7 @@ pub fn activity_elements(
 
 /// The bar while it is closed: the newest line.
 fn closed(view: &ActivityView, lexicon: &Lexicon, r: Rect, hovered: bool) -> Vec<UiElement> {
-    let mut out = vec![widgets::window(r)];
+    let mut out = vec![widgets::readout(r)];
     if hovered {
         out.push(boxed(r.inset(1, 1), theme::SURFACE_HOVER, theme::EDGE));
     }

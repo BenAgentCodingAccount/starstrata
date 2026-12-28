@@ -33,6 +33,9 @@ use crate::render::graphics::ui_draw::draw_ui;
 use crate::render::graphics_errors::GraphicsError;
 use crate::render::snapshot::RenderSnapshot;
 
+/// The font figures are in, in the assets folder.
+pub const MONO_FONT: &str = "fonts/JetBrainsMono-Regular.ttf";
+
 /// Background colour behind the map: dark blue-grey `#1E1E23`.
 pub const CLEAR_COLOR: Color = Color {
     r: 30,
@@ -84,8 +87,16 @@ impl RenderAssets {
         Ok(())
     }
 
+    /// Gives the text renderer its second font, for figures: nothing
+    /// without a first ([`Self::load_font`]).
+    pub fn load_mono(&mut self, font_bytes: &[u8]) -> Result<(), GraphicsError> {
+        self.font
+            .as_mut()
+            .map_or(Ok(()), |f| f.add_mono(font_bytes))
+    }
+
     /// Load the game's assets from `assets_root` (the repository's `assets/`
-    /// folder): the font `fonts/default.ttf`, entity sprites from `sprites/`,
+    /// folder): the fonts `fonts/default.ttf` and [`MONO_FONT`], entity sprites from `sprites/`,
     /// tile sprites from `sprites/tiles/` and the site overlay. `defs` says
     /// which kinds are drawn per heading.
     ///
@@ -107,6 +118,14 @@ impl RenderAssets {
                 "no font loaded; text rendering will be unavailable. Provide a valid .ttf                  font at assets/fonts/default.ttf to enable text rendering."
                     .to_string(),
             );
+        }
+        let mono_path = assets_root.join(MONO_FONT);
+        let mono = crate::render::graphics::asset_loader::load_font(&mono_path);
+        if !mono.is_ok_and(|bytes| self.load_mono(&bytes).is_ok()) {
+            warnings.push(format!(
+                "failed to load font {}: figures are in the first font",
+                mono_path.display()
+            ));
         }
         let sprite_dir = assets_root.join("sprites");
         self.sprites = SpriteRenderer::new();
