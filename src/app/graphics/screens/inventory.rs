@@ -85,12 +85,8 @@ impl Screen for InventoryScreen {
                 Outcome::Stay
             }
             InvEffect::ScanSelf => {
-                let engine = &*cx.engine;
-                if let Some(scan) = engine.player().and_then(|p| engine.scan_of(p)) {
-                    let title = "Health analyzer: you".to_string();
-                    let screen =
-                        starstrata::render::mouse::LookScreen::scan(engine.defs(), &scan, title);
-                    cx.ui.screens.push(screen);
+                if let Some(id) = cx.engine.player_id() {
+                    cx.ui.skills.show_scan(id);
                 }
                 Outcome::Stay
             }

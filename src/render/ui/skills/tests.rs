@@ -213,6 +213,7 @@ fn the_mood_page_lists_every_thought_and_adds_up_what_does_not_fit() {
         )),
         schedule: None,
         health: None,
+        surgery: None,
     };
     let texts = |view: &SkillsPanelView| -> Vec<String> {
         let all = skills_elements(view, WIN, None);

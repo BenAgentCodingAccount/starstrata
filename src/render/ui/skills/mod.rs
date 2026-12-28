@@ -19,9 +19,11 @@ use crate::render::health_hud::top_edge;
 mod health;
 mod mood;
 mod schedule;
-pub use health::{kills, order_text, waiting_text, HealthSpot, HealthView, PartSort, PartsView};
+mod surgery;
+pub use health::{HealthPage, HealthSpot};
 pub use mood::{heading_text, mood_color};
 pub use schedule::{ScheduleSpot, ScheduleView};
+pub use surgery::{kills, order_text, waiting_text, PartSort, PartsView, SurgerySpot, SurgeryView};
 
 /// The panel's size: what its largest page needs, and room for all of it in
 /// the smallest window.
@@ -46,8 +48,10 @@ pub enum Page {
     #[default]
     Skills,
     Mood,
-    /// Their organs and limbs, and what is ordered done to them.
+    /// What is wrong with them, part by part, and how they feel.
     Health,
+    /// Their organs and limbs, and what is ordered done to them.
+    Surgery,
     /// Everyone's hours, whoever is selected.
     Schedule,
 }
@@ -63,8 +67,10 @@ pub struct SkillsPanelView {
     pub mood: Option<(MoodSheet, MoodBand)>,
     /// Everyone's hours, on that page.
     pub schedule: Option<ScheduleView>,
-    /// Their body, on that page.
-    pub health: Option<HealthView>,
+    /// How their body is, on that page.
+    pub health: Option<HealthPage>,
+    /// What is in it and what is ordered, on that page.
+    pub surgery: Option<SurgeryView>,
 }
 
 impl SkillsPanelView {
@@ -101,7 +107,7 @@ const TRAIT_H: i32 = 20;
 /// The traits of whoever the page is about, over it.
 fn traits(view: &SkillsPanelView) -> &[(String, String)] {
     match (&view.sheet, &view.schedule) {
-        (Some(sheet), None) if view.health.is_none() => &sheet.traits,
+        (Some(sheet), None) if matches!(view.page, Page::Skills | Page::Mood) => &sheet.traits,
         _ => &[],
     }
 }
@@ -135,6 +141,11 @@ pub fn schedule_at(
 /// What on the Health page is at framebuffer pixel `at`.
 pub fn health_at(view: &SkillsPanelView, win: (u32, u32), at: (i32, i32)) -> Option<HealthSpot> {
     health::health_page(view.health.as_ref()?, page_rect(view, win), None).at(at)
+}
+
+/// What on the Surgery page is at framebuffer pixel `at`.
+pub fn surgery_at(view: &SkillsPanelView, win: (u32, u32), at: (i32, i32)) -> Option<SurgerySpot> {
+    surgery::surgery_page(view.surgery.as_ref()?, page_rect(view, win), None).at(at)
 }
 
 /// Where each name goes, from the names' top-left corner, with several to
@@ -185,16 +196,17 @@ pub fn chooser_at(view: &SkillsPanelView, win: (u32, u32), (x, y): (i32, i32)) -
 }
 
 /// Where the button of each page is, right under the title.
-pub fn page_rects(win: (u32, u32)) -> [(Page, Rect); 4] {
+pub fn page_rects(win: (u32, u32)) -> [(Page, Rect); 5] {
     let panel = panel_rect(win);
     let (x, y) = (panel.x + PAD, panel.y + TOP);
-    let w = (panel.w as i32 - 2 * PAD - 3 * theme::GAP) / 4;
+    let w = (panel.w as i32 - 2 * PAD - 4 * theme::GAP) / 5;
     let at = |i: i32| Rect::new(x + i * (w + theme::GAP), y, w, theme::BUTTON_H);
     [
         (Page::Skills, at(0)),
         (Page::Mood, at(1)),
         (Page::Health, at(2)),
-        (Page::Schedule, at(3)),
+        (Page::Surgery, at(3)),
+        (Page::Schedule, at(4)),
     ]
 }
 
@@ -248,6 +260,10 @@ pub fn skills_elements(
     }
     if let Some(body) = &view.health {
         out.extend(health::health_page(body, page_rect(view, win), cursor).ui);
+        return out;
+    }
+    if let Some(body) = &view.surgery {
+        out.extend(surgery::surgery_page(body, page_rect(view, win), cursor).ui);
         return out;
     }
     let top = page_rect(view, win).y;

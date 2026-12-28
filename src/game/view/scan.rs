@@ -9,7 +9,7 @@ use crate::game::engine::GameEngine;
 use crate::game::medical::chemistry::overdosed;
 use crate::game::medical::{BloodType, Body, BodyPart, Organ, Reagent, Stage};
 use crate::game::read;
-use crate::game::world::PersistId;
+use crate::game::world::{Item, PersistId};
 
 /// One body part on a scan: brute and burn, in hundredths of a point.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -75,6 +75,15 @@ impl GameEngine {
         read::with::<Body>(&self.ecs)
             .find(|(e, _)| e.get::<PersistId>().is_some_and(|p| p.0 == id))
             .map(|(e, _)| e.id())
+    }
+
+    /// Whether `who` has a health analyzer on them.
+    pub fn has_analyzer(&self, who: Entity) -> bool {
+        let all = crate::game::equipment::carried(&self.ecs, who);
+        let items = all.iter().filter_map(|c| self.ecs.get::<Item>(c.item));
+        items
+            .filter_map(|i| self.defs().item(i.item_type_id))
+            .any(|d| d.scans)
     }
 
     /// The health analyzer's readout of `who`'s body.

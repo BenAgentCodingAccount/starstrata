@@ -4,8 +4,9 @@
 
 use crate::game::defs::Defs;
 use crate::game::medical::{BodyPart, Organ, Stage};
-use crate::game::view::{InjuryView, PartScan, ScanView};
+use crate::game::view::{Feeling, InjuryView, PartCondition, PartScan, ScanView};
 use crate::render::health_hud::share_ink;
+use crate::render::ui::theme::{self, Rgba};
 use crate::render::ui::units;
 use crate::render::ui::widgets::{Ink, Rich};
 
@@ -173,6 +174,67 @@ fn organ_line(organ: Organ, permille: u32) -> Rich {
             },
             &format!("{}% damaged", permille / 10),
         )
+}
+
+/// What is wrong with a part, by looks: "badly bruised, bleeding".
+pub fn condition_words(part: &PartCondition) -> String {
+    if part.missing {
+        return "missing".to_string();
+    }
+    let brute = [
+        "",
+        "slightly bruised",
+        "bruised",
+        "badly bruised",
+        "mangled",
+    ];
+    let burn = ["", "slightly burned", "burned", "badly burned", "charred"];
+    let bleeding = ["", "bleeding a little", "bleeding", "bleeding heavily"];
+    let word = |list: &[&'static str], n: u8| list[usize::from(n).min(list.len() - 1)];
+    let words = [
+        part.fitted.as_deref().unwrap_or(""),
+        word(&brute, part.brute),
+        word(&burn, part.burn),
+        word(&bleeding, part.bleeding),
+    ];
+    let said: Vec<&str> = words.into_iter().filter(|w| !w.is_empty()).collect();
+    match said.is_empty() {
+        true => "fine".to_string(),
+        false => said.join(", "),
+    }
+}
+
+/// A feeling in words, and how much it matters.
+pub fn feeling_words(feeling: Feeling) -> (&'static str, Rgba) {
+    let by = |n: u8, words: [&'static str; 3]| {
+        let at = usize::from(n.clamp(1, 3) - 1);
+        (words[at], [theme::TEXT, theme::WARN, theme::BAD][at])
+    };
+    match feeling {
+        Feeling::Dead => ("Dead", theme::BAD),
+        Feeling::Fading => ("Slipping away", theme::BAD),
+        Feeling::Pain(n) => by(n, ["A dull ache", "In pain", "In agony"]),
+        Feeling::Faint(n) => by(
+            n,
+            [
+                "A little light-headed",
+                "Pale and light-headed",
+                "Cold and about to faint",
+            ],
+        ),
+        Feeling::Breathless(n) => by(n, ["Short of breath", "Gasping for air", "Suffocating"]),
+        Feeling::Sick(n) => by(n, ["Queasy", "Sick and feverish", "Violently ill"]),
+        Feeling::Headache => ("A splitting headache", theme::WARN),
+        Feeling::Dim => ("Hard to see", theme::WARN),
+        Feeling::WeakHeart => ("Heart flutters, chest is tight", theme::WARN),
+        Feeling::Cramps => ("Stomach cramps", theme::WARN),
+        Feeling::Shaking => ("Shaking and sweating", theme::BAD),
+        Feeling::WornOut => ("Worn out", theme::WARN),
+        Feeling::Hungry(n) => by(n, ["Hungry", "Weak with hunger", "Starving"]),
+        Feeling::Energetic => ("Full of energy", theme::GOOD),
+        Feeling::Mending => ("Wounds itch as they heal", theme::GOOD),
+        Feeling::Steady => ("Steady hands", theme::GOOD),
+    }
 }
 
 /// What anyone sees of `injuries`, a line each; nothing when unhurt.

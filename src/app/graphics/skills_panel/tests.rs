@@ -88,11 +88,11 @@ fn a_part_is_ordered_in_and_a_heart_only_once_sure() {
     let at = *engine.ecs.get::<Position>(me).unwrap();
     let arm = engine.defs().new_item(158, 1);
     engine.spawn_with_id((at, arm));
-    ui.skills.show_health(id);
-    let mut hit = |engine: &mut GameEngine, spot: HealthSpot| {
+    ui.skills.show_surgery(id);
+    let mut hit = |engine: &mut GameEngine, spot: SurgerySpot| {
         let shown = view(engine, &ui);
         let mut all = (0..W as i32).flat_map(|x| (0..H as i32).map(move |y| (x, y)));
-        let found = all.find(|&at| health_at(&shown, (W, H), at) == Some(spot));
+        let found = all.find(|&at| surgery_at(&shown, (W, H), at) == Some(spot));
         let (x, y) = found.unwrap_or_else(|| panic!("{spot:?} is there"));
         assert!(click(left(x, y), engine, &backend, &handler, &mut ui));
     };
@@ -100,14 +100,55 @@ fn a_part_is_ordered_in_and_a_heart_only_once_sure() {
         let sheet = engine.body_sheet(id).unwrap();
         sheet.orders.iter().map(|o| o.order).collect::<Vec<_>>()
     };
-    hit(&mut engine, HealthSpot::Extract(Organ::Heart));
+    hit(&mut engine, SurgerySpot::Extract(Organ::Heart));
     assert_eq!(orders(&engine), [], "asked first");
-    hit(&mut engine, HealthSpot::Extract(Organ::Heart));
+    hit(&mut engine, SurgerySpot::Extract(Organ::Heart));
     assert_eq!(orders(&engine), [MedicalOrder::Extract(Organ::Heart)]);
-    hit(&mut engine, HealthSpot::Cancel(0));
-    hit(&mut engine, HealthSpot::Pick(Organ::LeftArm));
+    hit(&mut engine, SurgerySpot::Cancel(0));
+    hit(&mut engine, SurgerySpot::Pick(Organ::LeftArm));
     let item = engine.part_choices(id, Organ::LeftArm)[0].item;
-    hit(&mut engine, HealthSpot::Take(item));
+    hit(&mut engine, SurgerySpot::Take(item));
     let organ = Organ::LeftArm;
     assert_eq!(orders(&engine), [MedicalOrder::Install { organ, item }]);
+}
+
+#[test]
+fn possessed_they_feel_their_wounds_and_an_analyzer_gives_the_numbers() {
+    use starstrata::game::medical::{Body, BodyPart};
+    use starstrata::render::ui::{health_at, HealthSpot};
+    let (mut engine, backend, handler, mut ui) = setup();
+    let me = engine.player().unwrap();
+    let id = engine.player_id().unwrap();
+    engine.ecs.get_mut::<Body>(me).unwrap().parts[2].brute = 2300;
+    ui.skills.open = true;
+    ui.skills.page = Page::Health;
+    let said = |engine: &GameEngine, ui: &UiState| {
+        let all = skills_elements(&view(engine, ui), (W, H), None);
+        let words = all.iter().filter_map(|e| e.text().map(str::to_string));
+        words.collect::<Vec<_>>().join("; ")
+    };
+    let felt = said(&engine, &ui);
+    assert!(felt.contains("ruised"), "{felt}");
+    assert!(!felt.contains('%') && !felt.contains("23"), "{felt}");
+    // A click on a part aims treatment there.
+    let shown = view(&engine, &ui);
+    let mut all = (0..W as i32).flat_map(|x| (0..H as i32).map(move |y| (x, y)));
+    let leg = Some(HealthSpot::Aim(BodyPart::LeftLeg));
+    let (x, y) = all
+        .find(|&at| health_at(&shown, (W, H), at) == leg)
+        .unwrap();
+    assert!(click(left(x, y), &mut engine, &backend, &handler, &mut ui));
+    assert_eq!(ui.target, BodyPart::LeftLeg);
+    ui.skills.show_scan(id);
+    let read = said(&engine, &ui);
+    assert!(
+        read.contains("23 brute") && read.contains("Heart"),
+        "{read}"
+    );
+    // The command view always knows.
+    ui.skills.scanned = None;
+    assert!(!said(&engine, &ui).contains("23 brute"));
+    engine.release_player();
+    ui.selection.click(Some(id), false);
+    assert!(said(&engine, &ui).contains("23 brute"));
 }
