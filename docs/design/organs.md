@@ -56,7 +56,7 @@ bleeds hard. A blast destroys it.
 
 ## Orders
 
-The Health page (in the panel with Skills and Mood; right-click anyone,
+The Surgery page (in the panel with Skills and Mood; right-click anyone,
 **Medical orders**) lists the sockets and a queue: treat every wound, take out,
 replace or put in. For a new part the player picks the very item from a table
 of what is in stock.

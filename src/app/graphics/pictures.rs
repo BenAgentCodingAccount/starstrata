@@ -31,6 +31,24 @@ const SIZES: [((u32, u32), f32); 3] = [
     ((1280, 720), 1.0),
 ];
 
+/// The possessed person hurt inside and out, a leg gone.
+fn wound(s: &mut Shown) {
+    use starstrata::game::medical::{Body, Organ, PartDamage};
+    let me = s.engine.player().unwrap();
+    let def = s.engine.defs().medical.clone();
+    let mut body = s.engine.ecs.get_mut::<Body>(me).unwrap();
+    let hurt = |brute, burn| PartDamage { brute, burn };
+    body.parts[1] = hurt(0, 1200);
+    body.parts[2] = hurt(2900, 0);
+    body.parts[5] = hurt(400, 0);
+    body.bleeding[2] = 45;
+    body.blood_lost = 9000;
+    body.toxin = 700;
+    body.organs[Organ::Heart.index()] = def.organ(Organ::Heart).max_damage * 2 / 5;
+    body.sockets.0[Organ::LeftLeg.index()] = None;
+    body.refresh(&def);
+}
+
 /// Someone with a bionic arm and a lost leg, more parts in stock and
 /// operations ordered; their id.
 fn patient(s: &mut Shown) -> u64 {
@@ -485,6 +503,12 @@ impl Shown {
         for person in ours.collect::<Vec<_>>() {
             self.ui.selection.click(Some(person.id), true);
         }
+    }
+
+    /// The open crew panel turned to its Health page.
+    fn open_health(&mut self) {
+        let on = self.find("Health");
+        self.click(on, false);
     }
 
     /// A ship being built west of the station: its hull closed, with a helm,
@@ -948,7 +972,7 @@ fn alerts(s: &mut Shown) {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 146] = [
+const SCENES: [Scene; 149] = [
     // Micrometeoroids seen on their way: the alert, and the log.
     ("meteoroids-coming", |s| {
         s.free();
@@ -1720,17 +1744,35 @@ const SCENES: [Scene; 146] = [
         };
         s.engine.ecs.entity_mut(who).insert(learnt);
     }),
+    // What someone possessed can tell of their own wounds, and the numbers an
+    // analyzer gives, which the command view always has.
+    ("health-felt", |s| {
+        wound(s);
+        s.send(&[I::ToggleSkills]);
+        s.open_health();
+    }),
+    ("health-scan", |s| {
+        wound(s);
+        let id = s.engine.player_id().unwrap();
+        s.ui.skills.show_scan(id);
+    }),
+    ("health-command", |s| {
+        wound(s);
+        s.free();
+        s.send(&[I::ToggleSkills]);
+        s.open_health();
+    }),
     // A body with a bionic arm, a lost leg and orders waiting.
-    ("health", |s| {
+    ("surgery", |s| {
         s.free();
         let id = patient(s);
-        s.ui.skills.show_health(id);
+        s.ui.skills.show_surgery(id);
     }),
     // What there is to put in for the lost leg.
-    ("health-parts", |s| {
+    ("surgery-parts", |s| {
         s.free();
         let id = patient(s);
-        s.ui.skills.show_health(id);
+        s.ui.skills.show_surgery(id);
         let on = s.find("Put in");
         s.click(on, false);
     }),

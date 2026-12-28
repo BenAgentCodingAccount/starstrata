@@ -103,7 +103,7 @@ impl Screen for OrderMenu {
                 choice: OrderChoice::MedicalOrders(id),
                 ..
             }) => {
-                cx.ui.skills.show_health(id);
+                cx.ui.skills.show_surgery(id);
                 Outcome::Close
             }
             OrderEffect::Choose(OrderRow {

@@ -14,7 +14,8 @@ const MARGIN: u32 = theme::SCREEN_MARGIN as u32;
 /// The doll's panel, in pixels.
 const PANEL_W: u32 = 96;
 const PANEL_H: u32 = 166;
-/// Text size (pixels × 100).
+pub const DOLL_W: i32 = PANEL_W as i32;
+pub const DOLL_H: i32 = PANEL_H as i32;
 /// How round its parts are.
 const ROUND: u32 = 5;
 const TEXT_SIZE: u32 = theme::BODY;
@@ -144,6 +145,41 @@ pub fn part_at(win: (u32, u32), (x, y): (i32, i32)) -> Option<BodyPart> {
     })
 }
 
+/// One piece of a [`doll`]: the part it is, where, and its picture.
+pub type DollPiece = (Option<BodyPart>, Rect, Option<UiElement>);
+
+/// A small body, its panel's corner at `(x0, y0)`, `scale` percent of its
+/// usual size: `parts` in their colours, `target` with a white edge, drawn
+/// beneath it as a piece of no part.
+pub fn doll(
+    (x0, y0): (i32, i32),
+    scale: i32,
+    parts: impl Iterator<Item = (BodyPart, theme::Rgba)>,
+    target: Option<BodyPart>,
+) -> Vec<DollPiece> {
+    let placed = |part: BodyPart| {
+        let (x, y, w, h) = part_rect(part);
+        let [x, y, w, h] = [x, y, w, h].map(|n| n as i32 * scale / 100);
+        Rect::new(x0 + x, y0 + y, w, h)
+    };
+    let solid = |rect: Rect, fill, cut| UiElement::Frame {
+        rect,
+        fill,
+        edge: fill,
+        cut,
+        raised: false,
+    };
+    let edge = target.map(|part| {
+        let rect = placed(part).inset(-2, -2);
+        (None, rect, Some(solid(rect, theme::TEXT, ROUND + 2)))
+    });
+    let parts = parts.map(|(part, fill)| {
+        let rect = placed(part);
+        (Some(part), rect, Some(solid(rect, fill, ROUND)))
+    });
+    edge.into_iter().chain(parts).collect()
+}
+
 /// The doll, its readout and statuses for a window `win`, `target`
 /// outlined.
 pub fn health_doll(view: &HealthView, win: (u32, u32), target: BodyPart) -> Vec<UiElement> {
@@ -155,27 +191,12 @@ pub fn health_doll(view: &HealthView, win: (u32, u32), target: BodyPart) -> Vec<
         h: PANEL_H,
     };
     let mut out = vec![widgets::readout(panel)];
-    let placed = |part: BodyPart| {
-        let (x, y, w, h) = part_rect(part);
-        Rect::new(x0 + x as i32, (y0 + y) as i32, w as i32, h as i32)
-    };
-    let solid = |rect: Rect, fill, cut| UiElement::Frame {
-        rect,
-        fill,
-        edge: fill,
-        cut,
-        raised: false,
-    };
-    // The target zone: a white edge round its part, drawn beneath it.
-    out.push(solid(placed(target).inset(-2, -2), theme::TEXT, ROUND + 2));
-    for part in &view.parts {
-        let fill = if view.stage == Stage::Dead {
-            (60, 60, 60, 255)
-        } else {
-            part_colour(part)
-        };
-        out.push(solid(placed(part.part), fill, ROUND));
-    }
+    let colours = view.parts.iter().map(|part| match view.stage {
+        Stage::Dead => (part.part, (60, 60, 60, 255)),
+        _ => (part.part, part_colour(part)),
+    });
+    let drawn = doll((x0, y0 as i32), 100, colours, Some(target));
+    out.extend(drawn.into_iter().flat_map(|(_, _, picture)| picture));
     // The readout above the doll, its right edge on the doll's.
     out.push(UiElement::TextBlock {
         anchor: Anchor::BottomRight,

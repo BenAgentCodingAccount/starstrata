@@ -16,8 +16,9 @@ use starstrata::game::GameEngine;
 use starstrata::render::ui::widgets::close_button;
 use starstrata::render::ui::{
     chooser_at, health_at, kills, page_at, panel_rect, schedule_at, skills_elements,
-    skills_tab_elements, skills_tab_rect, HealthSpot, HealthView, Page, PartSort, PartsView, Rect,
-    ScheduleSpot, ScheduleView, SkillsPanelView, UiElement,
+    skills_tab_elements, skills_tab_rect, surgery_at, HealthPage, HealthSpot, Page, PartSort,
+    PartsView, Rect, ScheduleSpot, ScheduleView, SkillsPanelView, SurgerySpot, SurgeryView,
+    UiElement,
 };
 use starstrata::render::{RenderBackend, StarstrataInput};
 
@@ -36,7 +37,9 @@ pub(super) struct SkillsPanel {
     brush: Slot,
     /// The left button went down on an hour and is still held.
     painting: bool,
-    /// Whose Health page was asked for by name: a patient who need not be
+    /// Whose numbers an analyzer read, until the panel closes.
+    scanned: Option<u64>,
+    /// Whose page was asked for by name: a patient who need not be
     /// selected, one of the dead or an enemy who is down.
     patient: Option<u64>,
     /// The socket a part is being chosen for.
@@ -57,6 +60,7 @@ impl Default for SkillsPanel {
             page: Page::default(),
             brush: Slot::Sleep,
             painting: false,
+            scanned: None,
             patient: None,
             pick_for: None,
             sort: PartSort::default(),
@@ -71,7 +75,7 @@ impl SkillsPanel {
     /// Open it, or close it when open.
     pub fn toggle(&mut self) {
         self.open = !self.open;
-        self.patient = None;
+        (self.patient, self.scanned) = (None, None);
     }
 
     /// Open it at everyone's hours, or close it when open there.
@@ -80,10 +84,17 @@ impl SkillsPanel {
         self.page = Page::Schedule;
     }
 
-    /// Open it at the Health page of the person `id`.
-    pub fn show_health(&mut self, id: u64) {
+    /// Open it at the Health page of the person `id`, read by an analyzer.
+    pub fn show_scan(&mut self, id: u64) {
         self.open = true;
         self.page = Page::Health;
+        (self.pick, self.scanned) = (Some(id), Some(id));
+    }
+
+    /// Open it at the Surgery page of the person `id`.
+    pub fn show_surgery(&mut self, id: u64) {
+        self.open = true;
+        self.page = Page::Surgery;
         self.patient = Some(id);
         self.pick_for = None;
         self.sure = None;
@@ -123,13 +134,50 @@ pub(super) fn view(engine: &GameEngine, ui: &UiState) -> SkillsPanelView {
         health: shown
             .filter(|_| ui.skills.page == Page::Health)
             .and_then(|id| health(engine, ui, id)),
+        surgery: shown
+            .filter(|_| ui.skills.page == Page::Surgery)
+            .and_then(|id| surgery(engine, ui, id)),
         schedule: (ui.skills.page == Page::Schedule).then(|| schedule(engine, ui)),
         people,
     }
 }
 
-/// The Health page of the person `id`.
-fn health(engine: &GameEngine, ui: &UiState, id: u64) -> Option<HealthView> {
+/// The Health page of the person `id`: in the command view with every number,
+/// possessed as far as they can tell, and once scanned the numbers too.
+fn health(engine: &GameEngine, ui: &UiState, id: u64) -> Option<HealthPage> {
+    let who = engine.body_by_id(id)?;
+    let me = engine.player();
+    let own = me == Some(who);
+    let exact = me.is_none() || ui.skills.scanned == Some(id);
+    let scan = engine.scan_of(who).filter(|_| exact).map(|scan| {
+        let named = |&(r, n): &(_, u32)| (engine.defs().reagent(r).name.clone(), n);
+        let blood = scan.reagents.iter().map(named).collect();
+        (scan, blood)
+    });
+    let orders = engine.body_sheet(id).map(|b| b.orders).unwrap_or_default();
+    Some(HealthPage {
+        id,
+        condition: engine.condition_of(who, own || me.is_none())?,
+        exact: scan,
+        target: own.then_some(ui.target),
+        can_scan: !exact && me.is_some_and(|me| engine.has_analyzer(me)),
+        tended: orders.iter().any(|o| o.order == MedicalOrder::Tend),
+    })
+}
+
+/// A click on `spot` of the Health page of the person `id`.
+fn click_health(engine: &mut GameEngine, ui: &mut UiState, id: u64, spot: HealthSpot) {
+    match spot {
+        HealthSpot::Aim(part) => ui.target = part,
+        HealthSpot::Scan => ui.skills.scanned = Some(id),
+        HealthSpot::Tend => {
+            engine.order_care(id, MedicalOrder::Tend);
+        }
+    }
+}
+
+/// The Surgery page of the person `id`.
+fn surgery(engine: &GameEngine, ui: &UiState, id: u64) -> Option<SurgeryView> {
     let its = &ui.skills;
     let parts = its.pick_for.map(|organ| {
         let rows = engine.part_choices(id, organ);
@@ -141,22 +189,22 @@ fn health(engine: &GameEngine, ui: &UiState, id: u64) -> Option<HealthView> {
             turned: its.turned,
         }
     });
-    Some(HealthView {
+    Some(SurgeryView {
         body: engine.body_sheet(id)?,
         parts,
         sure: its.sure,
     })
 }
 
-/// A click on `spot` of the Health page of `body`.
-fn click_health(engine: &mut GameEngine, ui: &mut UiState, body: &BodySheet, spot: HealthSpot) {
+/// A click on `spot` of the Surgery page of `body`.
+fn click_surgery(engine: &mut GameEngine, ui: &mut UiState, body: &BodySheet, spot: SurgerySpot) {
     let its = &mut ui.skills;
     let sure = its.sure.take();
     match spot {
-        HealthSpot::Tend => {
+        SurgerySpot::Tend => {
             engine.order_care(body.id, MedicalOrder::Tend);
         }
-        HealthSpot::Extract(organ) => {
+        SurgerySpot::Extract(organ) => {
             let order = MedicalOrder::Extract(organ);
             if let Some(there) = body.orders.iter().position(|o| o.order == order) {
                 engine.cancel_care(body.id, there);
@@ -166,21 +214,21 @@ fn click_health(engine: &mut GameEngine, ui: &mut UiState, body: &BodySheet, spo
                 engine.order_care(body.id, order);
             }
         }
-        HealthSpot::Pick(organ) => {
+        SurgerySpot::Pick(organ) => {
             its.pick_for = Some(organ);
             its.first = 0;
         }
-        HealthSpot::Back => its.pick_for = None,
-        HealthSpot::Take(item) => {
+        SurgerySpot::Back => its.pick_for = None,
+        SurgerySpot::Take(item) => {
             if let Some(organ) = its.pick_for.take() {
                 engine.order_care(body.id, MedicalOrder::Install { organ, item });
             }
         }
-        HealthSpot::Sort(by) => {
+        SurgerySpot::Sort(by) => {
             its.turned = its.sort == by && !its.turned;
             its.sort = by;
         }
-        HealthSpot::Cancel(place) => {
+        SurgerySpot::Cancel(place) => {
             engine.cancel_care(body.id, place);
         }
     }
@@ -229,7 +277,7 @@ pub(super) fn wheel(
     };
     let fb = window_to_fb(handler, backend, x as i32, y as i32);
     if notches != 0 && ui.skills.open && covers(fb, engine, backend, ui) {
-        let most = view(engine, ui).health.and_then(|h| h.parts);
+        let most = view(engine, ui).surgery.and_then(|h| h.parts);
         let most = most.map_or(0, |p| p.rows.len().saturating_sub(1));
         let first = ui.skills.first.saturating_add_signed(-(notches as isize));
         ui.skills.first = first.min(most);
@@ -319,16 +367,20 @@ pub(super) fn click(
         ui.skills.toggle();
     } else if close_button(rect(backend)).contains(px, py) {
         ui.skills.open = false;
-        ui.skills.patient = None;
+        (ui.skills.patient, ui.skills.scanned) = (None, None);
     } else if let Some(id) = chooser_at(&view(engine, ui), w, (px, py)) {
         ui.skills.pick = Some(id);
         (ui.skills.pick_for, ui.skills.sure) = (None, None);
     } else if let Some(page) = page_at(w, (px, py)) {
         ui.skills.page = page;
         (ui.skills.pick_for, ui.skills.sure) = (None, None);
+    } else if let Some(spot) = surgery_at(&view(engine, ui), w, (px, py)) {
+        if let Some(surgery) = view(engine, ui).surgery {
+            click_surgery(engine, ui, &surgery.body, spot);
+        }
     } else if let Some(spot) = health_at(&view(engine, ui), w, (px, py)) {
         if let Some(health) = view(engine, ui).health {
-            click_health(engine, ui, &health.body, spot);
+            click_health(engine, ui, health.id, spot);
         }
     } else if let Some(spot) = schedule_at(&view(engine, ui), w, (px, py)) {
         match spot {

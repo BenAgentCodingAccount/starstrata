@@ -119,6 +119,7 @@ tg is AGPL (code) and CC BY-SA (art). We copy names, rules and rough numbers onl
     - **Status icons beside it:** bleeding, critical, low oxygen, too hot or too cold, overdose.
     - **Picking a target:** clicking a part sets the target zone, and the picked part is outlined.
     - **In the terminal:** one text line instead.
+    - **The Health page** (crew panel, `view/condition.rs`): each part in words and, for the possessed about themselves, how they feel. What is wrong inside (an organ, poison, too much medicine) shows only as a feeling, never by name. An analyzer they carry (Use analyzer) adds every number until the panel closes. The command view always has them.
 23. **Examine text, in words, never numbers.**
     - **Brute:** "a few bruises", then "badly bruised", then "mangled".
     - **Burn:** "minor burns", then "badly burned", then "charred".
