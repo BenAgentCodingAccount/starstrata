@@ -7,12 +7,14 @@
 //   heading: as in tiles.ron (default: no heading)
 //   sprite:  its picture under assets/sprites/, without the extension or
 //            the _s/_n/_e heading suffix (default: none)
+//   badge:   for a role, the item (items.ron) whose picture stands for the
+//            job on the crew's cards (default: none)
 [
     (who: Player, heading: (oriented: true, sprite_per_heading: true), sprite: "entities/player"),
     (who: Crew, heading: (oriented: true, sprite_per_heading: true), sprite: "entities/crew"),
-    (who: Crew, role: Some(Engineer), heading: (oriented: true, sprite_per_heading: true), sprite: "entities/crew_engineer"),
-    (who: Crew, role: Some(Quartermaster), heading: (oriented: true, sprite_per_heading: true), sprite: "entities/crew_quartermaster"),
-    (who: Crew, role: Some(Assistant), heading: (oriented: true, sprite_per_heading: true), sprite: "entities/crew_assistant"),
-    (who: Crew, role: Some(Medic), heading: (oriented: true, sprite_per_heading: true), sprite: "entities/crew_medic"),
+    (who: Crew, role: Some(Engineer), heading: (oriented: true, sprite_per_heading: true), sprite: "entities/crew_engineer", badge: Some(1)),
+    (who: Crew, role: Some(Quartermaster), heading: (oriented: true, sprite_per_heading: true), sprite: "entities/crew_quartermaster", badge: Some(19)),
+    (who: Crew, role: Some(Assistant), heading: (oriented: true, sprite_per_heading: true), sprite: "entities/crew_assistant", badge: Some(23)),
+    (who: Crew, role: Some(Medic), heading: (oriented: true, sprite_per_heading: true), sprite: "entities/crew_medic", badge: Some(54)),
     (who: Hostile, heading: (oriented: true, sprite_per_heading: true), sprite: "entities/raider"),
 ]

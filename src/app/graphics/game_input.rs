@@ -7,7 +7,7 @@ use starstrata::game::{GameEngine, MoveIntent};
 use starstrata::render::input::FreeKey;
 use starstrata::render::mouse::{put_down, ClickEffect, ContextMenu, LookScreen};
 use starstrata::render::snapshot::faced_site_menu;
-use starstrata::render::ui::{pick_up_pressed, PickUpStart};
+use starstrata::render::ui::{pick_up_pressed, Page, PickUpStart};
 use starstrata::render::{RenderBackend, StarstrataInput};
 
 use super::build_palette::BuildPalette;
@@ -126,14 +126,7 @@ pub(super) fn handle_game_input(
         I::PanUp | I::PanDown | I::PanLeft | I::PanRight => {}
         // Typing only means something in a text field.
         I::Skip | I::Confirm | I::TextChar(_) | I::TextBackspace => {}
-        I::Build => {
-            let site_menu = faced_site_menu(engine);
-            if site_menu.is_empty() {
-                ui.say("Nothing to build here");
-            } else {
-                ui.screens.push(BuildPalette::beside(engine, &site_menu));
-            }
-        }
+        I::Build => build_facing(engine, ui),
         I::PickUp => match pick_up_pressed(&engine.ground_items()) {
             PickUpStart::Nothing => {}
             PickUpStart::Enqueue(cmd) => engine.enqueue(cmd),
@@ -163,8 +156,11 @@ pub(super) fn handle_game_input(
         },
         // `I` opens the inventory panel, or collapses it to its tab.
         I::ToggleInventory => ui.inventory.toggle(),
-        // `K` opens or closes the skills panel, possessed or not.
-        I::ToggleSkills => ui.skills.toggle(),
+        // `K` opens or closes the crew panel: possessed at their skills.
+        I::ToggleSkills => match engine.player() {
+            Some(_) => ui.skills.toggle_page(Page::Skills),
+            None => ui.skills.toggle_person(),
+        },
         // The comma lists the production machines, possessed or not.
         I::ToggleProduction => ui.screens.push(ProductionScreen::default()),
         I::SwapHands => engine.enqueue(PlayerCommand::SwapHands),
@@ -415,4 +411,13 @@ fn held_tool(engine: &GameEngine) -> Option<starstrata::render::mouse::HeldTool>
         scans: row.scans,
         hangs,
     })
+}
+/// Open the build window for the tile the possessed person faces.
+pub(super) fn build_facing(engine: &GameEngine, ui: &mut UiState) {
+    let site_menu = faced_site_menu(engine);
+    if site_menu.is_empty() {
+        ui.say("Nothing to build here");
+    } else {
+        ui.screens.push(BuildPalette::beside(engine, &site_menu));
+    }
 }

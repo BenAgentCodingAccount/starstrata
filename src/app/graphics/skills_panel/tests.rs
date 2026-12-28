@@ -3,7 +3,7 @@
 
 use super::*;
 use starstrata::render::terminal::TerminalRenderer;
-use starstrata::render::ui::{chooser_rects, skills_tab_rect};
+use starstrata::render::ui::chooser_rects;
 
 const W: u32 = 1200;
 const H: u32 = 800;
@@ -24,17 +24,20 @@ fn left(x: i32, y: i32) -> StarstrataInput {
 }
 
 #[test]
-fn possessed_it_shows_them_and_its_tab_opens_it() {
-    let (mut engine, backend, handler, mut ui) = setup();
+fn possessed_it_shows_them_and_a_page_asked_for_twice_closes_it() {
+    let (engine, _, _, mut ui) = setup();
     let view = view(&engine, &ui);
     assert_eq!(view.people.len(), 1);
     assert_eq!(view.sheet.map(|s| s.id), engine.player_id());
-    let tab = skills_tab_rect((W, H));
-    let at = left(tab.x + 4, tab.y + 4);
-    assert!(click(at, &mut engine, &backend, &handler, &mut ui));
-    assert!(ui.skills.open);
-    assert!(click(at, &mut engine, &backend, &handler, &mut ui));
-    assert!(!ui.skills.open, "a second click closes it");
+    ui.skills.toggle_page(Page::Mood);
+    ui.skills.toggle_page(Page::Health);
+    assert_eq!(ui.skills.open_page(), Some(Page::Health));
+    ui.skills.toggle_person();
+    assert_eq!(ui.skills.open_page(), None);
+    // From everyone's hours, K is about someone again.
+    ui.skills.toggle_schedule();
+    ui.skills.toggle_person();
+    assert_eq!(ui.skills.open_page(), Some(Page::Skills));
 }
 
 #[test]
@@ -48,15 +51,6 @@ fn free_with_several_selected_a_name_picks_whose_sheet() {
     }
     assert_eq!(view(&engine, &ui).people.len(), 3);
     assert_eq!(view(&engine, &ui).sheet.map(|s| s.id), Some(ids[0]));
-    // Closed, a click there is not its own; the tab is only for the possessed.
-    let tab = skills_tab_rect((W, H));
-    assert!(!click(
-        left(tab.x + 4, tab.y + 4),
-        &mut engine,
-        &backend,
-        &handler,
-        &mut ui
-    ));
     ui.skills.toggle();
     let names = chooser_rects(&view(&engine, &ui), (W, H));
     let (id, r) = names[2];

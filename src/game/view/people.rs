@@ -9,6 +9,7 @@ use crate::game::grid::{GridTransform, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::game::medical::{Body, Stage};
 use crate::game::mood::Mood;
 use crate::game::people::people;
+use crate::game::routine::CrewRole;
 use crate::game::world::{PersistId, Position};
 
 /// How one of the player's people is, at a glance.
@@ -31,6 +32,12 @@ pub struct RosterEntry {
     /// What to call them ([`GameEngine::person_name`]).
     pub name: String,
     pub condition: Condition,
+    /// Their health, 0 (down for good if nobody helps) to 100.
+    pub health: u8,
+    pub bleeding: bool,
+    /// Whether they have broken down.
+    pub broken: bool,
+    pub role: Option<CrewRole>,
     /// Their mood, 0 to 100, once they have one.
     pub mood: Option<u8>,
 }
@@ -122,11 +129,17 @@ impl GameEngine {
                 } else {
                     Condition::Well
                 };
+                let def = &self.defs().medical;
+                let share = i64::from(body.health(def)) * 100 / i64::from(def.health.max(1));
                 Some(RosterEntry {
                     id: e.get::<PersistId>()?.0,
                     who: e.id(),
                     name: self.person_name(e.id()),
                     condition,
+                    health: share.clamp(0, 100) as u8,
+                    bleeding: body.is_bleeding(),
+                    broken: e.get::<Mood>().is_some_and(|m| m.broken.is_some()),
+                    role: e.get::<crate::game::world::CrewRole>().map(|r| r.0),
                     mood: e.get::<Mood>().map(Mood::points),
                 })
             })

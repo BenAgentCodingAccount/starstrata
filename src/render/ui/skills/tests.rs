@@ -126,17 +126,13 @@ fn every_name_shows_on_as_many_lines_as_they_need() {
 }
 
 #[test]
-fn nobody_to_show_says_so_and_the_tab_sits_beside_the_inventory_s() {
+fn nobody_to_show_says_so() {
     let view = SkillsPanelView::default();
     let hint = skills_elements(&view, WIN, None)
         .iter()
         .filter_map(UiElement::text)
         .any(|text| text.starts_with("Select someone"));
     assert!(hint);
-    let tab = skills_tab_rect(WIN);
-    let inventory = tab_rect(WIN);
-    assert_eq!(tab.y, inventory.y);
-    assert!(tab.x > inventory.x + inventory.w as i32);
 }
 
 #[test]

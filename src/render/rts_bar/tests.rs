@@ -1,112 +1,122 @@
-//! Tests of the bar's layout: groups on rows of their own from the bottom
-//! up, wrapping when narrow, and clicks finding the button drawn there.
+//! Tests of the bar's layout: named groups along the bottom, wrapping whole
+//! when narrow, a card a person over them, the places at the top, and clicks
+//! finding what is drawn there.
 
 use super::*;
 
-fn chip(id: u64, name: &str, condition: Condition, selected: bool) -> CrewChip {
+fn chip(id: u64, name: &str, health: u8, trouble: Option<Trouble>) -> CrewChip {
     CrewChip {
         id,
         name: name.to_string(),
-        condition,
-        selected,
+        job: None,
+        health,
+        trouble,
+        selected: id == 3,
         mood: Some((40, MoodBand::Plain)),
     }
-}
-
-#[test]
-fn the_bottom_of_a_chip_is_its_mood() {
-    let m = model();
-    let r = button_rect(&m, 1200, 800, BarButton::Crew(4)).unwrap();
-    let at = |y| button_at(&m, 1200, 800, (r.x + 20, y));
-    assert_eq!(at(r.y + 5), Some(BarButton::Crew(4)));
-    assert_eq!(at(r.bottom() - 4), Some(BarButton::Mood(4)));
 }
 
 fn model() -> BarModel {
     BarModel {
         tool: Some(BarTool::Cancel),
         crew: vec![
-            chip(3, "Engineer", Condition::Well, true),
-            chip(4, "Medic", Condition::Down, false),
+            chip(3, "Engineer", 100, None),
+            chip(4, "Medic", 20, Some(Trouble::Down)),
         ],
         grids: vec![
             (GridId(0), "Station".to_string(), true),
             (GridId(3), "Derelict".to_string(), false),
         ],
-        skills_open: false,
-        alarm: false,
-        trader: false,
-        ship: false,
-        resources_open: false,
+        ..Default::default()
     }
 }
 
 #[test]
-fn each_group_has_its_row_from_the_bottom_up() {
+fn the_bottom_of_a_card_is_their_mood() {
     let m = model();
-    let at = |b: BarButton| {
-        let all = placed(&m, 1200, 800);
-        all.into_iter()
-            .find(|(i, _)| i.button == b)
-            .map(|(_, r)| r)
-            .unwrap()
-    };
-    let tools = at(BarButton::Tool(BarTool::Build));
-    let tab = at(BarButton::Grid(GridId(3)));
-    let chip = at(BarButton::Crew(4));
-    assert_eq!(tools.y, (800 - MARGIN - HEIGHT) as i32);
-    assert_eq!(tab.y, tools.y, "the grid tabs follow the tools");
-    assert!(tab.x > at(BarButton::Tool(BarTool::Cancel)).x);
-    assert!(chip.y < tools.y);
-    assert_eq!(bar_top(&m, 1200, 800), chip.y as u32);
+    let r = button_rect(&m, 1280, 800, BarButton::Crew(4)).unwrap();
+    let at = |y| button_at(&m, 1280, 800, (r.x + 20, y));
+    assert_eq!(at(r.y + 5), Some(BarButton::Crew(4)));
+    assert_eq!(at(r.bottom() - 4), Some(BarButton::Mood(4)));
 }
 
 #[test]
-fn a_narrow_window_wraps_a_group_onto_more_rows() {
+fn the_groups_share_a_row_under_the_crew_and_the_places_are_at_the_top() {
     let m = model();
-    let wide = bar_top(&m, 1200, 800);
-    let narrow = bar_top(&m, 300, 800);
-    assert!(narrow < wide, "taller when narrow");
-    for (_, r) in placed(&m, 300, 800) {
-        assert!(r.right() <= 300 - MARGIN as i32 || r.x == MARGIN as i32);
+    let at = |b| button_rect(&m, 1280, 800, b).unwrap();
+    let tools = at(BarButton::Tool(BarTool::Build));
+    assert_eq!(tools.bottom(), 800 - MARGIN);
+    for same in [BarButton::Skills, BarButton::Alarm, BarButton::Ship] {
+        assert_eq!(at(same).y, tools.y, "{same:?}");
+    }
+    assert!(at(BarButton::Ship).right() <= 1280 - MARGIN);
+    let card = at(BarButton::Crew(4));
+    assert!(card.bottom() < tools.y - NAME_H);
+    assert_eq!(bar_top(&m, 1280, 800), card.y as u32);
+    let place = at(BarButton::Grid(GridId(3)));
+    assert_eq!(places_bottom(&m, 1280), Some(place.bottom()));
+    assert!(place.y < 60);
+}
+
+#[test]
+fn nothing_moves_when_a_trader_docks_or_someone_is_hurt() {
+    let calm = model();
+    let mut busy = model();
+    (busy.trader, busy.ship) = (true, true);
+    busy.crew[0].trouble = Some(Trouble::Breakdown);
+    let rects = |m: &BarModel| -> Vec<Rect> {
+        let all = buttons(m, 1280, 720).into_iter();
+        all.map(|(_, r)| r).collect()
+    };
+    assert_eq!(rects(&calm), rects(&busy));
+}
+
+#[test]
+fn a_narrow_window_wraps_onto_more_rows() {
+    let m = model();
+    assert!(bar_top(&m, 500, 800) < bar_top(&m, 1280, 800));
+    for (_, r) in buttons(&m, 500, 800) {
+        assert!(r.right() <= 500 - MARGIN, "{r:?}");
     }
 }
 
 #[test]
 fn a_click_finds_the_button_drawn_there_and_nothing_elsewhere() {
     let m = model();
-    for (item, r) in placed(&m, 1200, 800) {
-        let middle = (r.x + r.w as i32 / 2, r.y + r.h as i32 / 2);
-        assert_eq!(button_at(&m, 1200, 800, middle), Some(item.button));
+    for (button, r) in buttons(&m, 1280, 800) {
+        assert_eq!(button_at(&m, 1280, 800, r.centre()), Some(button));
     }
-    assert_eq!(button_at(&m, 1200, 800, (600, 100)), None);
-    let none = BarModel::default();
-    assert_eq!(
-        bar_top(&none, 1200, 800),
-        800 - MARGIN - HEIGHT,
-        "the tools are always there"
-    );
+    assert_eq!(button_at(&m, 1280, 800, (600, 300)), None);
 }
 
 #[test]
-fn the_chips_say_who_is_who_and_their_dots_how_they_are() {
-    let drawn = bar_elements(&model(), 1200, 800, None);
+fn a_card_has_a_full_green_bar_and_a_word_only_in_trouble() {
+    let drawn = bar_elements(&model(), 1280, 800, None);
     let texts: Vec<&str> = drawn.iter().filter_map(UiElement::text).collect();
     for want in [
-        "Build",
-        "Deconstruct",
-        "Cancel",
-        "Resources",
-        "Station",
-        "Derelict",
-        "Engineer",
+        "BUILD", "SPACE", "Schedule", "Station", "Derelict", "Engineer", "Down",
     ] {
         assert!(texts.contains(&want), "{want} in {texts:?}");
     }
-    let red = condition_color(Condition::Down);
-    let edged = |e: &&UiElement| matches!(e, UiElement::Frame { edge, fill, .. } if *edge == red && *fill != red);
-    assert_eq!(drawn.iter().filter(edged).count(), 1, "the medic's chip");
-    assert!(drawn.iter().any(
-        |e| matches!(e, UiElement::Frame { fill, rect, .. } if *fill == red && rect.w == DOT)
-    ));
+    let bar = |color| {
+        let all = drawn.iter().filter_map(move |e| match e {
+            UiElement::Panel { w, fill, .. } if *fill == color => Some(*w),
+            _ => None,
+        });
+        all.max().unwrap()
+    };
+    assert!(bar(health_color(100)) > 4 * bar(health_color(20)));
+    let well = bar_elements(
+        &BarModel {
+            crew: vec![chip(3, "Engineer", 100, None)],
+            ..Default::default()
+        },
+        1280,
+        800,
+        None,
+    );
+    let words = ["Down", "Bleeding", "Breakdown"];
+    assert!(!well
+        .iter()
+        .any(|e| e.text().is_some_and(|t| words.contains(&t))));
 }

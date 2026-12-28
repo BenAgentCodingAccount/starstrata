@@ -35,6 +35,9 @@ pub struct CharacterDef {
     /// or heading suffix (`"entities/crew_engineer"`). Default: none.
     #[serde(default)]
     pub sprite: String,
+    /// The item whose picture stands for the role on the crew's cards.
+    #[serde(default)]
+    pub badge: Option<u16>,
 }
 
 impl Defs {
@@ -55,6 +58,9 @@ impl Defs {
             let twice = self.characters[..i]
                 .iter()
                 .any(|d| d.who == def.who && d.role == def.role);
+            if def.badge.is_some_and(|b| self.item(b).is_none()) {
+                return Err(format!("characters.ron: {:?} has no such badge", def.role));
+            }
             if twice {
                 return Err(format!(
                     "characters.ron: {:?} {:?} has more than one entry",

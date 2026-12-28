@@ -434,7 +434,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Organs in sockets, bionics and what is ordered done to bodies.
 /// Breaching charges, cutters and melee; raiders with poor guns.
 /// When micrometeoroids come next is part of the state.
-const DEMO_SCENE_HASH_1000: u64 = 15135476756680538420;
+/// Job badges in characters.ron (the defs are part of the state).
+const DEMO_SCENE_HASH_1000: u64 = 2092433558774225945;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -712,7 +713,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Organs in sockets, bionics and what is ordered done to bodies.
 /// Breaching charges, cutters and melee; raiders with poor guns.
 /// When micrometeoroids come next is part of the state.
-const DEMO_CREW_HASH_3000: u64 = 7335672016523951437;
+/// Job badges in characters.ron (the defs are part of the state).
+const DEMO_CREW_HASH_3000: u64 = 16661272039225807356;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

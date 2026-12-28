@@ -810,6 +810,7 @@ fn sample_defs() -> starstrata::game::Defs {
                 mirror_west: false,
             },
             sprite: "entities/crew_engineer".to_string(),
+            badge: Some(1),
         }],
         slots: vec![SlotDef {
             slot: EquipSlot::Belt,
@@ -2107,6 +2108,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 141: micrometeoroids (`SimState::meteoroids`, `ThreatsDef::meteoroids`,
     // `AlertKind::Meteoroids`, `Weapon::Meteoroid`)
     (141, 0xb33eacc53c3fea39),
+    // 142: `CharacterDef::badge`
+    (142, 0xdc9128abad56d544),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

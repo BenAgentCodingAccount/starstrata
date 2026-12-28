@@ -56,6 +56,8 @@ pub const TEXT_DIM: Rgba = (184, 193, 209, 255);
 /// Text of what can't be used now.
 pub const TEXT_OFF: Rgba = (134, 143, 164, 255);
 /// A group's heading.
+/// Mood on a crew card: a colour that health never has.
+pub const MOOD: Rgba = (168, 132, 232, 255);
 pub const TEXT_HEADING: Rgba = (156, 168, 200, 255);
 /// All is well.
 pub const GOOD: Rgba = (96, 204, 134, 255);

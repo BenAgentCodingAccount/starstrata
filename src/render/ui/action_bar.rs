@@ -7,8 +7,9 @@ use super::*;
 pub const ACTION_BAR_WIDTH: u32 = 420;
 /// Height of the HUD action bar's track, in pixels.
 pub const ACTION_BAR_HEIGHT: u32 = 22;
-/// Gap between the bottom of the window and the bottom of the action bar.
-pub const ACTION_BAR_MARGIN: u32 = 24;
+/// Gap between the bottom of the window and the bottom of the action bar:
+/// over the possessed person's buttons.
+pub const ACTION_BAR_MARGIN: u32 = 64;
 /// The fill of building and other work, `#2ECC71`, here and on a site.
 pub const BUILD_FILL: (u8, u8, u8, u8) = (46, 204, 113, 255);
 /// The fill of taking something down, `#E67E22`, here and on a site.
@@ -121,12 +122,12 @@ mod tests {
     fn action_bar_is_centred_near_the_bottom_with_a_label() {
         let elements = action_bar_elements(&view(13, false), 800, 600);
         let p = panels(&elements);
-        // Track: 420 wide, centred, bottom 24 px above the window's bottom.
+        // Track: 420 wide, centred, bottom 64 px above the window's bottom.
         assert_eq!(p[0].0, 400 - 210);
-        assert_eq!(p[0].1, 600 - 24 - 22);
+        assert_eq!(p[0].1, 600 - 64 - 22);
         assert_eq!((p[0].2, p[0].3), (420, 22));
         // Fill: 13/20 of the 416 px inner width, green, inset 2 px.
-        assert_eq!(p[1], (192, 556, 416 * 13 / 20, 18, (46, 204, 113, 255)));
+        assert_eq!(p[1], (192, 516, 416 * 13 / 20, 18, (46, 204, 113, 255)));
         let label = elements.iter().find_map(|e| match e {
             UiElement::TextBlock {
                 lines, anchor, x, ..

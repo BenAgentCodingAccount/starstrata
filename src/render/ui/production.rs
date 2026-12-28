@@ -5,8 +5,8 @@
 use super::console::{frame, open_over};
 use super::sheet::{first_line, Sheet};
 use super::theme::{self, Rgba};
-use super::widgets::{self, bar, heading, key_button, Look};
-use super::{skills_tab_rect, Align, Rect, UiElement};
+use super::widgets::{self, bar, heading};
+use super::{Align, Rect, UiElement};
 use crate::game::view::{ProductionMachine, Running, PRODUCTION};
 use crate::game::world::Position;
 
@@ -19,7 +19,6 @@ const BAR_W: i32 = 120;
 const QUEUE_W: i32 = 90;
 const PLACE_W: i32 = 230;
 const DOT: i32 = 10;
-const TAB_W: i32 = 150;
 
 /// What the tab and the free camera bar's button are called, and their key.
 pub const PRODUCTION_TAB: (&str, &str) = ("Machines", ",");
@@ -158,23 +157,6 @@ fn row(sheet: &mut Sheet<ProductionHit>, r: Rect, machine: &ProductionMachine) {
         let queued = format!("{} queued", machine.queued);
         sheet.note(queue, Align::Right, theme::TEXT_DIM, queued);
     }
-}
-
-/// The tab: beside the skills tab, at the window's bottom-left.
-pub fn production_tab_rect(win: (u32, u32)) -> Rect {
-    let skills = skills_tab_rect(win);
-    Rect::new(
-        skills.right() + theme::GAP,
-        skills.y,
-        TAB_W,
-        skills.h as i32,
-    )
-}
-
-/// The tab's look, brighter under the mouse.
-pub fn production_tab_elements(win: (u32, u32), hovered: bool) -> Vec<UiElement> {
-    let (name, key) = PRODUCTION_TAB;
-    key_button(production_tab_rect(win), name, key, Look::Normal, hovered)
 }
 
 #[cfg(test)]

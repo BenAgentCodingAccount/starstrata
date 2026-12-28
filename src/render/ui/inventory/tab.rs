@@ -8,8 +8,6 @@ use crate::render::ui::{theme, Rect, UiElement};
 
 /// Width of the tab.
 pub const TAB_W: u32 = 150;
-/// Space between it and the tab beside it.
-pub const TAB_GAP_X: i32 = theme::GAP;
 /// Height of the tab.
 pub const TAB_H: u32 = 38;
 /// Space between the tab and the window's bottom edge.

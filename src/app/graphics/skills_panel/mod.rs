@@ -1,7 +1,7 @@
 //! The skills panel ([`starstrata::render::ui::skills_elements`]), the
 //! same with someone possessed and in the free camera, open beside the
-//! game as the inventory panel is. K, its tab (beside the inventory's,
-//! with someone possessed) or the free camera bar's Skills button open
+//! game as the inventory panel is. K, the buttons beside the inventory's
+//! (`person_bar.rs`, with someone possessed) or the free camera bar's open
 //! and close it.
 //!
 //! It shows the possessed person; with nobody possessed, the selected:
@@ -15,10 +15,9 @@ use starstrata::game::view::BodySheet;
 use starstrata::game::GameEngine;
 use starstrata::render::ui::widgets::close_button;
 use starstrata::render::ui::{
-    chooser_at, health_at, kills, page_at, panel_rect, schedule_at, skills_elements,
-    skills_tab_elements, skills_tab_rect, surgery_at, HealthPage, HealthSpot, Page, PartSort,
-    PartsView, Rect, ScheduleSpot, ScheduleView, SkillsPanelView, SurgerySpot, SurgeryView,
-    UiElement,
+    chooser_at, health_at, kills, page_at, panel_rect, schedule_at, skills_elements, surgery_at,
+    HealthPage, HealthSpot, Page, PartSort, PartsView, Rect, ScheduleSpot, ScheduleView,
+    SkillsPanelView, SurgerySpot, SurgeryView, UiElement,
 };
 use starstrata::render::{RenderBackend, StarstrataInput};
 
@@ -78,10 +77,29 @@ impl SkillsPanel {
         (self.patient, self.scanned) = (None, None);
     }
 
+    /// The page it is open at.
+    pub fn open_page(&self) -> Option<Page> {
+        self.open.then_some(self.page)
+    }
+
+    /// Open it at `page`, or close it when open there.
+    pub fn toggle_page(&mut self, page: Page) {
+        self.open = self.open_page() != Some(page);
+        self.page = page;
+        (self.patient, self.scanned) = (None, None);
+    }
+
     /// Open it at everyone's hours, or close it when open there.
     pub fn toggle_schedule(&mut self) {
-        self.open = !(self.open && self.page == Page::Schedule);
-        self.page = Page::Schedule;
+        self.toggle_page(Page::Schedule);
+    }
+
+    /// Open it at someone, at the page about them last shown, or close it.
+    pub fn toggle_person(&mut self) {
+        match self.page {
+            Page::Schedule => self.toggle_page(Page::Skills),
+            _ => self.toggle(),
+        }
     }
 
     /// Open it at the Health page of the person `id`, read by an analyzer.
@@ -276,7 +294,7 @@ pub(super) fn wheel(
         return;
     };
     let fb = window_to_fb(handler, backend, x as i32, y as i32);
-    if notches != 0 && ui.skills.open && covers(fb, engine, backend, ui) {
+    if notches != 0 && ui.skills.open && covers(fb, backend, ui) {
         let most = view(engine, ui).surgery.and_then(|h| h.parts);
         let most = most.map_or(0, |p| p.rows.len().saturating_sub(1));
         let first = ui.skills.first.saturating_add_signed(-(notches as isize));
@@ -285,17 +303,11 @@ pub(super) fn wheel(
     }
 }
 
-/// Whether the tab shows: with someone possessed, but not at a helm, whose
-/// display is there.
-fn has_tab(engine: &GameEngine) -> bool {
-    engine.player().is_some() && engine.piloting().is_none()
-}
-
 fn win(backend: &RenderBackend) -> (u32, u32) {
     (backend.width(), backend.height())
 }
 
-/// The tab (with someone possessed), then the open panel.
+/// The open panel.
 pub(super) fn elements(
     engine: &GameEngine,
     backend: &mut RenderBackend,
@@ -311,10 +323,6 @@ pub(super) fn elements(
             (fx as i32, fy as i32)
         });
     let mut out = Vec::new();
-    if has_tab(engine) {
-        let on = cursor.is_some_and(|(x, y)| skills_tab_rect(w).contains(x, y));
-        out.extend(skills_tab_elements(w, ui.skills.open, on));
-    }
     if ui.skills.open {
         out.extend(skills_elements(&view(engine, ui), w, cursor));
     }
@@ -326,21 +334,14 @@ pub(super) fn rect(backend: &RenderBackend) -> Rect {
     panel_rect(win(backend))
 }
 
-/// Whether framebuffer pixel `fb` is on the tab or the open panel.
-pub(super) fn covers(
-    (fx, fy): (f32, f32),
-    engine: &GameEngine,
-    backend: &RenderBackend,
-    ui: &UiState,
-) -> bool {
+/// Whether framebuffer pixel `fb` is on the open panel.
+pub(super) fn covers((fx, fy): (f32, f32), backend: &RenderBackend, ui: &UiState) -> bool {
     let (x, y) = (fx as i32, fy as i32);
     let w = win(backend);
-    let on_tab = has_tab(engine) && skills_tab_rect(w).contains(x, y);
-    on_tab || (ui.skills.open && panel_rect(w).contains(x, y))
+    ui.skills.open && panel_rect(w).contains(x, y)
 }
 
-/// Take `input` if it is a click on the tab or the open panel: the tab
-/// opens or closes it, its close button closes it, a name in the row picks
+/// Take `input` if it is a click on the open panel: its close button closes it, a name in the row picks
 /// whose sheet shows.
 /// Returns whether it was taken.
 pub(super) fn click(
@@ -355,7 +356,7 @@ pub(super) fn click(
         return false;
     };
     let fb = window_to_fb(handler, backend, x, y);
-    if !covers(fb, engine, backend, ui) {
+    if !covers(fb, backend, ui) {
         return false;
     }
     if !matches!(input, I::MouseLeft { .. }) {
@@ -363,9 +364,7 @@ pub(super) fn click(
     }
     let (px, py) = (fb.0 as i32, fb.1 as i32);
     let w = win(backend);
-    if has_tab(engine) && skills_tab_rect(w).contains(px, py) {
-        ui.skills.toggle();
-    } else if close_button(rect(backend)).contains(px, py) {
+    if close_button(rect(backend)).contains(px, py) {
         ui.skills.open = false;
         (ui.skills.patient, ui.skills.scanned) = (None, None);
     } else if let Some(id) = chooser_at(&view(engine, ui), w, (px, py)) {

@@ -155,7 +155,7 @@ fn describe(input: StarstrataInput) -> Option<(Group, &'static str)> {
         I::PickUp => (Group::Actions, "Pick up"),
         I::Build => (Group::Actions, "Build"),
         I::ToggleInventory => (Group::Actions, "Inventory"),
-        I::ToggleSkills => (Group::Actions, "Skills and mood"),
+        I::ToggleSkills => (Group::Actions, "Crew panel: skills, mood, health"),
         I::ToggleProduction => (Group::Menus, "Production machines"),
         I::ToggleActivityLog => (Group::Menus, "Activity log"),
         I::SlotKey(_) => (Group::Actions, "Inventory at a slot"),

@@ -38,7 +38,6 @@ pub use medicine::{summary, units, MedicineInfo};
 pub use panes::PaneLayout;
 pub use refusal_text::refusal_text;
 pub use tab::{tab_elements, tab_rect};
-pub(crate) use tab::{TAB_GAP_X, TAB_H, TAB_W};
 pub use view::{kilo, InventoryView, ItemInfo, OpenPanes, Pane, SlotBox};
 
 use crate::game::equipment::EquipSlot;
