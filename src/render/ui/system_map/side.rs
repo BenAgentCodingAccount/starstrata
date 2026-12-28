@@ -2,6 +2,7 @@
 //! the button that engages the ship's drive for it.
 
 use super::{kind, name};
+use crate::game::sector::trip::how_long;
 use crate::game::sector::{BodyId, BodyKind, SiteKind};
 use crate::game::view::{MapKnown, MapSite, SystemMapView};
 use crate::render::ui::widgets::{bar, boxed, button, label, Ink, Look, Rich};
@@ -100,7 +101,11 @@ pub fn body_elements(
     let r = closer_button(side);
     let hovered = cursor.is_some_and(|(x, y)| r.contains(x, y));
     out.extend(button(r, "Look closer", Look::on(false), hovered));
-    out.extend(orbit.map(|o| drive(o, side, cursor)).unwrap_or_default());
+    match orbit {
+        Some(orbit) => out.extend(drive(view, orbit, side, cursor)),
+        None if view.trip().is_some() => out.extend(turn_back(side, cursor)),
+        None => {}
+    }
     out.push(hint(view, side));
     out
 }
@@ -164,7 +169,7 @@ pub fn elements(
         };
         out.extend(bar(at, (site.scanned.into(), 100), theme::ACCENT_EDGE));
     }
-    out.extend(drive(site, side, cursor));
+    out.extend(drive(view, site, side, cursor));
     out.push(hint(view, side));
     out
 }
@@ -215,6 +220,13 @@ fn way(view: &SystemMapView, site: &MapSite) -> Vec<Rich> {
     let mut out = Vec::new();
     let here = view.ships.iter().filter(|s| s.coords == site.coords);
     let here: Vec<&str> = here.map(|s| s.name.as_str()).collect();
+    for ship in &view.ships {
+        let coming = ship.trip.as_ref().filter(|t| t.bound_for() == site.id);
+        if let Some(trip) = coming {
+            let left = how_long(trip.left());
+            out.push(Rich::from(format!("{} arrives in ", ship.name)).ink(Ink::Fuel, &left));
+        }
+    }
     if !here.is_empty() {
         out.push(format!("Here now: {}", here.join(", ")).into());
     }
@@ -232,15 +244,34 @@ fn way(view: &SystemMapView, site: &MapSite) -> Vec<Rich> {
             None => line,
         });
     }
+    if let Some(takes) = site.takes {
+        let long = how_long(takes);
+        out.push(Rich::from("Under way for ").ink(Ink::Fuel, &long));
+    }
     if site.visited && site.distance > 0 && kind(site) != Some(SiteKind::Home) {
         out.push("You have been there".into());
     }
     out
 }
 
+/// The button that turns a ship under way round, whatever is chosen.
+fn turn_back(side: Rect, cursor: Option<(i32, i32)>) -> Vec<UiElement> {
+    let r = drive_button(side);
+    let hovered = cursor.is_some_and(|(x, y)| r.contains(x, y));
+    button(r, "Turn round", Look::On, hovered)
+}
+
 /// The drive's button and why it can't engage; away from a helm, where to
 /// go to fly.
-fn drive(site: &MapSite, side: Rect, cursor: Option<(i32, i32)>) -> Vec<UiElement> {
+fn drive(
+    view: &SystemMapView,
+    site: &MapSite,
+    side: Rect,
+    cursor: Option<(i32, i32)>,
+) -> Vec<UiElement> {
+    if view.trip().is_some() {
+        return turn_back(side, cursor);
+    }
     let r = drive_button(side);
     let under = Rect::new(r.x, r.bottom() + 2, r.w as i32, LINE);
     match site.drive {

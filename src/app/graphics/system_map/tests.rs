@@ -52,7 +52,9 @@ fn the_map_of_a_helm_sends_the_ship_and_closes() {
     press(&mut engine, &mut ui, StarstrataInput::Confirm);
     assert!(!ui.screens.any_open());
     engine.tick();
-    assert_eq!(engine.grids().sector_of(SHIP), BELT);
+    let sector = engine.grids().sector_of(SHIP);
+    let trip = engine.sector_map().trip_in(sector);
+    assert_eq!(trip.unwrap().to, BELT);
 }
 
 #[test]
@@ -91,7 +93,9 @@ fn a_double_click_on_a_site_goes_there() {
         assert_eq!(ui.screens.any_open(), open_after);
     }
     engine.tick();
-    assert_eq!(engine.grids().sector_of(SHIP), BELT);
+    let sector = engine.grids().sector_of(SHIP);
+    let trip = engine.sector_map().trip_in(sector);
+    assert_eq!(trip.unwrap().to, BELT);
 }
 
 #[test]

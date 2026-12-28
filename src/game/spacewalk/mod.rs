@@ -72,6 +72,10 @@ pub fn can_step(grids: &Grids, defs: &Defs, here: Position, to: Position) -> boo
     if (here.grid, here.z) != (to.grid, to.z) || !is_outside(grids, to) {
         return false;
     }
+    // Nobody leaves a ship under way.
+    if grids.sector_of(to.grid).is_under_way() && !is_outside(grids, here) {
+        return false;
+    }
     let Some(level) = grids.get(to.grid).and_then(|g| g.level(to.z)) else {
         return false;
     };
@@ -110,6 +114,7 @@ pub fn through_lock(grids: &Grids, defs: &Defs, at: Position) -> bool {
             .docks
             .link_at(at)
             .is_none_or(|link| crate::game::dock::lets_air_out(grids, link))
+        && !crate::game::sector::trip::kept_shut(grids, at)
 }
 
 /// Whether `who` is dressed for going outside: a sealed suit and helmet,

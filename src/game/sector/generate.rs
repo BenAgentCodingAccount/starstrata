@@ -28,6 +28,7 @@ impl SectorMap {
         let mut map = Self {
             bodies: lay_out(def, &mut rng),
             sites: vec![home(def), first_field(def)],
+            trips: Vec::new(),
         };
         for i in 0..map.bodies.len() {
             map.orbit(BodyId(i as u16));

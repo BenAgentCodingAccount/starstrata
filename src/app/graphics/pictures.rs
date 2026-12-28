@@ -593,8 +593,26 @@ impl Shown {
         glue::start_camera(&mut self.backend, &self.engine);
     }
 
-    /// Of the sites of the system map every other one resolved, the others
-    /// known by kind or as blips.
+    /// At the shuttle's helm, on its way to the home planet.
+    fn under_way(&mut self) {
+        use starstrata::game::world::PlayerCommand::Transit;
+        self.mine();
+        self.know_the_map();
+        let ship = starstrata::game::GridId(1);
+        let grids = self.engine.grids_mut();
+        grids.get_mut(ship).unwrap().transform.y -= 400 << 16;
+        let mut sites = self.engine.sector_map().sites.iter();
+        let orbit = |s: &&starstrata::game::sector::SectorSite| {
+            s.kind == SiteKind::Orbit && s.by == BodyId::HOME_PLANET
+        };
+        let to = sites.find(orbit).unwrap().id;
+        self.engine.enqueue(Transit { to });
+        for _ in 0..500 {
+            self.engine.tick();
+        }
+        glue::start_camera(&mut self.backend, &self.engine);
+    }
+
     /// The system map looking at `body`, or at the first giant.
     fn system_map(&mut self, body: Option<BodyId>) {
         use starstrata::game::sector::BodyKind;
@@ -608,6 +626,8 @@ impl Shown {
         self.ui.screens.push(map);
     }
 
+    /// Of the sites of the system map every other one resolved, the others
+    /// known by kind or as blips.
     fn know_the_map(&mut self) {
         use starstrata::game::sector::IntelLevel;
         let mut map = self.engine.sector_map_mut();
@@ -989,7 +1009,7 @@ fn alerts(s: &mut Shown) {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 152] = [
+const SCENES: [Scene; 154] = [
     // Micrometeoroids seen on their way: the alert, and the log.
     ("meteoroids-coming", |s| {
         s.free();
@@ -1338,6 +1358,14 @@ const SCENES: [Scene; 152] = [
     }),
     ("system-map-giant", |s| {
         s.system_map(None);
+    }),
+    ("under-way", |s| {
+        s.under_way();
+        s.send(&[]);
+    }),
+    ("system-map-trip", |s| {
+        s.under_way();
+        s.send(&[I::ItemMenu]);
     }),
     ("system-map-helm", |s| {
         s.mine();

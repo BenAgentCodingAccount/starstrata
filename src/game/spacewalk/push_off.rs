@@ -20,7 +20,8 @@ const MOST_THROW: i64 = 4 * TILE;
 /// Whether `here` is a hold to push off from towards `(dx, dy)` (each -1, 0
 /// or 1): open space is there, on the map or off its edge.
 pub fn can_push_off(grids: &Grids, defs: &Defs, here: Position, (dx, dy): (i8, i8)) -> bool {
-    if (dx, dy) == (0, 0) || !is_outside(grids, here) {
+    let under_way = grids.sector_of(here.grid).is_under_way();
+    if (dx, dy) == (0, 0) || under_way || !is_outside(grids, here) {
         return false;
     }
     let Some(level) = grids.get(here.grid).and_then(|g| g.level(here.z)) else {

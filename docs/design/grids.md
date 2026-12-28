@@ -388,12 +388,19 @@ data cables through ports.
   list that sector's grids, then the player's own elsewhere.
 - **Transit** (`PlayerCommand::Transit`, `transit_system`, right after flight):
   a flown, undocked ship of the player's with no tile of another grid within
-  `drive_gap` tiles of its own (`gap.rs`; anywhere in the sector; only tiles that are left count, and a rock mined to the last one is taken away, `spent.rs`) pays fuel by the distance on the map (`fuel` in `sectors.ron`) from its reactors and moves at once, with
+  `drive_gap` tiles of its own (`gap.rs`; anywhere in the sector; only tiles that are left count, and a rock mined to the last one is taken away, `spent.rs`) pays fuel by the distance on the map (`fuel` in `sectors.ron`) from its reactors and is under way, with
   all docked to it. Only the grids change; people, items and objects are at
   tiles of their grid, so they keep their ids and places.
+- **Under way** (`trip.rs`, `SectorMap::trips`, saved): the ship lies still in
+  a sector of its own, numbered from 60,000, so nothing else meets it and no
+  system needs to know. How far it has come is a count of ticks, which gives
+  its place on the map (`SectorMap::coords`, faster in the middle), so its
+  sensors scan from there. Its airlocks onto space are kept shut and nobody
+  steps out or lets go; it can't dock, undock or steer. The same command turns
+  it round, for nothing. Whatever came off it on the way arrives with it.
 - **Arriving**: square, at world level 0, with its middle at the sector's
-  `arrival`, or the nearest place round it with `clearance` tiles free. None
-  within `arrival_reach` of it: the drive refuses.
+  `arrival`, or the nearest place round it with `clearance` tiles free. With none
+  within `arrival_reach` of it, at its corner all the same.
 - **The system map** (`SectorMap`, `sites.rs`, saved) is made from a map seed
   the launcher picks for each new game; nothing in the simulation picks it. A
   site has a place on the map, a kind, what sensors see of it (heat, radio,

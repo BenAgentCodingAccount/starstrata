@@ -63,7 +63,7 @@ pub fn push_exhaust(snapshot: &mut RenderSnapshot, engine: &GameEngine, age: Dur
     let mut any = false;
     let moving = |id| {
         let root = grids.get(grids.docks.root(id));
-        root.is_some_and(|g| g.velocity != Default::default())
+        root.is_some_and(|g| g.velocity != Default::default() || g.sector.is_under_way())
     };
     for ship in grids.in_sector(sector).filter(|g| moving(g.id)) {
         for (at, _) in engines(ship).filter(|&(_, powered)| powered) {

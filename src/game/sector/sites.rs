@@ -8,6 +8,7 @@ use bevy_ecs::system::Resource;
 use serde::{Deserialize, Serialize};
 
 use super::bodies::{Body, BodyId, BodyKind};
+use super::trip::Trip;
 use super::SectorId;
 use crate::game::defs::SectorsDef;
 
@@ -152,6 +153,8 @@ pub struct SectorMap {
     /// The sun first, each after what it goes round.
     pub bodies: Vec<Body>,
     pub sites: Vec<SectorSite>,
+    /// The ships between two of them.
+    pub trips: Vec<Trip>,
 }
 
 impl SectorMap {
@@ -161,11 +164,6 @@ impl SectorMap {
 
     pub fn get_mut(&mut self, id: SectorId) -> Option<&mut SectorSite> {
         self.sites.get_mut(usize::from(id.0))
-    }
-
-    /// How far apart two sites are, in map units, rounded down.
-    pub fn distance(&self, a: SectorId, b: SectorId) -> Option<u32> {
-        Some(apart(self.get(a)?.coords, self.get(b)?.coords))
     }
 
     /// The ticks a ship takes from `a` to `b`: it speeds up half the way and
@@ -211,6 +209,9 @@ impl SectorMap {
             || self.bodies.iter().enumerate().any(lost)
         {
             return Some("the system map's sun and planets are wrong".to_string());
+        }
+        if let Some(wrong) = self.trip_fault() {
+            return Some(wrong);
         }
         let ids = (0..).map(SectorId);
         let far = |s: &SectorSite| s.coords.0.abs().max(s.coords.1.abs()) > 100_000;

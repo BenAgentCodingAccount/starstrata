@@ -25,7 +25,7 @@ struct Globals {
     // 1.0 when the world's effects are drawn (wall shading; the others
     // switch off through their textures), when the console on show came on
     // (seconds), the target's pixels to one of the camera's (of the UI's,
-    // too), then spare
+    // too), how far the stars have gone by under way, in tiles
     fx: vec4<f32>,
 };
 
@@ -249,7 +249,8 @@ fn screen_life(g: vec2<f32>, time: f32) -> f32 {
 // fast as the world when the camera moves.
 fn star_layer(d: vec2<f32>, depth: f32, cell: f32, seed: f32, density: f32) -> vec3<f32> {
     let zoom = length(g.view.xz);
-    let l = (d + g.cam.xy * depth * zoom) / cell;
+    let at_sky = g.cam.xy - vec2<f32>(0.0, g.fx.w);
+    let l = (d + at_sky * depth * zoom) / cell;
     let c = floor(l) + vec2<f32>(seed, seed * 1.7);
     if (hash2(c) > density) {
         return vec3<f32>(0.0);

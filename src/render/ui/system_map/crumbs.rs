@@ -36,12 +36,11 @@ fn buttons(view: &SystemMapView, plot: Rect, cam: &MapCamera) -> Vec<Button> {
         ));
         x += w + theme::GAP;
     }
-    let ship = view.from.as_ref().map_or(BodyId::HOME_MOON, |s| s.by);
     let says = if view.from.is_some() { "Ship" } else { "Home" };
     let w = button_width(says);
     let mut right = plot.right() - theme::PAD;
     for (w, says, hit) in [
-        (w, says, MapHit::Go(ship)),
+        (w, says, MapHit::Ship),
         (SMALL_W, "+", MapHit::Zoom { closer: true }),
         (SMALL_W, "-", MapHit::Zoom { closer: false }),
     ] {

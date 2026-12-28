@@ -32,6 +32,8 @@ pub struct Camera {
     viewport_height: u32,
     /// Screen pixels to one of the camera's (see [`Self::scale`]).
     scale: f32,
+    /// See [`Self::set_travel`].
+    travel: f32,
     /// Cosine and sine of the turn (clockwise, y down).
     cos: f32,
     sin: f32,
@@ -48,6 +50,7 @@ impl Camera {
             viewport_width,
             viewport_height,
             scale: 1.0,
+            travel: 0.0,
             cos: 1.0,
             sin: 0.0,
         }
@@ -66,6 +69,15 @@ impl Camera {
         self.set_viewport(room(width), room(height));
         self.set_zoom(self.zoom * self.scale / scale);
         self.scale = scale;
+    }
+
+    /// How far a ship under way has gone past the far stars, in tiles.
+    pub fn set_travel(&mut self, tiles: f32) {
+        self.travel = tiles;
+    }
+
+    pub fn travel(&self) -> f32 {
+        self.travel
     }
 
     /// Turn the view by binary angle `angle` (65536 a whole turn,

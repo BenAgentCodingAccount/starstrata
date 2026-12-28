@@ -1380,10 +1380,21 @@ fn sample_state() -> SimState {
         alarm: true,
         activity: sample_log(),
         alerts: sample_alerts(),
-        system_map: starstrata::game::sector::SectorMap::generate(
-            &starstrata::game::Defs::builtin().sectors,
-            1,
-        ),
+        system_map: starstrata::game::sector::SectorMap {
+            trips: vec![starstrata::game::sector::trip::Trip {
+                ship: starstrata::game::GridId(1),
+                sector: starstrata::game::sector::SectorId(60_000),
+                from: starstrata::game::sector::SectorId(0),
+                to: starstrata::game::sector::SectorId(1),
+                gone: 7,
+                long: 300,
+                back: true,
+            }],
+            ..starstrata::game::sector::SectorMap::generate(
+                &starstrata::game::Defs::builtin().sectors,
+                1,
+            )
+        },
         input_buffer: sample_commands()
             .into_iter()
             .map(|command| starstrata::game::persistence::CommandRecord { actor: 1, command })
@@ -2115,6 +2126,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // defs `SystemDef`, `TripDef`, `SiteKindDef::{elsewhere, in_belt}`,
     // `MenaceDef::far_percent`
     (143, 0xb406f0779cc6f7cc),
+    // 144: ships on their way (`SectorMap::trips`)
+    (144, 0xb5849b56da3ac7e5),
 ];
 
 /// Check the save-format history against the current version and fingerprint.
