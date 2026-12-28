@@ -586,7 +586,7 @@ Lights spread through the station. In the demo every room, the corridor, both de
 - Moving air shows (GPU only): faint pale streaks drift the way the air flows, toward a breach or from a high-pressure room to a low one, and thin air washes the colours out to a cold grey haze. Breach a wall to space to see both.
 - Lights on a strained power network flicker (GPU only): once a network draws 85% of its supply, the light from its lamps, machines and wall lights hums faintly and now and then stutters, glows included, harder the nearer it is to full load. Switch on machines until the supply runs short to see it.
 - Working machine and helm screens are alive (GPU only): each breathes slowly at its own pace, and now and then a dim scanline runs down it. A switched-off or unpowered machine's screen is dark and still.
-- Walls sit in their rooms (GPU only): a soft shadow darkens the floor along the foot of every wall and into its corners.
+- Walls sit in their rooms (GPU only): a thin dark line and a faint wide shade darken the floor along the foot of every wall and into its corners.
 - Space has depth (GPU only): two faint layers of far stars drift more slowly than the station as the camera pans, the further one slower still.
 - Hot and cold air show too (GPU only): past 35 °C the floor warms and faint wavy bands of light rise through the air, fully at 100 °C; below 10 °C it turns icy and frost speckles creep in, thickest at -40 °C.
 - What gives off light glows (GPU only): the lit parts of lamps, machine and helm screens, wall-light tubes and the reactor's core stay bright in the dark and bloom softly past their edges, while they are on. A wall or a person in front of one hides its glow.

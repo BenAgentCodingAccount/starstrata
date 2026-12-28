@@ -23,6 +23,8 @@ pub const WELL: Rgba = (13, 15, 23, 255);
 /// The system map's space, darker than any window.
 pub const SPACE: Rgba = (7, 8, 14, 255);
 /// Every other line of a table.
+/// A line of a table with something chosen in it.
+pub const ACCENT_ROW: Rgba = (62, 46, 42, 255);
 pub const ZEBRA: Rgba = (26, 29, 40, 255);
 /// A button, a tab or a row that can be clicked.
 pub const SURFACE: Rgba = (50, 56, 75, 255);
@@ -197,7 +199,7 @@ mod tests {
         for back in [WELL, WINDOW, SURFACE, ACCENT, DANGER, CAUTION] {
             assert!(contrast(TEXT, back) >= 4.5, "{back:?}");
         }
-        for back in [SPACE, WELL, WINDOW, SURFACE, ACCENT] {
+        for back in [SPACE, WELL, WINDOW, SURFACE, ACCENT, ACCENT_ROW] {
             assert!(contrast(TEXT_DIM, back) >= 4.5, "{back:?}");
         }
         for back in [SPACE, WELL, WINDOW, SURFACE_OFF] {

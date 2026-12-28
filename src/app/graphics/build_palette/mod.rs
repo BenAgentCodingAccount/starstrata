@@ -238,6 +238,7 @@ impl BuildPalette {
                 false => words.into(),
             },
             icon: entry.icon,
+            short,
         }
     }
 

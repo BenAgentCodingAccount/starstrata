@@ -4,8 +4,8 @@
 use super::{FabField, FabHit, FabWindow, HEAD_H, QUEUE_LINES, QUEUE_ROW};
 use crate::game::fabricator::{Status, MOST_RUNS};
 use crate::render::ui::sheet::{first_line, Sheet};
-use crate::render::ui::widgets::{bar, boxed, heading, Look, Rich};
-use crate::render::ui::{theme, Align, ItemIcons, Rect, UiElement};
+use crate::render::ui::widgets::{bar, heading, table_row, Look, Rich};
+use crate::render::ui::{filled, theme, Align, ItemIcons, Rect, UiElement};
 
 pub(super) fn draw(sheet: &mut Sheet<FabHit>, r: Rect, of: &FabWindow, icons: &ItemIcons) {
     let queue = &of.view.queue;
@@ -31,17 +31,22 @@ pub(super) fn draw(sheet: &mut Sheet<FabHit>, r: Rect, of: &FabWindow, icons: &I
     let first = first_line(of.first_line, QUEUE_LINES, queue.len());
     for (i, line) in queue.iter().enumerate().skip(first).take(QUEUE_LINES) {
         let y = head.bottom() + (i - first) as i32 * QUEUE_ROW;
-        let row = Rect::new(r.x, y, r.w as i32 - 10, QUEUE_ROW - 3);
-        let (now, stuck) = (line.now.is_some(), line.stuck.as_ref());
-        let edge = match (now, stuck) {
-            (_, Some(_)) => theme::CAUTION_EDGE,
-            (true, None) => theme::WINDOW_EDGE,
-            (false, None) => theme::EDGE,
+        let row = Rect::new(r.x, y, r.w as i32 - 10, QUEUE_ROW);
+        let stuck = line.stuck.as_ref();
+        let hovered = sheet.hovers(row);
+        sheet.ui.extend(table_row(row, i, false, hovered));
+        let row = Rect::new(row.x, row.y, row.w as i32, QUEUE_ROW - 3);
+        // At its left: amber where something is in the way, green at work.
+        let how = match (stuck, line.now) {
+            (Some(_), _) => Some(theme::CAUTION_EDGE),
+            (None, Some(_)) => Some(theme::GOOD),
+            (None, None) => None,
         };
-        sheet.ui.push(boxed(row, theme::WELL, edge));
+        let edge = Rect::new(row.x, row.y, 3, row.h as i32);
+        sheet.ui.extend(how.map(|color| filled(edge, color)));
         if let Some(sprite) = icons.get(line.item) {
             sheet.ui.push(UiElement::Sprite {
-                x: row.x + 6,
+                x: row.x + 8,
                 y: row.y + 3,
                 size: 21,
                 sprite,

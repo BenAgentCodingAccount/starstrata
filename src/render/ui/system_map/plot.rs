@@ -9,7 +9,7 @@ use crate::render::sprite_registry::MapIcon;
 use crate::render::ui::console::see_through;
 use crate::render::ui::shape::{Kind, Shape};
 use crate::render::ui::widgets::{bar, label, text_width, Ink, Rich};
-use crate::render::ui::{theme, Align, Rect, UiElement};
+use crate::render::ui::{filled, theme, Align, Rect, UiElement};
 
 /// How big a mark is.
 const MARK: i32 = 32;
@@ -105,24 +105,44 @@ fn rings(view: &SystemMapView, plot: Rect) -> Vec<UiElement> {
         let far = (n * RING) as i32;
         let out_to = pixel(view, plot, (far, 0)).0 - home.0;
         out.push(ring(home, out_to));
+        let outermost = n == view.radius / RING;
+        out.extend(ticks(home, out_to, if outermost { 12 } else { 4 }));
         let says = Rect::new(home.0 - 20, home.1 - out_to + 3, 40, 16);
         let far = far.to_string();
         out.push(label(
             says,
             Align::Centre,
             theme::SMALL,
-            theme::TEXT_OFF,
+            theme::TEXT_DIM,
             far,
         ));
     }
     out
 }
 
-/// A circle `far` pixels round `middle`, in pieces.
+/// Short marks out from a circle `far` pixels round `middle`: `n` of them,
+/// the first straight up.
+fn ticks((x, y): (i32, i32), far: i32, n: u32) -> impl Iterator<Item = UiElement> {
+    let line = see_through(theme::HOLO, 190);
+    (0..n).map(move |i| {
+        let (sin, cos) = (std::f32::consts::TAU * i as f32 / n as f32).sin_cos();
+        let long = if i * 4 % n == 0 { 8 } else { 5 };
+        let at = |far: i32| {
+            let far = far as f32;
+            (
+                x + (sin * far).round() as i32,
+                y - (cos * far).round() as i32,
+            )
+        };
+        UiElement::Shape(Shape::line(at(far), at(far + long), line).width(5))
+    })
+}
+
+/// A thin circle `far` pixels round `middle`.
 fn ring(middle: (i32, i32), far: i32) -> UiElement {
-    let line = see_through(theme::HOLO, 110);
+    let line = see_through(theme::HOLO, 120);
     let circle = Shape::arc(square(middle, 2 * far), (0, 360), 1000, line, line);
-    UiElement::Shape(circle.pieces(120).glow(3))
+    UiElement::Shape(circle)
 }
 
 /// The way from the ship to `site`, clear of the marks at both ends.
@@ -137,6 +157,23 @@ fn course(view: &SystemMapView, plot: Rect, site: &MapSite) -> Option<UiElement>
         let line = Shape::line(on(clear), on(long - clear), theme::HEAT);
         UiElement::Shape(line.width(6).glow(6))
     })
+}
+
+/// The corners of `r` alone, as a sight has them.
+fn corners(r: Rect, color: theme::Rgba) -> impl Iterator<Item = UiElement> {
+    const LONG: i32 = 10;
+    const THICK: i32 = 2;
+    let sides = |long: i32, thick: i32| {
+        [
+            (r.x, r.y),
+            (r.right() - long, r.y),
+            (r.x, r.bottom() - thick),
+            (r.right() - long, r.bottom() - thick),
+        ]
+        .map(|(x, y)| Rect::new(x, y, long, thick))
+    };
+    let all = [sides(LONG, THICK), sides(THICK, LONG)];
+    all.into_iter().flatten().map(move |r| filled(r, color))
 }
 
 /// A site's mark: a faint disc with a question mark for a blip; its kind's
@@ -154,8 +191,7 @@ fn site_mark(
             true => theme::ACCENT_EDGE,
             false => theme::WINDOW_EDGE,
         };
-        let r = Rect::new(r.x - 5, r.y - 5, MARK + 10, MARK + 10);
-        out.push(round(r, theme::SURFACE_OFF, edge, theme::WINDOW_CUT));
+        out.extend(corners(r.inset(-6, -6), edge));
     }
     match kind(site) {
         None => {

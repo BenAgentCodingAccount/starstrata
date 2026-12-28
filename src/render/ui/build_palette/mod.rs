@@ -63,6 +63,9 @@ pub struct Card {
     /// What it takes or how it is used, in a few words.
     pub line: Rich,
     pub icon: Option<SpriteId>,
+    /// Whether too little is there for it: drawn dim, though it can be
+    /// planned.
+    pub short: bool,
 }
 
 /// All there is to know of a thing.
@@ -294,13 +297,21 @@ fn card_elements(
 ) -> Vec<UiElement> {
     let look = Look::on(on);
     let (fill, edge, color) = look.colors(hovered);
+    let dimmed = card.short && !on;
+    let (fill, color) = match dimmed && !hovered {
+        true => (theme::SURFACE_OFF, theme::TEXT_OFF),
+        false => (fill, color),
+    };
     let mut out = vec![boxed(r, fill, edge)];
+    out.extend(on.then(|| widgets::on_bar(r, 0)));
     let mut x = r.x + 10;
     if let Some(sprite) = card.icon {
-        let size = r.h.saturating_sub(10).min(40);
-        let y = r.y + (r.h - size) as i32 / 2;
-        out.push(picture(r.x + 6, y, size, sprite, tint));
-        x = r.x + 6 + size as i32 + 8;
+        let side = r.h.saturating_sub(8).min(44) as i32;
+        let y = r.y + (r.h as i32 - side) / 2;
+        let tint = if dimmed { dark(tint) } else { tint };
+        let well = Rect::new(r.x + 6, y, side, side);
+        out.extend(widgets::slot(well, Some(sprite), tint));
+        x = well.right() + 8;
     }
     let words = Rect::new(x, r.y, r.right() - 6 - x, r.h as i32);
     let fits = widgets::text_width(&card.name, theme::BODY) <= words.w as i32;
@@ -320,6 +331,13 @@ fn card_elements(
     out.push(label(upper, Align::Left, size, color, card.name.as_str()));
     out.push(label(lower, Align::Left, theme::SMALL, dim, line));
     out
+}
+
+/// `tint` with about half its light.
+fn dark(tint: Option<(u8, u8, u8)>) -> Option<(u8, u8, u8)> {
+    let (r, g, b) = tint.unwrap_or((255, 255, 255));
+    let half = |v: u8| (u32::from(v) * 140 / 255) as u8;
+    Some((half(r), half(g), half(b)))
 }
 
 fn picture(x: i32, y: i32, size: u32, sprite: SpriteId, tint: Option<(u8, u8, u8)>) -> UiElement {

@@ -4,7 +4,7 @@
 
 use crate::game::view::{MapSensor, SystemMapView};
 use crate::render::ui::widgets::{boxed, button, label, Ink, Look, Rich};
-use crate::render::ui::{theme, Align, Rect, UiElement};
+use crate::render::ui::{filled, theme, Align, Rect, UiElement};
 
 const CELL_H: i32 = 34;
 const PING_W: i32 = 130;
@@ -23,11 +23,16 @@ pub fn elements(view: &SystemMapView, strip: Rect, cursor: Option<(i32, i32)>) -
     let cells = view.sensors.iter().map(|s| (s, state(s)));
     let cells: Vec<_> = cells.chain([(&view.consoles, console(view))]).collect();
     let n = cells.len() as i32;
-    let w = (strip.w as i32 - (n - 1) * theme::GAP) / n;
+    let w = strip.w as i32 / n;
+    let bar = Rect::new(strip.x, strip.y, strip.w as i32, CELL_H);
+    out.push(boxed(bar, theme::WELL, theme::EDGE));
     for (i, (sensor, state)) in (0..).zip(cells) {
-        let r = Rect::new(strip.x + i * (w + theme::GAP), strip.y, w, CELL_H);
-        let inner = r.inset(10, 0);
-        out.push(boxed(r, theme::WELL, theme::EDGE));
+        let r = Rect::new(strip.x + i * w, strip.y, w, CELL_H);
+        let inner = r.inset(12, 0);
+        if i > 0 {
+            let between = Rect::new(r.x, r.y + 7, 1, CELL_H - 14);
+            out.push(filled(between, theme::EDGE));
+        }
         let name = sensor.name.as_str();
         let (size, dim) = (theme::SMALL, theme::TEXT_DIM);
         out.push(label(inner, Align::Left, size, dim, name));

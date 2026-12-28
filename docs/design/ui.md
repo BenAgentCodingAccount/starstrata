@@ -26,6 +26,10 @@ care, red is danger.
   (`widgets::sign`: a diamond is deadly, a triangle asks for care). Dark red,
   orange and amber are nearly one colour to a colour-blind eye, so never by
   colour alone.
+- **Lists are lines, not boxes** (`widgets::table_row`): a hairline under each,
+  every other one a little darker, the whole line lit under the mouse, and a bar
+  at the left of one with something chosen or wrong. A thing's picture sits in a
+  square well (`widgets::slot`). What there is too little of is drawn dim.
 - Windows are solid. Only a readout that is always there (`widgets::readout`)
   lets the map show through a little.
 
@@ -155,7 +159,9 @@ group: Materials, Fuel and batteries, Food, Medical items, Weapons and ammo,
 Tools, Clothing and gear, Other items. Materials and fuel have a line for each
 kind by default; the others are one line, with the full list in a tooltip. The
 player can change that for each group, or pin or hide a kind. The choices are in
-`starstrata.toml` (`[resources]`), never in a save.
+`starstrata.toml` (`[resources]`), never in a save. The totals stand under one
+another at the right, and what is free of one is small before it. The button
+with three sliders opens the menu, as R does.
 
 ## Building
 
