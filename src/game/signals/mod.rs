@@ -61,7 +61,7 @@ pub struct Signals {
     /// What each net carries.
     values: Vec<i32>,
     devices: Vec<Device>,
-    /// The tiles it was found on: each level's `generation`.
+    /// The tiles it was found on: each level's `built_generation`.
     seen: Vec<u64>,
     there: Vec<(Node, bool)>,
 }
@@ -141,7 +141,11 @@ pub fn wire_of(
 
 /// Find the nets and what is on them again if the tiles of `grid` changed.
 fn find_again(defs: &Defs, grid: &mut Grid) {
-    let levels = || grid.levels.iter().map(|(_, l)| l.tile_map.generation());
+    let levels = || {
+        grid.levels
+            .iter()
+            .map(|(_, l)| l.tile_map.built_generation())
+    };
     if !grid.signals.seen.is_empty() && levels().eq(grid.signals.seen.iter().copied()) {
         return;
     }

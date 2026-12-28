@@ -281,3 +281,35 @@ fn set_underlay_changes_underlay() {
     map.set_underlay(Underlay::Ground);
     assert_eq!(map.underlay(), Underlay::Ground);
 }
+
+#[test]
+fn each_generation_moves_with_what_its_readers_ask_about() {
+    let mut map = TileMap::new(10, 10);
+    map.set_tile(2, 2, TileKind::Door).unwrap();
+    map.set_tile(3, 3, TileKind::Machine).unwrap();
+    let all = |m: &TileMap| {
+        [
+            m.generation(),
+            m.doorless_generation(),
+            m.built_generation(),
+            m.air_generation(),
+        ]
+    };
+    let mut before = all(&map);
+    // Which of them moved.
+    let mut moved = |m: &TileMap| {
+        let last = std::mem::replace(&mut before, all(m));
+        [0, 1, 2, 3].map(|i| all(m)[i] != last[i])
+    };
+    assert!(map.open_closed_door(2, 2));
+    assert_eq!(moved(&map), [true, false, false, true], "a door");
+    map.set_state(2, 2, TileState::Door { open: true }).unwrap();
+    assert_eq!(moved(&map), [false; 4], "open already");
+    map.set_state(3, 3, TileState::Machine { on: false })
+        .unwrap();
+    assert_eq!(moved(&map), [true, true, false, false], "a switch");
+    map.set_laid(4, 4, SubfloorSet::EMPTY).unwrap();
+    assert_eq!(moved(&map), [true, true, true, false], "a cable");
+    map.set_tile(5, 5, TileKind::Wall).unwrap();
+    assert_eq!(moved(&map), [true; 4], "a wall");
+}

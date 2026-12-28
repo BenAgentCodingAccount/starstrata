@@ -29,7 +29,10 @@ impl GroundCache {
     pub fn of(&mut self, defs: &Defs, grid: &Grid, z: i16) -> &mut GridGround {
         let known = self.grids.iter().position(|g| g.id == grid.id);
         let i = match known {
-            Some(i) if self.grids[i].is_of(defs, grid, z) => i,
+            Some(i) if self.grids[i].is_of(defs, grid, z) => {
+                self.grids[i].follow_states(grid);
+                i
+            }
             Some(i) => {
                 self.grids[i] = GridGround::new(defs, grid, z);
                 i
@@ -70,6 +73,9 @@ pub(super) struct GridGround {
 #[derive(Debug, PartialEq, Eq)]
 struct TilesSeen {
     z: i16,
+    /// [`TileMap::built_generation`]: a tile's state alone, a door opening,
+    /// is taken over by [`GridGround::follow_states`].
+    built: u64,
     generation: u64,
     damage: BTreeMap<(u16, u16), u32>,
     /// Nor is what grows in its trays.
@@ -103,6 +109,7 @@ impl GridGround {
                 .iter()
                 .map(|(z, l)| TilesSeen {
                     z,
+                    built: l.tile_map.built_generation(),
                     generation: l.tile_map.generation(),
                     damage: l.tile_map.damaged().clone(),
                     growing: coats::growing(defs, l),
@@ -113,17 +120,40 @@ impl GridGround {
         }
     }
 
-    /// Whether this is still the ground of `grid` seen from `z`.
+    /// Whether this is still the ground of `grid` seen from `z`, but for
+    /// its tiles' states.
     fn is_of(&self, defs: &Defs, grid: &Grid, z: i16) -> bool {
         let same = |(seen, (z, level)): (&TilesSeen, (i16, &crate::game::level::Level))| {
             let map = &level.tile_map;
-            (seen.z, seen.generation) == (z, map.generation())
+            (seen.z, seen.built) == (z, map.built_generation())
                 && seen.damage == *map.damaged()
                 && seen.growing == coats::growing(defs, level)
         };
         self.z == z
             && self.made_from.len() == grid.levels.iter().count()
             && self.made_from.iter().zip(grid.levels.iter()).all(same)
+    }
+
+    /// Take over the states of the tiles of `grid`, of which nothing else
+    /// changed ([`Self::is_of`]), and what follows from them.
+    fn follow_states(&mut self, grid: &Grid) {
+        for (seen, (_, level)) in self.made_from.iter_mut().zip(grid.levels.iter()) {
+            let now = level.tile_map.generation();
+            if std::mem::replace(&mut seen.generation, now) == now {
+                continue;
+            }
+            for (depth, ground) in self.levels.iter_mut().filter(|(_, g)| g.z == seen.z) {
+                let shown = match *depth {
+                    0 => (!grid.levels.contains(self.z)).then_some(Shown::NOTHING),
+                    depth => Some(Shown {
+                        see_depth: &self.see_depth,
+                        depth,
+                    }),
+                };
+                ground.states = shown_states(&level.tile_map, shown);
+                ground.airy = super::air::airy(&level.tile_map);
+            }
+        }
     }
 
     /// Each level drawn, the top first, with its depth.
@@ -157,6 +187,7 @@ impl Shown<'_> {
 /// masks read neighbours) but no state or ladder look.
 #[derive(Debug)]
 pub(super) struct LevelGround {
+    z: i16,
     pub tiles: Cells<TileKind>,
     pub states: Cells<Option<TileState>>,
     pub headings: Cells<Heading>,
@@ -184,7 +215,7 @@ impl LevelGround {
         let map = &level.tile_map;
         let mut coats = coats::tile_coats(defs, map);
         coats.extend(coats::crop_coats(defs, &coats::growing(defs, level)));
-        let (kinds, states) = map.cells();
+        let (kinds, _) = map.cells();
         let is_shown = |idx: usize| shown.is_none_or(|s| s.at(idx));
         let width = usize::from(map.width());
         let place = |idx: usize| ((idx % width) as u16, (idx / width) as u16);
@@ -213,10 +244,9 @@ impl LevelGround {
             found
         };
         Self {
+            z,
             tiles: shown_tiles(grid, kinds, z).into(),
-            states: (0..states.len())
-                .map(|idx| states[idx].filter(|_| is_shown(idx)))
-                .collect(),
+            states: shown_states(map, shown),
             headings: drawn_headings(defs, map).into(),
             coats: coats.into(),
             paint: paint::tile_paint(defs, map).into(),
@@ -249,6 +279,14 @@ impl LevelGround {
         self.light = Some((Arc::clone(light), levels.clone()));
         levels
     }
+}
+
+/// The state of each tile of `map` that is `shown`, row-major.
+fn shown_states(map: &TileMap, shown: Option<Shown>) -> Cells<Option<TileState>> {
+    let states = map.cells().1.iter().enumerate();
+    states
+        .map(|(idx, state)| state.filter(|_| shown.is_none_or(|s| s.at(idx))))
+        .collect()
 }
 
 /// Level `z`'s tiles (`kinds`, row-major) as they are drawn: each through
@@ -320,5 +358,40 @@ mod tests {
         assert!(!hit.same(&coats(&mut cache, &engine)), "a tile changed");
         cache.keep(|seen| seen != id);
         assert!(cache.grids.is_empty());
+    }
+
+    #[test]
+    fn ground_after_a_door_opens_is_as_made_afresh() {
+        let mut engine = GameEngine::new_demo_scene();
+        let id = engine.view_grid().id;
+        let zs: Vec<i16> = engine.view_grid().levels.zs().collect();
+        // From each level and from above them all.
+        let views: Vec<i16> = zs.iter().copied().chain([zs[zs.len() - 1] + 1]).collect();
+        let mut caches: Vec<GroundCache> = views.iter().map(|_| GroundCache::default()).collect();
+        let mut opened = 0;
+        for &z in &zs {
+            for (&z, cache) in views.iter().zip(&mut caches) {
+                cache.of(engine.defs(), engine.view_grid(), z);
+            }
+            let level = engine
+                .grids_mut()
+                .get_mut(id)
+                .unwrap()
+                .level_mut(z)
+                .unwrap();
+            let map = &mut level.tile_map;
+            for i in 0..map.cells().0.len() {
+                let (x, y) = (i % usize::from(map.width()), i / usize::from(map.width()));
+                opened += usize::from(map.open_closed_door(x as u16, y as u16));
+            }
+            for (&z, cache) in views.iter().zip(&mut caches) {
+                let first = cache.grids[0].levels[0].1.tiles.clone();
+                let kept = cache.of(engine.defs(), engine.view_grid(), z);
+                assert!(first.same(&kept.levels[0].1.tiles), "not made again");
+                let afresh = GridGround::new(engine.defs(), engine.view_grid(), z);
+                assert_eq!(format!("{kept:?}"), format!("{afresh:?}"), "from {z}");
+            }
+        }
+        assert!(opened > 3, "{opened}");
     }
 }

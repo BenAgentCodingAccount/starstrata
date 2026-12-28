@@ -6,15 +6,16 @@ use std::collections::BTreeMap;
 use bevy_ecs::system::Local;
 use bevy_ecs::world::World;
 
+use super::carried;
 use super::compute::{compute_with, glowing, LevelLight, Scratch};
-use super::LightMap;
+use super::{LightMap, LightSource};
 use crate::game::defs::Defs;
 use crate::game::equipment::{EquipSlot, Equipment};
 use crate::game::grid::{Grid, GridId, Grids};
 use crate::game::read;
 use crate::game::schedule::with_grids;
 use crate::game::vertical::{openings, Through};
-use crate::game::world::{Item, Position};
+use crate::game::world::{Item, Position, TileMap};
 
 /// Light system: sets every level's `light` each tick.
 ///
@@ -36,15 +37,23 @@ pub struct LightState {
 /// the grid's levels.
 struct LightCache {
     inputs: Vec<LevelInputs>,
+    /// Each level's `built_generation`, which `ups` and `glows` follow from.
+    built: Vec<u64>,
+    /// The light of all that `inputs` holds.
+    still: Vec<LightMap>,
+    /// The lights people carry on each level, laid over it.
+    carried: Vec<Vec<LightSource>>,
     /// Each level's light openings to the level above, lowest first. They
-    /// follow from the tiles alone, so they are found again only when a
-    /// level's generation changes.
+    /// follow from the tiles' kinds alone.
     ups: Vec<Vec<(u16, u16)>>,
     /// The tiles of each level that glow, which follow from the tiles too.
     glows: Vec<Vec<(u16, u16)>>,
 }
 
-/// What one level's light depends on. The openings between levels follow
+/// The decorations on a level that give off light, and their kinds.
+type Shining = Vec<(Position, u16)>;
+
+/// What one level's light depends on, but for the lights people carry. The openings between levels follow
 /// from the tiles, so the generations cover them.
 #[derive(PartialEq, Eq)]
 struct LevelInputs {
@@ -53,10 +62,7 @@ struct LevelInputs {
     /// Powered wall fixtures.
     powered_fixtures: Vec<(u16, u16, crate::game::world::Heading)>,
     /// Decorations that give off light.
-    shining: Vec<(Position, u16)>,
-    player_pos: Option<Position>,
-    /// Lamps people wear.
-    lamps: Vec<(Position, u8)>,
+    shining: Shining,
 }
 
 impl LightState {
@@ -97,33 +103,29 @@ fn worn_lamps(world: &World, defs: &Defs) -> Vec<(Position, u8)> {
     lamps
 }
 
-/// Light every level of `grid`, lowest first, through `ups`
-/// ([`light_openings`]) and with what `glows` on it.
-fn light_grid(
-    grid: &Grid,
-    defs: &Defs,
-    decorations: &[Vec<(Position, u16)>],
-    players: &[Option<Position>],
-    lamps: &[Vec<(Position, u8)>],
-    [ups, glows]: [&[Vec<(u16, u16)>]; 2],
-    scratch: &mut Scratch,
-) -> Vec<LightMap> {
-    let inputs: Vec<LevelLight> = grid
-        .levels
+/// Every level of `grid`, lowest first, as its light is worked out: through
+/// `ups` ([`light_openings`]), with what `glows` on it and what `shining`
+/// decorations stand there, and nobody on it.
+fn unpeopled<'a>(
+    grid: &'a Grid,
+    defs: &'a Defs,
+    shining: &'a [LevelInputs],
+    [ups, glows]: [&'a [Vec<(u16, u16)>]; 2],
+) -> Vec<LevelLight<'a>> {
+    grid.levels
         .iter()
         .enumerate()
         .map(|(i, (_, level))| LevelLight {
             defs,
             tile_map: &level.tile_map,
             power: &level.power,
-            decorations: &decorations[i],
-            player: players[i],
-            lamps: &lamps[i],
+            decorations: &shining[i].shining,
+            player: None,
+            lamps: &[],
             up: &ups[i],
             glows: &glows[i],
         })
-        .collect();
-    compute_with(&inputs, scratch)
+        .collect()
 }
 
 impl LightState {
@@ -161,83 +163,89 @@ impl LightState {
                 here.copied().collect()
             };
             // The player lights the level they stand on (and through it,
-            // the levels it opens onto).
-            let players: Vec<Option<Position>> = grid
+            // the levels it opens onto), as do lamps people wear.
+            let carried: Vec<Vec<LightSource>> = grid
                 .levels
                 .zs()
-                .map(|z| player.filter(|p| p.grid == id && p.z == z))
-                .collect();
-            let zs = || grid.levels.zs();
-            let lamps: Vec<Vec<(Position, u8)>> = zs()
                 .map(|z| {
-                    let here = all_lamps.iter().filter(|(p, _)| p.grid == id && p.z == z);
-                    here.copied().collect()
+                    let here = |p: &Position| p.grid == id && p.z == z;
+                    let lamps = all_lamps.iter().filter(|(p, _)| here(p));
+                    let lamps: Vec<(Position, u8)> = lamps.copied().collect();
+                    carried::sources(&lamps, player.filter(here))
                 })
                 .collect();
-            let shining: Vec<Vec<(Position, u16)>> =
-                zs().map(|z| on_level(&all_shining, z)).collect();
+            let shining: Vec<Shining> = (grid.levels.zs())
+                .map(|z| on_level(&all_shining, z))
+                .collect();
             // Compared in place: the powered lists are cloned only when the
             // light is computed again.
-            let unchanged = self.caches.get(&id).is_some_and(|c| {
+            let same = |c: &LightCache| {
                 c.inputs.len() == shining.len()
-                    && c.inputs.iter().zip(grid.levels.iter()).enumerate().all(
-                        |(i, (cached, (_, level)))| {
+                    && c.inputs.iter().zip(grid.levels.iter()).zip(&shining).all(
+                        |((cached, (_, level)), shining)| {
                             cached.generation == level.tile_map.generation()
                                 && cached.powered == level.power.powered
                                 && cached.powered_fixtures == level.power.powered_fixtures
-                                && cached.shining == shining[i]
-                                && cached.player_pos == players[i]
-                                && cached.lamps == lamps[i]
+                                && cached.shining == *shining
                         },
                     )
-            });
-            if unchanged {
-                continue;
-            }
-            let inputs: Vec<LevelInputs> = grid
-                .levels
-                .iter()
-                .zip(shining)
-                .enumerate()
-                .map(|(i, ((_, level), shining))| LevelInputs {
-                    generation: level.tile_map.generation(),
-                    powered: level.power.powered.clone(),
-                    powered_fixtures: level.power.powered_fixtures.clone(),
-                    shining,
-                    player_pos: players[i],
-                    lamps: lamps[i].clone(),
-                })
-                .collect();
-            self.recompute_count += 1;
-            let every: Vec<(Position, u16)> =
-                all_decorations.iter().copied().flat_map(tiles).collect();
-            let decorations: Vec<Vec<(Position, u16)>> =
-                zs().map(|z| on_level(&every, z)).collect();
-            // Openings and what glows follow from the tiles: reuse them
-            // while no level's tiles changed.
-            let same_tiles = |c: &LightCache| {
-                c.inputs.len() == inputs.len()
-                    && c.inputs
-                        .iter()
-                        .zip(&inputs)
-                        .all(|(a, b)| a.generation == b.generation)
             };
-            let (ups, glows) = match self.caches.remove(&id) {
-                Some(c) if same_tiles(&c) => (c.ups, c.glows),
-                _ => {
-                    let levels = grid.levels.iter();
-                    let glows = levels.map(|(_, l)| glowing(defs, &l.tile_map));
-                    (light_openings(grid, defs), glows.collect())
+            let last = self.caches.remove(&id);
+            let cache = match last {
+                Some(c) if same(&c) && c.carried == carried => {
+                    self.caches.insert(id, c);
+                    continue;
                 }
+                Some(c) if same(&c) => LightCache { carried, ..c },
+                last => relight(grid, defs, last, (shining, carried), &mut self.scratch),
             };
-            let follows = [ups.as_slice(), glows.as_slice()];
-            let scratch = &mut self.scratch;
-            let lights = light_grid(grid, defs, &decorations, &players, &lamps, follows, scratch);
+            self.recompute_count += 1;
+            let levels = unpeopled(grid, defs, &cache.inputs, [&cache.ups, &cache.glows]);
+            let lights = carried::over(&levels, &cache.still, &cache.carried, &mut self.scratch);
             for ((_, level), light) in grid.levels.iter_mut().zip(lights) {
                 level.light = light;
             }
-            self.caches.insert(id, LightCache { inputs, ups, glows });
+            self.caches.insert(id, cache);
         }
+    }
+}
+
+/// Work out the light of `grid` with nobody on it, whose `shining`
+/// decorations and lights `carried` are those of each level. Openings and
+/// what glows are taken from the `last` time while nothing was built.
+fn relight(
+    grid: &Grid,
+    defs: &Defs,
+    last: Option<LightCache>,
+    (shining, carried): (Vec<Shining>, Vec<Vec<LightSource>>),
+    scratch: &mut Scratch,
+) -> LightCache {
+    let maps = || grid.levels.iter().map(|(_, l)| &l.tile_map);
+    let built: Vec<u64> = maps().map(TileMap::built_generation).collect();
+    let (ups, glows) = match last {
+        Some(c) if c.built == built => (c.ups, c.glows),
+        _ => (
+            light_openings(grid, defs),
+            maps().map(|map| glowing(defs, map)).collect(),
+        ),
+    };
+    let levels = grid.levels.iter().zip(shining);
+    let inputs: Vec<LevelInputs> = levels
+        .map(|((_, level), shining)| LevelInputs {
+            generation: level.tile_map.generation(),
+            powered: level.power.powered.clone(),
+            powered_fixtures: level.power.powered_fixtures.clone(),
+            shining,
+        })
+        .collect();
+    let still = compute_with(&unpeopled(grid, defs, &inputs, [&ups, &glows]), scratch);
+    LightCache {
+        inputs,
+        built,
+        still,
+        carried,
+        ups,
+        glows,
     }
 }
 

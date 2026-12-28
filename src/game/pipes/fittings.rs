@@ -163,6 +163,15 @@ pub(super) fn find(def: &PipesDef, levels: &Levels, net_of: &NetOf) -> Vec<Devic
     found
 }
 
+/// Whether any of `devices` has a door or an airlock beside it.
+pub(super) fn any_by_door(levels: &Levels, devices: &[Device]) -> bool {
+    let is_door = |kind| matches!(kind, Some(TileKind::Door | TileKind::Airlock));
+    devices.iter().any(|d| {
+        let map = levels.get(d.z).map(|l| &l.tile_map);
+        map.is_some_and(|map| super::nets::beside(d.at).any(|(x, y)| is_door(map.tile(x, y))))
+    })
+}
+
 /// The pressure at `end`.
 pub(super) fn pressure_pa(def: &PipesDef, nets: &[PipeNet], air: &Atmosphere, end: End) -> u64 {
     match end {

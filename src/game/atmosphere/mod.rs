@@ -184,7 +184,7 @@ pub struct Atmosphere {
     back_temperatures: Vec<u32>,
     /// Back buffer for energy tracking (E = n * T per tile).
     back_energy: Vec<u64>,
-    /// Tile map generation last processed. Used to skip steps when the tile map
+    /// The tile map's `air_generation` last processed. Used to skip steps when the tile map
     /// (door/wall states) hasn't changed and no air is moving.
     #[serde(skip)]
     tile_map_gen: u64,
@@ -205,7 +205,7 @@ pub struct Atmosphere {
     /// moves nothing where the gases were already even.
     #[serde(skip)]
     mix_marks: MixMarks,
-    /// The tile map generation the last mixing pass saw.
+    /// The tile map's `air_generation` the last mixing pass saw.
     #[serde(skip)]
     mix_gen: u64,
     /// Which tiles hold air and what each touches, found again when the
@@ -431,15 +431,15 @@ impl Atmosphere {
     /// evens out when something wakes it, so a load must wake exactly what
     /// was awake ([`Self::resume`]).
     pub fn pending(&self, tile_map: &TileMap) -> (bool, bool) {
-        let mixing = self.mix_marks.any() || self.mix_gen != tile_map.generation();
+        let mixing = self.mix_marks.any() || self.mix_gen != tile_map.air_generation();
         (!self.settled(tile_map), mixing)
     }
 
     /// After a load: the steps still to do, as [`Self::pending`] gave them,
     /// over `tile_map` as it is now.
     pub fn resume(&mut self, tile_map: &TileMap, moving: bool, mixing: bool) {
-        self.tile_map_gen = tile_map.generation();
-        self.mix_gen = tile_map.generation();
+        self.tile_map_gen = tile_map.air_generation();
+        self.mix_gen = tile_map.air_generation();
         self.dirty = moving;
         self.mix_marks = MixMarks::new(self.temperatures.len(), mixing);
     }
@@ -468,7 +468,7 @@ impl Atmosphere {
     /// air or heat and the tiles have not changed since, so the next step
     /// will not move any either (it skips itself).
     pub fn settled(&self, tile_map: &TileMap) -> bool {
-        !self.dirty && self.tile_map_gen == tile_map.generation()
+        !self.dirty && self.tile_map_gen == tile_map.air_generation()
     }
 
     /// Get the GasMix at (x, y). Out of bounds returns empty.

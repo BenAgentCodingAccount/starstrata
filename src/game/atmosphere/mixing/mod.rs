@@ -38,13 +38,13 @@ const MIX_LEAST: u32 = 2 * MIX_DIVISOR as u32;
 /// then down), from the amounts at its start. Returns whether any gas
 /// moved.
 pub fn mix_step(atmos: &mut Atmosphere, tile_map: &TileMap) -> bool {
-    if atmos.mix_gen != tile_map.generation() {
+    if atmos.mix_gen != tile_map.air_generation() {
         atmos.mix_everywhere();
     }
     if !atmos.mix_marks.any() {
         return false;
     }
-    atmos.mix_gen = tile_map.generation();
+    atmos.mix_gen = tile_map.air_generation();
     let width = usize::from(atmos.width);
     // New walls since the last step: that step must still clear them.
     atmos.stray_air |= atmos.air.refresh(tile_map);

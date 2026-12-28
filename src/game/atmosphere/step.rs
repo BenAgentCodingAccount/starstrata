@@ -46,13 +46,13 @@ pub fn atmosphere_step_covered(
     covered: &[crate::game::dock::PortSide],
 ) {
     // Early exit: if the tile map hasn't changed and no air/heat is moving, skip.
-    let settled = atmos.tile_map_gen == tile_map.generation() && !atmos.dirty;
+    let settled = atmos.tile_map_gen == tile_map.air_generation() && !atmos.dirty;
     #[cfg(test)]
     let settled = settled && !atmos.disable_early_exit;
     if settled {
         return;
     }
-    atmos.tile_map_gen = tile_map.generation();
+    atmos.tile_map_gen = tile_map.air_generation();
     // Air left on tiles that no longer hold any goes first.
     let changed = atmos.air.refresh(tile_map);
     let displaced = (changed || atmos.stray_air) && clear_solid_tiles(atmos, tile_map);

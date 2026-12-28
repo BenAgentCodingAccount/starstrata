@@ -38,20 +38,8 @@ pub(super) fn hues(
     }
     let n = levels.len();
     let height = n / width;
-    // Sources that still shine at full strength on their tile.
     let Scratch { seed, buckets } = scratch;
-    seed.resize(n.max(seed.len()), ([0; 3], 0));
-    let tile = |s: &LightSource| usize::from(s.y) * width + usize::from(s.x);
-    for s in sources {
-        let idx = tile(s);
-        if levels.get(idx) == Some(&s.level) {
-            let (sum, count) = &mut seed[idx];
-            for (c, v) in sum.iter_mut().zip([s.color.0, s.color.1, s.color.2]) {
-                *c += u32::from(v);
-            }
-            *count += 1;
-        }
-    }
+    sow(seed, width, levels, sources);
     buckets.resize_with(usize::from(Light::MAX_LIGHT) + 1, Vec::new);
     buckets.iter_mut().for_each(Vec::clear);
     for (idx, &lvl) in levels.iter().enumerate() {
@@ -62,47 +50,120 @@ pub(super) fn hues(
     let mut hue = vec![[255u8; 3]; n];
     for lvl in (1..=Light::MAX_LIGHT).rev() {
         for &idx in &buckets[usize::from(lvl)] {
-            let (sum, count) = seed[idx];
-            let (sum, count) = if count > 0 {
-                (sum, count)
-            } else {
-                from_brighter(idx, width, height, lvl, levels, &blocks, &hue)
-            };
-            if count > 0 {
-                hue[idx] = sum.map(|c| (c / count) as u8);
-            }
+            hue[idx] = hue_of(idx, (width, height), levels, &blocks, seed, &hue);
         }
     }
-    for s in sources {
-        if let Some(seed) = seed.get_mut(tile(s)) {
-            *seed = ([0; 3], 0);
-        }
-    }
+    clear(seed, width, sources);
     hue
 }
 
+/// Put `hue` right, as [`hues`] would give it, after the light of the tiles
+/// `changed` got brighter or sources were added on them. `sources` are all
+/// there are now. From the brightest down, each tile whose hue comes out
+/// otherwise has those it lights looked at too.
+pub(super) fn again(
+    width: usize,
+    levels: &[u8],
+    blocks: impl Fn(usize) -> bool,
+    sources: &[LightSource],
+    changed: &[usize],
+    hue: &mut [[u8; 3]],
+    scratch: &mut Scratch,
+) {
+    let height = levels.len() / width;
+    let Scratch { seed, buckets } = scratch;
+    sow(seed, width, levels, sources);
+    buckets.resize_with(usize::from(Light::MAX_LIGHT) + 1, Vec::new);
+    buckets.iter_mut().for_each(Vec::clear);
+    // A brighter tile gives its hue to others than before.
+    let changed = changed.iter().filter(|&&idx| idx < levels.len());
+    for idx in changed.flat_map(|&idx| sides(idx, width, height).chain([idx])) {
+        if levels[idx] > 0 {
+            buckets[usize::from(levels[idx].min(Light::MAX_LIGHT))].push(idx);
+        }
+    }
+    for lvl in (1..=Light::MAX_LIGHT).rev() {
+        // What is found on the way is dimmer.
+        for idx in std::mem::take(&mut buckets[usize::from(lvl)]) {
+            let now = hue_of(idx, (width, height), levels, &blocks, seed, hue);
+            if std::mem::replace(&mut hue[idx], now) != now {
+                let lit = sides(idx, width, height).filter(|&nb| levels[nb] + 1 == lvl);
+                buckets[usize::from(lvl) - 1].extend(lit);
+            }
+        }
+    }
+    clear(seed, width, sources);
+}
+
+/// The sources that still shine at full strength on their tile, put in
+/// `seed`.
+fn sow(seed: &mut Vec<([u32; 3], u32)>, width: usize, levels: &[u8], sources: &[LightSource]) {
+    seed.resize(levels.len().max(seed.len()), ([0; 3], 0));
+    for s in sources {
+        let idx = usize::from(s.y) * width + usize::from(s.x);
+        if levels.get(idx) == Some(&s.level) {
+            let (sum, count) = &mut seed[idx];
+            for (c, v) in sum.iter_mut().zip([s.color.0, s.color.1, s.color.2]) {
+                *c += u32::from(v);
+            }
+            *count += 1;
+        }
+    }
+}
+
+/// Take `sources` out of `seed` again.
+fn clear(seed: &mut [([u32; 3], u32)], width: usize, sources: &[LightSource]) {
+    for s in sources {
+        if let Some(seed) = seed.get_mut(usize::from(s.y) * width + usize::from(s.x)) {
+            *seed = ([0; 3], 0);
+        }
+    }
+}
+
+/// The hue of the lit tile `idx`, those of brighter tiles being known.
+fn hue_of(
+    idx: usize,
+    size: (usize, usize),
+    levels: &[u8],
+    blocks: &impl Fn(usize) -> bool,
+    seed: &[([u32; 3], u32)],
+    hue: &[[u8; 3]],
+) -> [u8; 3] {
+    let (sum, count) = match seed[idx] {
+        (_, 0) => from_brighter(idx, size, levels, blocks, hue),
+        own => own,
+    };
+    match count {
+        0 => [255; 3],
+        _ => sum.map(|c| (c / count) as u8),
+    }
+}
+
+/// The tiles beside `idx`.
+fn sides(idx: usize, width: usize, height: usize) -> impl Iterator<Item = usize> {
+    let (x, y) = (idx % width, idx / width);
+    let sides = [
+        (y > 0).then(|| idx - width),
+        (x + 1 < width).then_some(idx + 1),
+        (y + 1 < height).then_some(idx + width),
+        (x > 0).then(|| idx - 1),
+    ];
+    sides.into_iter().flatten()
+}
+
 /// The summed hue and count of tile `idx`'s open side neighbours one level
-/// brighter than `lvl` (their hue is already final).
+/// brighter than it (their hue is already final).
 fn from_brighter(
     idx: usize,
-    width: usize,
-    height: usize,
-    lvl: u8,
+    (width, height): (usize, usize),
     levels: &[u8],
     blocks: &impl Fn(usize) -> bool,
     hue: &[[u8; 3]],
 ) -> ([u32; 3], u32) {
-    let (x, y) = (idx % width, idx / width);
     let mut sum = [0u32; 3];
     let mut count = 0;
-    let sides = [
-        (y > 0).then(|| idx - width),
-        (x + 1 < width).then_some(idx + 1),
-        (y + 1 < height).then(|| idx + width),
-        (x > 0).then(|| idx - 1),
-    ];
-    for nb in sides.into_iter().flatten() {
-        if levels[nb] == lvl.saturating_add(1) && !blocks(nb) {
+    for nb in sides(idx, width, height) {
+        if levels[nb] == levels[idx].saturating_add(1) && !blocks(nb) {
             for (c, v) in sum.iter_mut().zip(hue[nb]) {
                 *c += u32::from(v);
             }

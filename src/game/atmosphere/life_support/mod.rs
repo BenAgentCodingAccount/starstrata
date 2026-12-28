@@ -57,7 +57,7 @@ impl Reaches {
         at: (u16, u16),
         reach: u8,
     ) -> &[(u16, u16)] {
-        let generation = tile_map.generation();
+        let generation = tile_map.air_generation();
         let entry = self
             .0
             .entry((level.0, level.1, at.0, at.1))

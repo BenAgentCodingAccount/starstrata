@@ -8,11 +8,13 @@
 //!
 //! - this file: [`Light`], [`LightMap`] and what blocks light;
 //! - `compute.rs`: the sources and how their light spreads;
+//! - `carried.rs`: the light people carry, laid over the rest;
 //! - `system.rs`: [`LightState`], which recomputes a grid when its inputs
 //!   change.
 //!
 //! See AGENTS.md Rule #1 and Rule #2.
 
+mod carried;
 mod compute;
 pub mod hue;
 mod system;
@@ -147,6 +149,11 @@ impl LightMap {
             sources,
             hues: Arc::new(hues),
         }
+    }
+
+    /// The level on every tile, row-major.
+    fn levels(&self) -> impl Iterator<Item = u8> + '_ {
+        self.lights.iter().map(|l| l.level)
     }
 
     fn in_bounds(&self, x: u16, y: u16) -> bool {
