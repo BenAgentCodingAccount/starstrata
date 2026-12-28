@@ -104,12 +104,12 @@ fn demo_scene_door_at_94_92_blocks_player() {
 }
 
 #[test]
-fn demo_scene_airlock_at_116_90_blocks_player() {
+fn demo_scene_port_blocks_player() {
     let mut engine = GameEngine::new_demo_scene();
 
     if let Some(player) = engine.player() {
         if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
-            pos.x = 115;
+            pos.x = 141;
             pos.y = 90;
         }
     }
@@ -117,7 +117,7 @@ fn demo_scene_airlock_at_116_90_blocks_player() {
     engine.enqueue_move(MoveIntent::right());
     engine.tick();
 
-    assert_eq!(engine.player_position(), Some(Position::primary(115, 90)));
+    assert_eq!(engine.player_position(), Some(Position::primary(141, 90)));
 }
 
 #[test]

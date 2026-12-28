@@ -40,7 +40,7 @@
     known_percent: 50,
     blip_percent: 45,
     // Ships arrive north-east of the station.
-    home: (name: "Home", arrival: (138, 60), reach: 100),
+    home: (name: "Home", arrival: (164, 60), reach: 100),
     away: (arrival: (0, 0), reach: 70),
     first_field: (
         name: "Asteroid Belt",

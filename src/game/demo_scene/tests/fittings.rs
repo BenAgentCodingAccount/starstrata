@@ -143,27 +143,37 @@ fn rooms_are_bordered_and_airlocks_striped() {
     assert_eq!(corner.turn, Heading::N);
     assert_eq!(corner.color, marking(102, 79).color, "one colour a room");
     assert_ne!(corner.pattern, marking(102, 79).pattern);
-    assert_eq!(marking(115, 90).pattern, marking(63, 90).pattern);
+    assert_eq!(
+        marking(STATION_PORT.0 - 1, 90).pattern,
+        marking(63, 90).pattern
+    );
     assert!(engine.tile_map().paint(102, 82).floor.is_some(), "medbay");
     assert!(engine.tile_map().paint(110, 85).is_plain(), "bare deck");
 }
 
-/// The suit room's automatic airlock: a switch empties it into the pipes,
+/// The suit rooms' automatic airlocks: a switch empties it into the pipes,
 /// then unseals the way out; the other switch seals it, fills it, and only
 /// then opens the door.
 #[test]
-fn the_suit_rooms_airlock_works_by_itself() {
-    use crate::game::demo_scene::airlock::{INNER, OUTER, SWITCHES};
+fn the_suit_rooms_airlocks_work_by_themselves() {
+    use crate::game::demo_scene::airlock::{EVA_ROOM, SUIT_ROOM};
+    works_by_itself(SUIT_ROOM, (65, 90));
+    works_by_itself(EVA_ROOM, (121, 95));
+}
+
+/// `lock` lets out and in again twice, its room's air read at `middle`.
+fn works_by_itself(lock: crate::game::demo_scene::airlock::Automatic, middle: (u16, u16)) {
+    let (inner, outer) = (lock.inner, lock.outer);
     use crate::game::switching::is_on;
     let mut engine = GameEngine::new_demo_scene();
     let open = |engine: &GameEngine, (x, y)| is_on(engine.tile_map(), x, y);
     let kpa = |engine: &GameEngine| {
-        let mix = engine.base_level().atmos.mix(65, 90);
+        let mix = engine.base_level().atmos.mix(middle.0, middle.1);
         mix.pressure_pa() / 1000
     };
     let until = |engine: &mut GameEngine, door| {
         for tick in 0..1200 {
-            let ways = (open(engine, INNER), open(engine, OUTER));
+            let ways = (open(engine, inner), open(engine, outer));
             assert!(ways != (true, true), "never both");
             if open(engine, door) {
                 return tick;
@@ -175,23 +185,23 @@ fn the_suit_rooms_airlock_works_by_itself() {
     for _ in 0..20 {
         engine.tick();
     }
-    assert!(!open(&engine, OUTER));
-    let at = |i: usize| Position::primary(SWITCHES[i].0, SWITCHES[i].1);
+    assert!(!open(&engine, outer));
+    let at = |i: usize| Position::primary(lock.switches[i].0 .0, lock.switches[i].0 .1);
     for _ in 0..2 {
         engine.switch_machine(at(0), true);
         for _ in 0..5 {
             engine.tick();
         }
-        assert!(!open(&engine, INNER), "shut first");
-        let took = until(&mut engine, OUTER);
+        assert!(!open(&engine, inner), "shut first");
+        let took = until(&mut engine, outer);
         println!("emptied in {took}");
         assert!(kpa(&engine) < 6);
         engine.switch_machine(at(1), true);
         for _ in 0..5 {
             engine.tick();
         }
-        assert!(!open(&engine, OUTER), "sealed at once");
-        let took = until(&mut engine, INNER);
+        assert!(!open(&engine, outer), "sealed at once");
+        let took = until(&mut engine, inner);
         println!("filled in {took}");
         assert!(kpa(&engine) > 85);
         for i in [0, 1] {

@@ -28,7 +28,7 @@ pub const DERELICT_HEIGHT: u16 = 11;
 /// Where the derelict drifts, still: south-east of the station (whose hull
 /// ends at x 116 and y 108), clear of the shuttle and the outpost,
 /// unturned, on world level 0.
-pub const DERELICT_TRANSFORM: GridTransform = GridTransform::at_tile(128, 118, 0);
+pub const DERELICT_TRANSFORM: GridTransform = GridTransform::at_tile(154, 118, 0);
 
 /// Its port (an airlock), on its east side.
 pub const DERELICT_PORT: (u16, u16) = (15, 5);

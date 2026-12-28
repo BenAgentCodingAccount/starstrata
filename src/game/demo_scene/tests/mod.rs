@@ -6,6 +6,7 @@ mod assistant;
 mod derelict;
 mod fittings;
 mod medbay;
+mod pier;
 mod power;
 use crate::game::world::{TileKind, Underlay};
 use crate::game::TileState;
@@ -93,7 +94,7 @@ fn demo_underlay_is_space() {
 fn demo_tiles_outside_hull_are_space_without_subfloor() {
     let engine = GameEngine::new_demo_scene();
     let tm = engine.tile_map();
-    for (x, y) in [(10, 10), (117, 90), (61, 90)] {
+    for (x, y) in [(10, 10), (143, 90), (117, 94), (61, 90)] {
         assert_eq!(
             tm.tile(x, y),
             Some(TileKind::Space),
@@ -231,18 +232,22 @@ fn the_player_walks_through_the_dock_both_ways() {
     let mut engine = GameEngine::new_demo_scene();
     let ship = crate::game::GridId(1);
     let station = crate::game::GridId::PRIMARY;
-    place_player(&mut engine, Position::new(station, 115, 90, 0), Heading::E);
+    place_player(
+        &mut engine,
+        Position::new(station, STATION_PORT.0 - 1, STATION_PORT.1, 0),
+        Heading::E,
+    );
     // Both ports start sealed.
     step(&mut engine, east());
     assert_eq!(
         engine.player_position().unwrap(),
-        Position::new(station, 115, 90, 0)
+        Position::new(station, STATION_PORT.0 - 1, STATION_PORT.1, 0)
     );
     step(&mut engine, PlayerCommand::Interact); // unseal the station port
     step(&mut engine, east());
     assert_eq!(
         engine.player_position().unwrap(),
-        Position::new(station, 116, 90, 0)
+        Position::new(station, STATION_PORT.0, STATION_PORT.1, 0)
     );
     // Heading out of the station port, E works the ship's port across.
     step(&mut engine, PlayerCommand::Interact);
@@ -271,7 +276,7 @@ fn the_player_walks_through_the_dock_both_ways() {
     step(&mut engine, west());
     assert_eq!(
         engine.player_position().unwrap(),
-        Position::new(station, 116, 90, 0)
+        Position::new(station, STATION_PORT.0, STATION_PORT.1, 0)
     );
 }
 
@@ -368,13 +373,17 @@ fn a_cable_at_each_port_joins_the_power_networks() {
             .level_mut(0)
             .unwrap()
             .tile_map;
-        let _ = map.lay(115, 90, crate::game::world::SubfloorKind::Cable);
-        let _ = map.set_tile(115, 89, TileKind::Lamp);
+        let _ = map.lay(
+            STATION_PORT.0 - 1,
+            90,
+            crate::game::world::SubfloorKind::Cable,
+        );
+        let _ = map.set_tile(STATION_PORT.0 - 1, 89, TileKind::Lamp);
     }
     engine.tick();
     let station_power = &engine.grids().get(station).unwrap().level(0).unwrap().power;
     assert!(
-        station_power.powered.contains(&(115, 89)),
+        station_power.powered.contains(&(STATION_PORT.0 - 1, 89)),
         "fed by the shuttle's reactor"
     );
     // Undocked, the lamp has no supply.
@@ -382,7 +391,7 @@ fn a_cable_at_each_port_joins_the_power_networks() {
     step(&mut engine, PlayerCommand::Undock);
     assert_eq!(engine.take_notice(), Some("Undocked"));
     let station_power = &engine.grids().get(station).unwrap().level(0).unwrap().power;
-    assert!(!station_power.powered.contains(&(115, 89)));
+    assert!(!station_power.powered.contains(&(STATION_PORT.0 - 1, 89)));
 }
 
 /// Items in a port don't keep it from undocking: the port seals and
@@ -613,7 +622,9 @@ fn every_starting_pile_and_storage_unit_is_on_a_stockpile_that_suits_it() {
     for (e, unit) in read::with::<StorageUnit>(&engine.ecs) {
         let at = e.get::<Position>().unwrap();
         if unit.kind == TileKind::Locker {
-            assert!(e.get::<Contents>().is_none(), "{at:?}: lockers start empty");
+            let stocked = STOCK.iter().any(|s| at == &Position::primary(s.0, s.1));
+            let empty = e.get::<Contents>().is_none();
+            assert_eq!(empty, !stocked, "{at:?}: only the bridge's hold anything");
         }
         // A recharger only holds what it charges: nothing is kept in it.
         if !ours(at) || unit.kind != TileKind::Storage {

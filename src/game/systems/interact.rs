@@ -214,34 +214,34 @@ mod tests {
     fn airlock_blocks_and_interact_unseals() {
         let mut engine = GameEngine::new_demo_scene();
 
-        // Move player to (115, 90) - just west of the Airlock at (116, 90)
+        // Move player to (141, 90) - just west of the Airlock at (142, 90)
         if let Some(player) = engine.player() {
             if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
-                pos.x = 115;
+                pos.x = 141;
                 pos.y = 90;
             }
         }
 
-        // Try to move right into the Airlock at (116, 90) - should be blocked
+        // Try to move right into the Airlock at (142, 90) - should be blocked
         engine.enqueue_move(MoveIntent::right());
         engine.tick();
-        assert_eq!(engine.player_position(), Some(Position::primary(115, 90)));
-        assert!(engine.tile_map().is_blocked(116, 90));
+        assert_eq!(engine.player_position(), Some(Position::primary(141, 90)));
+        assert!(engine.tile_map().is_blocked(142, 90));
 
         // Face right and interact to unseal
         // (facing is already right from the move attempt)
         engine.enqueue(crate::game::world::PlayerCommand::Interact);
         engine.tick();
-        assert!(!engine.tile_map().is_blocked(116, 90));
+        assert!(!engine.tile_map().is_blocked(142, 90));
         assert_eq!(
-            engine.tile_map().state(116, 90),
+            engine.tile_map().state(142, 90),
             Some(crate::game::world::TileState::Airlock { sealed: false })
         );
 
         // Now move right should work
         engine.enqueue_move(MoveIntent::right());
         engine.tick();
-        assert_eq!(engine.player_position(), Some(Position::primary(116, 90)));
+        assert_eq!(engine.player_position(), Some(Position::primary(142, 90)));
     }
 
     #[test]

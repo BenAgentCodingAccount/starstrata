@@ -8,8 +8,8 @@ use crate::game::world::{Heading, TileKind, TileMap, Underlay};
 /// Station bounds (its hull, corners inclusive), for camera fitting and
 /// filling it with air.
 pub const STATION_MIN_X: u16 = 62;
-/// Station bounds.
-pub const STATION_MAX_X: u16 = 116;
+/// Station bounds: the end of the docking bridge ([`super::pier`]).
+pub const STATION_MAX_X: u16 = 142;
 /// Station bounds.
 pub const STATION_MIN_Y: u16 = 78;
 /// Station bounds.
@@ -36,8 +36,8 @@ pub const STATION_SENSORS: [(TileKind, (u16, u16)); 3] = [
 
 /// The station's level 0 (the plan legend is in [`super::plan`]).
 ///
-/// A corridor runs east and west (y 89..=91) to the airlock at (116, 90),
-/// with five rooms north of it and four south. At its west end a door leads
+/// A corridor runs east and west (y 89..=91) to the door at (116, 90), and
+/// on through it as the docking bridge ([`super::pier::PIER_PLAN`]), with five rooms north of it and four south. At its west end a door leads
 /// into the suit room (x 63..=67, three lockers), whose airlock at (62, 90)
 /// opens to space: the way out for a spacewalk, emptied and filled by itself
 /// ([`super::airlock`]). The rooms:
@@ -57,9 +57,7 @@ pub const STATION_SENSORS: [(TileKind, (u16, u16)); 3] = [
 ///   its south wall), storage (101..=115: two racks of storage units, a recharger).
 ///
 /// Every room has a cable run round its walls, fed from the corridor's two
-/// cable runs through its doorway or a wall beside its door. The
-/// corridor's runs stop two tiles short of the port, so a docked ship's
-/// network stays its own. Wall lights hang over the runs, so the whole
+/// cable runs through its doorway or a wall beside its door. Wall lights hang over the runs, so the whole
 /// level is lit to at least level 7 and every light is powered (`tests/`).
 /// The air pipes follow the same runs: an air supply in engineering, one in
 /// the reactor hall below, and a tank of good air feed the vents of every room
@@ -79,9 +77,9 @@ pub const STATION_PLAN: Plan = Plan {
         "#=V.....G=#=V.....G=#=.V.......G.=#=V.......g=#=V...G=#",
         "#==v===v==#==v===v==#==v=======v==#==v=====v==#=v===v=#",
         "########=######=###########=############+#%#######+%###",
-        "#^kkk=%====^=======^====^======^=====^=======^======..#",
-        "A=...=+..........V.................V..................A",
-        "#=vG==%====v=========v====v========v====v=======v===..#",
+        "#^kkk=%====^=======^====^======^=====^=======^========#",
+        "A=...=+..........V.................V..................#",
+        "#=vG==%====v=========v====v========v====v=======v=====#",
         "#######%+####%####+##########%##+##########==##########",
         "#=^===^===#=^=L=^===^=O=^=#==^=====^==#==^==========^=#",
         "#=V.....G=#=.............=#=G........=#=.............=#",
@@ -107,9 +105,12 @@ pub fn build_demo_station(tile_map: &mut TileMap) {
         }
     }
     STATION_PLAN.draw(tile_map);
+    super::pier::PIER_PLAN.draw(tile_map);
+    super::pier::EVA_PLAN.draw(tile_map);
     super::plan::lay_air_pipes(tile_map);
     super::plan::lay_water_pipes(tile_map);
-    super::airlock::build(tile_map);
+    super::airlock::SUIT_ROOM.build(tile_map);
+    super::airlock::EVA_ROOM.build(tile_map);
     mount(tile_map, &STATION_SENSORS, Heading::S);
     super::paint::paint_station(tile_map);
 }

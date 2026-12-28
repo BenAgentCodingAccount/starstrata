@@ -72,15 +72,25 @@ pub(super) fn paint_station(map: &mut TileMap) {
     for (at, toward, color) in DOORWAYS {
         mark(map, (at, at), HALF, toward, color);
     }
-    mark(map, ((69, 90), (114, 90)), LINE, Heading::E, GREY);
+    mark(map, ((69, 90), (140, 90)), LINE, Heading::E, GREY);
     // The airlocks, the refinery and engineering's reactor.
     hazard(map, ((63, 89), (63, 91)), Heading::W);
-    hazard(map, ((115, 89), (115, 91)), Heading::E);
     hazard(map, ((91, 95), (97, 95)), Heading::N);
     hazard(map, ((91, 98), (97, 98)), Heading::S);
     hazard(map, ((80, 99), (81, 99)), Heading::N);
+    paint_pier(map);
     // Where storage's piles go.
     mark(map, ((103, 99), (108, 99)), BOX, Heading::N, OLIVE);
+}
+
+/// Paint the docking bridge: stripes inside each dock, and its suit room.
+fn paint_pier(map: &mut TileMap) {
+    hazard(map, ((141, 89), (141, 91)), Heading::E);
+    hazard(map, ((129, 89), (131, 89)), Heading::N);
+    hazard(map, ((134, 91), (136, 91)), Heading::S);
+    border(map, ((120, 93), (122, 97)), WHITE);
+    hazard(map, ((120, 94), (120, 94)), Heading::W);
+    mark(map, ((121, 91), (121, 91)), HALF, Heading::S, WHITE);
 }
 
 /// Paint the reactor hall.

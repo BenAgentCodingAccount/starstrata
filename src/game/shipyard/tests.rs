@@ -52,7 +52,10 @@ fn a_frame_goes_outside_a_free_airlock_and_nowhere_else() {
     assert!(can(OUTSIDE));
     assert!(!can((60, 90)), "not against the airlock");
     assert!(!can((61, 91)), "a wall");
-    assert!(!can((117, 90)), "the shuttle is docked there");
+    assert!(
+        !can((crate::game::demo_scene::STATION_PORT.0 + 1, 90)),
+        "the shuttle is docked there"
+    );
 }
 
 #[test]

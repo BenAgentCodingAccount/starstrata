@@ -233,13 +233,13 @@ fn demo_path_through_closed_door() {
 #[test]
 fn demo_path_past_sealed_airlock_returns_none() {
     let map = demo_station_map();
-    // (117, 90) is outside the hull past the sealed airlock at (116, 90).
+    // (143, 90) is outside the hull past the sealed airlock at (142, 90).
     assert_eq!(
         find_path(
             crate::game::defs::Defs::builtin(),
             &map,
             (90, 90),
-            (117, 90)
+            (143, 90)
         ),
         None
     );
