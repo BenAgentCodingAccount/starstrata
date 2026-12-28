@@ -323,8 +323,10 @@ data cables through ports.
   how each stands; `render/ui/suit/` draws whatever it lists. A jetpack or
   combat armour needs its flag set there and its command in
   `app/graphics/suit_panel/`.
-- **Landing.** Caught, the view swings to the hull's up as after a dock
-  (`render/landing.rs`).
+- **Landing.** Drawing only: the simulation puts them on their tile at once.
+  Whoever is caught, possessed or not, is drawn turning and sliding onto it
+  (`render/landing/bodies.rs`), and the possessed's view swings to the hull's
+  up with them (`render/landing.rs`).
 - **Seeing them.** The view stays on the grid they left while it is there, with
   the camera on them and their old up at the top. Each is drawn as a layer of
   one tile (`GridLayers::adrift`); there is no grid for them in the simulation.

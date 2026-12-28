@@ -39,9 +39,10 @@ pub const REORIENT_TIME: Duration = Duration::from_millis(400);
 /// A quarter turn as a binary angle.
 const QUARTER: u16 = 0x4000;
 
-/// How far through a swing `age` old is: 0 at its start, 1 once settled.
-pub(super) fn eased(age: Duration) -> f32 {
-    let t = (age.as_secs_f32() / REORIENT_TIME.as_secs_f32()).clamp(0.0, 1.0);
+/// How far through a swing `age` old is that takes `time`: 0 at its start, 1
+/// once settled.
+pub(super) fn eased(age: Duration, time: Duration) -> f32 {
+    let t = (age.as_secs_f32() / time.as_secs_f32()).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
 
@@ -71,7 +72,7 @@ impl Swing {
     /// How far through the swing, eased: 0 at its start, 1 once settled.
     fn eased(&self, now: Instant) -> f32 {
         let Some(start) = self.start else { return 1.0 };
-        eased(now.saturating_duration_since(start))
+        eased(now.saturating_duration_since(start), REORIENT_TIME)
     }
 
     /// The up shown now.

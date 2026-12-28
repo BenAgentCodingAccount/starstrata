@@ -33,6 +33,9 @@ care, red is danger.
 - Windows are solid. Only a readout that is always there (`widgets::readout`)
   lets the map show through a little.
 
+- **Nothing moves under the mouse.** A window with pages is one size and in one
+  place on all of them, with its page buttons first, so they never shift
+  (`skills::panel_rect`).
 - **Data, not drawing.** A screen gives a list of `UiElement`
   (`src/render/ui/mod.rs`) each frame. `src/render/graphics/ui_draw/` draws
   them, the same on the CPU and the GPU.

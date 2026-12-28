@@ -103,12 +103,8 @@ fn with_several_a_row_of_names_picks_whose_sheet() {
     let at = (second.x + 3, second.y + 3);
     assert_eq!(chooser_at(&view, WIN, at), Some(9));
     assert_eq!(chooser_at(&view, WIN, (0, 0)), None);
-    // The rows sit below the names.
-    let one = SkillsPanelView {
-        people: vec![(7, "Engineer".into())],
-        ..view.clone()
-    };
-    assert!(panel_rect(&view, WIN).h > panel_rect(&one, WIN).h);
+    // The names are under the page buttons, which stay where they are.
+    assert!(names[0].1.y > page_rects(WIN)[0].1.bottom());
 }
 
 #[test]
@@ -119,7 +115,7 @@ fn every_name_shows_on_as_many_lines_as_they_need() {
         ..Default::default()
     };
     let win = (1280, 720);
-    let panel = panel_rect(&view, win);
+    let panel = panel_rect(win);
     assert!(panel.bottom() <= 720);
     let names = chooser_rects(&view, win);
     assert_eq!(names.len(), 12);
@@ -166,7 +162,7 @@ fn experience_fills_the_next_segment_and_learning_shows_an_arrow() {
     // One arrow and one part more; the full skill has no experience line.
     assert_eq!(all.len(), before + 2 - 1);
     assert!(all.iter().any(|e| e.text() == Some("50 / 100 xp")));
-    let r = panel_rect(&view, WIN).inset(PAD, 0);
+    let r = panel_rect(WIN).inset(PAD, 0);
     let bar = Rect::new(r.x, 0, r.w as i32, 10);
     let next = bar_segment(bar, 4, 10);
     let part = all
@@ -245,9 +241,9 @@ fn the_mood_page_lists_every_thought_and_adds_up_what_does_not_fit() {
     let hidden: i32 = more.split(' ').next().unwrap().parse().unwrap();
     assert!(shown.contains(&format!("{:+}", hidden * -18)));
     // The buttons over the page pick it.
-    let [skills, mood, ..] = page_rects(&view, WIN);
-    assert_eq!(page_at(&view, WIN, skills.1.centre()), Some(Page::Skills));
-    assert_eq!(page_at(&view, WIN, mood.1.centre()), Some(Page::Mood));
+    let [skills, mood, ..] = page_rects(WIN);
+    assert_eq!(page_at(WIN, skills.1.centre()), Some(Page::Skills));
+    assert_eq!(page_at(WIN, mood.1.centre()), Some(Page::Mood));
 }
 
 #[test]
@@ -273,7 +269,7 @@ fn everyones_hours_are_a_row_each_and_each_hour_can_be_clicked() {
     };
     // Twelve fit a small window.
     let small = (1280, 720);
-    let panel = panel_rect(&view, small);
+    let panel = panel_rect(small);
     assert!(panel.x >= 0 && panel.bottom() <= 720, "{panel:?}");
     let mut found = Vec::new();
     for y in panel.y..panel.bottom() {

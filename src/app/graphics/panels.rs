@@ -25,9 +25,7 @@ pub(super) fn rects(
 ) -> [Option<Rect>; PANELS] {
     [
         ui.inventory.rect(engine, backend),
-        ui.skills
-            .open
-            .then(|| skills_panel::rect(engine, backend, ui)),
+        ui.skills.open.then(|| skills_panel::rect(backend)),
         ui.activity
             .open
             .then(|| activity_panel::rect(engine, backend, ui)),
