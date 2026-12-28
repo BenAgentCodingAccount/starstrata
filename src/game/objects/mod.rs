@@ -25,6 +25,7 @@ use bevy_ecs::world::World;
 use crate::game::building::{paid, Wares};
 use crate::game::construction::{site_options, SiteAction};
 use crate::game::defs::Defs;
+use crate::game::fast_hash::FastSet;
 use crate::game::grid::Grids;
 use crate::game::world::{Decoration, Position, TileMap};
 
@@ -93,6 +94,15 @@ pub fn object_at(world: &World, at: Position) -> Option<ObjectAt> {
             })
         })
         .min_by_key(|o| (o.anchor.y, o.anchor.x, o.kind))
+}
+
+/// Every tile an object covers: for a pass over many tiles, which would
+/// otherwise go through every object for each ([`object_at`]).
+pub fn covered_tiles(world: &World) -> FastSet<Position> {
+    let defs = defs_of(world);
+    crate::game::read::with_both::<Decoration, Position>(world)
+        .flat_map(|(_, d, &anchor)| footprint(defs, d.kind, anchor))
+        .collect()
 }
 
 /// Every site action valid at `at`: on a tile an object covers, repairing

@@ -6,10 +6,9 @@ use bevy_ecs::entity::Entity;
 
 use crate::game::engine::GameEngine;
 use crate::game::grid::{GridTransform, TRANSFORM_UNITS_PER_TILE as TILE};
-use crate::game::medical::Stage;
+use crate::game::medical::{Body, Stage};
 use crate::game::mood::Mood;
 use crate::game::people::people;
-use crate::game::view::HealthStatus;
 use crate::game::world::{PersistId, Position};
 
 /// How one of the player's people is, at a glance.
@@ -114,15 +113,11 @@ impl GameEngine {
         let mut all: Vec<RosterEntry> = people(&self.ecs)
             .filter(|e| self.can_command(e.id()))
             .filter_map(|e| {
-                let health = self.health_of(e.id())?;
-                let bleeding = health.statuses.contains(&HealthStatus::Bleeding);
-                let down = health
-                    .statuses
-                    .iter()
-                    .any(|s| matches!(s, HealthStatus::Critical | HealthStatus::KnockedDown));
-                let condition = if down || health.stage >= Stage::Critical {
+                let body = e.get::<Body>()?;
+                let stage = body.stage(&self.defs().medical);
+                let condition = if body.knocked_ticks > 0 || stage >= Stage::Critical {
                     Condition::Down
-                } else if bleeding || health.stage == Stage::Hurt {
+                } else if body.is_bleeding() || stage == Stage::Hurt {
                     Condition::Hurt
                 } else {
                     Condition::Well
@@ -145,7 +140,8 @@ impl GameEngine {
     /// decides it.
     pub fn can_command(&self, who: Entity) -> bool {
         crate::game::allegiance::allegiance_of(&self.ecs, who).is_player()
-            && self.health_of(who).is_some_and(|h| h.stage != Stage::Dead)
+            && (self.ecs.get::<Body>(who))
+                .is_some_and(|b| b.stage(&self.defs().medical) != Stage::Dead)
     }
 }
 

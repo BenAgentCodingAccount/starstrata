@@ -474,7 +474,16 @@ fn whoever_held_on_to_a_rock_drifts_and_what_lies_on_it_is_kept() {
         Some((1101 * TILE + TILE / 2, 1000 * TILE + TILE / 2))
     );
     assert!(engine.grids().get(id).is_some(), "the ore still lies there");
+    // Something else is there when the ore goes, and somebody lands.
+    let more = engine.defs().new_item(97, 1);
+    let more = crate::game::spawn_with_id(&mut engine.ecs, (at, more));
+    let other = crate::game::test_support::station_crew(&engine)[0];
+    engine.ecs.entity_mut(other).insert(at);
     engine.ecs.despawn(ore);
+    engine.tick();
+    assert!(engine.grids().get(id).is_some(), "more ore lies there");
+    assert!(engine.ecs.get::<Position>(other).is_none(), "adrift too");
+    engine.ecs.despawn(more);
     engine.tick();
     assert!(engine.grids().get(id).is_none());
 }
