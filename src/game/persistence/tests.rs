@@ -1089,6 +1089,23 @@ fn every_saved_component_round_trips_in_codec_order() {
             bunk: None,
         }),
         ComponentRecord::Fun(crate::game::fun::Fun { level: 7, at: None }),
+        ComponentRecord::Traits(crate::game::traits::Traits(vec![
+            crate::game::defs::Trait::Brave,
+        ])),
+        ComponentRecord::Encounter(crate::game::ai::encounter::Encounter {
+            reaction: crate::game::ai::encounter::Reaction::Fight,
+            foe: 9,
+            foe_at: Position::primary(1, 1),
+            since: 1,
+            seen_at: 2,
+            search: crate::game::ai::encounter::Search::Hold(5),
+            looked: vec![Position::primary(1, 1)],
+            fights_on: Some(true),
+        }),
+        ComponentRecord::TurnedBack(crate::game::ai::encounter::danger::TurnedBack(vec![(
+            Position::primary(1, 1),
+            30,
+        )])),
     ];
     let _ = item;
     // `Contents` and `Equipment` name other entities and can't sit on one

@@ -13,6 +13,7 @@ use bevy_ecs::system::Resource;
 use bevy_ecs::world::World;
 use serde::{Deserialize, Serialize};
 
+use crate::game::ai::encounter::{has_had_enough, is_arming};
 use crate::game::ai::foes::{any_hostile, everyone, sees, Fighter};
 use crate::game::allegiance::allegiance_of;
 use crate::game::defs::{Defs, Skill};
@@ -71,7 +72,9 @@ pub fn wants_arms(world: &World, who: Entity) -> bool {
     if under.is_some_and(|u| u.stand_down) {
         return false;
     }
-    let called = under.is_some_and(|u| u.told) || (alarm(world) && is_fighter(world, who));
+    let alarmed = alarm(world) && is_fighter(world, who) && !has_had_enough(world, who);
+    let called =
+        under.is_some_and(|u| u.told) || alarmed || (!alarm(world) && is_arming(world, who));
     called && !(under.is_some_and(|u| u.fitted) && is_armed(world, who))
 }
 
@@ -88,7 +91,7 @@ pub(crate) fn stand_to(world: &mut World, grids: &Grids, who: Entity) -> bool {
         true => all.iter().copied().filter(|f| is_foe(grids, f)).collect(),
         false => Vec::new(),
     };
-    if is_armed(world, who) {
+    if is_armed(world, who) && !has_had_enough(world, who) {
         close_in(world, grids, who, &foes);
     } else {
         shelter(world, grids, who, &foes);

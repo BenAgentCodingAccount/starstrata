@@ -335,6 +335,12 @@ Its numbers are in `assets/defs/tiles.ron` (`turret`). The debug key `F10` bring
 
 After ten minutes or so, and every 20 to 35 after that, a trader docks at a free airlock of the station and stays ten. **Trade** on the bar (`J`) shows what both sides have. Each kind of goods, and each grade of a material, has one amount: up to buy, down to sell. Goods and credits go in one deal, so you can swap ore for ammunition and pay only the difference. You sell what is in your stockpiles and nobody has claimed; what you buy is put down inside the airlock for the crew to put away. You start with 500 credits. Traders don't come while raiders are about, or with no airlock free. The numbers are in `assets/defs/trade.ron`, what things are worth in `items.ron` (`value`); the code is `src/game/trade/`.
 
+### When an enemy turns up
+
+Without the alarm, only whoever sees the enemy does something about it, and whoever hears them shout (10 tiles). Each makes up their mind once. Those with Combat 2 or more always fight; of the others about one in five does, most back off and work where the enemy can't see them, and a few panic and hide for half a minute. Their mood, their traits and how many there are on each side move the odds. Who fights fetches a gun, magazines and armour, goes where the enemy was last seen, waits ten seconds, then looks for it for two minutes, room by room, and works on with the gun until five minutes have passed. Someone badly hurt mostly falls back to be treated. Nobody else walks into the view of where an enemy was last seen for a minute.
+
+**Traits:** some people are Brave or Cowardly, Cheerful or Gloomy, Cold-blooded or Squeamish. Their skills and mood pages say so.
+
 ### The alarm and fighting
 
 The free camera's **Alarm** (`U`) calls everyone off their work. Those with Combat 2 or more fetch a gun, armour and magazines (from the armoury, some 20 seconds) and go for any enemy aboard; the others shelter in the dormitory. Fires and the hurt are still seen to. The button is red while it is on; **All clear** ends it, and they put the arms back.

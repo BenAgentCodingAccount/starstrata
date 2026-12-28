@@ -191,6 +191,12 @@ pub enum ComponentRecord {
     Rest(crate::game::sleep::Rest),
     /// `Fun`: how much fun a person has had, and where. SAVE_VERSION 134+.
     Fun(crate::game::fun::Fun),
+    /// `Traits`: a person's personality. SAVE_VERSION 135+.
+    Traits(crate::game::traits::Traits),
+    /// `Encounter`: what someone does about an enemy. SAVE_VERSION 135+.
+    Encounter(crate::game::ai::encounter::Encounter),
+    /// `TurnedBack`: work left alone for an enemy near it. SAVE_VERSION 135+.
+    TurnedBack(crate::game::ai::encounter::danger::TurnedBack),
 }
 
 /// Record of a character's `Equipment`.

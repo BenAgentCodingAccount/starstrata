@@ -54,6 +54,7 @@ mod medical;
 mod medicine;
 mod mining;
 mod mood;
+mod morale;
 mod outfits;
 mod paint;
 mod pipes;
@@ -118,6 +119,7 @@ pub use medical::{
 pub use medicine::{MedicineDef, MedicineKind};
 pub use mining::MiningDef;
 pub use mood::{BreakKind, BreakKindDef, BreakdownDef, Cause, MoodDef, ThoughtDef};
+pub use morale::{About, EncounterTimes, MoraleDef, Sound, SoundDef, Trait, TraitDef, TraitsDef};
 pub use outfits::{OutfitDef, OutfitItem};
 pub use paint::{PaintColorDef, PaintColorId, PaintDefs, PaintPatternDef, PaintPatternId};
 pub use pipes::{MoverDef, PipesDef};
@@ -623,6 +625,12 @@ pub struct Defs {
     pub day: DayDef,
     /// How the player's people feel, and why (`mood.ron`).
     pub mood: MoodDef,
+    /// What they do when an enemy turns up (`morale.ron`).
+    pub morale: MoraleDef,
+    /// Personality traits (`traits.ron`).
+    pub traits: TraitsDef,
+    /// How far sounds are heard (`sounds.ron`).
+    pub sounds: Vec<SoundDef>,
     /// What a refinery makes of each ore.
     pub refining: RefiningDef,
     /// What a fabricator makes.
@@ -652,7 +660,7 @@ pub struct Defs {
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 40] = [
+const BUILTIN: [(&str, &str); 43] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -746,6 +754,18 @@ const BUILTIN: [(&str, &str); 40] = [
     ),
     ("day.ron", include_str!("../../../assets/defs/day.ron")),
     ("mood.ron", include_str!("../../../assets/defs/mood.ron")),
+    (
+        "morale.ron",
+        include_str!("../../../assets/defs/morale.ron"),
+    ),
+    (
+        "traits.ron",
+        include_str!("../../../assets/defs/traits.ron"),
+    ),
+    (
+        "sounds.ron",
+        include_str!("../../../assets/defs/sounds.ron"),
+    ),
     (
         "refining.ron",
         include_str!("../../../assets/defs/refining.ron"),
@@ -853,6 +873,9 @@ impl Defs {
             skills: one("skills.ron", &text)?,
             day: one("day.ron", &text)?,
             mood: one("mood.ron", &text)?,
+            morale: one("morale.ron", &text)?,
+            traits: one("traits.ron", &text)?,
+            sounds: one("sounds.ron", &text)?,
             refining: one("refining.ron", &text)?,
             fabricator: one("fabricator.ron", &text)?,
             crafting: one("crafting.ron", &text)?,
@@ -983,6 +1006,7 @@ impl Defs {
         self.validate_skills()?;
         self.validate_day()?;
         self.validate_mood()?;
+        self.validate_morale()?;
         self.validate_outfits()?;
         self.validate_build_menu()?;
         self.validate_item_text()

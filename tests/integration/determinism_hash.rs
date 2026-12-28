@@ -426,7 +426,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// fun in the definitions and the lounge's games
 /// Mining modules reach 10 tiles, not 6 (their definition is part of the hash).
 /// The station has a docking bridge, the shuttle at its end, and one more reactor.
-const DEMO_SCENE_HASH_1000: u64 = 8912904676191965089;
+/// 2026-12-28: morale, traits and sounds joined the definitions (hashed with the state).
+const DEMO_SCENE_HASH_1000: u64 = 16751490929135241964;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -696,7 +697,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// fun in the definitions and the lounge's games
 /// Mining modules reach 10 tiles, not 6 (their definition is part of the hash).
 /// The station has a docking bridge, the shuttle at its end, and one more reactor.
-const DEMO_CREW_HASH_3000: u64 = 4217655797818935904;
+/// 2026-12-28: morale, traits and sounds joined the definitions (hashed with the state).
+const DEMO_CREW_HASH_3000: u64 = 3111888725212376125;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

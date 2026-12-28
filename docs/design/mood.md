@@ -84,6 +84,9 @@ asked about them.
 
 ## Step 5: relationships and traits
 
+Six traits are in already ([reactions.md](reactions.md)): brave, cowardly,
+cheerful, gloomy, cold-blooded and squeamish (`traits.ron`).
+
 - **Friendships and grudges** grow by chatting in free time, by how well two
   people suit each other, and by events: rescue and treatment build
   friendship, insults and fights build grudges.

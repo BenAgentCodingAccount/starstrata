@@ -80,7 +80,7 @@ pub fn panel_rect(view: &SkillsPanelView, (win_w, win_h): (u32, u32)) -> Rect {
         Some(s) => schedule::height(s.rows.len()),
         None => rows * ROW_H - 6,
     };
-    let h = TOP + chooser_height(view) + PAGES_H + page + PAD;
+    let h = TOP + chooser_height(view) + PAGES_H + traits_height(view) + page + PAD;
     let w = panel_width(view);
     Rect {
         x: win_w as i32 - w as i32 - theme::SCREEN_MARGIN,
@@ -100,10 +100,28 @@ fn panel_width(view: &SkillsPanelView) -> u32 {
     }
 }
 
+/// One of their traits' line.
+const TRAIT_H: i32 = 20;
+
+/// The traits of whoever the page is about, over it.
+fn traits(view: &SkillsPanelView) -> &[(String, String)] {
+    match (&view.sheet, &view.schedule) {
+        (Some(sheet), None) => &sheet.traits,
+        _ => &[],
+    }
+}
+
+fn traits_height(view: &SkillsPanelView) -> i32 {
+    match traits(view).len() as i32 {
+        0 => 0,
+        n => n * TRAIT_H + 8,
+    }
+}
+
 /// The page under the page buttons.
 fn page_rect(view: &SkillsPanelView, win: (u32, u32)) -> Rect {
     let r = panel_rect(view, win);
-    let top = r.y + TOP + chooser_height(view) + PAGES_H;
+    let top = r.y + TOP + chooser_height(view) + PAGES_H + traits_height(view);
     let wide = r.w as i32 - 2 * PAD;
     Rect::new(r.x + PAD, top, wide, r.bottom() - PAD - top)
 }
@@ -236,6 +254,13 @@ pub fn skills_elements(
         out.push(label(row(0), Align::Centre, theme::BODY, color, hint));
         return out;
     };
+    let traits_top = top - traits_height(view);
+    for (i, (name, words)) in traits(view).iter().enumerate() {
+        let y = traits_top + i as i32 * TRAIT_H;
+        let line = Rect::new(inside.x, y, inside.w as i32, TRAIT_H);
+        let words = format!("{name}: {}", words.to_lowercase());
+        out.push(label(line, Align::Left, theme::SMALL, theme::TEXT, words));
+    }
     if view.page == Page::Mood {
         let tall = r.bottom() - PAD - top;
         if let Some((mood, band)) = &view.mood {

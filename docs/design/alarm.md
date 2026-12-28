@@ -13,7 +13,8 @@ Code: `src/game/defence/`, `src/game/jobs/arms.rs`,
   ready and go for the nearest enemy aboard the player's grids.
 - **The others shelter** beside a bunk no enemy sees.
 - **Shooting** is the combat AI's, alarm or not: whoever holds a loaded gun
-  fights enemies in sight, and the unarmed hide from them.
+  fights enemies in sight, and the unarmed hide from them
+  (without the alarm: [reactions.md](reactions.md)).
 - **All clear:** what each took for it (`UnderArms::taken`) is put away again.
   Guns they had before stay.
 - **Orders,** alarm or not:

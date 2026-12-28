@@ -6,7 +6,9 @@
 //! gets them up ([`sleeps_on`]). Both are called by `crew_plan_system`.
 //!
 //! Each has a bunk of their own, the nearest nobody has, until it is given to
-//! another ([`give_bunk`]). Without one they sleep on the floor.
+//! another ([`give_bunk`]). Without one they sleep on the floor. A new game
+//! starts with everyone's bunk given out and the night shift abed
+//! ([`settle_in`]).
 //!
 //! The possessed sleep by lying down, and rest faster than crew. Nothing
 //! makes them. Only those who keep hours tire, so nobody does in the scenes
@@ -172,6 +174,63 @@ pub fn sleep_system(world: &mut World) {
     });
 }
 
+/// The bunks that are somebody's.
+fn taken_bunks(world: &World) -> Vec<Position> {
+    let all = ours(world).into_iter();
+    all.filter_map(|who| world.get::<Rest>(who)?.bunk).collect()
+}
+
+/// A new game's first moment: everyone who keeps hours is as rested as those
+/// make them, has a bunk if there is one, and is asleep in it if this is
+/// their night.
+pub(crate) fn settle_in(world: &mut World) {
+    with_grids(world, |world, grids| {
+        let day = world.resource::<Defs>().day.clone();
+        let hour = now(world).hour;
+        let mut all = ours(world);
+        all.retain(|&who| {
+            let Some(schedule) = world.get::<Schedule>(who).copied() else {
+                return false;
+            };
+            world.entity_mut(who).insert(Rest {
+                level: rested_at(&day, &schedule, hour),
+                ..Rest::default()
+            });
+            true
+        });
+        hand_out(world, grids, &all, &[]);
+        for who in all {
+            let bunk = world.get::<Rest>(who).and_then(|r| r.bunk);
+            let Some(bunk) = bunk.filter(|_| is_bedtime(world, who)) else {
+                continue;
+            };
+            if is_possessed(world, who) || is_downed(world, who) {
+                continue;
+            }
+            world.entity_mut(who).insert(bunk);
+            go_to_sleep(world, who);
+        }
+    });
+}
+
+/// Whether `who` should be in bed by the hour, and is tired enough for it.
+fn is_bedtime(world: &World, who: Entity) -> bool {
+    let below = u32::from(world.resource::<Defs>().day.rest.bed_below) * (RESTED / 100);
+    let tired = world.get::<Rest>(who).is_some_and(|r| r.level < below);
+    tired && slot(world, who) == Slot::Sleep
+}
+
+/// `who` lies down where they are and sleeps.
+fn go_to_sleep(world: &mut World, who: Entity) {
+    if let Some(mut path) = world.get_mut::<Path>(who) {
+        path.0.clear();
+    }
+    rest(world, who, true);
+    if let Some(mut rest) = world.get_mut::<Rest>(who) {
+        rest.asleep = true;
+    }
+}
+
 fn tire_or_rest(world: &mut World, grids: &Grids, day: &DayDef, who: Entity) {
     let asleep = is_asleep(world, who);
     let possessed = is_possessed(world, who);
@@ -220,12 +279,20 @@ fn find_bunks(world: &mut World, grids: &Grids, ours: &[Entity], tick: u64) {
             }
         }
     }
-    if without.is_empty() || !((tick + 1) / 10).is_multiple_of(BUNK_LOOK_TICKS / 10) {
+    if ((tick + 1) / 10).is_multiple_of(BUNK_LOOK_TICKS / 10) {
+        hand_out(world, grids, &without, &taken);
+    }
+}
+
+/// Each of `without` takes the nearest bunk that is not `taken`, while there
+/// are any.
+fn hand_out(world: &mut World, grids: &Grids, without: &[Entity], taken: &[Position]) {
+    if without.is_empty() {
         return;
     }
     let mut free = tiles_of_ours(grids, &[TileKind::Bunk]);
     free.retain(|at| !taken.contains(at));
-    for who in without {
+    for &who in without {
         let Some(&here) = world.get::<Position>(who) else {
             continue;
         };
@@ -304,9 +371,10 @@ pub(crate) fn turn_in(world: &mut World, grids: &Grids, who: Entity) -> bool {
     let Some(sleeper) = world.get::<Rest>(who).cloned() else {
         return false;
     };
-    let below = u32::from(world.resource::<Defs>().day.rest.bed_below) * (RESTED / 100);
-    let time = slot(world, who) == Slot::Sleep && sleeper.level < below;
-    if !(time || is_spent(world, who)) || is_kept_up(world, grids, who) || is_downed(world, who) {
+    if !(is_bedtime(world, who) || is_spent(world, who))
+        || is_kept_up(world, grids, who)
+        || is_downed(world, who)
+    {
         return false;
     }
     let free = |at: &Position| lying_on(world, *at).is_none_or(|other| other == who);
@@ -314,17 +382,21 @@ pub(crate) fn turn_in(world: &mut World, grids: &Grids, who: Entity) -> bool {
     let there = match bunk.map(|at| walk(world, grids, who, &[at])) {
         Some(Walk::Going) => return true,
         Some(Walk::There) => true,
-        // No bunk to get to: the floor, once they are home.
-        Some(Walk::NoWay) | None => can_lie_here(world, grids, who),
+        // No bunk to get to: the floor, once they are home. But first any
+        // that nobody has.
+        Some(Walk::NoWay) | None => {
+            let floor = can_lie_here(world, grids, who);
+            if floor && sleeper.bunk.is_none() {
+                hand_out(world, grids, &[who], &taken_bunks(world));
+                if world.get::<Rest>(who).is_some_and(|r| r.bunk.is_some()) {
+                    return true;
+                }
+            }
+            floor
+        }
     };
     if there {
-        if let Some(mut path) = world.get_mut::<Path>(who) {
-            path.0.clear();
-        }
-        rest(world, who, true);
-        if let Some(mut rest) = world.get_mut::<Rest>(who) {
-            rest.asleep = true;
-        }
+        go_to_sleep(world, who);
     }
     there
 }

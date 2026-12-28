@@ -115,6 +115,7 @@ fn join(world: &mut World, who: Entity) {
         .entity_mut(who)
         .insert((Crew, Allegiance(GridOwner::Player), routine));
     crate::game::clock::give_schedules(world);
+    crate::game::traits::give_traits(world);
 }
 
 /// With nobody left waiting at the beacon at `at`, it has done its work.

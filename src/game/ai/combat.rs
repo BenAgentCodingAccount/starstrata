@@ -4,8 +4,9 @@
 //! - Someone who sees an enemy ([`foes_in_sight`]) and has a gun in hand
 //!   with ammunition ([`ammo::has_ammo_for`]) stops and shoots the
 //!   nearest they can without hitting a friend, stepping aside for a
-//!   clear shot if they must ([`fight`]); the unarmed of the player's side get
-//!   out of sight ([`hide`]), and a faction's close in anyway.
+//!   clear shot if they must ([`fight`]); a faction's unarmed close in anyway.
+//! - The player's people make up their minds about an enemy
+//!   ([`encounter`]): fight, back off or panic.
 //! - A faction's people who see no enemy close in ([`advance`]).
 //! - Raiders ([`crate::game::raid`]) who came to rob shoot only at the armed
 //!   and else go for loot; on their way out they run.
@@ -24,6 +25,7 @@ use bevy_ecs::world::World;
 
 use super::advance::advance;
 use super::angle::fight;
+use super::encounter::{self, danger};
 use super::foes::{any_hostile, everyone, foes_in_sight, Fighter};
 use super::hide::hide;
 use crate::game::defence::is_armed;
@@ -32,6 +34,7 @@ use crate::game::engine::PossessedActor;
 use crate::game::grid::{GridOwner, Grids};
 use crate::game::guns::{ammo, stance};
 use crate::game::medical::is_downed;
+use crate::game::mood::breakdown::is_broken;
 use crate::game::pawn_orders::{target_of, OrderQueue};
 use crate::game::raid::Role;
 use crate::game::schedule::with_grids;
@@ -56,6 +59,10 @@ pub fn combat_system(world: &mut World) {
     }
     let fighters = everyone(world);
     if !any_hostile(&fighters) {
+        if danger::anyone(world) {
+            encounter::wind_down(world);
+        }
+        danger::refresh(world, &fighters);
         return;
     }
     let possessed = world.get_resource::<PossessedActor>().and_then(|p| p.0);
@@ -67,6 +74,7 @@ pub fn combat_system(world: &mut World) {
             decide(world, grids, &fighters, me);
         }
     });
+    danger::refresh(world, &fighters);
 }
 
 /// What `me` does this tick.
@@ -90,6 +98,11 @@ fn decide(world: &mut World, grids: &Grids, fighters: &[Fighter], me: &Fighter) 
         world.entity_mut(me.who).remove::<OrderQueue>();
     }
     let ordered = world.get::<OrderQueue>(me.who).is_some();
+    if me.side.is_player() && !ordered && !is_broken(world, me.who) {
+        // An enemy who is down is no threat; one ordered to may still shoot.
+        seen.retain(|foe| !is_downed(world, foe.who));
+        return encounter::respond(world, grids, fighters, me, &seen);
+    }
     if matches!(role, Some(Role::Leaving { .. })) && !ordered {
         // In the craft already: they only cover the others.
         world.entity_mut(me.who).insert(Engaged { foe_seen: false });
@@ -128,6 +141,7 @@ fn decide(world: &mut World, grids: &Grids, fighters: &[Fighter], me: &Fighter) 
     } else if faction {
         advance(world, grids, fighters, me);
     } else {
+        // Someone on nobody's side.
         hide(world, grids, me.who, &seen);
     }
 }

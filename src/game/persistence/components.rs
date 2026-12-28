@@ -118,6 +118,9 @@ pub(crate) const CODECS: [Codec; ComponentRecord::KINDS] = [
     codec::<crate::game::clock::Schedule>(),
     codec::<crate::game::sleep::Rest>(),
     codec::<crate::game::fun::Fun>(),
+    codec::<crate::game::traits::Traits>(),
+    codec::<crate::game::ai::encounter::Encounter>(),
+    codec::<crate::game::ai::encounter::danger::TurnedBack>(),
 ];
 
 /// Every saved component of `entity`, in [`CODECS`] order.
@@ -422,6 +425,24 @@ impl Persist for crate::game::fun::Fun {
     }
 }
 
+impl Persist for crate::game::traits::Traits {
+    fn record(&self, _: &World) -> ComponentRecord {
+        ComponentRecord::Traits(self.clone())
+    }
+}
+
+impl Persist for crate::game::ai::encounter::Encounter {
+    fn record(&self, _: &World) -> ComponentRecord {
+        ComponentRecord::Encounter(self.clone())
+    }
+}
+
+impl Persist for crate::game::ai::encounter::danger::TurnedBack {
+    fn record(&self, _: &World) -> ComponentRecord {
+        ComponentRecord::TurnedBack(self.clone())
+    }
+}
+
 impl Persist for crate::game::sleep::Rest {
     fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::Rest(self.clone())
@@ -619,7 +640,7 @@ impl LoadContext<'_> {
 
 impl ComponentRecord {
     /// How many kinds of component a save keeps: the length of `CODECS`.
-    pub const KINDS: usize = 58;
+    pub const KINDS: usize = 61;
 
     /// The variant's place in declaration order, which is its place in
     /// `CODECS` and in an entity's list of records.
@@ -683,6 +704,9 @@ impl ComponentRecord {
             Self::Schedule(_) => 55,
             Self::Rest(_) => 56,
             Self::Fun(_) => 57,
+            Self::Traits(_) => 58,
+            Self::Encounter(_) => 59,
+            Self::TurnedBack(_) => 60,
         }
     }
 
@@ -848,6 +872,15 @@ impl ComponentRecord {
             }
             Self::Fun(fun) => {
                 entity.insert(fun.clone());
+            }
+            Self::Traits(kept) => {
+                entity.insert(kept.clone());
+            }
+            Self::Encounter(kept) => {
+                entity.insert(kept.clone());
+            }
+            Self::TurnedBack(kept) => {
+                entity.insert(kept.clone());
             }
             Self::Rest(rest) => {
                 entity.insert(rest.clone());

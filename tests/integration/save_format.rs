@@ -884,6 +884,9 @@ fn sample_defs() -> starstrata::game::Defs {
         skills: starstrata::game::Defs::builtin().skills.clone(),
         day: starstrata::game::Defs::builtin().day.clone(),
         mood: starstrata::game::Defs::builtin().mood.clone(),
+        morale: starstrata::game::Defs::builtin().morale,
+        traits: starstrata::game::Defs::builtin().traits.clone(),
+        sounds: starstrata::game::Defs::builtin().sounds.clone(),
         sectors: starstrata::game::Defs::builtin().sectors.clone(),
         refining: starstrata::game::Defs::builtin().refining.clone(),
         fabricator: starstrata::game::Defs::builtin().fabricator.clone(),
@@ -1482,6 +1485,23 @@ fn sample_components() -> Vec<ComponentRecord> {
             level: 7,
             at: Some(starstrata::game::world::Position::primary(3, 3)),
         }),
+        ComponentRecord::Traits(starstrata::game::traits::Traits(vec![
+            starstrata::game::defs::Trait::Brave,
+        ])),
+        ComponentRecord::Encounter(starstrata::game::ai::encounter::Encounter {
+            reaction: starstrata::game::ai::encounter::Reaction::Fight,
+            foe: 9,
+            foe_at: starstrata::game::world::Position::primary(1, 1),
+            since: 1,
+            seen_at: 2,
+            search: starstrata::game::ai::encounter::Search::Hold(5),
+            looked: vec![starstrata::game::world::Position::primary(1, 1)],
+            fights_on: Some(true),
+        }),
+        ComponentRecord::TurnedBack(starstrata::game::ai::encounter::danger::TurnedBack(vec![(
+            starstrata::game::world::Position::primary(1, 1),
+            30,
+        )])),
         ComponentRecord::Mood(starstrata::game::mood::Mood {
             level: 4200,
             memories: vec![(starstrata::game::mood::Cause::Raided, 7)],
@@ -1909,6 +1929,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 134: fun (`ComponentRecord::Fun`, `day.ron` `fun`, two thoughts more,
     // the `Play` command), card tables and arcade cabinets.
     (134, 0x9c863d0114a7a464),
+    // 135: traits, encounters with enemies and work left alone for them
+    // (`Traits`, `Encounter`, `TurnedBack`), `morale.ron`, `traits.ron`,
+    // `sounds.ron`.
+    (135, 0xf31aa195c607ec93),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

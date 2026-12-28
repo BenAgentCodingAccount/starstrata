@@ -329,6 +329,9 @@ fn may_start(world: &World, grids: &Grids, who: Entity, job: &JobKind) -> Option
     if !dispatch::is_free(world, who) {
         return None;
     }
+    if crate::game::ai::encounter::danger::is_shunned(world, grids, who, job.start()) {
+        return None;
+    }
     // Before what they carry is gone through, which takes longer.
     let here = *world.get::<Position>(who)?;
     if in_hazard(world, grids, who, here, job.start()) {

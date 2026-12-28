@@ -31,6 +31,7 @@ use crate::game::read;
 use crate::game::schedule::{with_grids, TickCount};
 use crate::game::sight::in_sight;
 use crate::game::sleep::{is_asleep, Rest};
+use crate::game::traits;
 use crate::game::world::{PersistId, Position, TileKind};
 
 pub mod breakdown;
@@ -121,7 +122,7 @@ fn thoughts_seeing(world: &World, grids: &Grids, who: Entity, sights: &Sights) -
     now.chain(remembered)
         .map(|(cause, left)| Thought {
             cause,
-            points: def.thought(cause).points,
+            points: def.thought(cause).points * traits::thought_pct(world, who, cause) / 100,
             left,
         })
         .collect()
@@ -209,9 +210,16 @@ fn felt_now(world: &World, grids: &Grids, who: Entity, sights: &Sights) -> Vec<C
     out
 }
 
-/// Where mood is heading with `thoughts` on their mind, in points.
-pub fn heading_for(world: &World, thoughts: &[Thought]) -> u8 {
+/// `who`'s mood with nothing on their mind, by their nature, in points.
+pub fn plain(world: &World, who: Entity) -> u8 {
     let base = i32::from(world.resource::<Defs>().mood.base);
+    let nature: i32 = traits::of(world, who).map(|t| t.mood).sum();
+    (base + nature).clamp(0, 100) as u8
+}
+
+/// Where `who`'s mood is heading with `thoughts` on their mind, in points.
+pub fn heading_for(world: &World, who: Entity, thoughts: &[Thought]) -> u8 {
+    let base = i32::from(plain(world, who));
     let sum: i32 = thoughts.iter().map(|t| t.points).sum();
     (base + sum).clamp(0, 100) as u8
 }
@@ -283,14 +291,15 @@ pub fn mood_system(world: &mut World) {
     talk::talk_all(world);
     let tick = world.get_resource::<TickCount>().map_or(0, |t| t.0);
     let def = &world.resource::<Defs>().mood;
-    let (every, base, drift) = (u64::from(def.every), def.base, def.drift);
+    let (every, drift) = (u64::from(def.every), def.drift);
     if !(tick + 1).is_multiple_of(every) {
         return;
     }
     let everyone = ours(world);
     for &who in &everyone {
         if world.get::<Mood>(who).is_none() {
-            world.entity_mut(who).insert(Mood::plain(base));
+            let mood = Mood::plain(plain(world, who));
+            world.entity_mut(who).insert(mood);
         }
     }
     mourn(world);
@@ -298,7 +307,7 @@ pub fn mood_system(world: &mut World) {
         let sights = Sights::of(world);
         let heading = |&who: &Entity| {
             let thoughts = thoughts_seeing(world, grids, who, &sights);
-            (who, heading_for(world, &thoughts))
+            (who, heading_for(world, who, &thoughts))
         };
         everyone.iter().map(heading).collect()
     });

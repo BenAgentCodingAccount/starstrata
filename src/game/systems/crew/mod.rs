@@ -414,6 +414,7 @@ fn plan(world: &mut World, crew: &mut QueryState<CrewIds, Planned>) {
             {
                 crate::game::jobs::abort(world, entity);
             } else if flee::flee(world, grids, entity)
+                || crate::game::ai::encounter::danger::stop_short(world, grids, entity)
                 || world.get::<crate::game::ai::Engaged>(entity).is_some()
                 || crate::game::jobs::work(world, grids, entity)
             {
