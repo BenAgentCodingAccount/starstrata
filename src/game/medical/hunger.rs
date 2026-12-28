@@ -45,8 +45,8 @@ impl Body {
         let h = &def.hunger;
         self.hunger = self.hunger.saturating_add(1).min(h.starving);
         if self.boost_is(Boost::Mending) {
-            self.heal_worst(DamageKind::Brute, h.mends);
-            self.heal_worst(DamageKind::Burn, h.mends);
+            self.heal_worst(def, DamageKind::Brute, h.mends);
+            self.heal_worst(def, DamageKind::Burn, h.mends);
         }
         let left = self.boost.map(|(kind, s)| (kind, s.saturating_sub(1)));
         self.boost = left.filter(|&(_, s)| s > 0);

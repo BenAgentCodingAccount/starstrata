@@ -91,6 +91,7 @@ tg is AGPL (code) and CC BY-SA (art). We copy names, rules and rough numbers onl
     - **The first operations:** repairing an organ, and removing or putting in an organ (so organs can be transplanted). Setting bones comes with fractures.
     - **Stand-in tools:** they work at a lower chance: a kitchen knife or glass shard for the scalpel, wirecutters for the hemostat, a crowbar for the retractor, a welding tool for the cautery.
     - **Success chance by surface:** operating table 100%, medical bed 80%, table 70%, floor 50%. Each step's roll uses the game's seeded random numbers. A failed step does a little brute damage, and you try that step again.
+    - **Since then:** limbs are parts too, made parts go in the same sockets, and the crew operate as ordered: [organs.md](organs.md).
     - **Not yet:** anaesthetic and pain.
 18. **Medbay machines.**
     - **Operating table.**

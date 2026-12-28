@@ -216,15 +216,17 @@ def _feet(c, h, skin):
                     c.rect(x + 1 + i, 46, .5, 1, skin[2])
 
 
-def body(h, hair=BROWN, skin=SKIN, style="short", beard=False):
-    """Somebody in underclothes: a vest and shorts."""
+def body(h, hair=BROWN, skin=SKIN, style="short", beard=False, limbs=True):
+    """Somebody in underclothes: a vest and shorts. Without `limbs`, what is
+    left of them once those are drawn apart (`limb`)."""
     c = Canvas(32, ROWS)
-    if h != "e":
-        _hands(c, h, skin)
-    _legs(c, h, skin, 4)
-    for x in ((15,) if h == "e" else (13.2, 18.8)):
-        c.flat(curve((x - 1.4, 38.6), (x, 39.4), (x + 1.4, 38.6), .3), skin[2], only=True)
-    _feet(c, h, skin)
+    if limbs:
+        if h != "e":
+            _hands(c, h, skin)
+        _legs(c, h, skin, 4)
+        for x in ((15,) if h == "e" else (13.2, 18.8)):
+            c.flat(curve((x - 1.4, 38.6), (x, 39.4), (x + 1.4, 38.6), .3), skin[2], only=True)
+        _feet(c, h, skin)
     _trunk(c, h, WHITE, 3)
     c.flat(both(box(9, 29, 23, 32.6), lambda x, y: -1), GUN[3], only=True)
     legs = box(12.4, 30, 18.6, 35, .6) if h == "e" else union(box(10.4, 30, 16, 35, .6), box(16, 30, 21.6, 35, .6))
@@ -243,6 +245,8 @@ def body(h, hair=BROWN, skin=SKIN, style="short", beard=False):
             c.rect(14, 13.5, 4, .5, hair[2])
         else:
             c.add(cut(box(14.6, 12.4, 21.2, 16.8, 2), box(17.6, 12, 22, 14), box(18.6, 14, 22, 15)), hair, 2, round=1, sep=False)
+    if not limbs:
+        return c.outline()
     if h == "e":
         _hands(c, h, skin)
     _arm(c, h, skin, 4)
@@ -252,33 +256,82 @@ def body(h, hair=BROWN, skin=SKIN, style="short", beard=False):
     return c.outline()
 
 
-def crew(h):
-    return body(h, BROWN)
+def crew(h, limbs=True):
+    return body(h, limbs=limbs, hair=BROWN)
 
 
-def crew_assistant(h):
-    return body(h, ORANGE, style="messy")
+def crew_assistant(h, limbs=True):
+    return body(h, limbs=limbs, hair=ORANGE, style="messy")
 
 
-def crew_engineer(h):
-    return body(h, BROWN, style="crop", beard=True)
+def crew_engineer(h, limbs=True):
+    return body(h, limbs=limbs, hair=BROWN, style="crop", beard=True)
 
 
-def crew_quartermaster(h):
-    return body(h, GUN, style="short", beard=True)
+def crew_quartermaster(h, limbs=True):
+    return body(h, limbs=limbs, hair=GUN, style="short", beard=True)
 
 
-def crew_medic(h):
-    return body(h, YELLOW, style="long")
+def crew_medic(h, limbs=True):
+    return body(h, limbs=limbs, hair=YELLOW, style="long")
 
 
-def player(h):
+def player(h, limbs=True):
     """The first one played."""
-    return body(h, ROCK)
+    return body(h, limbs=limbs, hair=ROCK)
 
 
-def raider(h):
-    return body(h, BROWN, style="messy")
+def raider(h, limbs=True):
+    return body(h, limbs=limbs, hair=BROWN, style="messy")
+
+
+PEOPLE = (crew, crew_assistant, crew_engineer, crew_quartermaster, crew_medic, player, raider)
+
+
+def limb(kind, right, h):
+    """One arm or leg of `kind` (`arm`, `salvage_leg`), laid on a body drawn
+    without. East shows the right side: of a left limb just what shows past
+    the other."""
+    c = Canvas(32, ROWS)
+    leg = kind.endswith("leg")
+    made = kind.split("_")[0] if "_" in kind else ""
+    ramp, base = {"": (SKIN, 4), "salvage": (STEEL, 2), "bionic": (WHITE, 4)}[made]
+    joint, light = (BROWN, ORANGE[3]) if made == "salvage" else (GUN, BLUE[4])
+    near = right or h != "e"
+    # Seen from the front a person's right is on the left.
+    side = {"s": -1 if right else 1, "n": 1 if right else -1, "e": 0}[h]
+    if leg:
+        x = 16 + side * 2.85 if side else (15 if near else 16)
+        x0, x1 = x - 2.8, x + 2.8
+        if h == "e":
+            c.add(box(x0, 30, x1, 45, 1), ramp, base - (not near), round=1.5)
+            foot = poly((x0, 43), (x1 - .4, 43), (x1, 44.6), (x1 + 2.2, 45.6), (x1 + 2.2, 46.8), (x0, 46.8))
+        else:
+            c.add(box(x0, 30, x1, 45.4, 1), ramp, base, round=1.6)
+            foot = box(x - 2.5, 43.4, x + 2.5, 46.8, 1.2)
+        c.add(foot, ramp, base, round=1.1)
+        if made:
+            c.add(circle(x, 38.6, 2), joint, 3, round=1.2)
+            c.flat(circle(x, 38.6, .8), light)
+            c.rect(x - 1.5, 42.5, 3, .5, joint[2])
+        else:
+            c.flat(curve((x - 1.4, 38.6), (x, 39.4), (x + 1.4, 38.6), .3), ramp[2], only=True)
+    elif near:
+        x = 16 + side * 7.2 if side else 15.6
+        hx = 16 + side * 8 if side else 16
+        c.add(circle(hx, 31, 1.8), joint if made == "bionic" else ramp, base if made != "bionic" else 3, round=1.4)
+        c.add(line(x, 20, hx if side else 15.8, 29, 2.1, 1.9), ramp, base, round=1.8)
+        for d in (-1, 0, 1):
+            c.rect(hx + d - .25, 31.5, .5, 1, ramp[2] if made != "bionic" else GUN[1])
+        if made:
+            c.add(circle((x + hx) / 2, 24.8, 1.8), joint, 3, round=1.2)
+            c.flat(circle((x + hx) / 2, 24.8, .7), light)
+        else:
+            c.flat(curve((x - 1.6, 24.4), (x, 25), (x + 1.4, 24.4), .3), ramp[2], only=True)
+    return c.outline()
+
+
+LIMBS = tuple(made + kind for made in ("", "salvage_", "bionic_") for kind in ("arm", "leg"))
 
 
 # -- machines that walk ------------------------------------------------------

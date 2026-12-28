@@ -77,3 +77,37 @@ fn free_with_several_selected_a_name_picks_whose_sheet() {
     ui.selection.click(None, false);
     assert_eq!(view(&engine, &ui).sheet, None);
 }
+
+#[test]
+fn a_part_is_ordered_in_and_a_heart_only_once_sure() {
+    use starstrata::game::medical::{MedicalOrder, Organ};
+    use starstrata::game::world::Position;
+    let (mut engine, backend, handler, mut ui) = setup();
+    let me = engine.player().unwrap();
+    let id = engine.player_id().unwrap();
+    let at = *engine.ecs.get::<Position>(me).unwrap();
+    let arm = engine.defs().new_item(158, 1);
+    engine.spawn_with_id((at, arm));
+    ui.skills.show_health(id);
+    let mut hit = |engine: &mut GameEngine, spot: HealthSpot| {
+        let shown = view(engine, &ui);
+        let mut all = (0..W as i32).flat_map(|x| (0..H as i32).map(move |y| (x, y)));
+        let found = all.find(|&at| health_at(&shown, (W, H), at) == Some(spot));
+        let (x, y) = found.unwrap_or_else(|| panic!("{spot:?} is there"));
+        assert!(click(left(x, y), engine, &backend, &handler, &mut ui));
+    };
+    let orders = |engine: &GameEngine| {
+        let sheet = engine.body_sheet(id).unwrap();
+        sheet.orders.iter().map(|o| o.order).collect::<Vec<_>>()
+    };
+    hit(&mut engine, HealthSpot::Extract(Organ::Heart));
+    assert_eq!(orders(&engine), [], "asked first");
+    hit(&mut engine, HealthSpot::Extract(Organ::Heart));
+    assert_eq!(orders(&engine), [MedicalOrder::Extract(Organ::Heart)]);
+    hit(&mut engine, HealthSpot::Cancel(0));
+    hit(&mut engine, HealthSpot::Pick(Organ::LeftArm));
+    let item = engine.part_choices(id, Organ::LeftArm)[0].item;
+    hit(&mut engine, HealthSpot::Take(item));
+    let organ = Organ::LeftArm;
+    assert_eq!(orders(&engine), [MedicalOrder::Install { organ, item }]);
+}

@@ -74,6 +74,8 @@ pub(super) fn after_step(world: &mut World, grids: &Grids, player: Entity) {
     let walker = u16::from(world.get::<Path>(player).is_some());
     let pace = world.get::<MoveSpeed>(player).map(|m| m.ticks_per_step);
     let extra = extra.saturating_add(pace.unwrap_or(walker));
+    let step = crate::game::medical::paced(world, player, extra.saturating_add(1));
+    let extra = step.saturating_sub(1);
     if extra > 0 {
         world.entity_mut(player).insert(StepCooldown(extra));
     }

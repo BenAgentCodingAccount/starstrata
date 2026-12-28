@@ -89,9 +89,10 @@ pub struct ItemDef {
     /// For food: what eating one does.
     #[serde(default)]
     pub food: Option<super::FoodDef>,
-    /// For an organ out of a body: which one (surgery puts it in).
+    /// For an organ or limb, grown or made: which, and how good (surgery
+    /// puts it in).
     #[serde(default)]
-    pub organ: Option<crate::game::medical::Organ>,
+    pub organ: Option<crate::game::medical::sockets::OrganItemDef>,
     /// For blood bags: the donor's type and how much a full one holds.
     #[serde(default)]
     pub blood_bag: Option<super::BloodBagDef>,

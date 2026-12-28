@@ -74,12 +74,19 @@ pub fn past_armor(world: &World, who: Entity, part: BodyPart, attack: &Attack) -
 /// Land `attack` on `who`'s `part`. Returns how it landed (nothing through
 /// for something without a body).
 pub fn hit_body(world: &mut World, who: Entity, part: BodyPart, attack: &Attack) -> Landed {
+    // Where a limb is gone, it hits the body.
+    let gone = world.get::<Body>(who).is_some_and(|b| b.is_gone(part));
+    let part = if gone { BodyPart::Chest } else { part };
     let mut landed = past_armor(world, who, part, attack);
     let medical = world.resource::<Defs>().medical.clone();
     let Some(mut body) = world.get_mut::<Body>(who) else {
         landed.through = 0;
         return landed;
     };
+    let before = attack.sever.map(|sever| (sever, body.clone()));
     body.hurt(&medical, attack.kind, Some(part), landed.through);
+    if let Some((sever, before)) = before {
+        super::sever::by_hit(world, who, part, (sever, landed.through), &before);
+    }
     landed
 }

@@ -190,6 +190,19 @@ pub fn missed(world: &mut World, shot: &Shot, miss: Miss, name: &str) {
     tell(world, news);
 }
 
+/// `who` lost their `limb`.
+pub fn lost_limb(world: &mut World, who: Entity, limb: &str) {
+    let news = News {
+        topic: Topic::Combat,
+        tone: Tone::Bad,
+        text: format!("{} lost their {limb}{PLACE}", full_name(world, who)),
+        at: world.get::<Position>(who).copied().into_iter().collect(),
+        known: Known::of(world, who),
+        aloud: true,
+    };
+    tell(world, news);
+}
+
 /// `who` was hit on `part` by `what`, which nobody aimed.
 pub fn hurt_by(world: &mut World, who: Entity, part: BodyPart, what: &str, landed: &Landed) {
     let name = &world.resource::<Defs>().medical.part(part).name;

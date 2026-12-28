@@ -8,7 +8,7 @@ use bevy_ecs::world::World;
 use super::path::{Path, Point};
 use crate::game::defs::{Defs, HitboxDef};
 use crate::game::grid::TRANSFORM_UNITS_PER_TILE as TILE;
-use crate::game::medical::{is_lying, Body, BodyPart};
+use crate::game::medical::{is_prone, Body, BodyPart};
 use crate::game::read;
 use crate::game::spacewalk::drift::Drifting;
 use crate::game::world::{Heading, PersistId, Position};
@@ -37,7 +37,7 @@ pub fn people(world: &World) -> Vec<Person> {
                 id: e.get::<PersistId>()?.0,
                 at: *e.get::<Position>()?,
                 heading: e.get::<Heading>().copied().unwrap_or_default(),
-                lying: is_lying(world, e.id()),
+                lying: is_prone(world, e.id()),
             })
         })
         .collect();

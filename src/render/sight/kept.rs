@@ -7,8 +7,9 @@ use crate::game::world::{TileKind, TileState};
 use crate::game::{GameEngine, GridId, GridTransform};
 use crate::render::snapshot::{Cells, RenderSnapshot, TileCoat};
 
-/// Where sight was from: the sector, the level in view and the tile.
-type From = (SectorId, GridId, i16, (i32, i32));
+/// Where sight was from: the sector, the level in view and the tile; and
+/// with what eyes.
+type From = (SectorId, GridId, i16, (i32, i32), (u16, u16));
 
 /// The sight of the last frame, and what it was worked out from.
 #[derive(Debug, Default)]
@@ -69,7 +70,7 @@ impl SightCache {
         let tile = engine.player_tile_in_view()?;
         let grid = engine.view_grid();
         let sector = engine.player_adrift().map_or(grid.sector, |b| b.sector);
-        let at = (sector, grid.id, engine.view_z(), tile);
+        let at = (sector, grid.id, engine.view_z(), tile, engine.eyes());
         if engine.piloting().is_some() || !snapshot.lighting_enabled {
             return None;
         }

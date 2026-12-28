@@ -236,6 +236,18 @@ const MAP: &[&str] = &[
 /// transparent but for the fixture hugging its wall's edge.
 const FIXTURES: &[&str] = &["wall_light", "wall_light_off"];
 
+/// Those of them who can lose a limb: they are also drawn as a trunk
+/// (`<character>_trunk`), which their limbs are laid on.
+const TRUNKS: &[&str] = &[
+    "player",
+    "crew",
+    "crew_engineer",
+    "crew_quartermaster",
+    "crew_assistant",
+    "crew_medic",
+    "raider",
+];
+
 /// The drawn headings; west is the mirrored east.
 const HEADINGS: &[&str] = &["s", "n", "e"];
 
@@ -268,7 +280,7 @@ const ARM_BAND: std::ops::RangeInclusive<u32> = 2..=TILE - 3;
 
 /// The number of item pictures in `entities/items/`, medicine label masks
 /// (`<item>_label.png`) included.
-const ITEM_COUNT: usize = 159;
+const ITEM_COUNT: usize = 171;
 
 fn sprite_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/sprites")
@@ -293,8 +305,12 @@ fn gear() -> BTreeSet<String> {
     let defs = Defs::load_dir(&sprite_dir().join("../defs")).expect("defs load");
     let mut gear = BTreeSet::new();
     for item in &defs.items {
+        let sides: &[&str] = match &item.organ {
+            Some(_) => &["_l", "_r"],
+            None => &[""],
+        };
         if !item.worn_sprite.is_empty() {
-            gear.insert(item.worn_sprite.clone());
+            gear.extend(sides.iter().map(|s| format!("{}{s}", item.worn_sprite)));
         }
         if !item.held_sprite.is_empty() {
             let hands = ["_l", "_r", "_w"].into_iter();
@@ -350,7 +366,8 @@ fn expected() -> Vec<(String, (u32, u32))> {
         }
     }
     let characters = CHARACTERS.iter().map(|c| format!("entities/{c}"));
-    for c in characters.chain(gear()) {
+    let trunks = TRUNKS.iter().map(|c| format!("entities/{c}_trunk"));
+    for c in characters.chain(trunks).chain(gear()) {
         for h in HEADINGS {
             files.push((format!("{c}_{h}.png"), (TILE, TILE * 3 / 2)));
         }

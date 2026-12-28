@@ -62,6 +62,8 @@ pub enum MenuChoice {
     Parts,
     /// Set how it goes by the signal wire under it.
     WireRule,
+    /// The Health page of the person with this id.
+    Orders(u64),
     /// Show what the fallen person with this id has.
     LookThrough(u64),
     /// Take `item`, or everything, off the fallen person `from`.
@@ -81,6 +83,11 @@ pub(super) const THINGS: &str = "What is here";
 pub(super) const UNDER_FLOOR: &str = "Look under the floor";
 /// The row for how a thing goes by its signal wire.
 pub(super) const WIRE_RULE: &str = "Signal wire...";
+
+/// The row for what is ordered done to `name`'s body.
+pub(super) fn medical_label(name: &str) -> String {
+    format!("Medical orders: {name}...")
+}
 
 /// The row that takes all someone fallen has.
 pub(super) const TAKE_ALL: &str = "Everything";
@@ -405,6 +412,18 @@ impl ContextMenu {
         self
     }
 
+    /// Add a row for the medical orders of each of the `people` there (id
+    /// and name), before Detailed look. Nothing in the dark.
+    pub fn with_patients(mut self, people: Vec<(u64, String)>) -> Self {
+        if !self.look.dark() {
+            let at = self.rows.len().saturating_sub(1);
+            let row = |(id, name): (u64, String)| (medical_label(&name), MenuChoice::Orders(id));
+            self.rows.splice(at..at, people.into_iter().map(row));
+            self.menu = MenuState::new(self.rows.len());
+        }
+        self
+    }
+
     /// Add the row for how it goes by its signal wire, when one runs
     /// `under` it.
     pub fn with_wire_rule(mut self, under: bool) -> Self {
@@ -645,6 +664,7 @@ pub fn apply_choice(choice: &MenuChoice, look: &TileLook, player: PlayerAt) -> C
         MenuChoice::Things => ClickEffect::Things,
         MenuChoice::UnderFloor => ClickEffect::UnderFloor,
         MenuChoice::WireRule => ClickEffect::WireRule,
+        MenuChoice::Orders(id) => ClickEffect::MedicalOrders(*id),
         MenuChoice::Look => ClickEffect::Look(LookScreen::detailed(look)),
     }
 }

@@ -3,7 +3,7 @@
 //! in the blood does what `reagents.ron` says, overdoses past its limit,
 //! and is used up.
 
-use super::{Body, Reagent, Reagents};
+use super::{Body, Organ, Reagent, Reagents};
 use crate::game::defs::{MedicalDef, ReagentDef};
 
 /// What the reagents in the blood do this tick beyond healing, for the
@@ -27,7 +27,7 @@ pub fn metabolise(def: &MedicalDef, chems: &[ReagentDef], body: &mut Body) -> Ef
     let present: Reagents = body.reagents;
     for (reagent, amount) in present.present() {
         let chem = &chems[reagent.index()];
-        act(chem, body);
+        act(def, chem, body);
         effects.stabilised |= chem.stabilise;
         effects.heart_supported |= chem.heart_support;
         if chem.overdose > 0 && amount > chem.overdose {
@@ -56,12 +56,14 @@ fn absorb(def: &MedicalDef, body: &mut Body) {
 }
 
 /// One reagent's healing, mending, blood-making and clotting.
-fn act(chem: &ReagentDef, body: &mut Body) {
+fn act(def: &MedicalDef, chem: &ReagentDef, body: &mut Body) {
     for &(kind, amount) in &chem.heal {
-        body.heal_worst(kind, amount);
+        body.heal_worst(def, kind, amount);
     }
-    for &(organ, amount) in &chem.organs {
-        body.heal_organ(organ, amount);
+    for &(kind, amount) in &chem.organs {
+        for organ in Organ::ALL.into_iter().filter(|o| o.kind() == kind) {
+            body.heal_organ(def, organ, amount);
+        }
     }
     body.blood_lost = body.blood_lost.saturating_sub(chem.blood);
     if chem.clot > 0 {

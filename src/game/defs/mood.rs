@@ -35,10 +35,11 @@ pub enum Cause {
     TalkedDown,
     SleptOnFloor,
     LaidToRest,
+    Harvested,
 }
 
 impl Cause {
-    pub const ALL: [Cause; 26] = [
+    pub const ALL: [Cause; 27] = [
         Self::Hungry,
         Self::Weak,
         Self::Starving,
@@ -65,6 +66,7 @@ impl Cause {
         Self::TalkedDown,
         Self::SleptOnFloor,
         Self::LaidToRest,
+        Self::Harvested,
     ];
 
     /// Whether it is about the last meal: only one of these at a time.

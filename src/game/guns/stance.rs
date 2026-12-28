@@ -17,7 +17,8 @@ use serde::{Deserialize, Serialize};
 use super::ammo::gun_def;
 use crate::game::crafting::gear;
 use crate::game::defs::{Defs, HandlingDef, HoldDef, Stat, MAX_SPREAD};
-use crate::game::equipment::{Equipment, Refusal};
+use crate::game::equipment::{Equipment, Hand, Refusal};
+use crate::game::medical::Body;
 use crate::game::world::{Item, PersistId, Position};
 
 /// How the gun in the active hand is held. Spreads are in hundredths of a
@@ -47,9 +48,12 @@ pub fn gun_in_hand(world: &World, who: Entity) -> Option<Entity> {
 
 /// Whether `who`'s other hand is empty, so it can take hold of the gun.
 fn other_hand_free(world: &World, who: Entity) -> bool {
-    world
-        .get::<Equipment>(who)
-        .is_some_and(|e| e.get(e.active.other().slot()).is_none())
+    let Some(e) = world.get::<Equipment>(who) else {
+        return false;
+    };
+    let other = e.active.other();
+    let body = world.get::<Body>(who);
+    e.get(other.slot()).is_none() && body.is_none_or(|b| b.has_hand(other == Hand::Left))
 }
 
 fn handling(world: &World, gun: Entity) -> Option<HandlingDef> {

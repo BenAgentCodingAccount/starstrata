@@ -10,7 +10,7 @@ use crate::game::grid::Grids;
 use crate::game::medical::exposure::exposure;
 use crate::game::medical::gear::{tank_gas, worn};
 use crate::game::medical::hunger::Appetite;
-use crate::game::medical::{Body, BodyPart, Organ, Stage};
+use crate::game::medical::{Body, BodyPart, Stage};
 
 /// One body part on the doll.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -152,11 +152,11 @@ fn statuses(engine: &GameEngine, who: Entity, body: &Body) -> Vec<HealthStatus> 
         (body.internals, HealthStatus::Internals),
         (adrift.is_some_and(|d| !d.rcs_armed), HealthStatus::Adrift),
         (adrift.is_some_and(|d| d.rcs_armed), HealthStatus::Thrusters),
-        (body.failed(def, Organ::Eyes), HealthStatus::Blind),
+        (body.abilities.sight == 0, HealthStatus::Blind),
     ];
     out.extend(flags.into_iter().filter(|(on, _)| *on).map(|(_, s)| s));
-    let eyes = body.organ_permille(def, Organ::Eyes);
-    if eyes > 0 && eyes < 500 {
+    let sight = body.abilities.sight;
+    if sight > 0 && sight < 500 {
         out.push(HealthStatus::Blurred);
     }
     match body.appetite(def) {

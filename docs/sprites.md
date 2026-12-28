@@ -109,6 +109,8 @@ throwaway test sprites in a temporary folder.
 | `sprites/tiles/open_edge/open_edge_<nesw>.png` | 64×64 | 1×1 | (0.5, 0.5) | No | No (overlay) | Open-space ledges, one per mask of floor edges (15 files), drawn on an open tile over the level it shows; transparent elsewhere. Optional: without them the hole shows the level below with no edge |
 | `sprites/tiles/cable_riser.png` | 64×64 | 1×1 | (0.5, 0.5) | No | Yes | Cable riser (`TileVisual::CableRiser`) — falls back to `#C9A227` (with a warning) when missing |
 | `sprites/tiles/ramp_s.png` (`_n`, `_e`) | 64×64 | 1×1 | (0.5, 0.5) | No | Yes | Ramps. Not drawn yet: ramps come later |
+| `sprites/entities/<character>_trunk_s.png` (`_n`, `_e`) | 64×96 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Any character without arms and legs, for who lost one or has a made one |
+| `sprites/entities/limbs/<limb>_l_s.png` (`_r`; `_n`, `_e`) | 64×96 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | A left or right limb laid on a trunk (`worn_sprite` in `items.ron`) |
 | `sprites/entities/player_s.png` (`_n`, `_e`) | 64×96 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | The player (`characters.ron`, `Player`) |
 | `sprites/entities/crew_s.png` (`_n`, `_e`) | 64×96 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Crew without a role (`characters.ron`, `Crew`) |
 | `sprites/entities/crew_engineer_s.png` (`_n`, `_e`) | 64×96 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Engineer crew (`characters.ron`, role `Engineer`) |

@@ -3,7 +3,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use super::supplies::{carries, tool_for, Need};
+use super::supplies::{carries, part_for, tool_for, Need};
 use super::Remedy;
 use crate::game::defs::Defs;
 use crate::game::grid::Grids;
@@ -37,7 +37,7 @@ pub(super) fn apply(
     remedy: Remedy,
 ) -> Used {
     let worked = match remedy {
-        Remedy::Operate(..) => {
+        Remedy::Operate(..) | Remedy::Ordered(..) => {
             let ticks = world.resource::<Defs>().surgery.step_ticks;
             let begun = treatment::hold_still(world, who, patient, ticks);
             return if begun { Used::Step } else { Used::No };
@@ -120,14 +120,14 @@ pub(super) fn operate_step(
     patient: Entity,
     remedy: Remedy,
 ) -> bool {
-    let Remedy::Operate(kind, organ) = remedy else {
+    let Some((kind, organ)) = remedy.operation() else {
         return false;
     };
     let open = open_on(world, patient);
     let all = steps(&world.resource::<Defs>().surgery, kind, organ);
     let next = all.get(open.map_or(0, |o| usize::from(o.done))).copied();
     let tool = next.and_then(|step| match step {
-        SurgeryStep::Implant => carries(world, who, &Need::Organ(organ)),
+        SurgeryStep::Implant => carries(world, who, &part_for(world, patient, organ)),
         _ => {
             let kit = carries(world, who, &Need::Tools(vec![step]))?;
             tool_for(world, kit, step)

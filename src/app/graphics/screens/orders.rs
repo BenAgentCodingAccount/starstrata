@@ -100,6 +100,13 @@ impl Screen for OrderMenu {
                 Outcome::Close
             }
             OrderEffect::Choose(OrderRow {
+                choice: OrderChoice::MedicalOrders(id),
+                ..
+            }) => {
+                cx.ui.skills.show_health(id);
+                Outcome::Close
+            }
+            OrderEffect::Choose(OrderRow {
                 choice: OrderChoice::WireRule,
                 ..
             }) => {
@@ -211,6 +218,7 @@ fn give(
         | OrderChoice::Things
         | OrderChoice::UnderFloor
         | OrderChoice::WireRule
+        | OrderChoice::MedicalOrders(_)
         | OrderChoice::Materials
         | OrderChoice::Parts
         | OrderChoice::MoveBodies(_)

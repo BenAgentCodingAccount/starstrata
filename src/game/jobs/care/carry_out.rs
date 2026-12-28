@@ -170,7 +170,7 @@ fn take_step(
         return false;
     }
     set_stage(world, who, JobStage::Deliver);
-    let mut operations = wants.iter().filter(|w| matches!(w, Remedy::Operate(..)));
+    let mut operations = wants.iter().filter(|w| w.operation().is_some());
     let next = operations.find(|&&w| supply(world, grids, who, patient, w) == Some(Supply::Ready));
     next.is_some_and(|&w| operate_step(world, grids, who, patient, w))
 }

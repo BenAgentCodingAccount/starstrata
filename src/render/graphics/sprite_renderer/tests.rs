@@ -1380,7 +1380,10 @@ fn register_def_sprites_missing_item_and_crew_falls_back() {
         .iter()
         .map(|d| {
             let held = if d.gun.is_some() { 3 } else { 2 };
-            usize::from(!d.worn_sprite.is_empty()) + if d.held_sprite.is_empty() { 0 } else { held }
+            // A limb misses one for each side.
+            let worn = if d.organ.is_some() { 2 } else { 1 };
+            usize::from(!d.worn_sprite.is_empty()) * worn
+                + if d.held_sprite.is_empty() { 0 } else { held }
         })
         .sum();
     // The effects of shots, the system map's icons, and the two glass and
@@ -1403,8 +1406,17 @@ fn register_def_sprites_missing_item_and_crew_falls_back() {
     let paint = 1 + Defs::builtin().paint.patterns.len();
     assert_eq!(
         warnings.len(),
-        // And the raider, another side's people (`Who::Hostile`).
-        sprited + roles.len() + 1 + gear + fixtures + effects + ghosts + paint,
+        // And the raider, another side's people (`Who::Hostile`), and every
+        // character's trunk.
+        sprited
+            + roles.len()
+            + 1
+            + Defs::builtin().characters.len()
+            + gear
+            + fixtures
+            + effects
+            + ghosts
+            + paint,
         "one warning per missing dedicated file, got {warnings:?}"
     );
     let south = |id: SpriteId| {

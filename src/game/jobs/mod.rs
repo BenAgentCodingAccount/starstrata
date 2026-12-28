@@ -43,6 +43,7 @@ mod stacks;
 mod steps;
 pub mod tidy;
 
+pub use care::{waiting, Waiting};
 pub(crate) use steps::{mark_acted, step_done, work};
 
 #[cfg(test)]

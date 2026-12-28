@@ -16,17 +16,6 @@ def brain(c):
     ribs(c, 17.4, 20.5, 7.5, 3, FLESH, 3, 1.5)
 
 
-def eyes(c):
-    for x, y in ((10.6, 14), (21.4, 17.6)):
-        c.add(curve((x, y + 3), (x + 1, y + 9), (x + 3.6, y + 9), 1.1), FLESH, 3, round=1)
-        c.add(circle(x, y, 5.6), WHITE, 5, round=4)
-        c.add(circle(x - .4, y, 2.9), BLUE, 3, round=1.4, sep=False)
-        c.flat(circle(x - .4, y, 1.4), INK)
-        c.flat(circle(x - 1.6, y - 1.2, .8), WHITE[6]).pin(WHITE[6], (x + .4, y + 1)).flat(ring(x - .4, y, 2.1, .4), BLUE[5]).flat(circle(x - 1.4, y - 1, .6), WHITE[6])
-        for p in (((x + 5, y + 2), (x + 3.4, y + 2.4), (x + 2.8, y + 1.4)), ((x + 3.6, y - 3.8), (x + 3, y - 2.4), (x + 3.8, y - 1.6)), ((x - 3, y + 4), (x - 2.6, y + 3), (x - 1.4, y + 3.4))):
-            c.flat(path(p, .25), RED[4], only=True)
-
-
 def heart(c):
     c.add(curve((17, 9), (17, 4), (22, 5), 1.9), RED, 4, round=1.6)
     c.add(line(13, 10, 12, 5, 1.6), BLUE, 3, round=1.5)
@@ -84,3 +73,150 @@ def organ(c):
     for p in (((15, 18), (18, 19), (18, 23)), ((12, 12), (15, 13), (16, 11))):
         c.flat(curve(*p, .3), BLUE[3], only=True)
     threads(c, 18.4, 8, 20, 6.2, 1.4, 2, BLUE[1])
+
+
+# -- limbs, and parts that were made -----------------------------------------
+# Salvage is scrap plate and bare wire; bionics are white shell over dark
+# joints with a blue light.
+
+
+def eye(c):
+    c.add(curve((17, 18), (20, 26), (25, 25), 1.5), FLESH, 3, round=1.2)
+    c.add(circle(15, 14.4, 8.2), WHITE, 5, round=6)
+    c.add(circle(14.2, 14.4, 4.3), BLUE, 3, round=2, sep=False)
+    c.flat(ring(14.2, 14.4, 3, .5), BLUE[5]).flat(circle(14.2, 14.4, 2), INK)
+    c.flat(circle(12.6, 12.6, 1), WHITE[6])
+    for p in (((22.6, 17), (20, 17.4), (19.4, 16)), ((20, 8.6), (19, 10.6), (20, 11.8)), ((10, 20.6), (10.8, 19), (12.8, 19.6))):
+        c.flat(path(p, .3), RED[4], only=True)
+
+
+def _limb(c, ramp, base, joint, jbase, foot):
+    """An arm, or a leg with its foot, from the top left down."""
+    if foot:
+        c.add(line(10, 6, 13, 15, 3.6, 3), ramp, base, round=2.6)
+        c.add(line(13.4, 17, 14.6, 25, 2.8, 2.1), ramp, base, round=2.2)
+        c.add(poly((12.4, 24), (17, 24), (23.6, 26.4), (23.6, 28.6), (12.4, 28.6)), ramp, base, round=1.6)
+        c.add(circle(13.2, 16, 2.5), joint, jbase, round=1.6)
+    else:
+        c.add(line(8, 7, 14, 15, 3.2, 2.7), ramp, base, round=2.4)
+        c.add(line(15, 16.4, 21.4, 22.4, 2.6, 2), ramp, base, round=2)
+        c.add(circle(23, 24, 2.7), ramp, base, round=1.8)
+        for x, y in ((26, 25), (25.4, 27), (23.4, 28), (21, 26.6)):
+            c.add(line(23, 24, x, y, .95), ramp, base, round=.8)
+        c.add(circle(14.4, 15.6, 2.4), joint, jbase, round=1.6)
+
+
+def _stump(c, x, y):
+    c.add(ellipse(x, y, 3, 2), RED, 3, round=1.2)
+    c.flat(circle(x, y, 1), WHITE[4])
+
+
+def arm(c):
+    _limb(c, SKIN, 4, SKIN, 4, False)
+    _stump(c, 7.4, 6.2)
+    c.flat(curve((13, 17), (14.6, 16.6), (16, 14.6), .3), SKIN[2], only=True)
+
+
+def leg(c):
+    _limb(c, SKIN, 4, SKIN, 4, True)
+    _stump(c, 9.6, 5)
+    c.flat(curve((11.4, 17), (13, 17.8), (15, 16.6), .3), SKIN[2], only=True)
+    for x in (19.5, 21, 22.5):
+        c.rect(x, 27, .5, 1.2, SKIN[2])
+
+
+def salvage_eye(c):
+    c.add(curve((18, 20), (21, 27), (26, 26), .8), ORANGE, 3, round=.8)
+    c.add(curve((15, 21), (16, 27), (21, 28), .8), RED, 3, round=.8)
+    c.add(circle(15, 14.4, 8), GUN, 4, round=5)
+    c.add(circle(14.2, 14.4, 5), ROCK, 3, round=2)
+    c.add(circle(14.2, 14.4, 3.4), RED, 2, round=2, sep=False)
+    c.flat(circle(13, 13.2, 1), RED[5])
+    screws(c, STEEL, (15, 7.8), (21, 14.4), (15, 21))
+    c.flat(curve((8, 10), (9.6, 8), (12, 7.4), .5), BROWN[3], only=True)
+
+
+def salvage_arm(c):
+    _limb(c, STEEL, 2, BROWN, 3, False)
+    c.add(poly((5, 6), (9.6, 3.6), (11.6, 7), (7, 10)), BROWN, 3, round=1.2)
+    c.flat(curve((10, 6), (17, 9), (19, 18), .55), ORANGE[3]).flat(curve((8, 10), (10, 17), (17, 21), .5), RED[3])
+    screws(c, STEEL, (8.4, 6.8), (14.4, 15.6))
+    c.flat(line(17.4, 17.6, 20, 20, .4), BROWN[4], only=True)
+
+
+def salvage_leg(c):
+    _limb(c, STEEL, 2, BROWN, 3, True)
+    c.add(box(6.6, 3.4, 13.4, 7.4, 1), BROWN, 3, round=1.2)
+    c.flat(curve((13, 7), (18, 14), (15.6, 23), .55), ORANGE[3])
+    screws(c, STEEL, (10, 5.4), (13.2, 16), (15, 26.4))
+    c.flat(line(9.6, 10, 11, 14, .4), BROWN[4], only=True)
+
+
+def salvage_heart(c):
+    c.add(curve((18, 9), (18, 4.6), (24, 5), 1.7), BROWN, 3, round=1.4)
+    c.add(line(12, 10, 10.6, 5, 1.6), GUN, 4, round=1.3)
+    c.add(box(7, 9, 24.4, 25.6, 3.4), STEEL, 2, round=3)
+    c.add(circle(15.6, 17.4, 5), BROWN, 3, round=2)
+    c.add(circle(15.6, 17.4, 3), RED, 2, round=2, sep=False)
+    c.flat(circle(14.6, 16.4, .8), RED[5])
+    screws(c, STEEL, (9.2, 11.2), (22.2, 11.2), (9.2, 23.4), (22.2, 23.4))
+    c.flat(curve((21, 14), (27, 18), (22, 24), .5), ORANGE[3])
+
+
+def bionic_eye(c):
+    c.add(curve((18, 19), (20, 26), (26, 25), 1.2), GUN, 4, round=1)
+    threads(c, 19, 23.4, 24.6, 25.4, 1.1, 3, BLUE[4])
+    c.add(circle(15, 14.4, 8.2), WHITE, 4, round=6)
+    c.add(circle(14.2, 14.4, 5.2), GUN, 2, round=2)
+    c.add(circle(14.2, 14.4, 3.4), BLUE, 3, round=2, sep=False)
+    c.flat(ring(14.2, 14.4, 4.3, .5), BLUE[5]).flat(circle(14.2, 14.4, 1.4), BLUE[6])
+    c.flat(circle(12.4, 12.4, .8), WHITE[6])
+    c.flat(curve((20.6, 9), (22.8, 13), (21.6, 18), .3), WHITE[2], only=True)
+
+
+def bionic_arm(c):
+    _limb(c, WHITE, 4, GUN, 3, False)
+    c.add(circle(8, 7, 3), GUN, 4, round=1.8).flat(circle(8, 7, 1.1), BLUE[4])
+    c.flat(circle(14.4, 15.6, 1), BLUE[4]).flat(line(17, 18, 20, 20.8, .4), BLUE[4], only=True)
+    c.flat(curve((10.4, 12), (11.6, 12), (13.4, 10), .3), WHITE[2], only=True)
+    c.flat(line(20, 23.4, 23, 20.8, .4), GUN[3], only=True)
+
+
+def bionic_leg(c):
+    _limb(c, WHITE, 4, GUN, 3, True)
+    c.add(circle(9.8, 5.8, 3), GUN, 4, round=1.8).flat(circle(9.8, 5.8, 1.1), BLUE[4])
+    c.flat(circle(13.2, 16, 1), BLUE[4]).flat(line(14, 19, 14.6, 23, .4), BLUE[4], only=True)
+    c.flat(line(12.4, 26.8, 23.6, 27.6, .4), GUN[3], only=True)
+
+
+def synthetic_heart(c):
+    c.add(curve((18, 9), (18, 4.4), (23.6, 5), 1.8), GUN, 4, round=1.5)
+    c.add(line(12.6, 10, 11.4, 5, 1.6), GUN, 4, round=1.4)
+    c.add(union(circle(12.4, 14.4, 5.8), circle(19.6, 14.4, 5.8),
+                poly((7.2, 17), (24.8, 17), (21.6, 23), (16.2, 27.4), (10.4, 22.6))), WHITE, 4, round=7)
+    c.add(circle(16, 16.4, 3.8), GUN, 3, round=1.6)
+    c.flat(circle(16, 16.4, 2.3), BLUE[4]).flat(circle(15.4, 15.8, .9), BLUE[6])
+    c.flat(curve((8.4, 19), (12, 22), (14.6, 26), .35), WHITE[2], only=True)
+    c.flat(curve((23.6, 19), (20.4, 22), (17.8, 26), .35), WHITE[2], only=True)
+    c.flat(line(20.6, 5, 22, 5.2, .5), BLUE[4], only=True)
+
+
+def bionic_lungs(c):
+    c.add(line(16, 4.6, 16, 13, 1.8), GUN, 4, round=1.4)
+    ribs(c, 14.5, 5.5, 3, 6, GUN, 3, 1)
+    for m in (1, -1):
+        side = [(16 + m * (x - 16), y) for x, y in ((13.4, 10), (11, 8), (7, 13), (4.6, 22), (6, 27), (11, 26), (14.6, 22), (14.6, 14))]
+        c.add(poly(*side), WHITE, 4, round=4)
+        for y in (15, 18, 21):
+            c.flat(line(16 + m * -8, y, 16 + m * -3.4, y, .45), GUN[3], only=True)
+        c.flat(circle(16 - m * 7.4, 24, 1), BLUE[4])
+
+
+def bionic_liver(c):
+    c.add(poly((4.6, 14), (9, 9), (18, 8), (27.4, 10), (26, 15), (18, 19), (13, 25), (7, 24)), WHITE, 4, round=5)
+    c.add(ellipse(16.8, 20.4, 2.2, 3.2), GREEN, 3, round=1.6)
+    c.flat(line(16, 19, 15.8, 21.4, .35), GREEN[5])
+    c.add(box(9, 12.6, 15, 17.4, 1.2), GUN, 3, round=1)
+    for x in (10.5, 12, 13.5):
+        c.rect(x - .25, 13.5, .5, 3, BLUE[4])
+    c.flat(curve((18, 9.4), (19.4, 13), (17.8, 18), .35), WHITE[2], only=True)

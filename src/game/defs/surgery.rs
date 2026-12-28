@@ -5,7 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::Defs;
-use crate::game::medical::{Organ, SurgeryStep};
+use crate::game::medical::{OrganKind, SurgeryStep};
 use crate::game::world::TileKind;
 
 /// An item that does surgery steps.
@@ -36,8 +36,10 @@ pub struct SurgeryDef {
     /// the crew operate on it; from the second, they give medicine for it.
     pub operate_from: u32,
     pub medicine_from: u32,
+    /// The Medicine it takes to do an operation somebody ordered.
+    pub order_level: u8,
     /// The organs behind bone: reaching them needs a saw.
-    pub behind_bone: Vec<Organ>,
+    pub behind_bone: Vec<OrganKind>,
 }
 
 impl SurgeryDef {

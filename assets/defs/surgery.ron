@@ -16,7 +16,9 @@
 //   operate_from, medicine_from: damage to an organ, in thousandths of what
 //                 it takes, from which the crew operate on it, or give
 //                 medicine for it
-//   behind_bone:  organs that need the saw to reach
+//   order_level:  Medicine it takes to do what was ordered (replacing a part,
+//                 taking one out); in an emergency anyone may try
+//   behind_bone:  what needs the saw to reach or come off
 (
     tools: [
         (item: 70, steps: [Incise], chance: 100),
@@ -33,5 +35,6 @@
     step_ticks: 30,
     operate_from: 500,
     medicine_from: 100,
-    behind_bone: [Brain, Heart, Lungs, Liver],
+    order_level: 3,
+    behind_bone: [Brain, Heart, Lungs, Liver, Arm, Leg],
 )

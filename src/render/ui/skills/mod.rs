@@ -16,8 +16,10 @@ use crate::game::defs::Work;
 use crate::game::view::{MoodBand, MoodSheet, SkillRow, SkillSheet};
 use crate::render::health_hud::top_edge;
 
+mod health;
 mod mood;
 mod schedule;
+pub use health::{kills, order_text, waiting_text, HealthSpot, HealthView, PartSort, PartsView};
 pub use mood::{heading_text, mood_color};
 pub use schedule::{ScheduleSpot, ScheduleView};
 
@@ -42,6 +44,8 @@ pub enum Page {
     #[default]
     Skills,
     Mood,
+    /// Their organs and limbs, and what is ordered done to them.
+    Health,
     /// Everyone's hours, whoever is selected.
     Schedule,
 }
@@ -57,6 +61,8 @@ pub struct SkillsPanelView {
     pub mood: Option<(MoodSheet, MoodBand)>,
     /// Everyone's hours, on that page.
     pub schedule: Option<ScheduleView>,
+    /// Their body, on that page.
+    pub health: Option<HealthView>,
 }
 
 impl SkillsPanelView {
@@ -78,7 +84,10 @@ pub fn panel_rect(view: &SkillsPanelView, (win_w, win_h): (u32, u32)) -> Rect {
     let rows = view.sheet.as_ref().map_or(1, |s| s.rows.len()) as i32;
     let page = match &view.schedule {
         Some(s) => schedule::height(s.rows.len()),
-        None => rows * ROW_H - 6,
+        None => match &view.health {
+            Some(h) => health::height(h),
+            None => rows * ROW_H - 6,
+        },
     };
     let h = TOP + chooser_height(view) + PAGES_H + traits_height(view) + page + PAD;
     let w = panel_width(view);
@@ -96,6 +105,7 @@ pub fn panel_rect(view: &SkillsPanelView, (win_w, win_h): (u32, u32)) -> Rect {
 fn panel_width(view: &SkillsPanelView) -> u32 {
     match view.schedule {
         Some(_) => schedule::WIDE,
+        None if view.health.is_some() => health::WIDE,
         None => PANEL_W,
     }
 }
@@ -106,7 +116,7 @@ const TRAIT_H: i32 = 20;
 /// The traits of whoever the page is about, over it.
 fn traits(view: &SkillsPanelView) -> &[(String, String)] {
     match (&view.sheet, &view.schedule) {
-        (Some(sheet), None) => &sheet.traits,
+        (Some(sheet), None) if view.health.is_none() => &sheet.traits,
         _ => &[],
     }
 }
@@ -135,6 +145,11 @@ pub fn schedule_at(
     let page = page_rect(view, win);
     let mut spots = schedule::spots(view.schedule.as_ref()?, page).into_iter();
     spots.find(|(_, r)| r.contains(x, y)).map(|(spot, _)| spot)
+}
+
+/// What on the Health page is at framebuffer pixel `at`.
+pub fn health_at(view: &SkillsPanelView, win: (u32, u32), at: (i32, i32)) -> Option<HealthSpot> {
+    health::health_page(view.health.as_ref()?, page_rect(view, win), None).at(at)
 }
 
 /// Where each name goes, from the names' top-left corner, with several to
@@ -185,15 +200,16 @@ pub fn chooser_at(view: &SkillsPanelView, win: (u32, u32), (x, y): (i32, i32)) -
 }
 
 /// Where the button of each page is, under the names.
-pub fn page_rects(view: &SkillsPanelView, win: (u32, u32)) -> [(Page, Rect); 3] {
+pub fn page_rects(view: &SkillsPanelView, win: (u32, u32)) -> [(Page, Rect); 4] {
     let panel = panel_rect(view, win);
     let (x, y) = (panel.x + PAD, panel.y + TOP + chooser_height(view));
-    let w = (panel.w as i32 - 2 * PAD - 2 * theme::GAP) / 3;
+    let w = (panel.w as i32 - 2 * PAD - 3 * theme::GAP) / 4;
     let at = |i: i32| Rect::new(x + i * (w + theme::GAP), y, w, theme::BUTTON_H);
     [
         (Page::Skills, at(0)),
         (Page::Mood, at(1)),
-        (Page::Schedule, at(2)),
+        (Page::Health, at(2)),
+        (Page::Schedule, at(3)),
     ]
 }
 
@@ -243,6 +259,10 @@ pub fn skills_elements(
     }
     if let Some(hours) = &view.schedule {
         out.extend(schedule::schedule_page(hours, page_rect(view, win), cursor));
+        return out;
+    }
+    if let Some(body) = &view.health {
+        out.extend(health::health_page(body, page_rect(view, win), cursor).ui);
         return out;
     }
     let top = page_rect(view, win).y;

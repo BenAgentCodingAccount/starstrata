@@ -66,28 +66,28 @@ fn repairing_the_heart_on_a_table_takes_every_step_and_mends_it() {
 }
 
 #[test]
-fn eyes_come_out_as_an_item_and_go_back_in() {
+fn an_eye_comes_out_as_an_item_and_goes_back_in() {
     let (mut engine, patient, id) = theatre(TileKind::OperatingTable);
     let mut body = body_of(&engine, patient);
-    body.organs[Organ::Eyes.index()] = 120;
+    body.organs[Organ::LeftEye.index()] = 120;
     engine.ecs.entity_mut(patient).insert(body);
     step(
         &mut engine,
         SCALPEL,
         id,
-        Some((OperationKind::Remove, Organ::Eyes)),
+        Some((OperationKind::Remove, Organ::LeftEye)),
     );
     // No saw for the eyes: clamp, open, take out, close.
     for tool in [HEMOSTAT, RETRACTOR, HEMOSTAT, CAUTERY] {
         step(&mut engine, tool, id, None);
     }
-    assert!(body_of(&engine, patient).missing[Organ::Eyes.index()]);
+    assert!(body_of(&engine, patient).is_missing(Organ::LeftEye));
     assert!(engine.ecs.get::<Operation>(patient).is_none());
     let at = Position::primary(TABLE.0, TABLE.1);
     let (eyes, damage) = crate::game::read::with::<Item>(&engine.ecs)
         .find(|(e, i)| i.item_type_id == EYES && e.get::<Position>() == Some(&at))
         .map(|(e, _)| (e.id(), e.get::<OrganDamage>().copied()))
-        .expect("the eyes lie by the table");
+        .expect("the eye lies by the table");
     assert_eq!(damage, Some(OrganDamage(120)));
     // Back in: the eyes are held for the implant step.
     engine.ecs.entity_mut(eyes).remove::<Position>();
@@ -95,7 +95,7 @@ fn eyes_come_out_as_an_item_and_go_back_in() {
         &mut engine,
         SCALPEL,
         id,
-        Some((OperationKind::Insert, Organ::Eyes)),
+        Some((OperationKind::Insert, Organ::LeftEye)),
     );
     for tool in [HEMOSTAT, RETRACTOR] {
         step(&mut engine, tool, id, None);
@@ -110,8 +110,8 @@ fn eyes_come_out_as_an_item_and_go_back_in() {
     });
     engine.tick();
     let body = body_of(&engine, patient);
-    assert!(!body.missing[Organ::Eyes.index()]);
-    assert_eq!(body.organ(Organ::Eyes), 120, "the eyes keep their damage");
+    assert!(!body.is_missing(Organ::LeftEye));
+    assert_eq!(body.organ(Organ::LeftEye), 120, "the eye keeps its damage");
     assert!(engine.ecs.get_entity(eyes).is_none(), "used up");
 }
 
@@ -124,7 +124,7 @@ fn on_the_floor_some_steps_fail_and_hurt_the_part() {
         let open = engine.ecs.get::<Operation>(patient).copied();
         let start = open
             .is_none()
-            .then_some((OperationKind::Remove, Organ::Eyes));
+            .then_some((OperationKind::Remove, Organ::LeftEye));
         step(&mut engine, SCALPEL, id, start);
         let after = body_of(&engine, patient).parts[BodyPart::Head.index()].brute;
         if engine.ecs.get::<Operation>(patient).map(|o| o.done) == Some(0) {
@@ -151,8 +151,8 @@ fn a_held_item_offers_what_it_can_do() {
     assert_eq!(scalpel.first(), Some(&repair));
     assert_eq!(
         scalpel.len(),
-        1 + Organ::COUNT,
-        "repair the liver, or take any out"
+        2 * Organ::COUNT,
+        "repair the liver, take any out, or replace any but the brain"
     );
     assert!(options(defs, Some(&item(HEMOSTAT)), &body, None).is_empty());
     let open = Operation {

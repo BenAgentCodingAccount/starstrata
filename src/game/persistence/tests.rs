@@ -932,10 +932,10 @@ fn every_saved_component_round_trips_in_codec_order() {
         ComponentRecord::WorkingOn(at),
         ComponentRecord::Piloting(at.0, at.3, at.1, at.2, 1, -1, 0),
         ComponentRecord::StatOverrides(crate::game::defs::StatOverrides::default()),
-        ComponentRecord::Body(crate::game::medical::Body {
+        ComponentRecord::Body(Box::new(crate::game::medical::Body {
             oxy: 300,
             ..Default::default()
-        }),
+        })),
         ComponentRecord::GasTank(crate::game::atmosphere::GasMix::standard()),
         ComponentRecord::Medicine(crate::game::medical::Reagents::of(&[(
             crate::game::medical::Reagent::Coagulant,
@@ -1125,6 +1125,9 @@ fn every_saved_component_round_trips_in_codec_order() {
             again: 9,
             laid: true,
         }),
+        ComponentRecord::MedicalOrders(crate::game::medical::MedicalOrders(vec![
+            crate::game::medical::MedicalOrder::Tend,
+        ])),
     ];
     let _ = item;
     // `Contents` and `Equipment` name other entities and can't sit on one

@@ -36,6 +36,7 @@ pub(super) fn apply_click(
             let through = ui.sees_under_floors();
             ui.screens.open(UnderFloorScreen::open(engine, at, through));
         }
+        ClickEffect::MedicalOrders(id) => ui.skills.show_health(id),
         ClickEffect::WireRule => {
             let at = Position::new(engine.view_grid().id, x, y, engine.view_z());
             ui.screens.open(MachineScreen::open_rule(engine, at));

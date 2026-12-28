@@ -57,6 +57,7 @@
         (cause: TalkedDown, points: 10, words: "Was talked down", secs: 900),
         (cause: SleptOnFloor, points: -6, words: "Slept on the floor", secs: 900),
         (cause: LaidToRest, points: 6, words: "A crewmate was laid to rest", secs: 1440, stacks: true),
+        (cause: Harvested, points: -8, words: "Organs were taken from someone", secs: 1440, stacks: true),
     ],
     breakdown: (
         below: 15,

@@ -25,6 +25,7 @@ mod effects;
 mod fixtures;
 mod gear;
 mod ghosts;
+mod limbs;
 mod map_icons;
 mod paint;
 pub use effects::Effect;
@@ -224,6 +225,7 @@ impl<'a> SpriteRegistry<'a> {
         self.push_crop_entries(&mut out);
         self.push_ghost_entries(&mut out);
         self.push_paint_entries(&mut out);
+        self.push_limb_entries(&mut out);
         out.retain(|e| !e.key.is_empty());
         out
     }

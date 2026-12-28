@@ -10,7 +10,7 @@ use super::foes::{everyone_adrift, Fighter};
 use crate::game::defs::Defs;
 use crate::game::grid::{GridOwner, Grids, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::game::guns::path::Point;
-use crate::game::medical::is_lying;
+use crate::game::medical::is_prone;
 use crate::game::sight::{in_sight_across, in_sight_of};
 use crate::game::world::Position;
 
@@ -87,7 +87,7 @@ pub fn risk_towards(
         .filter(|f| spared(f.id, f.side) && grids.world_level(f.at) == level)
         .filter_map(|f| {
             let risk = endangers(f.side, offset(grids, line.from, f.at)?)?;
-            let hit = !is_lying(world, f.who)
+            let hit = !is_prone(world, f.who)
                 && (f.at == line.from || in_sight_across(defs, grids, line.from, f.at));
             hit.then_some(risk)
         });

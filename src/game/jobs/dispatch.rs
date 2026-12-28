@@ -259,6 +259,7 @@ pub(crate) fn is_free(world: &World, who: Entity) -> bool {
     person.contains::<Crew>()
         && possessed != Some(who)
         && !crate::game::medical::is_lying(world, who)
+        && crate::game::skills::has_hands(world, who)
         && !crate::game::mood::breakdown::is_broken(world, who)
         && !person.contains::<OrderQueue>()
         && !person.contains::<GraceWait>()

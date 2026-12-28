@@ -175,11 +175,18 @@ pub fn take_out(world: &mut World, who: Entity, item: Entity) -> Result<u16, Ref
 
 /// Make `who`'s other hand the active one.
 pub fn swap_hands(world: &mut World, who: Entity) -> Result<Hand, Refusal> {
+    let now = world.get::<Equipment>(who).map(|e| e.active);
+    let to_left = now == Some(Hand::Right);
+    let body = world.get::<crate::game::medical::Body>(who);
+    if body.is_some_and(|b| !b.has_hand(to_left)) {
+        return Err(Refusal::NoHand);
+    }
     let mut equipment = world
         .get_mut::<Equipment>(who)
         .ok_or(Refusal::NoEquipment)?;
-    equipment.active = equipment.active.other();
-    Ok(equipment.active)
+    let next = equipment.active.other();
+    equipment.active = next;
+    Ok(next)
 }
 
 /// Drop up to `count` of the carried `item`'s stack at `who`'s feet. A

@@ -88,13 +88,14 @@ pub fn look_around(engine: &GameEngine, snapshot: &RenderSnapshot) -> Option<Sig
         .collect();
     let index = |dx: i32, dy: i32| ((dy + SIGHT_TILES) * side + dx + SIGHT_TILES) as usize;
     let reach = cast(SIGHT_TILES, |dx, dy| cells[index(dx, dy)].opacity);
+    let eyes = engine.eyes();
     let hidden = cells
         .iter()
         .zip(&reach)
         .zip(0..)
         .map(|((cell, &reach), i)| {
             let (dx, dy) = (i % side - SIGHT_TILES, i / side - SIGHT_TILES);
-            how_hidden(cell, reach, dx * dx + dy * dy)
+            how_hidden(cell, reach, dx * dx + dy * dy, eyes)
         })
         .collect();
     Some(SightField {
@@ -105,15 +106,21 @@ pub fn look_around(engine: &GameEngine, snapshot: &RenderSnapshot) -> Option<Sig
 }
 
 /// How hidden `cell` is, `distance_sq` square tiles away with sight
-/// carrying `reach` towards it.
-fn how_hidden(cell: &Cell, reach: i32, distance_sq: i32) -> u8 {
+/// carrying `reach` towards it, to `eyes` this good (in all, and in the
+/// dark, in 1/1000).
+fn how_hidden(cell: &Cell, reach: i32, distance_sq: i32, (sight, night): (u16, u16)) -> u8 {
     if reach == 0 {
         return 255;
     }
     let Some(light) = cell.light else {
         return 0; // open space
     };
-    let limit = reach.min((DARK_TILES + TILES_PER_LEVEL * i32::from(light)) * UNIT);
+    let dark = DARK_TILES * UNIT * i32::from(night) / 1000;
+    let lit = dark + TILES_PER_LEVEL * i32::from(light) * UNIT;
+    // Worse eyes than a human's see less far; better ones see to the edge
+    // of the window all the same.
+    let far = SIGHT_TILES * UNIT * i32::from(sight.min(1000)) / 1000;
+    let limit = reach.min(lit).min(far.max(UNIT));
     let distance = (distance_sq * UNIT * UNIT).isqrt();
     let fade = FADE_TILES * UNIT;
     ((distance - limit + fade) * 255 / fade).clamp(0, 255) as u8

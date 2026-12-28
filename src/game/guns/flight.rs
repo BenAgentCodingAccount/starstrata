@@ -343,12 +343,18 @@ fn land(
 ) -> Option<Position> {
     match obstacle {
         Obstacle::Person(person, part) => {
-            strike(world, &shot.told(), person.entity, part, def);
+            strike(
+                world,
+                &shot.told(),
+                person.entity,
+                part,
+                &up_close(shot, def),
+            );
             Some(person.at)
         }
         // What it leaves behind is lost in space.
         Obstacle::Floating(who, part) => {
-            strike(world, &shot.told(), who, part, def);
+            strike(world, &shot.told(), who, part, &up_close(shot, def));
             None
         }
         Obstacle::Tile(at, before) => {
@@ -373,6 +379,15 @@ fn land(
             }
             before
         }
+    }
+}
+
+/// What `shot` does to someone now: past a point it takes off no limb.
+fn up_close(shot: &Projectile, def: &ShotDef) -> ShotDef {
+    let near = |&(_, tiles): &(_, u16)| shot.flown <= i64::from(tiles) * TILE;
+    ShotDef {
+        severs: def.severs.filter(near),
+        ..def.clone()
     }
 }
 

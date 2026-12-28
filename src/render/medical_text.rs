@@ -21,14 +21,19 @@ pub fn part_name(part: BodyPart) -> &'static str {
     }
 }
 
-fn organ_name(organ: Organ) -> &'static str {
+pub fn organ_name(organ: Organ) -> &'static str {
     match organ {
         Organ::Brain => "Brain",
-        Organ::Eyes => "Eyes",
+        Organ::LeftEye => "Left eye",
+        Organ::RightEye => "Right eye",
         Organ::Heart => "Heart",
         Organ::Lungs => "Lungs",
         Organ::Liver => "Liver",
         Organ::Stomach => "Stomach",
+        Organ::LeftArm => "Left arm",
+        Organ::RightArm => "Right arm",
+        Organ::LeftLeg => "Left leg",
+        Organ::RightLeg => "Right leg",
     }
 }
 
@@ -41,7 +46,8 @@ pub fn surgery_label(option: &crate::game::medical::surgery::SurgeryOption) -> S
         let what = match kind {
             OperationKind::Repair => format!("repair the {}", organ(o)),
             OperationKind::Remove => format!("take out the {}", organ(o)),
-            OperationKind::Insert => format!("put in new {}", organ(o)),
+            OperationKind::Insert => format!("put in a new {}", organ(o)),
+            OperationKind::Replace => format!("replace the {}", organ(o)),
         };
         return format!("Operate: {what}");
     }
@@ -229,7 +235,11 @@ mod tests {
             toxin: 0,
             oxy: 0,
             starved: 0,
-            organs: vec![(Organ::Heart, 700), (Organ::Liver, 100), (Organ::Eyes, 0)],
+            organs: vec![
+                (Organ::Heart, 700),
+                (Organ::Liver, 100),
+                (Organ::LeftEye, 0),
+            ],
             blood: 30000,
             blood_normal: 50000,
             blood_type: crate::game::medical::BloodType::OPos,

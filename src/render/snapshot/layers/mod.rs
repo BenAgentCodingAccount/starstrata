@@ -20,15 +20,16 @@
 
 use crate::game::defs::Layer;
 use crate::game::equipment::EquipSlot;
-use crate::game::view::Gear;
+use crate::game::view::{Gear, Limbs};
 use crate::game::world::Heading;
 use crate::game::Defs;
 use crate::render::sprite_registry::SpriteRegistry;
 
 use super::SpriteId;
 
-/// The most layers a character has: the body, hair and every slot.
-pub const MAX_LAYERS: usize = EquipSlot::ALL.len() + 2;
+/// The most layers a character has: the body, its limbs, hair and every
+/// slot.
+pub const MAX_LAYERS: usize = EquipSlot::ALL.len() + 6;
 
 /// A character's sprites, bottom to top, in a fixed array (no
 /// allocation). Empty for things drawn as their one sprite.
@@ -113,7 +114,13 @@ impl LayerOrders {
         }
         for &layer in &self.by_heading[usize::from(heading.quarter_turns() % 4)] {
             let id = match layer {
-                Layer::Body => Some(body),
+                Layer::Body => match gear.limbs() {
+                    None => Some(body),
+                    Some(limbs) => {
+                        trunk_and_limbs(sprites, body, heading, limbs, &mut out);
+                        None
+                    }
+                },
                 Layer::Hair => hair_sprite(),
                 Layer::Slot(slot) if wielded.is_some_and(|(held, _)| held == slot) => {
                     wielded.filter(|_| !behind).map(|(_, id)| id)
@@ -126,6 +133,28 @@ impl LayerOrders {
         }
         out
     }
+}
+
+/// The body drawn as `body` with just these `limbs`: legs, trunk, arms.
+/// Seen from the west side a picture is the east's mirrored, so there the
+/// left limb is the near one.
+fn trunk_and_limbs(
+    sprites: &SpriteRegistry,
+    body: SpriteId,
+    heading: Heading,
+    [left_arm, right_arm, left_leg, right_leg]: Limbs,
+    out: &mut SpriteLayers,
+) {
+    let swap = heading == Heading::W;
+    let pair = |left: Option<u16>, right: Option<u16>| {
+        let (far, near) = if swap { (right, left) } else { (left, right) };
+        let id = |kind: Option<u16>, right| kind.and_then(|k| sprites.limb(k, right));
+        [id(far, false), id(near, true)]
+    };
+    let legs = pair(left_leg, right_leg).into_iter().flatten();
+    let arms = pair(left_arm, right_arm).into_iter().flatten();
+    let trunk = sprites.trunk(body).unwrap_or(body);
+    legs.chain([trunk]).chain(arms).for_each(|id| out.push(id));
 }
 
 #[cfg(test)]

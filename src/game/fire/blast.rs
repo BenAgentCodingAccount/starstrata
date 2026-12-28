@@ -8,7 +8,7 @@ use crate::game::attack::Attack;
 use crate::game::defs::{Defs, ExplosionDef};
 use crate::game::grid::Grids;
 use crate::game::medical::armor::hit_body;
-use crate::game::medical::{Body, BodyPart, DamageKind};
+use crate::game::medical::{sever::by_blast, Body, BodyPart, DamageKind};
 use crate::game::people::people;
 use crate::game::sight::in_sight;
 use crate::game::structure_damage::hit_tile;
@@ -33,6 +33,7 @@ pub fn explode_at(world: &mut World, grids: &mut Grids, at: Position, blast: Exp
             damage: falloff(blast, d),
             kind: DamageKind::Brute,
             demolition_pct: blast.demolition_pct,
+            sever: None,
         };
         let _ = hit_tile(world, grids, tile, attack);
     }
@@ -43,10 +44,13 @@ pub fn explode_at(world: &mut World, grids: &mut Grids, at: Position, blast: Exp
             Attack::new(brute, DamageKind::Brute),
             Attack::new(damage - brute, DamageKind::Burn),
         ];
+        let mut through = 0;
         for attack in brute_and_burn {
             let landed = hit_body(world, who, BodyPart::Chest, &attack);
             hurt_by(world, who, BodyPart::Chest, "The explosion", &landed);
+            through += landed.through;
         }
+        by_blast(world, who, through);
     }
     if let Some(level) = grids.get_mut(at.grid).and_then(|g| g.level_mut(at.z)) {
         level.atmos.add_heat(at.x, at.y, blast.heat);

@@ -5,24 +5,24 @@ use super::*;
 use crate::game::medical::{is_lying, Body, DamageKind, IvLine, Operation, Organ, OrganDamage};
 use crate::game::medical::{BloodType, BodyPart};
 
-const SURGICAL_KIT: u16 = 75;
+pub(super) const SURGICAL_KIT: u16 = 75;
 const BRUTE_KIT: u16 = 55;
 const HEART: u16 = 78;
 const SYRINGE: u16 = 34;
 const PERIDAXON_BOTTLE: u16 = 46;
 const BLOOD_A_POS: u16 = 65;
 const BLOOD_O_NEG: u16 = 62;
-const TABLE: (u16, u16) = (4, 5);
+pub(super) const TABLE: (u16, u16) = (4, 5);
 const STAND: (u16, u16) = (7, 6);
 
-fn furnish(engine: &mut GameEngine) {
+pub(super) fn furnish(engine: &mut GameEngine) {
     let map = &mut engine.base_level_mut().tile_map;
     map.set_tile(TABLE.0, TABLE.1, TileKind::OperatingTable)
         .unwrap();
     map.set_tile(STAND.0, STAND.1, TileKind::IvStand).unwrap();
 }
 
-fn kit(engine: &mut GameEngine, kind: u16) {
+pub(super) fn kit(engine: &mut GameEngine, kind: u16) {
     let kit = supply(engine, kind, 1);
     crate::game::equipment::kit::fill_kit(&mut engine.ecs, kit);
 }
@@ -54,12 +54,12 @@ fn someone_without_a_heart_gets_the_one_in_stock() {
     kit(&mut engine, SURGICAL_KIT);
     let heart = supply(&mut engine, HEART, 1);
     engine.ecs.entity_mut(heart).insert(OrganDamage(500));
+    let def = engine.defs().medical.clone();
     let mut patient = engine.ecs.get_mut::<Body>(who).unwrap();
-    patient.missing[Organ::Heart.index()] = true;
-    patient.organs[Organ::Heart.index()] = 10_000;
+    patient.take_out(&def, Organ::Heart);
     let drug = crate::game::medical::Reagent::Epinephrine;
     patient.reagents.add(drug, 1900);
-    let has_one = |e: &mut GameEngine| !body(e, who).missing[Organ::Heart.index()];
+    let has_one = |e: &mut GameEngine| !body(e, who).is_missing(Organ::Heart);
     assert!(until(&mut engine, 900, has_one));
     assert_eq!(body(&engine, who).organ(Organ::Heart), 500);
 }
