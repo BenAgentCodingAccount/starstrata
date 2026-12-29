@@ -5,7 +5,6 @@ use super::super::sheet::{first_line, Sheet};
 use super::super::theme;
 use super::super::widgets::{self, Look};
 use super::super::{Align, Rect, UiElement};
-use crate::game::world::Position;
 
 const W: i32 = 820;
 const LINE_H: i32 = 36;
@@ -34,7 +33,6 @@ pub struct AlertRow {
     pub what: String,
     /// When it began and how long it went on, in words.
     pub when: String,
-    pub at: Position,
     /// Its card is off the screen for now.
     pub dismissed: bool,
 }
@@ -58,7 +56,8 @@ pub enum AlertsWindowHit {
     Panel,
     Close,
     Page(AlertsPage),
-    Look(Position),
+    /// See where the trouble with this number is, or was.
+    Look(u64),
     /// Dismiss the kind of the trouble with this number, or show it again.
     Dismiss(u64),
     DismissAll,
@@ -151,7 +150,7 @@ pub fn alerts_sheet(
 }
 
 fn draw_row(sheet: &mut Sheet<AlertsWindowHit>, r: Rect, row: &AlertRow, active: bool) {
-    sheet.row(r, false, AlertsWindowHit::Look(row.at));
+    sheet.row(r, false, AlertsWindowHit::Look(row.number));
     let part = |x: i32, w: i32| Rect::new(x, r.y, w, r.h as i32);
     let end = match active {
         true => r.right() - BUTTON_W,

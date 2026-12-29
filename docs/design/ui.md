@@ -155,6 +155,19 @@ more, not for larger things. Long lists go in two columns where they fit
 (`widgets::Rows`: the fabricator, the stove, trade), and open containers stand
 side by side in the inventory, which keeps it low enough to see the person.
 
+## Finding things
+
+An alert, a line of the activity log or an item in the resource readout,
+clicked, shows where it is (`src/app/graphics/pointer/`):
+
+- **Nobody possessed:** the view goes there, and white corners mark the tile
+  until the view is moved, goes to another level, or someone is possessed. The
+  item's window stands at the right, so that the tile is seen.
+- **Possessed:** an arrow on a ring round the person leads there the way they
+  would walk. Where the way leaves their level it points to the ladder or the
+  airlock and says so; with no way on foot it names the place. It ends when they
+  are there, it is over, the same is clicked again, or they are let go of.
+
 ## Fewer clicks
 
 - **What is meant most happens at once:** a right click on open floor sends the

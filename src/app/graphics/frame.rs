@@ -93,6 +93,7 @@ pub(super) fn compose_frame(
         starstrata::render::mood_marks::push_mood_marks(&mut snapshot, engine, cam);
         starstrata::render::job_bars::push_job_bars(&mut snapshot, engine, cam);
     }
+    super::pointer::push(&mut snapshot, engine, backend, ui);
     let below = super::rts_bar::places_bottom(engine, backend, ui);
     push_atmos_legend(&mut snapshot, backend.width(), below);
     // Path dots go first so they draw behind the overlay and menus.

@@ -49,6 +49,8 @@ pub mod mouse;
 #[cfg(feature = "graphics")]
 pub mod order_lines;
 #[cfg(feature = "graphics")]
+pub mod pointer;
+#[cfg(feature = "graphics")]
 pub mod reorient;
 pub mod rts_bar;
 #[cfg(feature = "graphics")]

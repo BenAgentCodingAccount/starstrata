@@ -36,6 +36,9 @@ const HEAD_H: i32 = 26;
 const SPACE: i32 = 22;
 const BLOCK_GAP: i32 = 12;
 const COLUMN_W: i32 = (W - 2 * theme::PAD - SPACE) / 2;
+/// Aside it has one column.
+const ASIDE_W: i32 = COLUMN_W + 2 * theme::PAD;
+const ASIDE_BOX: i32 = 84;
 
 /// All the window says.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -49,6 +52,9 @@ pub struct ItemSheet {
     /// What it is compared with.
     pub beside: Option<String>,
     pub blocks: Vec<Block>,
+    /// Stands at the right of the screen, clear of its middle: the item is to
+    /// be seen where it lies.
+    pub aside: bool,
 }
 
 /// Whose thing an item is compared with, and that thing.
@@ -86,6 +92,7 @@ impl ItemSheet {
             basics: basics(defs, kind, view),
             beside: beside.map(|b| format!("Compared with the {} {}", b.has.row.name, b.how)),
             blocks,
+            aside: false,
         }
     }
 }
@@ -194,11 +201,31 @@ fn places(highs: &[i32], room: i32) -> Vec<usize> {
     ways.min_by_key(high).unwrap_or(simple)
 }
 
+/// The buttons from `left` on, in rows a column wide from 0 down, and how high
+/// they are with the room under them.
+fn button_rows(buttons: &[ItemButton], left: i32) -> (Vec<Rect>, i32) {
+    let (mut x, mut y) = (left, 0);
+    let mut out: Vec<Rect> = Vec::new();
+    for (text, _) in buttons {
+        let r = Rect::new(x, y, button_width(text), theme::BUTTON_H);
+        let r = match r.right() > left + COLUMN_W && x > left {
+            true => Rect::new(left, r.bottom() + theme::GAP, r.w as i32, r.h as i32),
+            false => r,
+        };
+        (x, y) = (r.right() + theme::GAP, r.y);
+        out.push(r);
+    }
+    let foot = out.last().map_or(0, |r| r.bottom() + theme::PAD);
+    (out, foot)
+}
+
 /// Where everything goes.
 struct Layout {
     panel: Rect,
     picture: Rect,
     about: Vec<String>,
+    /// The top left corner of what it says of it.
+    about_at: (i32, i32),
     /// Each block's top left corner, and its lines.
     blocks: Vec<((i32, i32), Vec<Line>)>,
     beside: Rect,
@@ -207,10 +234,61 @@ struct Layout {
 
 impl Layout {
     fn new(sheet: &ItemSheet, buttons: &[ItemButton], win: (u32, u32)) -> Self {
+        if sheet.aside {
+            return Self::aside(sheet, buttons, win);
+        }
         let large = Self::with(sheet, buttons, win, PICTURE_BOX);
         match large.panel.y >= 0 {
             true => large,
             false => Self::with(sheet, buttons, win, SMALL_BOX),
+        }
+    }
+
+    /// In one column at the right. Blocks there is no room for are left out,
+    /// and it says so: a click on the item itself opens the whole window.
+    fn aside(sheet: &ItemSheet, buttons: &[ItemButton], (w, h): (u32, u32)) -> Self {
+        let left = w as i32 - ASIDE_W - theme::SCREEN_MARGIN;
+        let x = left + theme::PAD;
+        let mut y = theme::TITLE_H + theme::PAD;
+        let picture = Rect::new(x, y, ASIDE_BOX, ASIDE_BOX);
+        y += ASIDE_BOX + 8;
+        let about = wrap(&sheet.about, theme::BODY, COLUMN_W);
+        let about_y = y;
+        y += about.len() as i32 * LINE_H + 8;
+        let beside = Rect::new(x, y, COLUMN_W, LINE_H);
+        if sheet.beside.is_some() {
+            y += LINE_H + 4;
+        }
+        let (mut places, foot) = button_rows(buttons, x);
+        let room = h as i32 - 2 * theme::SCREEN_MARGIN - foot;
+        let all: Vec<Vec<Line>> = sheet.blocks.iter().map(lines).collect();
+        let mut blocks = Vec::new();
+        let count = all.len();
+        for (i, lines) in all.into_iter().enumerate() {
+            let high: i32 = lines.iter().map(line_height).sum();
+            // Unless it is the last, room for the line that says there is more.
+            let more = if i + 1 < count { LINE_H } else { 0 };
+            if y + high + BLOCK_GAP + more > room {
+                let words = Line::Words("Click the item itself to see the rest".into());
+                blocks.push(((x, y), vec![words]));
+                y += LINE_H + BLOCK_GAP;
+                break;
+            }
+            blocks.push(((x, y), lines));
+            y += high + BLOCK_GAP;
+        }
+        let top = (h as i32 - y - foot) / 2;
+        let down = |r: Rect| Rect { y: r.y + top, ..r };
+        blocks.iter_mut().for_each(|(at, _)| at.1 += top);
+        places.iter_mut().for_each(|r| r.y += top + y);
+        Self {
+            panel: Rect::new(left, top, ASIDE_W, y + foot),
+            picture: down(picture),
+            about,
+            about_at: (x, top + about_y),
+            blocks,
+            beside: down(beside),
+            buttons: places,
         }
     }
 
@@ -260,6 +338,10 @@ impl Layout {
             panel,
             picture: Rect::new(x + theme::PAD, y + theme::TITLE_H + theme::PAD, side, side),
             about,
+            about_at: (
+                x + theme::PAD + side + SPACE,
+                y + theme::TITLE_H + theme::PAD + LINE_H + 4,
+            ),
             blocks,
             beside: Rect::new(x + theme::PAD, y + top, W - 2 * theme::PAD, LINE_H),
         }
@@ -332,7 +414,7 @@ fn header(out: &mut Vec<UiElement>, sheet: &ItemSheet, layout: &Layout) {
     }));
     let x = picture.right() + SPACE;
     let line = |y: i32| Rect::new(x, y, layout.panel.right() - theme::PAD - x, LINE_H);
-    let mut y = picture.y;
+    let y = picture.y;
     let (small, body) = (theme::SMALL, theme::BODY);
     let class = widgets::title_words(&sheet.class);
     out.push(label(
@@ -342,12 +424,18 @@ fn header(out: &mut Vec<UiElement>, sheet: &ItemSheet, layout: &Layout) {
         theme::TEXT_HEADING,
         class,
     ));
-    y += LINE_H + 4;
+    let (from, mut about) = layout.about_at;
     for words in &layout.about {
-        out.push(label(line(y), Align::Left, body, theme::TEXT, &**words));
-        y += LINE_H;
+        let r = Rect::new(
+            from,
+            about,
+            layout.panel.right() - theme::PAD - from,
+            LINE_H,
+        );
+        out.push(label(r, Align::Left, body, theme::TEXT, &**words));
+        about += LINE_H;
     }
-    y = picture.bottom() - sheet.basics.len() as i32 * LINE_H;
+    let mut y = picture.bottom() - sheet.basics.len() as i32 * LINE_H;
     for words in &sheet.basics {
         let dim = theme::TEXT_DIM;
         out.push(label(line(y), Align::Left, small, dim, words.clone()));

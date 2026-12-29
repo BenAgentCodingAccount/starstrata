@@ -40,7 +40,13 @@ pub(super) fn apply_held_keys(
     if !ui.screens.blocks_held_movement() {
         match CameraMode::of(engine) {
             CameraMode::LockedFollow => held_movement(engine, handler, ui, tapped, elapsed),
-            CameraMode::GodPan => moving |= free_pan(backend, handler, dragged, dt),
+            CameraMode::GodPan => {
+                let panned = free_pan(backend, handler, dragged, dt);
+                if panned || dragged != (0.0, 0.0) {
+                    ui.pointer.view_moved();
+                }
+                moving |= panned;
+            }
         }
     }
     if !ui.screens.blocks_held_zoom() {

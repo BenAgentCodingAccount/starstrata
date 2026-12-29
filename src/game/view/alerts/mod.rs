@@ -125,7 +125,7 @@ impl GameEngine {
     }
 
     /// Which place `at` is, in words: its grid, and its level but for 0.
-    fn place_of(&self, at: Position) -> String {
+    pub(super) fn place_of(&self, at: Position) -> String {
         let grid = self.grids().get(at.grid);
         let grid = grid.map_or(String::new(), |g| self.where_is(g));
         match at.z {

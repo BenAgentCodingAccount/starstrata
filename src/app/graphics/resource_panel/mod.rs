@@ -20,7 +20,8 @@ use starstrata::render::ui::{
 };
 use starstrata::render::{RenderBackend, StarstrataInput};
 
-use super::glue::{camera, look_at, window_to_fb};
+use super::glue::{camera, window_to_fb};
+use super::pointer::{show, Target};
 use super::screens::ItemScreen;
 use super::selection::units;
 use super::state::UiState;
@@ -210,20 +211,24 @@ fn pick(row: ResourceMenuRow, panel: &mut ResourcePanel) {
     }
 }
 
-/// Point the free camera at the stack of `item` nearest its middle, of
-/// those the readout counts, and say what it is.
-fn jump_to(item: u16, engine: &mut GameEngine, backend: &mut RenderBackend, ui: &mut UiState) {
-    if engine.player().is_some() {
-        ui.say("Free the camera to look there");
-        return;
-    }
+/// Show the stack of `item` nearest the middle of the view, of those the
+/// readout counts ([`show`]); with nobody possessed, say what it is too.
+pub(super) fn jump_to(
+    item: u16,
+    engine: &mut GameEngine,
+    backend: &mut RenderBackend,
+    ui: &mut UiState,
+) {
     let (x, y) = camera(backend).map_or((0.0, 0.0), |cam| cam.position());
     let owned = ui.resources.prefs.count_owned;
     match engine.nearest_resource(item, owned, (units(x), units(y))) {
-        Some((at, id)) => {
-            look_at(at, engine, backend);
+        Some((_, id)) => {
+            if !show(Target::Item(id), engine, backend, ui) || engine.player().is_some() {
+                return;
+            }
             let who = ui.selection.ids().first().copied();
-            ui.screens.open(ItemScreen::open(engine, id, who));
+            ui.screens
+                .open(ItemScreen::open(engine, id, who).map(ItemScreen::aside));
         }
         None => ui.say("None left"),
     }

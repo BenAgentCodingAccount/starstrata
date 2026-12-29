@@ -95,14 +95,29 @@ fn a_serious_one_slows_the_game_to_1x_unless_set_not_to() {
 }
 
 #[test]
-fn possessed_a_card_opens_the_window_and_it_dismisses_too() {
+fn possessed_a_card_and_a_line_of_the_window_lead_there_and_dismissing_ends_it() {
     let mut s = Shown::new(WIN, false);
     s.compose();
     down(&mut s, 1, 5000);
     run(&mut s, 10);
     press(&mut s, CardHit::Look(AlertKind::CrewDown));
-    assert!(s.ui.screens.any_open());
+    assert!(!s.ui.screens.any_open());
+    assert_eq!(
+        s.ui.pointer.target(),
+        Some(Target::Alert(AlertKind::CrewDown))
+    );
+    let number = s.engine.alert_log().open[0].number;
+    open_window(&s.engine, &mut s.ui);
     let screen = AlertsScreen::open(&s.engine, &s.ui);
+    let sheet = alerts_sheet(&screen.view(&s.engine), WIN, None);
+    let mut spots = sheet.spots.iter();
+    let line = spots.find(|p| p.1 == AlertsWindowHit::Look(number));
+    let r = line.expect("its line").0;
+    s.click((r.x + 6, r.y + 6), false);
+    assert!(!s.ui.screens.any_open(), "to see where to go");
+    assert_eq!(s.ui.pointer.target(), Some(Target::Case(number)));
+    press(&mut s, CardHit::Look(AlertKind::CrewDown));
+    open_window(&s.engine, &mut s.ui);
     let sheet = alerts_sheet(&screen.view(&s.engine), WIN, None);
     let all = sheet
         .spots
@@ -111,6 +126,7 @@ fn possessed_a_card_opens_the_window_and_it_dismisses_too() {
     let at = all.expect("something to dismiss").0.centre();
     s.click(at, false);
     assert_eq!(shown(&s), []);
+    assert_eq!(s.ui.pointer.target(), None);
     s.send(&[StarstrataInput::Back]);
     assert!(!s.ui.screens.any_open());
 }
