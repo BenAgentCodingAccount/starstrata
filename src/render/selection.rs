@@ -7,8 +7,9 @@ use crate::render::shots::place::{layer_of, middle};
 use crate::render::snapshot::{Color, Dab, RenderSnapshot};
 use crate::render::ui::UiElement;
 
-/// The brackets' colour.
+/// The brackets' colour, and that of those round what was looked for.
 const RING: Color = (120, 255, 140, 255);
+const FOUND: Color = (255, 255, 255, 255);
 /// The box's edge and inside.
 const BOX_EDGE: Color = (120, 255, 140, 220);
 const BOX_FILL: Color = (120, 255, 140, 40);
@@ -27,13 +28,23 @@ const LEAST_PIXELS: f32 = 1.5;
 /// over them; they are as bright in the dark. `zoom` is in pixels per tile.
 pub fn push_rings(snapshot: &mut RenderSnapshot, engine: &GameEngine, selected: &[u64], zoom: f32) {
     let at = selected.iter().filter_map(|&id| engine.person_position(id));
-    push_brackets(snapshot, engine, at, zoom);
+    push_brackets(snapshot, engine, at, zoom, RING);
 }
 
 /// The same round the tiles of the things `picked`.
 pub fn push_picked(snapshot: &mut RenderSnapshot, engine: &GameEngine, picked: &[u64], zoom: f32) {
     let at = picked.iter().filter_map(|&id| engine.item_at(id));
-    push_brackets(snapshot, engine, at, zoom);
+    push_brackets(snapshot, engine, at, zoom, RING);
+}
+
+/// White ones round the tile `at`, where what was looked for is.
+pub fn push_found(
+    snapshot: &mut RenderSnapshot,
+    engine: &GameEngine,
+    at: Option<Position>,
+    zoom: f32,
+) {
+    push_brackets(snapshot, engine, at.into_iter(), zoom, FOUND);
 }
 
 fn push_brackets(
@@ -41,6 +52,7 @@ fn push_brackets(
     engine: &GameEngine,
     tiles: impl Iterator<Item = Position>,
     zoom: f32,
+    color: Color,
 ) {
     let least = (LEAST_PIXELS / zoom.max(0.01) * TILE as f32) as i64;
     let line = LINE.max(least);
@@ -48,13 +60,13 @@ fn push_brackets(
         if let Some((layer, _)) = layer_of(snapshot, engine, at) {
             layer
                 .marks
-                .extend(brackets(middle(at.x), middle(at.y), line));
+                .extend(brackets(middle(at.x), middle(at.y), line, color));
         }
     }
 }
 
 /// Four corner brackets around the tile with its middle at `(x, y)`.
-fn brackets(x: i64, y: i64, line: i64) -> impl Iterator<Item = Dab> {
+fn brackets(x: i64, y: i64, line: i64, color: Color) -> impl Iterator<Item = Dab> {
     let corners = [(-1, -1), (1, -1), (-1, 1), (1, 1)];
     // Each arm runs from the corner's outer edge inwards.
     let length = ARM + line / 2;
@@ -65,7 +77,7 @@ fn brackets(x: i64, y: i64, line: i64) -> impl Iterator<Item = Dab> {
             size,
             angle: 0,
             picture: None,
-            color: RING,
+            color,
             glow: false,
         };
         [

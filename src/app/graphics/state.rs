@@ -72,6 +72,8 @@ pub(super) struct UiState {
     pub build: super::build_mode::BuildMode,
     /// The alert cards: which are dismissed.
     pub alerts: super::alerts_panel::AlertsPanel,
+    /// Where something looked for is shown to be.
+    pub pointer: super::pointer::Pointer,
     /// The skills panel (K).
     pub skills: super::skills_panel::SkillsPanel,
     /// Finds the words that matter in what is there to be read; made with

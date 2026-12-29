@@ -506,6 +506,12 @@ impl Shown {
         }
     }
 
+    /// Click the steel in the resource readout.
+    fn find_steel(&mut self) {
+        let (backend, ui) = (&mut self.backend, &mut self.ui);
+        super::resource_panel::jump_to(4, &mut self.engine, backend, ui);
+    }
+
     /// The open crew panel turned to its Health page.
     fn open_health(&mut self) {
         let on = self.find("Health");
@@ -1019,7 +1025,7 @@ fn alerts(s: &mut Shown) {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 155] = [
+const SCENES: [Scene; 158] = [
     // Micrometeoroids seen on their way: the alert, and the log.
     ("meteoroids-coming", |s| {
         s.free();
@@ -1133,6 +1139,25 @@ const SCENES: [Scene; 155] = [
     }),
     ("alerts-possessed", |s| {
         trouble(s);
+    }),
+    // The arrow to a fire, and one down the ladder.
+    ("arrow", |s| {
+        trouble(s);
+        let kind = s.engine.alert_log().open[0].kind;
+        let target = super::pointer::Target::Alert(kind);
+        super::pointer::show(target, &mut s.engine, &mut s.backend, &mut s.ui);
+    }),
+    ("arrow-level", |s| {
+        let at = s.engine.player_position().unwrap();
+        let below = Position::new(at.grid, 74, 100, at.z - 1);
+        let target = super::pointer::Target::Place(below);
+        super::pointer::show(target, &mut s.engine, &mut s.backend, &mut s.ui);
+    }),
+    // A stack found by a click on its line of the readout.
+    ("found", |s| {
+        s.free();
+        s.compose();
+        s.find_steel();
     }),
     ("alerts-window", |s| {
         alerts(s);

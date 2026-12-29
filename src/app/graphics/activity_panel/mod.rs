@@ -19,7 +19,8 @@ use starstrata::render::ui::{
 };
 use starstrata::render::{RenderBackend, StarstrataInput};
 
-use super::glue::{look_at, window_to_fb};
+use super::glue::window_to_fb;
+use super::pointer::{show, Target};
 use super::state::UiState;
 use crate::app::winit_input::WinitInputHandler;
 
@@ -313,18 +314,14 @@ fn press(hit: LogHit, engine: &mut GameEngine, backend: &mut RenderBackend, ui: 
     }
 }
 
-/// Point the free camera at where entry `number` happened.
+/// Show where entry `number` happened ([`show`]).
 fn go_to(number: u64, engine: &mut GameEngine, backend: &mut RenderBackend, ui: &mut UiState) {
     let log = engine.activity();
     let oldest = log.written - log.entries.len() as u64;
     let entry = number.checked_sub(oldest);
     let at = entry.and_then(|i| log.entries.get(i as usize)?.at);
     let Some(at) = at else { return };
-    if engine.player().is_some() {
-        ui.say("Free the camera (Tab) to look there");
-    } else if !look_at(at, engine, backend) {
-        ui.say("That place is gone");
-    }
+    show(Target::Place(at), engine, backend, ui);
 }
 
 #[cfg(test)]

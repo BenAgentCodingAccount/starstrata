@@ -26,6 +26,8 @@ pub(in crate::app::graphics) struct ItemScreen {
     who: Option<u64>,
     icons: ItemIcons,
     cursor: Option<(i32, i32)>,
+    /// At the right, clear of where the item lies.
+    aside: bool,
 }
 
 impl ItemScreen {
@@ -37,7 +39,16 @@ impl ItemScreen {
             who,
             icons: ItemIcons::of(engine.defs()),
             cursor: None,
+            aside: false,
         })
+    }
+
+    /// It leaves the middle of the view clear, where the item is.
+    pub fn aside(self) -> Self {
+        Self {
+            aside: true,
+            ..self
+        }
     }
 
     /// The window for items of `kind`, whether there are any or not.
@@ -47,6 +58,7 @@ impl ItemScreen {
             who: None,
             icons: ItemIcons::of(engine.defs()),
             cursor: None,
+            aside: false,
         }
     }
 
@@ -86,7 +98,10 @@ impl ItemScreen {
             has,
         });
         let sheet = ItemSheet::new(engine.defs(), &self.icons, kind, Some(&view), beside);
-        Some(sheet)
+        Some(ItemSheet {
+            aside: self.aside,
+            ..sheet
+        })
     }
 
     fn hit_at(&self, at: (f32, f32), engine: &GameEngine, win: (u32, u32)) -> ItemHit {

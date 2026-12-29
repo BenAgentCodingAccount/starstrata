@@ -60,6 +60,7 @@ mod system_map;
 mod tile_things;
 mod turrets;
 mod under_floor;
+mod way;
 use crate::game::medical::surgery::parts::limbs_of;
 pub use adrift::AdriftBody;
 pub use alerts::{Alert, AlertKind};
@@ -102,6 +103,7 @@ pub use system_map::{MapKnown, MapPing, MapSensor, MapShip, MapSite, SystemMapVi
 pub use tile_things::TileThings;
 pub use turrets::TurretAim;
 pub use under_floor::LaidThing;
+pub use way::{Leads, WayView};
 
 /// What kind of thing stands on a tile, for drawing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

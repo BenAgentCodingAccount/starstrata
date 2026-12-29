@@ -24,7 +24,8 @@ use starstrata::render::ui::{
 };
 use starstrata::render::{RenderBackend, StarstrataInput};
 
-use super::glue::{look_at, window_to_fb};
+use super::glue::window_to_fb;
+use super::pointer::{show, Target};
 use super::screens::{Cx, Outcome, Screen};
 use super::state::UiState;
 use super::time_control::SimSpeed;
@@ -221,14 +222,22 @@ pub(super) fn click(
     };
     let left = matches!(input, StarstrataInput::MouseLeft { .. });
     match hit {
-        CardHit::Dismiss(kind) => ui.alerts.dismiss(engine, kind),
-        CardHit::Look(kind) if !left => ui.alerts.dismiss(engine, kind),
-        CardHit::Look(_) if engine.player().is_some() => open_window(engine, ui),
+        CardHit::Dismiss(kind) => dismiss(kind, engine, ui),
+        CardHit::Look(kind) if !left => dismiss(kind, engine, ui),
+        CardHit::Look(kind) if engine.player().is_some() => {
+            show(Target::Alert(kind), engine, backend, ui);
+        }
         CardHit::Look(kind) => look_at_next(kind, engine, backend, ui),
         CardHit::Window if left => open_window(engine, ui),
         CardHit::Window => {}
     }
     true
+}
+
+/// Put the card of `kind` away, and the arrow to it.
+fn dismiss(kind: AlertKind, engine: &GameEngine, ui: &mut UiState) {
+    ui.alerts.dismiss(engine, kind);
+    ui.pointer.forget(kind);
 }
 
 fn open_window(engine: &GameEngine, ui: &mut UiState) {
@@ -249,9 +258,9 @@ fn look_at_next(
     let Some(case) = all.get(after.map_or(0, |i| (i + 1) % all.len())) else {
         return;
     };
-    let (number, at) = (case.number, case.at);
+    let number = case.number;
     ui.alerts.shown.insert(kind, number);
-    look_at(at, engine, backend);
+    show(Target::Case(number), engine, backend, ui);
 }
 
 /// N: point the view at the next of all that goes on and is not dismissed.
@@ -264,10 +273,11 @@ pub(super) fn next(engine: &mut GameEngine, backend: &mut RenderBackend, ui: &mu
         return ui.say("No alerts");
     };
     let words = format!("{}: {}", engine.defs().alert(case.kind).name, case.what);
-    let at = case.at;
-    ui.alerts.next = Some(case.number);
-    look_at(at, engine, backend);
-    ui.say(words);
+    let number = case.number;
+    ui.alerts.next = Some(number);
+    if show(Target::Case(number), engine, backend, ui) {
+        ui.say(words);
+    }
 }
 
 /// The window that lists them all. The game goes on behind it.
@@ -313,7 +323,6 @@ impl AlertsScreen {
                 deadly: def.deadly,
                 what: c.what.clone(),
                 when: format!("{began}, {lasted}"),
-                at: c.at,
                 dismissed: c.ended.is_none() && self.hidden.contains(&c.kind),
             }
         };
@@ -339,24 +348,25 @@ impl AlertsScreen {
             AlertsWindowHit::Close => return Outcome::Close,
             AlertsWindowHit::Panel => {}
             AlertsWindowHit::Page(page) => (self.page, self.first) = (page, 0),
-            AlertsWindowHit::Look(at) => {
-                if cx.engine.player().is_none() {
-                    look_at(at, cx.engine, cx.backend);
-                    return Outcome::Close;
-                }
+            AlertsWindowHit::Look(number) => {
+                let log = cx.engine.alert_log();
+                let past = log.past.iter().find(|c| c.number == number);
+                let target = past.map_or(Target::Case(number), |c| Target::Place(c.at));
+                show(target, cx.engine, cx.backend, cx.ui);
+                return Outcome::Close;
             }
             AlertsWindowHit::Dismiss(number) => {
                 let open = &cx.engine.alert_log().open;
                 if let Some(kind) = open.iter().find(|c| c.number == number).map(|c| c.kind) {
                     match self.hidden.contains(&kind) {
                         true => drop(cx.ui.alerts.dismissed.remove(&kind)),
-                        false => cx.ui.alerts.dismiss(cx.engine, kind),
+                        false => dismiss(kind, cx.engine, cx.ui),
                     }
                 }
             }
             AlertsWindowHit::DismissAll => {
                 for kind in kinds(cx.engine) {
-                    cx.ui.alerts.dismiss(cx.engine, kind);
+                    dismiss(kind, cx.engine, cx.ui);
                 }
             }
             AlertsWindowHit::Slows => {

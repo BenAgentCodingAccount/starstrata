@@ -25,6 +25,7 @@ mod person_bar;
 mod picks;
 #[cfg(test)]
 mod pictures;
+mod pointer;
 mod possession;
 mod production;
 mod resource_panel;

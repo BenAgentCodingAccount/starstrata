@@ -46,6 +46,32 @@ fn every_item_fits_the_smallest_window_whole() {
 }
 
 #[test]
+fn aside_it_leaves_the_middle_of_the_screen_clear() {
+    let mut cut = 0;
+    for def in &Defs::builtin().items {
+        let sheet = ItemSheet {
+            aside: true,
+            beside: Some("Beside something".into()),
+            ..sheet(def.id)
+        };
+        let layout = Layout::new(&sheet, &BUTTONS, WIN);
+        let panel = layout.panel;
+        assert!(panel.x > WIN.0 as i32 / 2 + 80, "{}", def.name);
+        assert!(panel.y >= 0 && panel.bottom() <= WIN.1 as i32, "{panel:?}");
+        let inside = |r: &Rect| r.x >= panel.x && r.right() <= panel.right();
+        assert!(layout.buttons.iter().all(inside), "{}", def.name);
+        for basic in &sheet.basics {
+            let words = widgets::text_width(basic, theme::SMALL);
+            assert!(words < COLUMN_W - ASIDE_BOX - SPACE, "{}", def.name);
+        }
+        let last = layout.blocks.last().map(|b| b.1.len());
+        cut += usize::from(last == Some(1));
+        assert!(!layout.blocks.is_empty() || sheet.blocks.is_empty());
+    }
+    assert!((1..30).contains(&cut), "only the longest: {cut}");
+}
+
+#[test]
 fn a_gun_shows_its_shot_and_food_its_feeding() {
     let gun = sheet(85);
     assert_eq!(value(&gun, "Gun", "Damage"), "20 brute");
