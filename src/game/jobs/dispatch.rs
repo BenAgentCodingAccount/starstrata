@@ -43,6 +43,7 @@ pub(crate) fn assign(world: &mut World, grids: &Grids, people: &[Entity]) {
     // they still hold.
     let (on, mut off): (Vec<_>, Vec<_>) = free.into_iter().partition(|&w| is_on_shift(world, w));
     let mut free = on;
+    super::outside::call_in(world, grids, &mut off);
     if !off.is_empty() {
         super::carried::stow(world, grids, &mut off);
     }
@@ -106,6 +107,7 @@ fn leave_consoles(world: &mut World, people: &[Entity]) {
         let job = world.get::<JobAssignment>(who).map(|a| a.job);
         if matches!(job, Some(JobKind::ManSensors { .. })) && !is_on_shift(world, who) {
             super::abort(world, who);
+            world.entity_mut(who).remove::<WorkingOn>();
         }
     }
 }

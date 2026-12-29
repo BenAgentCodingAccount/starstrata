@@ -222,3 +222,37 @@ fn a_row_of_plates_grows_out_from_the_hull() {
     let floored = |e: &GameEngine| tile(e, row[0]) == TileKind::Floor;
     assert!(until(&mut engine, 3000, floored));
 }
+
+/// With both hands full, they make room for the suit.
+#[test]
+fn full_hands_keep_nobody_from_suiting_up() {
+    let mut engine = GameEngine::new_demo_scene();
+    for who in crate::game::test_support::station_crew(&engine) {
+        crate::game::test_support::fill_hands(&mut engine, who);
+    }
+    plan(&mut engine, PLACE, floor());
+    let suited = |e: &GameEngine| out(e).first().is_some_and(|&w| is_suited(&e.ecs, w));
+    assert!(until(&mut engine, 3000, suited));
+}
+
+/// Someone whose shift ends while they get ready goes off it like the rest.
+#[test]
+fn the_end_of_a_shift_ends_an_outing() {
+    use crate::game::clock::{Schedule, Slot};
+    let mut engine = GameEngine::new_demo_scene();
+    plan(&mut engine, PLACE, floor());
+    assert!(until(&mut engine, 3000, |e| {
+        out(e).first().is_some_and(|&w| is_suited(&e.ecs, w))
+    }));
+    let who = out(&engine)[0];
+    engine
+        .ecs
+        .entity_mut(who)
+        .insert(Schedule([Slot::Sleep; 24]));
+    assert!(until(&mut engine, 6000, |e| {
+        !out(e).contains(&who) && !is_suited(&e.ecs, who)
+    }));
+    assert!(until(&mut engine, 6000, |e| crate::game::sleep::is_asleep(
+        &e.ecs, who
+    )));
+}
