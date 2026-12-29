@@ -11,8 +11,9 @@
 //! - Trade (J) opens the trade window, with a trader docked.
 //! - Ship opens the ship window, with a ship being built in view.
 //! - Crew (K) opens the panel about the selected, Schedule everyone's hours.
-//! - A crew card selects its person (Shift adds or takes them off); two
-//!   quick clicks possess them. The mood along its bottom selects them too, and
+//! - A crew card selects its person and has the camera go to them and stay
+//!   with them ([`super::follow`]); with Shift it only adds or takes them
+//!   off. Two quick clicks possess them. The mood along its bottom does the same, and
 //!   opens the skills and mood panel at what is on their mind.
 //! - A grid tab points the view at that grid ([`GameEngine::look_at_grid`]).
 
@@ -217,6 +218,9 @@ fn press(
         }
         BarButton::Crew(id) => {
             ui.selection.click(Some(id), shift);
+            if !shift {
+                super::follow::start(id, engine, backend, ui);
+            }
             let double = !shift && ui.possession.clicked(id, Instant::now());
             if let Some(who) = engine.body_by_id(id).filter(|_| double) {
                 super::possession::possess(who, engine, ui);
@@ -224,6 +228,7 @@ fn press(
         }
         BarButton::Mood(id) => {
             ui.selection.click(Some(id), false);
+            super::follow::start(id, engine, backend, ui);
             ui.skills.show_mood();
         }
         BarButton::Grid(grid) => {

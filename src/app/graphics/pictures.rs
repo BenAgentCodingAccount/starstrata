@@ -473,6 +473,8 @@ impl Shown {
             renderer.assets_mut().load_font(font).unwrap();
             let mono = include_bytes!("../../../assets/fonts/JetBrainsMono-Regular.ttf");
             renderer.assets_mut().load_mono(mono).unwrap();
+            let machine = include_bytes!("../../../assets/fonts/StarstrataPlate-Bold.ttf");
+            renderer.assets_mut().load_machine(machine).unwrap();
         }
         let dir = tempfile::tempdir().unwrap();
         let mut ui = UiState {

@@ -19,6 +19,17 @@ use crate::render::ui::Face;
 /// Set in the key of a glyph of [`Face::Mono`]; a character and a size
 /// leave it clear.
 const MONO_BIT: u64 = 1 << 63;
+/// The same for [`Face::Machine`].
+const MACHINE_BIT: u64 = 1 << 62;
+
+/// `font`, or `words` for a sign it has no picture of.
+fn with_sign<'a>(font: &'a fontdue::Font, words: &'a fontdue::Font, ch: char) -> &'a fontdue::Font {
+    if std::ptr::eq(font, words) || font.lookup_glyph_index(ch) != 0 {
+        font
+    } else {
+        words
+    }
+}
 
 /// Font renderer owning a `fontdue::Font` for each [`Face`] and an LRU [`GlyphCache`].
 ///
@@ -29,6 +40,8 @@ pub struct FontRenderer {
     font: fontdue::Font,
     /// [`Face::Mono`]'s; without it that is drawn in the first.
     mono: Option<fontdue::Font>,
+    /// [`Face::Machine`]'s, likewise. A sign it lacks is drawn in the first.
+    machine: Option<fontdue::Font>,
     cache: GlyphCache,
     metrics: FastMap<u64, fontdue::Metrics>,
 }
@@ -43,6 +56,7 @@ impl FontRenderer {
         Ok(FontRenderer {
             font: Self::parse(font_bytes)?,
             mono: None,
+            machine: None,
             cache: GlyphCache::new(),
             metrics: FastMap::default(),
         })
@@ -51,6 +65,12 @@ impl FontRenderer {
     /// Take the font of [`Face::Mono`] from its bytes, checked as the first.
     pub fn add_mono(&mut self, font_bytes: &[u8]) -> Result<(), GraphicsError> {
         self.mono = Some(Self::parse(font_bytes)?);
+        Ok(())
+    }
+
+    /// Take the font of [`Face::Machine`] from its bytes, checked as the first.
+    pub fn add_machine(&mut self, font_bytes: &[u8]) -> Result<(), GraphicsError> {
+        self.machine = Some(Self::parse(font_bytes)?);
         Ok(())
     }
 
@@ -113,11 +133,13 @@ impl FontRenderer {
         let FontRenderer {
             font: words,
             mono,
+            machine,
             cache,
             metrics: known,
         } = self;
-        let (font, face_bit) = match (face, mono.as_ref()) {
-            (Face::Mono, Some(mono)) => (mono, MONO_BIT),
+        let (face_font, face_bit) = match (face, mono.as_ref(), machine.as_ref()) {
+            (Face::Mono, Some(mono), _) => (mono, MONO_BIT),
+            (Face::Machine, _, Some(machine)) => (machine, MACHINE_BIT),
             _ => (&*words, 0),
         };
         if known.len() > MAX_GLYPH_CACHE_ENTRIES {
@@ -138,6 +160,7 @@ impl FontRenderer {
         let mut cursor_x: f32 = x;
 
         for (at, ch) in text.char_indices() {
+            let font = with_sign(face_font, words, ch);
             let key = face_bit | ((ch as u64) << 32) | (size.to_bits() as u64);
             let metrics = *known.entry(key).or_insert_with(|| font.metrics(ch, size));
             let glyph_w = metrics.width as u32;
@@ -219,21 +242,22 @@ impl FontRenderer {
 
     /// [`Self::measure_text`] of `text` in `face`.
     pub fn measure_in(&self, face: Face, text: &str, size: f32) -> (u32, u32) {
-        let font = self.face(face);
+        let face_font = self.face(face);
         let mut total_width: f32 = 0.0;
 
         for ch in text.chars() {
-            let metrics = font.metrics(ch, size);
+            let metrics = with_sign(face_font, &self.font, ch).metrics(ch, size);
             total_width += metrics.advance_width;
         }
 
         (total_width.ceil() as u32, self.line_height(size))
     }
 
-    /// The font of `face`; the first one without a second.
+    /// The font of `face`; the first one without it.
     fn face(&self, face: Face) -> &fontdue::Font {
         match face {
             Face::Mono => self.mono.as_ref().unwrap_or(&self.font),
+            Face::Machine => self.machine.as_ref().unwrap_or(&self.font),
             Face::Words => &self.font,
         }
     }
@@ -243,7 +267,8 @@ impl FontRenderer {
     pub fn fitting(&self, face: Face, text: &str, size: f32, room: u32) -> usize {
         let mut width: f32 = 0.0;
         let over = text.char_indices().find(|&(_, ch)| {
-            width += self.face(face).metrics(ch, size).advance_width;
+            let font = with_sign(self.face(face), &self.font, ch);
+            width += font.metrics(ch, size).advance_width;
             width.ceil() as u32 > room
         });
         over.map_or(text.len(), |(at, _)| at)

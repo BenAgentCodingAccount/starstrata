@@ -23,10 +23,21 @@ const W: i32 = 1400;
 const H: i32 = 860;
 const ITEMS_W: i32 = 236;
 const RESULT_W: i32 = 300;
-/// How many lines of the queue show at once.
-pub const QUEUE_LINES: usize = 5;
-const QUEUE_ROW: i32 = 30;
 const HEAD_H: i32 = 26;
+const QUEUE_ROW: i32 = 40;
+const TRAY_HEAD: i32 = 32;
+/// Free above the queue's first line and under its last.
+const TRAY_GAP: i32 = 5;
+
+/// How many lines of the queue show at once: more in a window that has the
+/// room.
+pub fn queue_lines((_, h): (u32, u32)) -> usize {
+    if h >= H as u32 {
+        6
+    } else {
+        4
+    }
+}
 
 /// Where typing goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -146,8 +157,9 @@ fn areas((w, h): (u32, u32)) -> Areas {
     let panel = Rect::new((w - wide) / 2, (h - high) / 2, wide, high);
     let left = panel.x + theme::PAD;
     let right = panel.right() - theme::PAD;
-    let queue_h = HEAD_H + QUEUE_LINES as i32 * QUEUE_ROW;
-    let queue_y = panel.bottom() - 10 - queue_h;
+    // The queue is a tray of its own, as wide as the window.
+    let queue_h = TRAY_HEAD + queue_lines((w as u32, h as u32)) as i32 * QUEUE_ROW + 2 * TRAY_GAP;
+    let queue_y = panel.bottom() - 1 - queue_h;
     let top = panel.y + theme::TITLE_H + 6;
     let deep = queue_y - 8 - top;
     let middle_x = left + ITEMS_W + theme::PAD;
@@ -157,7 +169,7 @@ fn areas((w, h): (u32, u32)) -> Areas {
         items: Rect::new(left, top, ITEMS_W, deep),
         middle: Rect::new(middle_x, top, result_x - theme::PAD - middle_x, deep),
         result: Rect::new(result_x, top, RESULT_W, deep),
-        queue: Rect::new(left, queue_y, right - left, queue_h),
+        queue: Rect::new(panel.x + 1, queue_y, wide - 2, queue_h),
     }
 }
 
@@ -194,7 +206,7 @@ pub fn fabricator_sheet(
         slots::draw(&mut sheet, all.middle, (of, recipe), icons);
         result::draw(&mut sheet, all.result, (of, recipe), icons);
     }
-    queue::draw(&mut sheet, all.queue, of, icons);
+    queue::draw(&mut sheet, (all.queue, queue_lines(win)), of, icons);
     let over = UiElement::Shape(open_over(all.panel));
     sheet.ui.push(over);
     sheet

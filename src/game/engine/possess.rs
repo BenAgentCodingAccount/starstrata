@@ -192,6 +192,22 @@ impl GameEngine {
         true
     }
 
+    /// Where to look to see `who`: a grid and level of it, and the point of
+    /// their middle in its tiles, in 1/65536. Adrift, that of the grid they
+    /// are seen from.
+    pub fn whereabouts(&self, who: Entity) -> Option<(GridId, i16, (i64, i64))> {
+        const HALF: i64 = crate::game::grid::TRANSFORM_UNITS_PER_TILE / 2;
+        if let Some(body) = self.ecs.get::<Drifting>(who) {
+            let (id, z) = seen_from(self.grids(), body)?;
+            let grid = self.grids().get(id)?.transform;
+            let middle = body.pose(0).relative_to(&grid).to_parent(HALF, HALF);
+            return Some((id, z, middle));
+        }
+        let at = self.ecs.get::<Position>(who)?;
+        let middle = |tile: u16| i64::from(tile) * (2 * HALF) + HALF;
+        Some((at.grid, at.z, (middle(at.x), middle(at.y))))
+    }
+
     /// The player's person ([`crate::game::allegiance`]) with the lowest
     /// `PersistId`.
     pub fn first_person(&self) -> Option<Entity> {

@@ -74,6 +74,8 @@ pub(super) struct UiState {
     pub alerts: super::alerts_panel::AlertsPanel,
     /// Where something looked for is shown to be.
     pub pointer: super::pointer::Pointer,
+    /// Whom the free camera follows.
+    pub following: Option<super::follow::Following>,
     /// The skills panel (K).
     pub skills: super::skills_panel::SkillsPanel,
     /// Finds the words that matter in what is there to be read; made with
