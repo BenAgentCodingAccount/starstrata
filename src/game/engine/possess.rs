@@ -22,7 +22,8 @@ impl GameEngine {
     /// possessed (`crew_plan_system`), so the path they were on is dropped.
     /// Their orders wait for them to be let go; the commands an order already
     /// gave for the next tick are dropped (they would act under the
-    /// player's control) and that order begins again after.
+    /// player's control) and that order begins again after. Asleep, they get
+    /// up at once ([`crate::game::sleep`]).
     ///
     /// Someone of another side ([`crate::game::allegiance`]) can't be
     /// possessed: nothing changes.
@@ -57,6 +58,7 @@ impl GameEngine {
                 queue.acted = false;
             }
         }
+        crate::game::sleep::rouse(&mut self.ecs, entity);
     }
 
     /// Let go of whoever is possessed; the view stays on their level. They

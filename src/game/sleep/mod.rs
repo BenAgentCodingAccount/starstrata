@@ -10,6 +10,9 @@
 //! starts with everyone's bunk given out and the night shift abed
 //! ([`settle_in`]).
 //!
+//! Whoever the player gets up short of their sleep, by an order or by
+//! possessing them ([`rouse`]), minds it.
+//!
 //! The possessed sleep by lying down, and rest faster than crew. Nothing
 //! makes them. Only those who keep hours tire, so nobody does in the scenes
 //! tests are made of.
@@ -215,9 +218,13 @@ pub(crate) fn settle_in(world: &mut World) {
 
 /// Whether `who` should be in bed by the hour, and is tired enough for it.
 fn is_bedtime(world: &World, who: Entity) -> bool {
+    is_tired_enough(world, who) && slot(world, who) == Slot::Sleep
+}
+
+/// Whether `who` is tired enough to go to bed.
+fn is_tired_enough(world: &World, who: Entity) -> bool {
     let below = u32::from(world.resource::<Defs>().day.rest.bed_below) * (RESTED / 100);
-    let tired = world.get::<Rest>(who).is_some_and(|r| r.level < below);
-    tired && slot(world, who) == Slot::Sleep
+    world.get::<Rest>(who).is_some_and(|r| r.level < below)
 }
 
 /// `who` lies down where they are and sleeps.
@@ -354,6 +361,25 @@ pub(crate) fn sleeps_on(world: &mut World, grids: &Grids, who: Entity) -> bool {
     if is_lying(world, who) && !slept && !is_kept_up(world, grids, who) {
         return true;
     }
+    get_up(world, grids, who);
+    if !slept && world.entity(who).contains::<OrderQueue>() {
+        mind_waking(world, who);
+    }
+    false
+}
+
+/// The player possesses `who`: asleep, they get up at once. The downed lie on.
+pub(crate) fn rouse(world: &mut World, who: Entity) {
+    let asleep = world.get::<Rest>(who).is_some_and(|r| r.asleep);
+    if !asleep || is_downed(world, who) {
+        return;
+    }
+    with_grids(world, |world, grids| get_up(world, grids, who));
+    mind_waking(world, who);
+}
+
+/// `who` sleeps no more and gets up, minding it if they lay on the floor.
+fn get_up(world: &mut World, grids: &Grids, who: Entity) {
     if let Some(mut rest) = world.get_mut::<Rest>(who) {
         rest.asleep = false;
     }
@@ -362,7 +388,14 @@ pub(crate) fn sleeps_on(world: &mut World, grids: &Grids, who: Entity) -> bool {
     if here.is_some_and(|at| !lies_soft(grids, at)) {
         remember(world, who, Cause::SleptOnFloor);
     }
-    false
+}
+
+/// `who` was woken by the player: they mind, unless they could not have gone
+/// to bed as rested as they are.
+fn mind_waking(world: &mut World, who: Entity) {
+    if is_tired_enough(world, who) {
+        remember(world, who, Cause::WokenEarly);
+    }
 }
 
 /// `who` goes to bed when it is time. Returns whether they are on their way

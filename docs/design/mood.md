@@ -56,7 +56,8 @@ asked about them.
   and free time painted hour by hour. New crew are spread out so that someone
   is always awake.
 - **Tiredness:** about 8 hours' sleep a day. Being worn out, or sleeping on the
-  floor, lowers mood. Alarms wake people.
+  floor, lowers mood. Alarms wake people. So do orders and possessing them,
+  which they mind if they are short of sleep.
 - **Bunks:** each person claims a free one; click a bunk to give it to another.
 - **Fun** is a need with its own bar, filled in free time by sitting together
   in a common room, eating, and things to play with (a card table, an arcade).
