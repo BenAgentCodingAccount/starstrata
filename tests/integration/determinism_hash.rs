@@ -438,7 +438,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// The solar system: its bodies, and sites all over it.
 /// Ships under way are on the map (none here).
 /// Sensors listen slowly, pings are aimed, and system maps have silent sites.
-const DEMO_SCENE_HASH_1000: u64 = 17244993795002534089;
+/// The thought WokenEarly is in the defs, which are saved.
+const DEMO_SCENE_HASH_1000: u64 = 11164033246687865566;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -720,7 +721,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// The solar system: its bodies, and sites all over it.
 /// Ships under way are on the map (none here).
 /// Sensors listen slowly, pings are aimed, and system maps have silent sites.
-const DEMO_CREW_HASH_3000: u64 = 15423271958526293888;
+/// The thought WokenEarly is in the defs, which are saved.
+const DEMO_CREW_HASH_3000: u64 = 4609455008930325717;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

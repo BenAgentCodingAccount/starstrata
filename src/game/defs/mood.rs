@@ -34,12 +34,14 @@ pub enum Cause {
     LetOut,
     TalkedDown,
     SleptOnFloor,
+    /// Ordered or possessed out of their sleep, short of it.
+    WokenEarly,
     LaidToRest,
     Harvested,
 }
 
 impl Cause {
-    pub const ALL: [Cause; 27] = [
+    pub const ALL: [Cause; 28] = [
         Self::Hungry,
         Self::Weak,
         Self::Starving,
@@ -65,6 +67,7 @@ impl Cause {
         Self::LetOut,
         Self::TalkedDown,
         Self::SleptOnFloor,
+        Self::WokenEarly,
         Self::LaidToRest,
         Self::Harvested,
     ];

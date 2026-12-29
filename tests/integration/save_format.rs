@@ -2135,6 +2135,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // `SensorDef`, `PingDef` and `SensorsDef` anew,
     // `SiteKindDef::silent_percent`, `DerelictDef::untouched`
     (145, 0xe10f067b181acbe0),
+    // 146: in the defs, the thought `WokenEarly`.
+    (146, 0xb13e43943359d63b),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

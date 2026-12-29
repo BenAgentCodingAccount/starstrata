@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::game::defence::Alarm;
+use crate::game::mood::Mood;
 use crate::game::pawn_orders::PawnOrder;
 use crate::game::GameEngine;
 
@@ -110,11 +111,58 @@ fn an_order_and_the_alarm_wake_them() {
     assert!(engine.order(who, PawnOrder::Move(to)));
     ticks(&mut engine, 2);
     assert!(!is_asleep(&engine.ecs, who), "ordered");
+    assert!(minds_waking(&engine, who), "short of their sleep");
+    engine.ecs.get_mut::<Mood>(who).unwrap().memories.clear();
     ticks(&mut engine, 600);
     assert!(is_asleep(&engine.ecs, who), "back to bed");
     engine.ecs.insert_resource(Alarm(true));
     ticks(&mut engine, 2);
     assert!(!is_asleep(&engine.ecs, who), "the alarm");
+    assert!(!minds_waking(&engine, who), "nobody chose to wake them");
+}
+
+fn minds_waking(engine: &GameEngine, who: Entity) -> bool {
+    let mood = engine.ecs.get::<Mood>(who).unwrap();
+    mood.memories.iter().any(|m| m.0 == Cause::WokenEarly)
+}
+
+#[test]
+fn possessing_someone_wakes_them_and_let_go_they_go_back_to_bed() {
+    let asleep_at = |pct: u32| {
+        let mut engine = at_hour(23);
+        let who = first(&engine);
+        ticks(&mut engine, 10);
+        set_level(&mut engine, who, 20);
+        ticks(&mut engine, 300);
+        assert!(is_asleep(&engine.ecs, who));
+        set_level(&mut engine, who, pct);
+        engine.set_player(who);
+        (engine, who)
+    };
+    let (mut engine, who) = asleep_at(40);
+    assert!(!is_asleep(&engine.ecs, who) && !engine.resting(who));
+    assert!(minds_waking(&engine, who));
+    assert_eq!(level(&engine, who), 40, "what they slept counts");
+    ticks(&mut engine, 50);
+    assert!(!is_asleep(&engine.ecs, who), "they stay up");
+    engine.release_player();
+    ticks(&mut engine, 300);
+    assert!(is_asleep(&engine.ecs, who));
+    let (engine, who) = asleep_at(95);
+    assert!(!is_asleep(&engine.ecs, who) && !minds_waking(&engine, who));
+}
+
+#[test]
+fn possessing_the_downed_leaves_them_lying() {
+    let mut engine = at_hour(23);
+    let who = first(&engine);
+    ticks(&mut engine, 10);
+    set_level(&mut engine, who, 20);
+    ticks(&mut engine, 300);
+    engine.ecs.get_mut::<Body>(who).unwrap().knocked_ticks = 50;
+    assert!(is_downed(&engine.ecs, who));
+    engine.set_player(who);
+    assert!(engine.resting(who) && !minds_waking(&engine, who));
 }
 
 #[test]
