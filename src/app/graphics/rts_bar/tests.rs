@@ -124,3 +124,27 @@ fn a_chip_selects_and_two_quick_clicks_possess() {
     assert!(!click(at, &mut engine, &mut backend, &handler, &mut ui));
     assert!(elements(&engine, &mut backend, &handler, &ui).is_empty());
 }
+
+#[test]
+fn a_crew_card_goes_to_them_but_not_with_shift() {
+    use super::super::pictures::Shown;
+    let mut s = Shown::new((1280, 720), false);
+    s.free();
+    let id = s.engine.roster()[3].id;
+    press(
+        BarButton::Crew(id),
+        &mut s.engine,
+        &mut s.backend,
+        true,
+        &mut s.ui,
+    );
+    assert_eq!(s.ui.following, None);
+    press(
+        BarButton::Mood(id),
+        &mut s.engine,
+        &mut s.backend,
+        false,
+        &mut s.ui,
+    );
+    assert!(s.ui.following.is_some());
+}

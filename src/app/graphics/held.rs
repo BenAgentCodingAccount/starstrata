@@ -52,6 +52,7 @@ pub(super) fn apply_held_keys(
     if !ui.screens.blocks_held_zoom() {
         moving |= held_zoom(engine, backend, handler, ui, dt);
     }
+    moving |= super::follow::keep_up(dt, engine, backend, ui);
     moving | zoom::settle(dt, engine, backend, ui)
 }
 

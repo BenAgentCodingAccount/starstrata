@@ -13,8 +13,11 @@ care, red is danger.
 - **Corners:** a window's are cut (`WINDOW_CUT`) and a button's a little
   (`CUT`), so a cut corner means it can be clicked. Wells, slots, fields and
   bars are square.
-- **Two fonts** (`face.rs`): words in Chakra Petch; figures, keys and tags in
-  JetBrains Mono, whose signs are all as wide. `widgets::label` picks by what it
+- **Three fonts** (`face.rs`): words in Chakra Petch; figures, keys and tags in
+  JetBrains Mono, whose signs are all as wide; and what a machine shows on its own
+  panel (a fabricator's queue) in Starstrata Plate, heavy capitals with a window's
+  cut corners, drawn by `art/font.py` (`widgets::machine`). Keep the third for a
+  few words at a time, never for sentences. `widgets::label` picks by what it
   is given ("45 min" is a figure, "Level 0" is words); `widgets::mono` says so.
 - **Sizes** are whole pixels: `DISPLAY` for the one figure a window is about
   (`widgets::figure`), `TITLE`, `BODY`, `HEADING` (in capitals), `SMALL`.

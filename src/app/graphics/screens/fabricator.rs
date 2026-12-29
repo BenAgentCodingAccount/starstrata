@@ -11,8 +11,8 @@ use starstrata::render::graphics::ui_draw::MenuHit;
 use starstrata::render::ui::sheet::Sheet;
 use starstrata::render::ui::widgets::Tooltip;
 use starstrata::render::ui::{
-    craft_tip, fabricator_area, fabricator_sheet, line_of, listed, FabArea, FabField, FabHit,
-    FabWindow, ItemIcons, RankedKind, TableHit, TableState, UiElement, QUEUE_LINES,
+    craft_tip, fabricator_area, fabricator_sheet, line_of, listed, queue_lines, FabArea, FabField,
+    FabHit, FabWindow, ItemIcons, RankedKind, TableHit, TableState, UiElement,
 };
 use starstrata::render::{RenderBackend, StarstrataInput};
 
@@ -196,7 +196,7 @@ impl FabricatorScreen {
         match area {
             Some(FabArea::Queue) => {
                 let count = engine.fabricator_view(self.at).map_or(0, |v| v.queue.len());
-                self.first_line = by(self.first_line).min(count.saturating_sub(QUEUE_LINES));
+                self.first_line = by(self.first_line).min(count.saturating_sub(queue_lines(win)));
             }
             Some(FabArea::Table) if !self.keeping => {
                 let choices = engine.recipe_choices(self.at, self.recipe, self.slot);
@@ -308,7 +308,7 @@ impl FabricatorScreen {
             .engine
             .fabricator_view(self.at)
             .map_or(0, |v| v.queue.len());
-        self.first_line = count.saturating_sub(QUEUE_LINES);
+        self.first_line = count.saturating_sub(queue_lines(win(cx.backend)));
         self.amount = 1;
     }
 

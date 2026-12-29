@@ -107,6 +107,24 @@ pub fn mono(rect: Rect, align: Align, color: Rgba, text: &str) -> UiElement {
     }
 }
 
+/// [`label`] in the machines' heavy capitals: the readout of a machine.
+pub fn machine(
+    rect: Rect,
+    align: Align,
+    size: u32,
+    color: Rgba,
+    text: impl Into<Rich>,
+) -> UiElement {
+    UiElement::Label {
+        rect,
+        align,
+        face: Face::Machine,
+        size,
+        color,
+        text: text.into(),
+    }
+}
+
 /// A small flat box with a key or a tag in it.
 pub fn chip(r: Rect, color: Rgba, text: &str) -> [UiElement; 2] {
     let back = Shape::plate(r, [0; 4], theme::EDGE, theme::WELL);

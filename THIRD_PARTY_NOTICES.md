@@ -53,6 +53,8 @@ Optional crates, built only with the `graphics` feature (the window renderer).
 - **Source**: `JetBrainsMono-Regular.ttf`, unchanged, from [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono)
 - **OFL License Text and Copyright Notice**: See [`assets/fonts/JetBrainsMono-OFL.txt`](assets/fonts/JetBrainsMono-OFL.txt)
 
+`assets/fonts/StarstrataPlate-Bold.ttf` is the project's own, drawn by `art/font.py`.
+
 ### `assets/fonts/default.ttf` — Chakra Petch Medium
 
 - **Author / Foundry**: The Chakra Petch Project Authors (Cadson Demak)

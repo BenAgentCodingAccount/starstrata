@@ -187,7 +187,7 @@ fn the_wheel_turns_what_is_under_the_mouse() {
     }
     f.cursor = Some((640, 640));
     send(&mut f, &mut s, &[I::Down; 5]);
-    assert_eq!(f.first_line, 2, "the last five");
+    assert_eq!(f.first_line, 3, "the last four");
     let (first, recipe) = (f.first_item, f.recipe);
     f.cursor = Some((100, 300));
     send(&mut f, &mut s, &[I::Down]);

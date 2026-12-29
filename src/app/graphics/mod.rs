@@ -11,6 +11,7 @@ mod clock;
 mod death_input;
 mod debug_menu;
 mod escape_input;
+mod follow;
 mod frame;
 mod game_input;
 mod glue;

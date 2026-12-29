@@ -65,8 +65,8 @@ pub use debug_menu::*;
 pub use dept::Dept;
 pub use escape::*;
 pub use fabricator::{
-    fabricator_area, fabricator_sheet, line_of, listed, FabArea, FabField, FabHit, FabWindow,
-    RankedKind, QUEUE_LINES,
+    fabricator_area, fabricator_sheet, line_of, listed, queue_lines, FabArea, FabField, FabHit,
+    FabWindow, RankedKind,
 };
 pub use face::{mono_text_width, Face};
 pub use helm::*;

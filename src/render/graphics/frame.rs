@@ -35,6 +35,8 @@ use crate::render::snapshot::RenderSnapshot;
 
 /// The font figures are in, in the assets folder.
 pub const MONO_FONT: &str = "fonts/JetBrainsMono-Regular.ttf";
+/// The third, drawn by `art/font.py`.
+pub const MACHINE_FONT: &str = "fonts/StarstrataPlate-Bold.ttf";
 
 /// Background colour behind the map: dark blue-grey `#1E1E23`.
 pub const CLEAR_COLOR: Color = Color {
@@ -95,8 +97,15 @@ impl RenderAssets {
             .map_or(Ok(()), |f| f.add_mono(font_bytes))
     }
 
+    /// The same for its third, for machine readouts.
+    pub fn load_machine(&mut self, font_bytes: &[u8]) -> Result<(), GraphicsError> {
+        self.font
+            .as_mut()
+            .map_or(Ok(()), |f| f.add_machine(font_bytes))
+    }
+
     /// Load the game's assets from `assets_root` (the repository's `assets/`
-    /// folder): the fonts `fonts/default.ttf` and [`MONO_FONT`], entity sprites from `sprites/`,
+    /// folder): the fonts `fonts/default.ttf`, [`MONO_FONT`] and [`MACHINE_FONT`], entity sprites from `sprites/`,
     /// tile sprites from `sprites/tiles/` and the site overlay. `defs` says
     /// which kinds are drawn per heading.
     ///
@@ -125,6 +134,14 @@ impl RenderAssets {
             warnings.push(format!(
                 "failed to load font {}: figures are in the first font",
                 mono_path.display()
+            ));
+        }
+        let machine_path = assets_root.join(MACHINE_FONT);
+        let machine = crate::render::graphics::asset_loader::load_font(&machine_path);
+        if !machine.is_ok_and(|bytes| self.load_machine(&bytes).is_ok()) {
+            warnings.push(format!(
+                "failed to load font {}: machine readouts are in the first font",
+                machine_path.display()
             ));
         }
         let sprite_dir = assets_root.join("sprites");

@@ -43,7 +43,9 @@ pub(super) fn by(
         return;
     };
     let from = ui.zooming.map_or(cam.zoom(), |z| z.from);
-    let about = about.filter(|_| CameraMode::of(engine) == CameraMode::GodPan);
+    // Whom it follows stays in the middle.
+    let free = CameraMode::of(engine) == CameraMode::GodPan && ui.following.is_none();
+    let about = about.filter(|_| free);
     set(cam, cam.zoom() * factor, about, engine);
     ui.zooming = Some(Zooming {
         from,
