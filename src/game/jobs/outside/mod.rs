@@ -28,6 +28,7 @@ use crate::game::medical::gear::{tank_gas, worn};
 use crate::game::medical::hazard::safe_unsuited;
 use crate::game::pathfinding::{find_nearest_out, MAX_SEARCH_NODES};
 use crate::game::pawn_orders::steps_to;
+use crate::game::persist_index::by_id;
 use crate::game::schedule::TickCount;
 use crate::game::world::{Item, Path, PersistId, Position};
 use crate::game::{read, skills, storage};
@@ -85,6 +86,19 @@ pub(super) fn assign(world: &mut World, grids: &Grids, free: &mut Vec<Entity>) {
         world.entity_mut(who).insert(Outing::default());
         go_on(world, grids, who);
     }
+}
+
+/// Those of `off`, whose shift is over, who are out or were getting ready to
+/// go: they come in and put the gear away, and are taken off `off`.
+pub(super) fn call_in(world: &mut World, grids: &Grids, off: &mut Vec<Entity>) {
+    off.retain(|&who| {
+        let Some(mut outing) = world.get_mut::<Outing>(who) else {
+            return true;
+        };
+        outing.coming_in = true;
+        come_in(world, grids, who);
+        false
+    });
 }
 
 /// Whether `who`, with no job just now, waits for one out there or is on
@@ -186,7 +200,7 @@ fn gear(world: &World, grids: &Grids, who: Entity) -> Gear {
 /// come in.
 fn go_on(world: &mut World, grids: &Grids, who: Entity) {
     let job = match gear(world, grids, who) {
-        Gear::Fetch(load) => Some(JobKind::Arm { load }),
+        Gear::Fetch(load) => make_room(world, who, load.item).then_some(JobKind::Arm { load }),
         Gear::Ready => next_job(world, grids, who),
         Gear::Lacking => None,
     };
@@ -198,6 +212,33 @@ fn go_on(world: &mut World, grids: &Grids, who: Entity) {
         outing.coming_in = true;
     }
     come_in(world, grids, who);
+}
+
+/// Free `who`'s hands, one at a time, until they can pick up the `gear` with
+/// this `PersistId`: into a bag, else onto the floor. Whether they can now.
+fn make_room(world: &mut World, who: Entity, gear: u64) -> bool {
+    let Some(gear) = by_id(world, gear) else {
+        return false;
+    };
+    let fits = |world: &World| rules::pickup_room(world, who, gear) > 0;
+    let held = |world: &World| -> Vec<Entity> {
+        let hands = world.get::<Equipment>(who).into_iter();
+        hands
+            .flat_map(Equipment::filled)
+            .filter(|(slot, _)| slot.is_hand())
+            .map(|(_, item)| item)
+            .collect()
+    };
+    for item in held(world) {
+        if fits(world) {
+            break;
+        }
+        arms::put_by(world, who, item);
+        if held(world).contains(&item) {
+            let _ = rules::drop_item(world, who, item, u16::MAX);
+        }
+    }
+    fits(world)
 }
 
 /// The job for `who`, suited up: a site before anything is brought, the

@@ -428,6 +428,26 @@ fn a_shift_ends_and_other_work_comes_first() {
     assert!(got_up && sat > shift / 2, "{sat}");
 }
 
+/// Their job gone, or the player done with them, nobody is left sitting there.
+#[test]
+fn whoever_sits_there_without_a_job_gets_up_too() {
+    let mut engine = room(&[TileKind::Telescope], 2, HOT, 30);
+    hold_a_contact(&mut engine);
+    let who = crew(&mut engine, 4);
+    let shift = engine.defs().sensors.shift_ticks;
+    let sits = |e: &GameEngine| e.ecs.get::<WorkingOn>(who).is_some();
+    assert!((0..100).any(|_| {
+        engine.tick();
+        sits(&engine)
+    }));
+    crate::game::jobs::abort(&mut engine.ecs, who);
+    assert!(sits(&engine));
+    assert!((0..=shift).any(|_| {
+        engine.tick();
+        !sits(&engine)
+    }));
+}
+
 #[test]
 fn orders_send_them_to_a_console_and_away_from_it() {
     let mut engine = room(&[TileKind::Telescope], 2, HOT, 30);

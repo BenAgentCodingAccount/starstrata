@@ -7,7 +7,7 @@ use bevy_ecs::world::World;
 use super::{heard, powered, Powered, NO_POWER};
 use crate::game::defs::{Defs, Work};
 use crate::game::grid::{Grid, Grids};
-use crate::game::jobs::{is_bleeding, JobAssignment};
+use crate::game::jobs::is_bleeding;
 use crate::game::orders::take_commands;
 use crate::game::pawn_orders::{OrderQueue, PawnOrder};
 use crate::game::schedule::{with_grids, TickCount};
@@ -156,12 +156,13 @@ pub(super) fn staff(world: &mut World, grids: &Grids, map: &SectorMap) {
 /// to be elsewhere, or, if they came by themselves or have more orders after
 /// this, the end of a shift. Those who came by themselves also go once there
 /// is nothing to be `busy` with. A wound too, unless
-/// they were sent. The possessed stay as long as they like.
+/// they were sent. Only the possessed stay as long as they like: someone
+/// whose job was dropped, or whom the player let go of, came by themselves.
 fn gets_up(world: &World, who: Entity, at: Position, (shift_over, busy): (bool, bool)) -> bool {
     if let Some(queue) = world.get::<OrderQueue>(who) {
         let sent = queue.orders.front() == Some(&PawnOrder::ManSensors(at));
         return !sent || (shift_over && queue.orders.len() > 1);
     }
-    let by_themselves = world.get::<JobAssignment>(who).is_some();
-    by_themselves && (shift_over || !busy || is_bleeding(world, who))
+    !crate::game::sleep::is_possessed(world, who)
+        && (shift_over || !busy || is_bleeding(world, who))
 }
