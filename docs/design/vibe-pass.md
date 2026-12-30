@@ -99,6 +99,8 @@ Every save-format change breaks older saves, as usual.
 
 ## 5. Shaped walls
 
+Built: `shaped-walls.md` says how.
+
 - **Shapes**, for walls and windows alike: 45°, a gentle slope over two tiles,
   rounded, and a few more where they earn their place (a notched corner, an inner
   curve).

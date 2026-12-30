@@ -1,6 +1,8 @@
 //! Working out light levels: the sources, and how far their light spreads
 //! over one level or over all of a grid's levels at once.
 
+use std::collections::BTreeSet;
+
 use super::{blocks_light, kind_blocks_light, Light, LightMap, LightSource};
 use crate::game::defs::{Defs, LightColor};
 use crate::game::power::PowerStatus;
@@ -175,19 +177,26 @@ pub(super) fn spread(
             raise(values, buckets, li, s.x, s.y, s.level);
         }
     }
+    // The tiles that got brighter with a shape on them or on a side.
+    let mut by_shapes: Vec<(usize, u16, u16)> = Vec::new();
     for lvl in (1..=Light::MAX_LIGHT).rev() {
         // Light only spreads to lower levels, so nothing joins these.
         let mut batch = std::mem::take(&mut buckets[usize::from(lvl)]);
         for (li, x, y) in batch.drain(..) {
             let map = levels[li].tile_map;
             let idx = usize::from(y) * usize::from(map.width()) + usize::from(x);
+            let by_shape = map.is_by_shape(x, y);
+            if by_shape {
+                by_shapes.extend([(li, x, y)]);
+            }
             // Raised again since it was queued: that copy spreads instead.
             if values[li][idx] != lvl || blocks_light(levels[li].defs, map, x, y) {
                 continue;
             }
             let next = lvl - 1;
             for (side, (dx, dy)) in BESIDE.into_iter().enumerate() {
-                if map.gap_where(x, y, side, |x, y| dark_shape(levels[li].defs, map, x, y)) == 0 {
+                let shape = |x, y| dark_shape(levels[li].defs, map, x, y);
+                if by_shape && map.gap_where(x, y, side, shape) == 0 {
                     continue;
                 }
                 let (nx, ny) = (i32::from(x) + i32::from(dx), i32::from(y) + i32::from(dy));
@@ -204,43 +213,59 @@ pub(super) fn spread(
         }
         buckets[usize::from(lvl)] = batch;
     }
-    // What is solid of a shaped tile is lit from its back too, and the
-    // walls it stands before through it: they pass nothing on.
-    for (li, level) in levels.iter().enumerate() {
-        let map = level.tile_map;
-        let width = usize::from(map.width());
-        for &(x, y) in map.shapes().keys() {
-            let lit = BESIDE.iter().filter_map(|&(dx, dy)| {
-                let (x, y) = (x.checked_add_signed(dx)?, y.checked_add_signed(dy)?);
-                let passes = !blocks_light(level.defs, map, x, y)
-                    && dark_shape(level.defs, map, x, y).is_none();
-                passes.then(|| values[li][usize::from(y) * width + usize::from(x)])
-            });
-            let idx = usize::from(y) * width + usize::from(x);
-            let lvl = lit.max().unwrap_or(0).saturating_sub(1);
-            if lvl > values[li][idx] {
-                values[li][idx] = lvl;
-                raised(li, idx);
-            }
+    light_shapes(levels, by_shapes, values, &mut raised);
+}
+
+/// Light what is solid of a shaped tile from its back too, and the walls it
+/// stands before through it: they pass nothing on. Only round the tiles
+/// `lit`: nothing else can have changed.
+fn light_shapes(
+    levels: &[LevelLight],
+    lit: Vec<(usize, u16, u16)>,
+    values: &mut [Vec<u8>],
+    raised: &mut impl FnMut(usize, usize),
+) {
+    let shaped = lit.into_iter().flat_map(|(li, x, y)| {
+        let map = levels[li].tile_map;
+        let round = sides_of(map, x, y).chain([(x, y)]);
+        let shaped = round.filter(|&(x, y)| map.shape(x, y).is_some());
+        shaped.map(move |at| (li, at)).collect::<Vec<_>>()
+    });
+    let shaped: BTreeSet<_> = shaped.collect();
+    let mut raise = |values: &mut [Vec<u8>], li: usize, idx: usize, lvl: u8| {
+        if lvl > values[li][idx] {
+            values[li][idx] = lvl;
+            raised(li, idx);
         }
-        for &(x, y) in map.shapes().keys() {
-            let lvl = values[li][usize::from(y) * width + usize::from(x)].saturating_sub(1);
-            for (dx, dy) in BESIDE {
-                let beside = x.checked_add_signed(dx).zip(y.checked_add_signed(dy));
-                let wall = beside.filter(|&(x, y)| {
-                    map.in_bounds(x, y)
-                        && map.shape(x, y).is_none()
-                        && blocks_light(level.defs, map, x, y)
-                });
-                let Some((x, y)) = wall else { continue };
-                let idx = usize::from(y) * width + usize::from(x);
-                if lvl > values[li][idx] {
-                    values[li][idx] = lvl;
-                    raised(li, idx);
-                }
-            }
+    };
+    let idx = |li: usize, (x, y): (u16, u16)| {
+        usize::from(y) * usize::from(levels[li].tile_map.width()) + usize::from(x)
+    };
+    for &(li, (x, y)) in &shaped {
+        let (map, defs) = (levels[li].tile_map, levels[li].defs);
+        let open = sides_of(map, x, y).filter(|&(x, y)| {
+            !blocks_light(defs, map, x, y) && dark_shape(defs, map, x, y).is_none()
+        });
+        let lvl = open.map(|at| values[li][idx(li, at)]).max();
+        let lvl = lvl.unwrap_or(0).saturating_sub(1);
+        raise(values, li, idx(li, (x, y)), lvl);
+    }
+    for &(li, (x, y)) in &shaped {
+        let (map, defs) = (levels[li].tile_map, levels[li].defs);
+        let lvl = values[li][idx(li, (x, y))].saturating_sub(1);
+        let walls = sides_of(map, x, y)
+            .filter(|&(x, y)| map.shape(x, y).is_none() && blocks_light(defs, map, x, y));
+        for at in walls {
+            raise(values, li, idx(li, at), lvl);
         }
     }
+}
+
+/// The tiles on the sides of `(x, y)`, on the map.
+fn sides_of(map: &TileMap, x: u16, y: u16) -> impl Iterator<Item = (u16, u16)> + '_ {
+    let beside = move |(dx, dy)| x.checked_add_signed(dx).zip(y.checked_add_signed(dy));
+    let beside = BESIDE.into_iter().filter_map(beside);
+    beside.filter(|&(x, y)| map.in_bounds(x, y))
 }
 
 /// The shape of what stops light in part of the tile at `(x, y)`: a pane

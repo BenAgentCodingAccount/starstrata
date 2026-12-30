@@ -441,8 +441,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// The thought WokenEarly is in the defs, which are saved.
 /// Updated for uranium, fuel rods and stronger reactors (SAVE_VERSION 147): other items, five reactors, two refineries and two fabricators.
 /// Changed: asteroids of veins, ore bins on the shuttle, marked rock and auto-mine in the save.
-/// The station's corners are slanted and rounded: a tile less of floor and air in each.
-const DEMO_SCENE_HASH_1000: u64 = 12891373047905755012;
+/// The station's corners are slanted and rounded, asteroids' edges slanted.
+const DEMO_SCENE_HASH_1000: u64 = 11785649538352111114;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -727,8 +727,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// The thought WokenEarly is in the defs, which are saved.
 /// Updated for uranium, fuel rods and stronger reactors (SAVE_VERSION 147): other items, five reactors, two refineries and two fabricators.
 /// Changed: asteroids of veins, ore bins on the shuttle, marked rock and auto-mine in the save.
-/// The station's corners are slanted and rounded: a tile less of floor and air in each.
-const DEMO_CREW_HASH_3000: u64 = 11259946839535102076;
+/// The station's corners are slanted and rounded, asteroids' edges slanted.
+const DEMO_CREW_HASH_3000: u64 = 1739532002258762551;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

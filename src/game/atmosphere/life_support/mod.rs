@@ -87,7 +87,7 @@ pub fn run(defs: &Defs, level: &mut Level, reaches: &mut Reaches, at: (GridId, i
                 LifeSupport::Scrub { reach, .. } | LifeSupport::Oxygen { reach, .. } => reach,
             };
             let tiles = reaches.of(at, tile_map, (x, y), reach);
-            work(atmos, tiles, support, MIX_INTERVAL as u32);
+            work(atmos, tile_map, tiles, support, MIX_INTERVAL as u32);
         }
     }
 }
@@ -97,7 +97,13 @@ pub fn run(defs: &Defs, level: &mut Level, reaches: &mut Reaches, at: (GridId, i
 /// `per_tick` is spent. A generator fills a tile with no air at all too
 /// (a room patched after a breach), at room temperature
 /// ([`Atmosphere::add_gas`]); its reach never takes in space.
-pub fn work(atmos: &mut Atmosphere, tiles: &[(u16, u16)], support: LifeSupport, ticks: u32) {
+pub fn work(
+    atmos: &mut Atmosphere,
+    map: &TileMap,
+    tiles: &[(u16, u16)],
+    support: LifeSupport,
+    ticks: u32,
+) {
     match support {
         LifeSupport::Scrub { per_tick, .. } => {
             let mut left = per_tick.saturating_mul(ticks);
@@ -116,7 +122,7 @@ pub fn work(atmos: &mut Atmosphere, tiles: &[(u16, u16)], support: LifeSupport, 
                 if left == 0 {
                     break;
                 }
-                let air = atmos.mix(x, y);
+                let air = atmos.air_at(map, x, y);
                 if air.partial_pa(Gas::O2) < u64::from(up_to_pa) {
                     left -= atmos.add_gas(x, y, Gas::O2, left);
                 }

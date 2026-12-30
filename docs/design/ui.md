@@ -214,6 +214,12 @@ at on the right.
 - **Everything in a category fits without scrolling**, at the smallest window
   too: cards get lower before they would not fit. A category that outgrows that
   should be split.
+- **Makes of one thing share a card**: the windows, and the colours of cable, pipe
+  and wire. A button on the card for each takes that one in hand, and the card
+  keeps to it (`also` in the file).
+- **Walls and windows come in shapes** (`shaped-walls.md`): a row of them under
+  what the right side says, and under the badge of the tool in hand
+  (`src/render/ui/shape_row.rs`). F goes to the next, R turns it.
 - **Search** finds the starts of words, in names first, then in what things are
   for.
 

@@ -165,6 +165,26 @@ mod tests {
         }
     }
 
+    /// Life support fills a rounded corner no fuller than the room, which
+    /// would keep the air moving, and every level stepping, for good.
+    #[test]
+    fn the_stations_air_comes_to_rest() {
+        let mut engine = GameEngine::new_demo_scene();
+        for _ in 0..600 {
+            engine.tick();
+        }
+        let at_rest = |e: &GameEngine| {
+            let mut levels = e.grids().iter().flat_map(|g| g.levels.iter());
+            levels.all(|(_, l)| l.atmos.settled(&l.tile_map))
+        };
+        let mut rested = 0;
+        for _ in 0..100 {
+            engine.tick();
+            rested += u32::from(at_rest(&engine));
+        }
+        assert!(rested > 50, "at rest after {rested} of 100 ticks");
+    }
+
     /// Nothing is cut off by a tile less of floor.
     #[test]
     fn every_floor_of_the_station_can_still_be_reached() {

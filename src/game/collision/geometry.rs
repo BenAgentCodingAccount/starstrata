@@ -110,9 +110,13 @@ pub(crate) fn level_overlap(
                     cx - (i64::from(ox) * UNIT + HALF_TILE),
                     cy - (i64::from(oy) * UNIT + HALF_TILE),
                 );
-                let d = match (shape, other.shape(ox, oy)) {
-                    (None, None) => square_overlap(&turn, dx, dy),
-                    shapes => shaped_overlap(&turn, (dx, dy), shapes),
+                // What fills only part of its square reaches no farther.
+                let d = match square_overlap(&turn, dx, dy) {
+                    0 => 0,
+                    whole => match (shape, other.shape(ox, oy)) {
+                        (None, None) => whole,
+                        shapes => shaped_overlap(&turn, (dx, dy), shapes),
+                    },
                 };
                 if d > 0 {
                     depth += i128::from(d);

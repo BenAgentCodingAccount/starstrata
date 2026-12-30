@@ -356,11 +356,14 @@ fn free((from, to): (i32, i32)) -> (i32, i32) {
 impl TileMap {
     /// The shape of the tile at `(x, y)`; `None` when it fills its square.
     pub fn shape(&self, x: u16, y: u16) -> Option<TileShape> {
-        // Most maps have none, and this is asked all the time.
-        if self.shapes.is_empty() {
-            return None;
-        }
-        self.shapes.get(&(x, y)).copied()
+        self.shapes.get((x, y), self.width())
+    }
+
+    /// Whether the tile at `(x, y)` or one on a side of it has a shape: if
+    /// not, all its sides are whole.
+    #[inline]
+    pub fn is_by_shape(&self, x: u16, y: u16) -> bool {
+        self.shapes.is_near((x, y), self.width())
     }
 
     /// Give the tile at `(x, y)` `shape`, or fill its square (`None`). Only
@@ -375,10 +378,8 @@ impl TileMap {
         if shape.is_some() && !takes_shape(kind) {
             return Err("set_shape on a tile that takes none");
         }
-        let old = match shape {
-            Some(shape) => self.shapes.insert((x, y), shape),
-            None => self.shapes.remove(&(x, y)),
-        };
+        let width = self.width();
+        let old = self.shapes.set((x, y), width, shape);
         if old != shape {
             self.air_changed();
         }
@@ -420,7 +421,7 @@ impl TileMap {
         side: usize,
         of: impl Fn(u16, u16) -> Option<TileShape>,
     ) -> i32 {
-        if self.shapes.is_empty() {
+        if !self.is_by_shape(x, y) {
             return PARTS;
         }
         let (dx, dy) = BESIDE[side];
@@ -436,7 +437,7 @@ impl TileMap {
 
     /// Every shaped tile, by `(x, y)`.
     pub fn shapes(&self) -> &std::collections::BTreeMap<(u16, u16), TileShape> {
-        &self.shapes
+        self.shapes.all()
     }
 }
 

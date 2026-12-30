@@ -119,7 +119,7 @@ mod tests {
 
     /// Every tile that air from `(x, y)` gets to.
     fn reached(map: &TileMap, from: (u16, u16)) -> Vec<bool> {
-        let (w, h) = (map.width() as u16, map.height() as u16);
+        let (w, h) = (map.width(), map.height());
         let mut seen = vec![false; usize::from(w) * usize::from(h)];
         let mut open = vec![from];
         while let Some((x, y)) = open.pop() {

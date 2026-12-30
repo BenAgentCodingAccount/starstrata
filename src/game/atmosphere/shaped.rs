@@ -27,7 +27,7 @@ impl Joint {
     /// How the tile at `(x, y)` joins the one to its right, and the one
     /// below.
     pub fn from(map: &TileMap, (x, y): (u16, u16)) -> [Joint; 2] {
-        if map.shapes().is_empty() {
+        if !map.is_by_shape(x, y) {
             return [Joint::PLAIN; 2];
         }
         [(1, (x + 1, y)), (2, (x, y + 1))].map(|(side, beside)| Joint {

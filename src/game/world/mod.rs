@@ -12,6 +12,7 @@ pub use crate::game::heading::Heading;
 mod commands;
 mod components;
 mod fixtures;
+mod shaped_tiles;
 mod subfloor;
 mod tile_damage;
 mod tile_made;

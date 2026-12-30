@@ -125,6 +125,8 @@ fn extras(group: Group) -> &'static [&'static str] {
             "Pan (free camera): WASD, arrows, middle drag",
             "Change level (free camera): climb keys",
             "What the resource list shows (free camera): R",
+            "Next shape of a wall in hand: F",
+            "Turn what is in hand: R",
         ],
         Group::Command => &[
             "Select: click, or drag a box",
