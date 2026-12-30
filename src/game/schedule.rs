@@ -102,6 +102,8 @@ pub fn core_systems() -> Vec<SystemConfigs> {
         // load.
         one(crate::game::signals::signals_system),
         one(power_system),
+        one(crate::game::machine_log::machine_log_system
+            .run_if(every_nth_tick(crate::game::machine_log::EVERY))),
         one(crate::game::mining::mining_system),
         one(crate::game::refining::refining_system),
         one(crate::game::fabricator::fabricator_system),

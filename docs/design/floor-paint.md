@@ -6,9 +6,10 @@ a look: nothing in the game acts on it. Settled with the maintainer on
 
 ## Rules
 
-- A floor plate has two layers of paint, each optional: a **floor colour**, the
-  whole plate, and one **marking** over it: a pattern, which way it is turned
-  and its colour (`Paint`, `src/game/world/tile_paint.rs`).
+- A floor plate has three layers of paint, each optional: a **floor colour**, the
+  whole plate; one **marking** over it: a pattern, which way it is turned
+  and its colour; and over both a piece of an **emblem** or of some **words**
+  (`Paint`, `src/game/world/tile_paint.rs`).
 - Paint belongs to the plate. What is built on it (a machine, a table, a wall)
   leaves it as it was, to be seen again when that goes. Taking the plate up
   takes the paint too, and a new plate is plain.
@@ -34,6 +35,19 @@ and done at once, with no crew and no blueprint, on the player's grids only.
 Painting the plate keeps its marking and the other way round (`Brush`,
 `src/game/engine/paint.rs`). Before the button is let go the paint shows as it
 will look (`push_paint_preview`).
+
+## Emblems and words
+
+- An emblem is two to four plates across (`emblems` in `paint.ron`, drawn by
+  `art/draw/emblems.py`). Words are up to 24 letters, digits and a few signs, in
+  capitals: small ones two to a plate, large ones a plate wide and two high.
+- Each plate keeps its own piece (`FloorArt`, `src/game/world/floor_art.rs`), so
+  taking one plate up takes that piece alone.
+- In play they are cards of the same tab. A click puts the middle on that plate; the
+  whole of it shows under the mouse first, and R turns it. Small or Large words asks
+  what to paint, starting from what was typed last. What would fall on a wall, or
+  where there is no plate, is left out (`plan_art`).
+- Remove paint takes them off with the rest.
 
 ## Drawing
 

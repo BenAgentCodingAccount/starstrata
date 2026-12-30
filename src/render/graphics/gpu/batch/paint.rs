@@ -4,14 +4,47 @@
 
 use super::glow::{glow_quad, tile_glow};
 use super::tiles::{slot_quad, tile_light};
-use super::{tinted, visible_tiles, ImageKey, Quad, Space, TilesAt};
+use super::{tinted, visible_tiles, ImageKey, Pose, Quad, QuadLight, Space, TilesAt};
 use crate::game::world::Heading;
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::frame::RenderAssets;
 use crate::render::graphics::tilemap_renderer::{
     is_drawn, unpowered_machines, SpriteSlot, TileSource, TileVisual, MACHINE_OFF_DIM,
 };
-use crate::render::snapshot::RenderSnapshot;
+use crate::render::snapshot::{ArtLook, Cell, RenderSnapshot};
+
+/// How strongly emblems and words cover the plate: it shows through a bit,
+/// so they lie in it, not on it.
+const ART_ALPHA: u8 = 222;
+
+fn tint_of(art: &ArtLook) -> [u8; 3] {
+    let (r, g, b) = art.color;
+    [r, g, b]
+}
+
+/// The pictures of `art` on the plate `(x, y)` of a grid at `pose`, in its
+/// colour and turned as it was painted.
+pub(super) fn art_quads(art: &ArtLook, (x, y): (f32, f32), pose: Pose) -> [Option<Quad>; 2] {
+    let pose = pose.upright_about(pose.quarter_turned(art.turns), x + 0.5, y + 0.5);
+    let [r, g, b] = tint_of(art);
+    let quad = |cell: Cell, left: f32, wide: f32| Quad {
+        mul: [r, g, b, 255],
+        pose,
+        ..Quad::image(
+            Space::World,
+            [x + left, y, x + left + wide, y + 1.0],
+            cell.into(),
+        )
+    };
+    let [one, two] = art.cells;
+    match art.whole {
+        true => [one.map(|cell| quad(cell, 0.0, 1.0)), None],
+        false => [
+            one.map(|cell| quad(cell, 0.0, 0.5)),
+            two.map(|cell| quad(cell, 0.5, 0.5)),
+        ],
+    }
+}
 
 /// The painted tiles of `snapshot` in view, lit and stood up as
 /// [`super::push_tiles`] does with the same `at`, right after it. Where
@@ -77,6 +110,17 @@ pub fn push_paint(
         quads.extend(floor);
         let marking = paint.marking;
         quads.extend(marking.and_then(|(id, turn, color)| picture(id, turn.turned(turns), color)));
+        let art_from = quads.len();
+        if let Some(art) = paint.art {
+            quads.extend(art_quads(&art, (x, y), at.pose).into_iter().flatten());
+            let turns = (4 - art.turns) % 4;
+            for quad in &mut quads[art_from..] {
+                quad.mul = tinted(slot_quad(own, &look, mode, rect, false).mul, tint_of(&art));
+                quad.mul[3] = ART_ALPHA;
+                quad.light = light.map(|light| QuadLight { turns, ..light });
+            }
+        }
+        let art = art_from..quads.len();
         if !bare {
             let mut quad = slot_quad(own, &look, mode, rect, look.flip_x);
             quad.image = ImageKey::TileCut(visual.index() as u8, heading);
@@ -94,16 +138,18 @@ pub fn push_paint(
             0 => at.pose,
             _ => at.pose.upright_about(at.up, x + 0.5, y + 0.5),
         };
-        for quad in &mut quads[first..] {
-            quad.pose = pose;
-            quad.light = light;
+        // An emblem lies as it was painted, however the view turns.
+        for (i, quad) in quads.iter_mut().enumerate().skip(first) {
+            if !art.contains(&i) {
+                quad.pose = pose;
+                quad.light = light;
+            }
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::Pose;
     use super::*;
     use crate::game::defs::Defs;
     use crate::game::world::{Marking, Paint, TileKind, TileMap};
@@ -128,6 +174,7 @@ mod tests {
                 turn: Heading::E,
                 color: defs.paint.colors[11].id,
             }),
+            art: None,
         };
         let map = engine.tile_map_mut();
         map.set_tile(4, 4, kind).unwrap();

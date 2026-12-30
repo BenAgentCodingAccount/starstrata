@@ -14,8 +14,9 @@
 use crate::render::graphics::framebuffer::{Color, FrameBuffer};
 use crate::render::graphics::sprite_loader::Sprite;
 use crate::render::graphics_errors::GraphicsError;
-use crate::render::snapshot::SpriteId;
+use crate::render::snapshot::Cell;
 use crate::render::ui::shape::Shape;
+use crate::render::ui::Rect;
 
 /// A screen-space surface that UI panels and glyphs are drawn onto.
 ///
@@ -67,33 +68,25 @@ pub trait Canvas {
         crate::render::graphics::shape_pixels::draw_shape(shape, self);
     }
 
-    /// Draw sprite `id`'s picture `image` scaled (nearest) into the
-    /// `size` pixels square with its top-left at `(x, y)`, its colours
-    /// multiplied by `tint`. By default its
-    /// opaque pixels are blended as rectangles; a backend that keeps the
-    /// pictures itself draws `id` instead.
-    fn draw_sprite(
-        &mut self,
-        id: SpriteId,
-        image: Option<&Sprite>,
-        x: i32,
-        y: i32,
-        size: u32,
-        tint: (u8, u8, u8),
-    ) {
-        let _ = id;
+    /// Draw `cell` of the picture `image` scaled (nearest) all over `rect`,
+    /// its colours multiplied by `tint`. By default its opaque pixels are
+    /// blended as rectangles; a backend that keeps the pictures itself
+    /// draws the cell of its own instead.
+    fn draw_picture(&mut self, cell: Cell, image: Option<&Sprite>, rect: Rect, tint: (u8, u8, u8)) {
         let Some(image) = image else { return };
         let times = |a: u8, b: u8| (u16::from(a) * u16::from(b) / 255) as u8;
-        let (w, h) = (image.width(), image.height());
-        if w == 0 || h == 0 || size == 0 {
+        let w = image.width() / u32::from(cell.of.0.max(1));
+        let h = image.height() / u32::from(cell.of.1.max(1));
+        if w == 0 || h == 0 {
             return;
         }
+        let (left, top) = (w * u32::from(cell.at.0), h * u32::from(cell.at.1));
         let px = image.as_bytes();
-        for dy in 0..size {
-            let sy = dy * h / size;
-            for dx in 0..size {
-                let sx = dx * w / size;
-                let o = ((sy * w + sx) * 4) as usize;
+        for dy in 0..rect.h {
+            let sy = top + dy * h / rect.h;
+            for dx in 0..rect.w {
+                let sx = left + dx * w / rect.w;
+                let o = ((sy * image.width() + sx) * 4) as usize;
                 if px[o + 3] == 0 {
                     continue;
                 }
@@ -103,7 +96,7 @@ pub trait Canvas {
                     b: times(px[o + 2], tint.2),
                     a: px[o + 3],
                 };
-                self.blend_rect(x + dx as i32, y + dy as i32, 1, 1, color);
+                self.blend_rect(rect.x + dx as i32, rect.y + dy as i32, 1, 1, color);
             }
         }
     }

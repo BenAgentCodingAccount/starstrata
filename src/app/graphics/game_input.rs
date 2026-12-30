@@ -15,7 +15,7 @@ use super::click::apply_click;
 use super::glue::{camera, player_at, tile_under, window_to_fb};
 use super::possession;
 use super::production::ProductionScreen;
-use super::screens::{FabricatorScreen, MachineScreen};
+use super::screens::{FabricatorScreen, MachineScreen, WallScreen};
 use super::state::UiState;
 use super::system_map::SystemMapScreen;
 use super::time_control::{SimSpeed, TimeControl};
@@ -80,6 +80,10 @@ pub(super) fn handle_game_input(
                 let machine = engine.faced_idle_machine();
                 let machine = machine.and_then(|at| MachineScreen::open(engine, at));
                 if let Some(screen) = machine {
+                    ui.screens.push(screen);
+                    return;
+                }
+                if let Some(screen) = WallScreen::ahead(engine) {
                     ui.screens.push(screen);
                     return;
                 }
@@ -286,6 +290,8 @@ fn left_click(
     }
     // A sensor console in reach is used too; one farther off shows the map.
     let console = clicked.is_some_and(|at| engine.is_players_console(at)) && !piloting;
+    let shows = clicked.filter(|_| !piloting && look.crew.is_empty() && !look.dark());
+    let wall_screen = shows.and_then(|at| WallScreen::open(engine, at));
     let effect = if piloting {
         ClickEffect::Look(LookScreen::detailed(&look))
     } else {
@@ -293,6 +299,7 @@ fn left_click(
     };
     match effect {
         ClickEffect::Look(_) if console => {}
+        ClickEffect::Look(_) if wall_screen.is_some() => ui.screens.open(wall_screen),
         effect => apply_click(effect, engine, (look.x, look.y), ui),
     }
     if console {

@@ -83,6 +83,10 @@ pub fn push_ghosts(
         for quad in &mut quads[first..] {
             quad.pose = own;
         }
+        let art = ghost
+            .art
+            .map(|art| super::paint::art_quads(&art, (x, y), pose));
+        quads.extend(art.into_iter().flatten().flatten());
     }
 }
 

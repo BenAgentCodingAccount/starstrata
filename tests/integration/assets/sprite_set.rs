@@ -237,7 +237,31 @@ const MAP: &[&str] = &[
 
 /// Wall fixtures (`entities/fixtures/`), drawn per heading, one tile,
 /// transparent but for the fixture hugging its wall's edge.
-const FIXTURES: &[&str] = &["wall_light", "wall_light_off"];
+const FIXTURES: &[&str] = &[
+    "wall_light",
+    "wall_light_off",
+    "screen",
+    "screen_off",
+    "status",
+    "status_alert",
+    "status_alarm",
+    "status_off",
+    "conduit",
+    "notices",
+    "pipes",
+    "pipes_valve",
+    "vent",
+    "sign_cargo",
+    "sign_command",
+    "sign_docking",
+    "sign_engineering",
+    "sign_galley",
+    "sign_hydroponics",
+    "sign_maintenance",
+    "sign_medical",
+    "sign_quarters",
+    "sign_security",
+];
 
 /// Those of them who can lose a limb: they are also drawn as a trunk
 /// (`<character>_trunk`), which their limbs are laid on.
@@ -361,6 +385,8 @@ fn expected() -> Vec<(String, (u32, u32))> {
             ["n", "e", "s", "w"].map(|h| (format!("tiles/paint/{p}_{h}.png"), (TILE, TILE))),
         );
     }
+    // The letters: 23 across, two rows of them two tiles high.
+    files.push(("tiles/paint/letters.png".into(), (23 * TILE, 4 * TILE)));
     for (kind, dir) in PIECE_DIRS {
         for m in MASKS {
             files.push((format!("{dir}/{kind}_{m}.png"), (TILE, TILE)));
@@ -390,8 +416,18 @@ fn expected() -> Vec<(String, (u32, u32))> {
             files.push((format!("entities/fixtures/{f}_{h}.png"), (TILE, TILE)));
         }
     }
-    files.push(("entities/reactor.png".into(), (2 * TILE, 2 * TILE)));
     let defs = starstrata::game::Defs::builtin();
+    // What stands about: as large as it is in the game.
+    files.extend(defs.decorations.iter().map(|d| {
+        let size = (u32::from(d.size.0) * TILE, u32::from(d.size.1) * TILE);
+        (format!("{}.png", d.sprite), size)
+    }));
+    files.extend(defs.paint.emblems.iter().map(|e| {
+        let size = (u32::from(e.size.0) * TILE, u32::from(e.size.1) * TILE);
+        (format!("{}.png", e.sprite), size)
+    }));
+    let pictures = defs.displays.pictures.iter();
+    files.extend(pictures.map(|p| (format!("{}.png", p.sprite), (2 * TILE, TILE))));
     let entries = starstrata::render::sprite_registry::SpriteRegistry::new(defs).entries();
     let shaped = entries
         .iter()
@@ -487,9 +523,12 @@ fn alpha_is_all_or_nothing_and_tiles_are_opaque() {
             || rel.starts_with("tiles/crops/")
             || rel.starts_with("tiles/shaped/")
             || rel.starts_with("tiles/veins/")
-            || rel.starts_with("tiles/paint/");
+            || rel.starts_with("tiles/paint/")
+            || rel.starts_with("tiles/emblems/");
         if rel.starts_with("tiles/") && !overlay {
             assert!(!has_clear, "tile {rel} must be fully opaque");
+        } else if rel.starts_with("entities/pictures/") {
+            // It fills its screen.
         } else if rel.starts_with("entities/") || rel.starts_with("subfloor/") {
             assert!(has_clear, "{rel} needs a transparent background");
         }

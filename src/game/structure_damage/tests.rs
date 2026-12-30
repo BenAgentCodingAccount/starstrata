@@ -168,7 +168,7 @@ fn a_broken_wall_leaves_its_debris_and_its_lights() {
     let light = (SPOT.0, SPOT.1 + 1, Heading::N);
     engine
         .tile_map_mut()
-        .set_fixture(light, Some(Fixture::new(FixtureKind::WallLight)))
+        .set_fixture(light, Some(Fixture::new(FixtureKind::WALL_LIGHT)))
         .unwrap();
     while !matches!(hit(&mut engine, BREACH), TileHit::Broken { .. }) {}
     assert!(engine.tile_map().fixtures().is_empty());

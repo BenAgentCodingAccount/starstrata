@@ -34,6 +34,7 @@
 //!   drawer is free.
 
 mod fuel;
+pub(super) use fuel::Tank;
 
 use bevy_ecs::entity::Entity;
 

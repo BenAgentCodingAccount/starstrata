@@ -6,6 +6,7 @@
 use starstrata::game::demo_scene::LYING;
 use starstrata::game::engine::GameEngine;
 use starstrata::game::world::{Heading, PlayerCommand, Position, TileState};
+use starstrata::game::{ComponentRecord, EntityRecord};
 use starstrata::render::input::{held_move_to_enqueue, StarstrataInput};
 use starstrata::render::{build_snapshot, snapshot::snapshot_to_grid};
 
@@ -67,17 +68,26 @@ fn held_movement_key_enqueues_at_most_one_per_tick() {
     );
 }
 
+/// How many things only for looks stand about: all on the first level.
+fn furnishings(engine: &GameEngine) -> usize {
+    let state = engine.sim_state();
+    let looks = |c: &ComponentRecord| matches!(c, ComponentRecord::Decoration(kind) if *kind != 1);
+    let looks = |e: &&EntityRecord| e.components.iter().any(looks);
+    state.entities.iter().filter(looks).count()
+}
+
 #[test]
 fn demo_scene_render_entities_with_correct_layers() {
     let engine = GameEngine::new_demo_scene();
     let entities = starstrata::render::snapshot::render_entities(&engine);
     let lights = engine.tile_map().fixtures().len();
+    let furnishings = furnishings(&engine);
 
     // On the player's level: 1 player, 5 crew, the items lying about, engineering's
     // reactor (what is stocked is inside the
-    // storage units) and every wall light
-    assert_eq!(lights, 60);
-    assert_eq!(entities.len(), 7 + LYING.len() + lights);
+    // storage units), what decorates it and every wall light, screen and sign
+    assert_eq!(lights, 60 + 20 + 23);
+    assert_eq!(entities.len(), 7 + LYING.len() + lights + furnishings);
 
     // Count by sprite/layer
     let player_count = entities
@@ -105,7 +115,7 @@ fn demo_scene_render_entities_with_correct_layers() {
     assert_eq!(crew_count, 5, "exactly 5 crew on layer 1");
     assert_eq!(reactor_count, 1, "exactly 1 reactor on layer 1");
     assert_eq!(item_count, LYING.len(), "every loose item on layer 0");
-    assert_eq!(light_count, lights, "and every wall light");
+    assert_eq!(light_count, lights, "and all that hangs on walls");
 
     // Verify sorted by ascending layer
     for i in 1..entities.len() {
@@ -133,8 +143,8 @@ fn demo_scene_snapshot_to_grid_has_correct_characters() {
     assert_eq!(excl_count, LYING.len(), "every loose item ('!')");
     assert_eq!(at_count, 1, "exactly 1 player ('@')");
     // 'R' is engineering's reactor and the three cable risers (to the reactor
-    // hall and the morgue below and the lounge above).
-    assert_eq!(r_count, 4, "1 reactor and 3 risers ('R')");
+    // hall and the morgue below and the lounge above); a rug and rubbish too.
+    assert_eq!(r_count, 6, "1 reactor, 3 risers, a rug and rubbish ('R')");
 }
 
 #[test]
@@ -143,7 +153,7 @@ fn demo_power_snapshot_unpowered_machines() {
     engine.tick();
     let snapshot = build_snapshot(&engine);
 
-    // Five reactors supply 600 and everything draws 396 (counted out in
+    // Five reactors supply 600 and everything draws 422 (counted out in
     // `systems/power.rs`): nothing is shed.
     // Only the two suit rooms' pumps, off until somebody goes out, have none.
     assert_eq!(snapshot.power.unpowered_machines, [(66, 91), (122, 94)]);
@@ -151,7 +161,7 @@ fn demo_power_snapshot_unpowered_machines() {
     assert_eq!(snapshot.power.networks.len(), 1);
     let net = &snapshot.power.networks[0];
     assert_eq!(net.supply, 600);
-    assert_eq!(net.demand, 396);
+    assert_eq!(net.demand, 422);
     assert_eq!(net.machines, 90, "the wall lights are not machines");
     assert_eq!(net.powered_machines, 88);
 }

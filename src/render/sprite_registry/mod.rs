@@ -4,11 +4,11 @@
 //!
 //! A [`SpriteId`] is a kind's place in the defs: [`GENERIC_ITEM`] first,
 //! then the characters, the items and the decorations in file order, then
-//! each item's worn and held pictures ([`gear`]), then each wall fixture
-//! lit and dark ([`fixtures`]), then the effects of shots ([`effects`]),
+//! each item's worn and held pictures ([`gear`]), then each look of
+//! what hangs on walls ([`fixtures`]), then the effects of shots ([`effects`]),
 //! then the system map's icons ([`map_icons`]),
 //! then what is laid over tiles ([`coats`]) and grows in trays ([`crops`]), then the blueprints'
-//! ([`ghosts`]), then floor paint's ([`paint`]), the limbs' ([`limbs`]) and the shaped
+//! ([`ghosts`]), then floor paint's and the pictures on screens ([`paint`]), the limbs' ([`limbs`]) and the shaped
 //! tiles' ([`shaped`]).
 //! The snapshot ([`SpriteRegistry::id`]) and the loader
 //! ([`SpriteRegistry::entries`]) count the same way, so the same `Defs`
@@ -32,7 +32,7 @@ mod paint;
 mod shaped;
 mod veins;
 pub use effects::Effect;
-pub use fixtures::DARK_SUFFIX;
+pub use fixtures::{FixtureLook, DARK_SUFFIX};
 pub use gear::{HELD_SUFFIX, WIELDED_SUFFIX};
 pub use map_icons::MapIcon;
 pub use shaped::{ShapedPart, ShapedPictures};

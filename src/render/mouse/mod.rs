@@ -218,7 +218,7 @@ fn pick_up_target(look: &TileLook) -> Option<PlayerCommand> {
 fn usable(look: &TileLook) -> bool {
     match look.tile_use {
         Use::Toggle | Use::Pilot | Use::Press => true,
-        Use::Nothing => !look.fixtures.is_empty(),
+        Use::Nothing => look.fixtures.iter().any(|f| f.switched),
         Use::Browse | Use::PickUp | Use::Scan => false,
     }
 }
@@ -305,7 +305,7 @@ pub fn use_label(look: &TileLook) -> Option<String> {
         Use::Pilot => "Take the helm",
         Use::Press => "Press",
         Use::Nothing => {
-            let f = look.fixtures.first()?;
+            let f = look.fixtures.iter().find(|f| f.switched)?;
             let switch = if f.on { "Switch off" } else { "Switch on" };
             return Some(format!("{switch} {}", f.name.to_lowercase()));
         }

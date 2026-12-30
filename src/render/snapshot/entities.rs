@@ -5,10 +5,10 @@
 //! knows sprites.
 
 use crate::game::grid::GridId;
-use crate::game::view::{Thing, ThingKind};
+use crate::game::view::{Thing, ThingKind, Tone};
 use crate::game::{Defs, GameEngine};
 use crate::render::snapshot::{LayerOrders, SpriteLayers};
-use crate::render::sprite_registry::SpriteRegistry;
+use crate::render::sprite_registry::{FixtureLook, SpriteRegistry};
 use crate::render::RenderEntity;
 
 /// The layer a thing is drawn on: items 0, crew and objects 1, the
@@ -18,6 +18,14 @@ pub fn thing_layer(kind: ThingKind) -> u8 {
         ThingKind::Item(_) => 0,
         ThingKind::Crew(_) | ThingKind::Hostile | ThingKind::Decoration(_) => 1,
         ThingKind::Player => 2,
+    }
+}
+
+/// Whether people walk over it: a rug, rubbish.
+fn lies_flat(defs: &Defs, kind: ThingKind) -> bool {
+    match kind {
+        ThingKind::Decoration(k) => defs.decoration(k).is_some_and(|d| d.walkable),
+        _ => false,
     }
 }
 
@@ -46,6 +54,19 @@ fn fixture_entities(
     grid: GridId,
     z: i16,
 ) -> Vec<RenderEntity> {
+    let standing = std::cell::LazyCell::new(|| engine.standing());
+    let look = |kind, lit: bool| {
+        let status = engine.defs().fixture(kind).status;
+        match lit {
+            false => FixtureLook::Dark,
+            true if !status => FixtureLook::Lit,
+            true => match *standing {
+                Tone::Bad => FixtureLook::Alarm,
+                Tone::Warn => FixtureLook::Alert,
+                Tone::Plain | Tone::Good => FixtureLook::Lit,
+            },
+        }
+    };
     let Some(level) = engine.grids().get(grid).and_then(|g| g.level(z)) else {
         return Vec::new();
     };
@@ -56,7 +77,7 @@ fn fixture_entities(
         .filter_map(|(&(x, y, wall), fixture)| {
             let lit = fixture.on && level.power.fixture_powered(x, y, wall);
             sprites
-                .fixture(fixture.kind, lit)
+                .fixture(fixture.kind, look(fixture.kind, lit))
                 .map(|sprite| RenderEntity {
                     lying: None,
                     spot: Default::default(),
@@ -77,13 +98,17 @@ fn fixture_entities(
 pub const FIXTURE_GLYPH: char = 'l';
 
 /// Entities on level `z` of `grid`, as render data in that grid's tile
-/// coordinates, sorted by layer (stable: wall fixtures first, then
-/// [`GameEngine::things_on`] order within a layer). The player and crew
+/// coordinates, sorted by layer (stable: what lies flat first, then wall
+/// fixtures, then [`GameEngine::things_on`] order within a layer). The player and crew
 /// carry their sprite layers (body and gear, [`SpriteLayers`]).
 pub fn render_entities_on(engine: &GameEngine, grid: GridId, z: i16) -> Vec<RenderEntity> {
     let sprites = SpriteRegistry::new(engine.defs());
-    let mut entities = fixture_entities(engine, &sprites, grid, z);
-    entities.extend(render_things(engine, engine.things_on(grid, z)));
+    let things = engine.things_on(grid, z).into_iter();
+    let (flat, things): (Vec<_>, Vec<_>) = things.partition(|t| lies_flat(engine.defs(), t.kind));
+    let mut entities = render_things(engine, flat);
+    entities.iter_mut().for_each(|e| e.layer = 0);
+    entities.extend(fixture_entities(engine, &sprites, grid, z));
+    entities.extend(render_things(engine, things));
     entities.sort_by_key(|e| e.layer);
     entities
 }

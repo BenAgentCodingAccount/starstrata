@@ -50,4 +50,26 @@
     // At full load with nobody about it goes wrong every three
     // hours or so; with an engineer (level 4) by, a fifth as often.
     (kind: 1, name: "Reactor", power_output: 120, light: 10, light_color: (140, 225, 255), blocks_building: true, size: (2, 2), walkable: false, stops_shots: true, cost: [(4, 20), (6, 10), (99, 10)], buildable: true, sprite: "entities/reactor", fuel: Some((item: 95, per_item: 12000, capacity: 36000, burn_per_tick: 1, idle_pct: 20, refuel_below: 24000, urgent_below: 6000, warn_ticks: 18000)), fault: Some((every: 600, chance_ppm: 6000, crew_reach: 8, surge_heat: 12000, leak_heat: 300, repair: [(6, 2)]))),
+    // Furnishings: only for looks. What lies flat can be walked on, and the
+    // mess is free. A bench has no heading, so there is one for each way.
+    (kind: 2, name: "Potted plant", size: (1, 1), walkable: false, buildable: true, cost: [(117, 1)], sprite: "entities/decor/plant"),
+    (kind: 3, name: "Fern", size: (1, 1), walkable: false, buildable: true, cost: [(117, 1)], sprite: "entities/decor/fern"),
+    (kind: 4, name: "Planter", size: (2, 1), walkable: false, buildable: true, cost: [(4, 1)], sprite: "entities/decor/planter"),
+    (kind: 5, name: "Bench", size: (2, 1), walkable: false, buildable: true, cost: [(4, 1)], sprite: "entities/decor/bench_across"),
+    (kind: 6, name: "Bench, down the map", size: (1, 2), walkable: false, buildable: true, cost: [(4, 1)], sprite: "entities/decor/bench_down"),
+    (kind: 7, name: "Crate", size: (1, 1), walkable: false, buildable: true, cost: [(4, 1)], sprite: "entities/decor/crate"),
+    (kind: 8, name: "Stack of crates", size: (1, 1), walkable: false, buildable: true, cost: [(4, 2)], sprite: "entities/decor/crates"),
+    (kind: 9, name: "Cargo container", size: (2, 1), walkable: false, buildable: true, cost: [(4, 2)], sprite: "entities/decor/container"),
+    (kind: 10, name: "Barrel", size: (1, 1), walkable: false, buildable: true, cost: [(4, 1)], sprite: "entities/decor/barrel"),
+    (kind: 11, name: "Group of barrels", size: (1, 1), walkable: false, buildable: true, cost: [(4, 2)], sprite: "entities/decor/barrels"),
+    (kind: 12, name: "Tool cart", size: (1, 1), walkable: false, buildable: true, cost: [(4, 1)], sprite: "entities/decor/tool_cart"),
+    (kind: 13, name: "Vending machine", size: (1, 1), walkable: false, buildable: true, cost: [(4, 2)], sprite: "entities/decor/vending"),
+    (kind: 14, name: "Water cooler", size: (1, 1), walkable: false, buildable: true, cost: [(117, 1)], sprite: "entities/decor/cooler"),
+    (kind: 15, name: "Rug", size: (2, 2), walkable: true, buildable: true, cost: [(117, 1)], sprite: "entities/decor/rug"),
+    (kind: 16, name: "Rubbish", size: (1, 1), walkable: true, buildable: true, cost: [], sprite: "entities/decor/rubbish"),
+    (kind: 17, name: "Loose papers", size: (1, 1), walkable: true, buildable: true, cost: [], sprite: "entities/decor/papers"),
+    (kind: 18, name: "Grime", size: (1, 1), walkable: true, buildable: true, cost: [], sprite: "entities/decor/grime"),
+    (kind: 19, name: "Oil stain", size: (1, 1), walkable: true, buildable: true, cost: [], sprite: "entities/decor/oil"),
+    (kind: 20, name: "Cardboard boxes", size: (1, 1), walkable: false, buildable: true, cost: [(117, 1)], sprite: "entities/decor/boxes"),
+    (kind: 21, name: "Founder's statue", size: (2, 2), walkable: false, buildable: true, cost: [(4, 3), (148, 2)], sprite: "entities/decor/statue"),
 ]

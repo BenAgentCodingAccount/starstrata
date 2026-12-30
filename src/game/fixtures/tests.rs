@@ -19,7 +19,7 @@ fn walled_map() -> TileMap {
     map
 }
 
-const LIGHT: Fixture = Fixture::new(FixtureKind::WallLight);
+const LIGHT: Fixture = Fixture::new(FixtureKind::WALL_LIGHT);
 
 #[test]
 fn a_light_hangs_on_a_wall_over_walkable_floor_only() {
@@ -27,14 +27,14 @@ fn a_light_hangs_on_a_wall_over_walkable_floor_only() {
     assert!(can_hang(
         defs(),
         &map,
-        FixtureKind::WallLight,
+        FixtureKind::WALL_LIGHT,
         (2, 1, Heading::N)
     ));
     // No wall on that side: floor all round.
     assert!(!can_hang(
         defs(),
         &map,
-        FixtureKind::WallLight,
+        FixtureKind::WALL_LIGHT,
         (2, 2, Heading::N)
     ));
     // The tile in front must be walkable (not Space, not a wall).
@@ -42,14 +42,14 @@ fn a_light_hangs_on_a_wall_over_walkable_floor_only() {
     assert!(!can_hang(
         defs(),
         &map,
-        FixtureKind::WallLight,
+        FixtureKind::WALL_LIGHT,
         (3, 1, Heading::N)
     ));
     // Off the map's top edge.
     assert!(!can_hang(
         defs(),
         &map,
-        FixtureKind::WallLight,
+        FixtureKind::WALL_LIGHT,
         (2, 0, Heading::N)
     ));
 }
@@ -59,10 +59,12 @@ fn the_wall_offers_a_light_on_the_builders_side_then_its_removal() {
     let mut map = walled_map();
     // Standing on (2, 1), south of the wall at (2, 0).
     let mount = SiteAction::Mount {
-        kind: FixtureKind::WallLight,
+        kind: FixtureKind::WALL_LIGHT,
         side: Heading::S,
     };
-    assert_eq!(options(defs(), &map, 2, 0, Heading::S), vec![mount]);
+    let offered = options(defs(), &map, 2, 0, Heading::S);
+    assert_eq!(offered[0], mount);
+    assert_eq!(offered.len(), defs().fixtures.len());
     // The far side is off the map; a floor tile has no wall to hang on.
     assert!(options(defs(), &map, 2, 0, Heading::N).is_empty());
     assert!(options(defs(), &map, 2, 2, Heading::S).is_empty());
@@ -81,7 +83,7 @@ fn the_wall_offers_a_light_on_the_builders_side_then_its_removal() {
 fn a_mount_that_no_longer_fits_refunds_its_cost() {
     let mut map = walled_map();
     let mount = SiteAction::Mount {
-        kind: FixtureKind::WallLight,
+        kind: FixtureKind::WALL_LIGHT,
         side: Heading::S,
     };
     map.set_tile(2, 0, TileKind::Floor).unwrap();
@@ -122,16 +124,16 @@ fn using_the_wall_from_below_or_the_tile_under_a_light_finds_it() {
     let at = |x, y| Position::primary(x, y);
     // From below it, using the wall.
     assert_eq!(
-        use_target(&map, at(2, 1), at(2, 0)),
+        use_target(defs(), &map, at(2, 1), at(2, 0)),
         Some((2, 1, Heading::N))
     );
     // From beside, using the tile it hangs over.
     assert_eq!(
-        use_target(&map, at(3, 1), at(2, 1)),
+        use_target(defs(), &map, at(3, 1), at(2, 1)),
         Some((2, 1, Heading::N))
     );
     // The wall next door has nothing on this side.
-    assert_eq!(use_target(&map, at(3, 1), at(3, 0)), None);
+    assert_eq!(use_target(defs(), &map, at(3, 1), at(3, 0)), None);
     assert_eq!(toggle(&mut map, (2, 1, Heading::N)), Some(false));
     assert_eq!(toggle(&mut map, (2, 1, Heading::N)), Some(true));
     assert_eq!(toggle(&mut map, (4, 1, Heading::N)), None);
@@ -178,7 +180,7 @@ const UNDER: (u16, u16, Heading) = (5, 8, Heading::S);
 
 fn mount_south() -> SiteAction {
     SiteAction::Mount {
-        kind: FixtureKind::WallLight,
+        kind: FixtureKind::WALL_LIGHT,
         side: Heading::N,
     }
 }
@@ -301,7 +303,7 @@ fn a_mount_from_the_wrong_side_is_refused() {
     // not theirs to place.
     engine.enqueue(PlayerCommand::PlaceSite {
         action: SiteAction::Mount {
-            kind: FixtureKind::WallLight,
+            kind: FixtureKind::WALL_LIGHT,
             side: Heading::S,
         },
     });

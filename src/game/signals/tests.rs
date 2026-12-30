@@ -87,7 +87,7 @@ fn a_switch_works_a_wall_light_and_a_machine() {
     let mut engine = row(&[(2, TileKind::SignalSwitch), (6, TileKind::Machine)]);
     let light = (4, 1, Heading::N);
     let map = engine.tile_map_mut();
-    map.set_fixture(light, Some(Fixture::new(FixtureKind::WallLight)))
+    map.set_fixture(light, Some(Fixture::new(FixtureKind::WALL_LIGHT)))
         .unwrap();
     for y in 1..3 {
         map.lay(4, y, PINK).unwrap();

@@ -282,6 +282,8 @@ pub struct GridRecord {
     pub pipes: Vec<crate::game::pipes::PipeNet>,
     /// What it is called, empty for none. SAVE_VERSION 65+.
     pub name: String,
+    /// Its machines over time. SAVE_VERSION 151+.
+    pub machine_log: crate::game::machine_log::MachineLog,
 }
 
 /// One level of a grid in a save: its tiles and air.
@@ -463,6 +465,7 @@ mod tests {
                 unfinished: false,
                 pipes: Vec::new(),
                 name: String::new(),
+                machine_log: Default::default(),
                 levels: vec![LevelRecord {
                     tile_overrides: Default::default(),
                     tile_headings: Default::default(),

@@ -792,7 +792,7 @@ impl Shown {
     }
 
     /// Where the words `text` were last drawn.
-    fn find(&mut self, text: &str) -> (i32, i32) {
+    pub fn find(&mut self, text: &str) -> (i32, i32) {
         let drawn = self.compose().ui;
         let on = drawn.iter().rev().find_map(|e| match e {
             UiElement::Label { rect, text: t, .. } if t == text => Some(rect.centre()),
@@ -1039,6 +1039,40 @@ fn trouble(s: &mut Shown) {
     }
 }
 
+/// The station's decorations round `at` from as near as `zoom`, after a
+/// minute.
+fn decorated(s: &mut Shown, at: (f32, f32), zoom: f32) {
+    s.free();
+    for _ in 0..600 {
+        s.engine.tick();
+    }
+    s.compose();
+    let cam = glue::camera(&mut s.backend).unwrap();
+    cam.set_position(at.0, at.1);
+    cam.set_zoom(zoom);
+}
+
+/// The screen over `(x, y)` opened large, `ticks` on.
+fn wall_screen(s: &mut Shown, (x, y): (u16, u16), ticks: usize) {
+    s.free();
+    for _ in 0..ticks {
+        s.engine.tick();
+    }
+    let at = starstrata::game::world::Position::primary(x, y);
+    let screen = super::screens::WallScreen::open(&s.engine, at).unwrap();
+    s.ui.screens.push(screen);
+}
+
+/// `stencil` in hand over the corridor's floor, with some words typed.
+fn stencil(s: &mut Shown, stencil: super::build_mode::Stencil) {
+    use super::build_mode::BuildTool;
+    decorated(s, (90.0, 91.0), 90.0);
+    s.ui.build.words = "LOADING BAY 2".into();
+    let blue = starstrata::game::defs::PaintColorId(12);
+    s.ui.build.take(BuildTool::Stencil(stencil, blue));
+    s.point((640, 380));
+}
+
 /// [`trouble`], seen by the free camera.
 fn alerts(s: &mut Shown) {
     s.free();
@@ -1046,7 +1080,50 @@ fn alerts(s: &mut Shown) {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 165] = [
+const SCENES: [Scene; 181] = [
+    ("screen-graph", |s| wall_screen(s, (83, 89), 9000)),
+    ("screen-graph-zoomed", |s| {
+        wall_screen(s, (83, 89), 9000);
+        s.point((500, 400));
+        s.send(&[I::Up, I::Up, I::Up, I::Left, I::Left]);
+    }),
+    ("screen-power", |s| wall_screen(s, (79, 93), 600)),
+    ("screen-picture", |s| wall_screen(s, (87, 87), 10)),
+    ("paint-words", |s| {
+        stencil(s, super::build_mode::Stencil::Words { large: false });
+    }),
+    ("paint-emblem", |s| {
+        let id = starstrata::game::defs::EmblemId(1);
+        stencil(s, super::build_mode::Stencil::Emblem(id));
+    }),
+    ("paint-type", |s| {
+        s.free();
+        let words = super::build_mode::Stencil::Words { large: false };
+        let blue = starstrata::game::defs::PaintColorId(12);
+        let tool = super::build_mode::BuildTool::Stencil(words, blue);
+        let screen = super::screens::WordsScreen::new(tool, "LOADING BAY 2");
+        s.ui.screens.push(screen);
+    }),
+    ("build-decorations", |s| {
+        let screen = super::build_palette::BuildPalette::showing(&s.engine, "Potted plant");
+        s.ui.screens.push(screen);
+    }),
+    ("build-paint", |s| {
+        let screen = super::build_palette::BuildPalette::showing(&s.engine, "Large words");
+        s.ui.screens.push(screen);
+    }),
+    // What decorates the station: the corridor's screens and signs, the
+    // command room, from near, and the medbay's emblem on its floor.
+    ("decor-corridor", |s| decorated(s, (87.0, 90.0), 60.0)),
+    ("decor-command", |s| decorated(s, (68.0, 97.0), 96.0)),
+    ("decor-screen", |s| decorated(s, (83.5, 88.7), 400.0)),
+    ("decor-stores", |s| decorated(s, (108.0, 96.0), 70.0)),
+    ("decor-docks", |s| decorated(s, (124.0, 90.0), 70.0)),
+    ("build-signs", |s| {
+        let screen = super::build_palette::BuildPalette::showing(&s.engine, "Holo screen");
+        s.ui.screens.push(screen);
+    }),
+    ("decor-medbay", |s| decorated(s, (101.0, 83.0), 80.0)),
     // Micrometeoroids seen on their way: the alert, and the log.
     ("meteoroids-coming", |s| {
         s.free();

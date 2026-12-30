@@ -14,7 +14,7 @@ use starstrata::game::world::{PlayerCommand, TileKind};
 use starstrata::render::snapshot::{SiteMenuRow, SpriteId};
 use starstrata::render::sprite_registry::SpriteRegistry;
 
-use crate::app::graphics::build_mode::{draws_lines, tool_name, BuildTool};
+use crate::app::graphics::build_mode::{draws_lines, tool_name, BuildTool, Stencil};
 
 /// What picking a thing does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -118,7 +118,7 @@ pub(super) fn all(defs: &Defs, color: PaintColorId) -> Vec<Tab> {
     let mut tabs = things(defs, tool);
     tabs.push(Tab {
         paints: true,
-        ..Tab::new("Decorations", brushes(defs, color))
+        ..Tab::new("Floor Paint", brushes(defs, color))
     });
     tabs.push(Tab::new("Orders & Zones", box_tools(defs)));
     tabs
@@ -409,7 +409,7 @@ fn box_tools(defs: &Defs) -> Vec<Group> {
 }
 
 /// What floors are painted with, in the colour `color`: the whole plate,
-/// each pattern, and cleaning.
+/// each pattern, and cleaning; and emblems and words over several plates.
 pub(super) fn brushes(defs: &Defs, color: PaintColorId) -> Vec<Group> {
     let sprites = SpriteRegistry::new(defs);
     let paint = |name: &str, about: &str, icon, turns: bool, brush| {
@@ -442,8 +442,41 @@ pub(super) fn brushes(defs: &Defs, color: PaintColorId) -> Vec<Group> {
         false,
         Brush::Clean,
     ));
-    vec![Group {
-        name: "Floor paint".into(),
-        entries,
-    }]
+    let stencil = |name: &str, about: &str, icon, size: Option<(u8, u8)>, what| {
+        let pick = Pick::Tool(BuildTool::Stencil(what, color));
+        let mut entry = plain(name, about, "Click a tile", pick);
+        entry.icon = icon;
+        entry.facts.push(("Goes on".into(), "Floor".into()));
+        let size = size.map(|(w, h)| ("Size".into(), format!("{w} by {h} tiles")));
+        entry.facts.extend(size);
+        entry.facts.push(("Turning".into(), "R turns it".into()));
+        entry
+    };
+    let words =
+        |name: &str, about: &str, large| stencil(name, about, None, None, Stencil::Words { large });
+    entries.push(words(
+        "Small words",
+        "What you type, two letters to a tile. Free, and done at once.",
+        false,
+    ));
+    entries.push(words(
+        "Large words",
+        "What you type, each letter two tiles high. Free, and done at once.",
+        true,
+    ));
+    let emblems = defs.paint.emblems.iter().map(|e| {
+        let about = "Painted over the plates and what is on them. Free, and done at once.";
+        let what = Stencil::Emblem(e.id);
+        stencil(&e.name, about, sprites.emblem(e.id), Some(e.size), what)
+    });
+    vec![
+        Group {
+            name: "Floor paint".into(),
+            entries,
+        },
+        Group {
+            name: "Emblems".into(),
+            entries: emblems.collect(),
+        },
+    ]
 }

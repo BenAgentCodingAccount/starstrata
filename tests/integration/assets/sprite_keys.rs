@@ -178,8 +178,12 @@ fn every_tile_coat_picture_is_there() {
         .filter(|key| !key.starts_with("tiles/shaped/"))
         .collect();
     // And a seedling, a dead plant and two stages of each crop; four grains
-    // of ore, 16 pictures each, and what glints.
-    assert_eq!(coats.len(), 11 + 2 + 2 * defs.crops.crops.len() + 65);
+    // of ore, 16 pictures each, and what glints; and the emblems.
+    let emblems = defs.paint.emblems.len();
+    assert_eq!(
+        coats.len(),
+        11 + 2 + 2 * defs.crops.crops.len() + 65 + emblems
+    );
     let missing: Vec<_> = coats.iter().filter(|key| !resolves(key)).collect();
     assert!(missing.is_empty(), "pictures missing: {missing:?}");
 }

@@ -450,6 +450,8 @@ fn ui_text_becomes_screen_glyph_quads_and_new_glyphs_are_collected_once() {
     let mut assets = RenderAssets::new();
     assets.load_font(&font).unwrap();
     let mut snapshot = demo();
+    // The station's screens are letters too, in the world.
+    snapshot.screens = Default::default();
     snapshot.ui.push(UiElement::Text {
         x: 5,
         y: 5,

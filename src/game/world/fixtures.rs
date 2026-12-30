@@ -13,18 +13,44 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::game::defs::{DepartmentId, PictureId};
 use crate::game::heading::Heading;
 
-/// A kind of wall fixture. Its stats are in `fixtures.ron`.
+/// A kind of wall fixture: its number (`kind` in `fixtures.ron`), as saves
+/// store it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
-pub enum FixtureKind {
-    /// A light on a wall, powered like a lamp.
-    WallLight,
-}
+#[serde(transparent)]
+pub struct FixtureKind(pub u16);
 
 impl FixtureKind {
-    /// Every fixture kind, in declaration order.
-    pub const ALL: [FixtureKind; 1] = [FixtureKind::WallLight];
+    /// A light on a wall, powered like a lamp.
+    pub const WALL_LIGHT: FixtureKind = FixtureKind(1);
+}
+
+/// What a wall screen shows (`crate::game::view::screens` says it in
+/// words and numbers). A new one is a variant here, a line in
+/// `DisplaysDef::all_shows` and what it says there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum Shows {
+    /// What the station or ship is called.
+    #[default]
+    Name,
+    /// The day and the time.
+    Clock,
+    /// What is made, drawn and stored.
+    Power,
+    /// How long the fuel lasts.
+    Fuel,
+    /// What is going wrong.
+    Alerts,
+    /// Who is aboard and how they are.
+    Crew,
+    /// Machines running against machines without power, over time.
+    Machines,
+    /// A department's name and emblem (`displays.ron`).
+    Department(DepartmentId),
+    /// A picture (`displays.ron`).
+    Picture(PictureId),
 }
 
 /// One fixture: its kind and whether it is switched on. Power decides
@@ -35,12 +61,19 @@ pub struct Fixture {
     pub kind: FixtureKind,
     /// Switched on (a click toggles it).
     pub on: bool,
+    /// What it shows, for a screen.
+    #[serde(default)]
+    pub shows: Shows,
 }
 
 impl Fixture {
     /// A new fixture of `kind`, switched on.
     pub const fn new(kind: FixtureKind) -> Self {
-        Self { kind, on: true }
+        Self {
+            kind,
+            on: true,
+            shows: Shows::Name,
+        }
     }
 }
 

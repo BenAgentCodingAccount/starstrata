@@ -87,7 +87,8 @@ half size, so what must be seen there has to be a unit wide or more.
 - **On the deck.** A machine's picture has the floor's exact pixels round it
   (`draw/finish.py`): blueprints cut those away.
 - **Floor paint** is light and nearly grey too, and takes its colour in the game
-  (`draw/paint.py`, `floor-paint.md`).
+  (`draw/paint.py`, `floor-paint.md`). So do the letters and emblems
+  (`draw/emblems.py`), white and a little see-through.
 - **Glow.** Draw what gives off light with `on(colour)`. It goes in the glow
   mask too, and stays bright in the dark. An `_off` picture has none.
 - **From above.** A roof is hull plate with a raised rim where it ends. Windows, doors

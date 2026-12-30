@@ -26,8 +26,8 @@ use starstrata::render::ui::{
 use starstrata::render::ui::{Card, Detail, PaletteHit, PaletteView, UiElement};
 use starstrata::render::{RenderBackend, StarstrataInput};
 
-use super::build_mode::{BuildMode, BuildTool};
-use super::screens::{Cx, MaterialScreen, Outcome, Purpose, Screen};
+use super::build_mode::{BuildMode, BuildTool, Stencil};
+use super::screens::{Cx, MaterialScreen, Outcome, Purpose, Screen, WordsScreen};
 use contents::{Entry, Pick, Tab};
 
 /// The most that a search shows.
@@ -346,6 +346,11 @@ impl BuildPalette {
         };
         let command = match self.shaped(cx.engine.defs(), entry.pick) {
             Pick::Tool(tool) => {
+                if matches!(tool, BuildTool::Stencil(Stencil::Words { .. }, _)) {
+                    let screen = WordsScreen::new(tool, &cx.ui.build.words);
+                    cx.ui.screens.push(screen);
+                    return Outcome::Close;
+                }
                 cx.ui.build.take(tool);
                 return Outcome::Close;
             }

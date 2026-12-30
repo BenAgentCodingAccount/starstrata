@@ -199,8 +199,11 @@ pub struct Grid {
     /// ([`crate::game::shipyard`]): it doesn't undock or fly. Saved.
     pub unfinished: bool,
     /// What it is called ("Station", "Shuttle"); empty when it has no name
-    /// ([`Grid::label`]). Saved.
+    /// ([`Grid::label`]). It may change in play: whatever shows it reads it
+    /// here. Saved.
     pub name: String,
+    /// Its machines over time, for the player's. Saved.
+    pub machine_log: crate::game::machine_log::MachineLog,
 }
 
 /// Whose a grid, or a person ([`crate::game::allegiance::Allegiance`]),
@@ -286,6 +289,7 @@ impl Grid {
                 GridOwner::Neutral
             },
             name: String::new(),
+            machine_log: Default::default(),
         }
     }
 

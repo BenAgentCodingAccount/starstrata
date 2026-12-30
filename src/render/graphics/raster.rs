@@ -15,12 +15,14 @@
 //!   16.16 fixed-point texel coordinates along the row (no per-pixel
 //!   division), and taken nearest.
 
+use crate::game::world::Heading;
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::frame::RenderAssets;
 use crate::render::graphics::framebuffer::FrameBuffer;
 use crate::render::graphics::gpu::batch::{ImageKey, Pose, Quad, Space};
 use crate::render::graphics::sprite_loader::Sprite;
 use crate::render::graphics::tilemap_renderer::TileVisual;
+use crate::render::snapshot::Cell;
 
 /// The sprite behind an image key, if loaded. Solid quads and glyphs have
 /// none, and nor do glow masks: the CPU draws no glow.
@@ -40,6 +42,7 @@ pub fn image_sprite(assets: &RenderAssets, key: ImageKey) -> Option<&Sprite> {
             .get(usize::from(kind))
             .and_then(|&k| assets.tilemap.laid_sprite(k, mask)),
         ImageKey::Ledge(mask) => assets.tilemap.ledge_sprite(mask),
+        ImageKey::Cell(cell) => image_sprite(assets, ImageKey::Entity(cell.sprite, Heading::S)),
         ImageKey::Entity(id, heading) => assets
             .sprites
             .images(id)
@@ -67,7 +70,39 @@ pub fn draw_quads(assets: &RenderAssets, quads: &[Quad], camera: &Camera, fb: &m
                 None => continue,
             },
         };
-        draw_quad(quad, sprite, camera, fb);
+        let image = match quad.image {
+            ImageKey::Cell(cell) => sprite.map(|s| Image::cell(s, cell)),
+            _ => sprite.map(Image::whole),
+        };
+        draw_quad(quad, image, camera, fb);
+    }
+}
+
+/// The texels a quad shows: a sprite's, or those of one cell of it.
+#[derive(Clone, Copy)]
+struct Image<'a> {
+    sprite: &'a Sprite,
+    at: (u32, u32),
+    size: (u32, u32),
+}
+
+impl<'a> Image<'a> {
+    fn whole(sprite: &'a Sprite) -> Self {
+        Image {
+            sprite,
+            at: (0, 0),
+            size: (sprite.width(), sprite.height()),
+        }
+    }
+
+    fn cell(sprite: &'a Sprite, cell: Cell) -> Self {
+        let w = sprite.width() / u32::from(cell.of.0.max(1));
+        let h = sprite.height() / u32::from(cell.of.1.max(1));
+        Image {
+            sprite,
+            at: (w * u32::from(cell.at.0), h * u32::from(cell.at.1)),
+            size: (w, h),
+        }
     }
 }
 
@@ -111,33 +146,33 @@ fn blend(row: &mut [u8], base: usize, src: [u8; 4]) {
     }
 }
 
-/// The texel at `(col, row)` of `sprite`, or white for a solid quad.
-fn texel(sprite: Option<&Sprite>, col: u32, row: u32) -> [u8; 4] {
-    match sprite {
+/// The texel at `(col, row)` of `image`, or white for a solid quad.
+fn texel(image: Option<Image>, col: u32, row: u32) -> [u8; 4] {
+    match image {
         None => [255; 4],
-        Some(s) => {
-            let i = ((row * s.width() + col) * 4) as usize;
-            let b = s.as_bytes();
+        Some(Image { sprite, at, .. }) => {
+            let i = (((row + at.1) * sprite.width() + col + at.0) * 4) as usize;
+            let b = sprite.as_bytes();
             [b[i], b[i + 1], b[i + 2], b[i + 3]]
         }
     }
 }
 
-fn draw_quad(quad: &Quad, sprite: Option<&Sprite>, camera: &Camera, fb: &mut FrameBuffer) {
+fn draw_quad(quad: &Quad, image: Option<Image>, camera: &Camera, fb: &mut FrameBuffer) {
     let [l, t, r, b] = quad.rect;
     if r <= l || b <= t {
         return;
     }
     let unturned = quad.space == Space::Screen || unturned_on_screen(&quad.pose, camera);
     if unturned {
-        draw_unturned(quad, sprite, camera, fb);
+        draw_unturned(quad, image, camera, fb);
     } else {
-        draw_turned(quad, sprite, camera, fb);
+        draw_turned(quad, image, camera, fb);
     }
 }
 
 /// An axis-aligned quad: whole-pixel edges, integer texel picking.
-fn draw_unturned(quad: &Quad, sprite: Option<&Sprite>, camera: &Camera, fb: &mut FrameBuffer) {
+fn draw_unturned(quad: &Quad, image: Option<Image>, camera: &Camera, fb: &mut FrameBuffer) {
     let [l, t, r, b] = quad.rect;
     let (sl, st) = to_screen(quad, camera, l, t);
     let (sr, sb) = to_screen(quad, camera, r, b);
@@ -149,7 +184,7 @@ fn draw_unturned(quad: &Quad, sprite: Option<&Sprite>, camera: &Camera, fb: &mut
     let (fw, fh) = (fb.width() as i32, fb.height() as i32);
     let (x0, y0) = (x.max(0), y.max(0));
     let (x1, y1) = ((x + w).min(fw), (y + h).min(fh));
-    let (iw, ih) = sprite.map(|s| (s.width(), s.height())).unwrap_or((1, 1));
+    let (iw, ih) = image.map_or((1, 1), |i| i.size);
     for py in y0..y1 {
         let row_t = (py - y) as u32 * ih / h as u32;
         let row = fb.row_bytes_mut(py as u32);
@@ -158,13 +193,13 @@ fn draw_unturned(quad: &Quad, sprite: Option<&Sprite>, camera: &Camera, fb: &mut
             if quad.flip_x {
                 col = iw - 1 - col;
             }
-            blend(row, px as usize * 4, shade(quad, texel(sprite, col, row_t)));
+            blend(row, px as usize * 4, shade(quad, texel(image, col, row_t)));
         }
     }
 }
 
 /// A turned quad: inverse mapping with 16.16 fixed-point texel steps.
-fn draw_turned(quad: &Quad, sprite: Option<&Sprite>, camera: &Camera, fb: &mut FrameBuffer) {
+fn draw_turned(quad: &Quad, image: Option<Image>, camera: &Camera, fb: &mut FrameBuffer) {
     let [l, t, r, b] = quad.rect;
     let corners = [(l, t), (r, t), (l, b), (r, b)].map(|(x, y)| to_screen(quad, camera, x, y));
     let min_x = corners.iter().map(|c| c.0).fold(f32::MAX, f32::min);
@@ -181,7 +216,7 @@ fn draw_turned(quad: &Quad, sprite: Option<&Sprite>, camera: &Camera, fb: &mut F
 
     // Screen -> texel is affine. Texel space: the image scaled over the
     // quad's rectangle, (0, 0) at its top-left corner.
-    let (iw, ih) = sprite.map(|s| (s.width(), s.height())).unwrap_or((1, 1));
+    let (iw, ih) = image.map_or((1, 1), |i| i.size);
     let (sx, sy) = (iw as f32 / (r - l), ih as f32 / (b - t));
     let texel_at = |px: f32, py: f32| -> (f32, f32) {
         let (wx, wy) = camera.screen_to_world(px, py);
@@ -210,7 +245,7 @@ fn draw_turned(quad: &Quad, sprite: Option<&Sprite>, camera: &Camera, fb: &mut F
                 blend(
                     row,
                     px as usize * 4,
-                    shade(quad, texel(sprite, col, (v >> 16) as u32)),
+                    shade(quad, texel(image, col, (v >> 16) as u32)),
                 );
             }
             u += du_dx;

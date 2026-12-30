@@ -9,6 +9,7 @@ use crate::render::graphics::font_renderer::FontRenderer;
 use crate::render::graphics::framebuffer::Color;
 use crate::render::graphics::sprite_renderer::SpriteRenderer;
 use crate::render::graphics_errors::GraphicsError;
+use crate::render::snapshot::Cell;
 use crate::render::ui::widgets::Rich;
 use crate::render::ui::{theme, Face, Rect, UiElement};
 
@@ -97,14 +98,15 @@ pub fn draw_ui<C: Canvas + ?Sized>(
                 let image = sprites
                     .and_then(|s| s.images(*sprite))
                     .map(|(images, _)| images.south());
-                fb.draw_sprite(
-                    *sprite,
-                    image,
-                    *x,
-                    *y,
-                    *size,
-                    tint.unwrap_or((255, 255, 255)),
-                );
+                let rect = Rect::new(*x, *y, *size as i32, *size as i32);
+                let tint = tint.unwrap_or((255, 255, 255));
+                fb.draw_picture(Cell::whole(*sprite), image, rect, tint);
+            }
+            UiElement::Picture { rect, cell, tint } => {
+                let image = sprites
+                    .and_then(|s| s.images(cell.sprite))
+                    .map(|(images, _)| images.south());
+                fb.draw_picture(*cell, image, *rect, *tint);
             }
             UiElement::WorldDots { tiles, color } => {
                 let color = Color::from(*color);

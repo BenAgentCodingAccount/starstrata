@@ -165,7 +165,8 @@ fn use_tile(world: &mut World, grids: &mut Grids, actor: Entity, offset: Option<
     // on the wall used (from below it) or over the tile used switches
     // on or off.
     if default_use == Use::Nothing {
-        if let Some(at) = crate::game::fixtures::use_target(tile_map, actor_pos, target) {
+        let defs = world.resource::<crate::game::defs::Defs>();
+        if let Some(at) = crate::game::fixtures::use_target(defs, tile_map, actor_pos, target) {
             if let Some(on) = crate::game::fixtures::toggle(tile_map, at) {
                 notify(
                     world,

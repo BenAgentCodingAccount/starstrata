@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{Heading, TileKind, TileMap};
+use super::{FloorArt, Heading, TileKind, TileMap};
 use crate::game::defs::{PaintColorId, PaintPatternId};
 
 /// The paint on one floor plate.
@@ -15,6 +15,9 @@ pub struct Paint {
     pub floor: Option<PaintColorId>,
     /// What is drawn over that.
     pub marking: Option<Marking>,
+    /// The piece of an emblem or of some words over both.
+    #[serde(default)]
+    pub art: Option<FloorArt>,
 }
 
 /// A pattern painted on a plate.
@@ -95,6 +98,7 @@ mod tests {
     const RED: Paint = Paint {
         floor: Some(PaintColorId(5)),
         marking: None,
+        art: None,
     };
 
     #[test]
