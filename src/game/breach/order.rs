@@ -102,11 +102,21 @@ fn is_barred(world: &World, grids: &Grids, who: Entity, at: Position) -> bool {
     crate::game::airlock::bars(grids, at, side)
 }
 
+/// Whether the airlock at `at` is where a ship is docked, and neither end is
+/// of `who`'s side.
+fn holds_a_ship(world: &World, grids: &Grids, who: Entity, at: Position) -> bool {
+    let side = crate::game::allegiance::allegiance_of(world, who);
+    let theirs = |id| grids.get(id).is_some_and(|g| g.owner == side);
+    let link = grids.docks.link_at(at);
+    link.is_some_and(|l| !theirs(l.parent.grid) && !theirs(l.child.grid))
+}
+
 /// `who` walks up to the sealed airlock at `at`, which nobody opens for them:
-/// they break through it before they go on, or give up what they were at.
+/// they break through it before they go on, or give up what they were at, as
+/// they do where breaking it would only cast loose the ship behind it.
 pub(crate) fn force(world: &mut World, grids: &Grids, who: Entity, at: Position) {
     stand_still(world, who);
-    if !can(world, grids, who, at) {
+    if !can(world, grids, who, at) || holds_a_ship(world, grids, who, at) {
         world.entity_mut(who).remove::<OrderQueue>();
         return;
     }

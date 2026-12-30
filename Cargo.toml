@@ -52,6 +52,10 @@ naga = { version = "31", features = ["wgsl-in"] }
 tempfile = "3.0"
 
 [[example]]
+name = "deck_pictures"
+required-features = ["graphics"]
+
+[[example]]
 name = "gen_sprites"
 required-features = ["graphics"]
 

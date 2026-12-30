@@ -25,6 +25,7 @@ use std::collections::BTreeMap;
 pub mod line;
 pub use line::{in_sight, in_sight_across, in_sight_of, tile_opacity, OPAQUE};
 
+use crate::game::atmosphere::is_open_to_space;
 use crate::game::defs::{Defs, RoomPart};
 use crate::game::grid::Grid;
 use crate::game::vertical::SEE_BELOW_LEVELS;
@@ -249,17 +250,45 @@ impl<'a> SightDown<'a> {
             depths[idx] = end.depth;
             roofs[idx] = end.roof;
         }
+        // Past a slanted corner of the hull, as past the space round it.
+        let map = self.grid.level(z).map(|l| &l.tile_map);
+        let shaped = map
+            .into_iter()
+            .flat_map(|m| m.shapes().keys().map(move |at| (m, at)));
+        for (map, &(x, y)) in shaped {
+            let idx = usize::from(y) * self.width + usize::from(x);
+            if idx < cells && is_open_to_space(map, x, y) {
+                let end = self.end_from(TileKind::Space, &column, idx, z, limit);
+                depths[idx] = end.depth;
+                roofs[idx] = end.roof;
+            }
+        }
         (depths, roofs)
     }
 
     /// Where the view down from tile `idx` of level `z` (`column[0]`)
     /// stops, at most `limit` levels down.
     fn end(&mut self, column: &Column<'a>, idx: usize, z: i16, limit: u8) -> SightEnd {
+        let top = column.first().copied().flatten();
+        let top = top.map_or(TileKind::Space, |t| t[idx]);
+        self.end_from(top, column, idx, z, limit)
+    }
+
+    /// [`Self::end`], were tile `idx` of level `z` of kind `top`.
+    fn end_from(
+        &mut self,
+        top: TileKind,
+        column: &Column<'a>,
+        idx: usize,
+        z: i16,
+        limit: u8,
+    ) -> SightEnd {
         let levels = column.len().min(usize::from(limit) + 1);
         let mut kinds = [TileKind::Space; SEE_BELOW_LEVELS as usize + 1];
         for (d, tiles) in column.iter().take(levels).enumerate() {
             kinds[d] = tiles.map_or(TileKind::Space, |t| t[idx]);
         }
+        kinds[0] = top;
         let mut depth = 0usize;
         while depth + 1 < levels && self.sight[kinds[depth] as usize] {
             depth += 1;

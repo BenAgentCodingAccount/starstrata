@@ -1,6 +1,7 @@
 //! Unit tests for the demo scene.
 
 use super::*;
+use crate::game::{Crew, Heading, Player};
 
 mod assistant;
 mod derelict;
@@ -149,7 +150,11 @@ fn demo_no_entity_on_space_tile() {
 fn demo_validate_demo_routines_passes() {
     let engine = GameEngine::new_demo_scene();
     assert!(
-        validate_routines(engine.grids(), engine.defs()),
+        validate_routines(
+            engine.grids(),
+            engine.defs(),
+            crate::game::routine::Station::Small
+        ),
         "demo routines must validate"
     );
 }

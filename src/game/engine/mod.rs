@@ -29,7 +29,6 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::system::Resource;
 use bevy_ecs::world::World;
 
-use super::demo_scene::setup_demo_scene;
 use super::test_room::setup_test_room;
 use crate::game::alert_log::{self, AlertLog};
 use crate::game::atmosphere::Atmosphere;
@@ -44,8 +43,7 @@ use crate::game::schedule::{default_schedule, CoreSystems, TickCount};
 use crate::game::sector::{sites::DEFAULT_MAP_SEED, IntelLevel, SectorMap};
 use crate::game::systems::Notice;
 use crate::game::world::{
-    Decoration, Heading, MoveIntent, PersistId, PlayerCommand, Position, TileKind, TileMap,
-    WorkingOn,
+    Heading, MoveIntent, PersistId, PlayerCommand, Position, TileKind, TileMap, WorkingOn,
 };
 
 /// The person the player possesses, if any: whoever their input goes to
@@ -193,14 +191,13 @@ impl GameEngine {
         Self::new_demo_scene_with_defs(crate::game::defs::Defs::builtin().clone())
     }
 
-    /// A new game: the demo scene with the given definitions, on the system
-    /// map that `map_seed` makes, with the crew on their shifts and a name
-    /// for the station by the same number.
+    /// A new game with the given definitions: at the station of
+    /// [`crate::game::home`], on the system map that `map_seed` makes, with
+    /// the crew on their shifts and a name for the station by the same number.
     pub fn new_game(defs: crate::game::defs::Defs, map_seed: u64) -> Self {
         let map = SectorMap::generate(&defs.sectors, map_seed);
         let name = defs.displays.station_name(map_seed).to_string();
-        let mut engine = Self::new_demo_scene_with_defs(defs);
-        engine.grids_mut().primary_mut().name = name;
+        let mut engine = Self::new_home_station(defs, &name);
         engine.ecs.insert_resource(map);
         crate::game::clock::give_schedules(&mut engine.ecs);
         crate::game::traits::give_traits(&mut engine.ecs);
@@ -218,161 +215,12 @@ impl GameEngine {
         self.ecs.resource_mut::<SectorMap>()
     }
 
-    /// [`GameEngine::new_demo_scene`] with the given definitions.
-    pub fn new_demo_scene_with_defs(defs: crate::game::defs::Defs) -> Self {
-        let mut tile_map = TileMap::filled(
-            TileMap::DEMO_ROOM_WIDTH,
-            TileMap::DEMO_ROOM_HEIGHT,
-            TileKind::Floor,
-        );
-        // Outer border walls at x=0, x=179, y=0, y=179
-        for x in 0..TileMap::DEMO_ROOM_WIDTH {
-            let _ = tile_map.set_tile(x, 0, TileKind::Wall);
-            let _ = tile_map.set_tile(x, TileMap::DEMO_ROOM_HEIGHT - 1, TileKind::Wall);
-        }
-        for y in 0..TileMap::DEMO_ROOM_HEIGHT {
-            let _ = tile_map.set_tile(0, y, TileKind::Wall);
-            let _ = tile_map.set_tile(TileMap::DEMO_ROOM_WIDTH - 1, y, TileKind::Wall);
-        }
-        // Build the demo station layout (hull, rooms, corridor, etc.), with
-        // its decks above and below.
-        crate::game::demo_scene::build_demo_station(&mut tile_map);
-        let levels = crate::game::demo_levels::demo_station_levels(tile_map);
-        let mut engine = GameEngine::new_with_defs(levels, defs);
-        let demo = setup_demo_scene(&mut engine.ecs);
-        engine.set_player(demo.player);
-        engine.grids_mut().primary_mut().name = "Station".to_string();
-        // The reactor hall on the lower deck.
-        for (x, y) in crate::game::demo_levels::HALL_REACTORS {
-            let _ = engine.spawn_with_id((
-                Position::new(crate::game::GridId::PRIMARY, x, y, -1),
-                Decoration { kind: 1 },
-            ));
-        }
-        crate::game::demo_scene::plant_crops(&mut engine);
-        crate::game::demo_scene::plan_meals(&mut engine);
-        // The demo shuttle: a second grid, docked to the station's airlock.
-        let shuttle = engine.grids_mut().spawn_grid(
-            Levels::single(Level::new(crate::game::demo_scene::build_demo_shuttle())),
-            crate::game::demo_scene::SHUTTLE_TRANSFORM,
-            false,
-        );
-        let ship = engine
-            .grids_mut()
-            .get_mut(shuttle)
-            .expect("shuttle just spawned");
-        ship.owner = crate::game::grid::GridOwner::Player;
-        ship.name = "Shuttle".to_string();
-        for (_, level) in ship.levels.iter_mut() {
-            level.atmos = Atmosphere::new_filled(&level.tile_map);
-        }
-        for (x, y) in crate::game::demo_scene::SHUTTLE_REACTORS {
-            let at = Position::new(shuttle, x, y, 0);
-            let _ = engine.spawn_with_id((at, Decoration { kind: 1 }));
-        }
-        for (x, y, kind, count) in crate::game::demo_scene::LYING_ON_SHUTTLE {
-            let item = engine.defs().new_item(kind, count);
-            let _ = engine.spawn_with_id((Position::new(shuttle, x, y, 0), item));
-        }
-        crate::game::dock::dock(engine.grids_mut(), shuttle)
-            .expect("the demo shuttle starts docked");
-        // The demo outpost: a second station out east, for the shuttle to
-        // fly to.
-        let outpost = engine.grids_mut().spawn_grid(
-            crate::game::demo_scene::outpost_levels(),
-            crate::game::demo_scene::OUTPOST_TRANSFORM,
-            true,
-        );
-        let station = engine
-            .grids_mut()
-            .get_mut(outpost)
-            .expect("outpost just spawned");
-        station.owner = crate::game::grid::GridOwner::Neutral;
-        station.name = "Outpost".to_string();
-        for (_, level) in station.levels.iter_mut() {
-            level.atmos = Atmosphere::new_filled(&level.tile_map);
-        }
-        let (rx, ry) = crate::game::demo_scene::OUTPOST_REACTOR;
-        let _ = engine.spawn_with_id((Position::new(outpost, rx, ry, 0), Decoration { kind: 1 }));
-        let derelict = engine.spawn_derelict();
-        engine.turn_to_open_sides();
-        // Every storage tile of every grid gets its hidden container, and
-        // the station's and the derelict's are stocked.
-        crate::game::storage::spawn_units(&mut engine.ecs);
-        crate::game::demo_scene::stock_storage(&mut engine.ecs);
-        crate::game::demo_scene::stock_shuttle(&mut engine.ecs, shuttle);
-        crate::game::demo_scene::stock_derelict(&mut engine.ecs, derelict);
-        engine.mark_demo_stockpiles(shuttle);
-        crate::game::demo_scene::shape_station(&mut engine);
-        crate::game::demo_scene::decorate_station(&mut engine);
-        engine.fill_demo_station();
-        engine.charge_air_pipes();
-        engine.rebuild_power_status();
-        engine.rebuild_light_map();
-        engine
-    }
-
     /// Turn what none of its sides can be used from to where one can be ([`crate::game::front`]).
     pub fn turn_to_open_sides(&mut self) {
         crate::game::schedule::with_grids(&mut self.ecs, |world, grids| {
             crate::game::front::turn_to_open(world.resource::<crate::game::Defs>(), grids);
             crate::game::storage::note_kinds(world, grids);
         });
-    }
-
-    /// Fill the station with air, on every level: its hull only, not the
-    /// space round it.
-    fn fill_demo_station(&mut self) {
-        use crate::game::demo_scene::{STATION_MAX_X, STATION_MAX_Y, STATION_MIN_X, STATION_MIN_Y};
-        let (from, to) = (
-            (STATION_MIN_X, STATION_MIN_Y),
-            (STATION_MAX_X, STATION_MAX_Y),
-        );
-        for (_, level) in self.grids_mut().primary_mut().levels.iter_mut() {
-            level.atmos = Atmosphere::new_filled_in(&level.tile_map, from, to);
-        }
-    }
-
-    /// Fill the pipes every air supply feeds, as if it had run for long.
-    fn charge_air_pipes(&mut self) {
-        crate::game::schedule::with_grids(&mut self.ecs, |world, grids| {
-            for grid in grids.iter_mut() {
-                crate::game::pipes::charge(world.resource::<crate::game::Defs>(), grid);
-            }
-        });
-    }
-
-    /// Mark the stockpiles the station and the `shuttle` start with
-    /// ([`crate::game::demo_scene::STATION_STOCKPILES`]).
-    fn mark_demo_stockpiles(&mut self, shuttle: crate::game::GridId) {
-        use crate::game::demo_scene::{SHUTTLE_STOCKPILES, STATION_STOCKPILES};
-        let station = STATION_STOCKPILES
-            .iter()
-            .flat_map(|&(z, zones)| zones.iter().map(move |&zone| (z, zone)))
-            .map(|(z, zone)| (crate::game::GridId::PRIMARY, z, zone));
-        let aboard = SHUTTLE_STOCKPILES.iter().map(|&zone| (shuttle, 0, zone));
-        for (grid, z, (a, b, filter)) in station.chain(aboard) {
-            let at = |(x, y): (u16, u16)| Position::new(grid, x, y, z);
-            self.mark_stockpile(at(a), at(b), Some(filter));
-        }
-    }
-
-    /// The demo derelict (`crate::game::demo_scene::DERELICT_PLAN`): a
-    /// neutral grid, still, with air but for its breached store, a reactor
-    /// out of fuel and a raider waiting. Its storage is stocked later.
-    /// Returns its id.
-    fn spawn_derelict(&mut self) -> crate::game::GridId {
-        use crate::game::ai::raiders::{spawn_raider, RAIDER_FACTION};
-        use crate::game::sector::{hulks::WRECKS, SectorId};
-        let hulk = &WRECKS[0];
-        crate::game::schedule::with_grids(&mut self.ecs, |world, grids| {
-            let at = (SectorId::HOME, crate::game::demo_scene::DERELICT_TRANSFORM);
-            let id = hulk.place(world, grids, at, "Derelict", false);
-            for at in hulk.posts_on(id) {
-                spawn_raider(world, at, RAIDER_FACTION);
-            }
-            id
-        })
     }
 
     /// The primary grid's base level (level 0), for scene setup and tests.

@@ -4,10 +4,9 @@
 //! things go. The outpost and the derelict are not the player's: none there. The
 //! lockers start empty, each for whatever someone puts in, so they get none.
 
-use crate::game::defs::StockpileFilter::{self, All, Food, Fuel, Materials, Medical, Weapons};
+use crate::game::defs::StockpileFilter::{All, Food, Fuel, Materials, Medical, Weapons};
 
-/// A rectangle of tiles, corners included, and what it keeps.
-type Zone = ((u16, u16), (u16, u16), StockpileFilter);
+use crate::game::scene::Zone;
 
 /// The station's, by level.
 pub const STATION_STOCKPILES: [(i16, &[Zone]); 2] = [

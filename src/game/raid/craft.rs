@@ -1,5 +1,5 @@
-//! The raiders' ship: a narrow boarding craft with its airlock in its nose,
-//! so it fits against any stretch of hull.
+//! The raiders' ship: a finned dart of a boarding craft with its airlock in
+//! its narrow nose, so it fits against any stretch of hull.
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::Mut;
@@ -8,7 +8,7 @@ use bevy_ecs::world::World;
 use crate::game::ai::raiders::{shoddy, spawn_raider};
 use crate::game::atmosphere::Atmosphere;
 use crate::game::defs::Defs;
-use crate::game::demo_scene::plan::Plan;
+use crate::game::demo_scene::{plan::Plan, slant_hull};
 use crate::game::dock::PortRef;
 use crate::game::equipment::{despawn_tree, Contents, EquipSlot, Equipment};
 use crate::game::grid::{GridId, GridOwner, GridTransform, Grids};
@@ -25,27 +25,30 @@ pub const CRAFT_NAME: &str = "Raider craft";
 const PLAN: Plan = Plan {
     origin: (0, 0),
     rows: &[
-        "##A##", //
-        "#[=]#", //
-        "#===#", //
-        "#=H=#", //
-        "#[=]#", //
-        "#S==#", //
-        "#===#", //
-        "##o##", //
-        "*J*J*", //
+        "**#A#**", //
+        "*##=##*", //
+        "*#[=]#*", //
+        "*#===#*", //
+        "##===##", //
+        "#[=H==#", //
+        "#S===]#", //
+        "##===##", //
+        "*#===#*", //
+        "*#===#*", //
+        "###o###", //
+        "J*J*J*J", //
     ],
 };
 
 /// The airlock in its nose.
-pub(super) const PORT: (u16, u16) = (2, 0);
+pub(super) const PORT: (u16, u16) = (3, 0);
 
 /// Tiles either side of the port it takes up, and how long it is.
-pub(super) const HALF_WIDTH: i64 = 2;
-pub(super) const LENGTH: u16 = 9;
+pub(super) const HALF_WIDTH: i64 = 3;
+pub(super) const LENGTH: u16 = 12;
 
 /// Its reactor (two tiles by two), and how much fuel is in it: full.
-const REACTOR: (u16, u16) = (2, 5);
+const REACTOR: (u16, u16) = (3, 8);
 const FUEL: u32 = 36_000;
 
 /// The backpack.
@@ -67,7 +70,7 @@ const CUTTER: [(u16, u16); 2] = [(111, 1), (89, 2)];
 const WITH_TOOLS: usize = 2;
 
 /// Where the raiders stand, those nearest the airlock first.
-pub(super) const PLACES: [(u16, u16); 7] = [(2, 1), (1, 1), (3, 1), (2, 2), (1, 2), (3, 2), (2, 4)];
+pub(super) const PLACES: [(u16, u16); 7] = [(3, 1), (3, 2), (2, 2), (4, 2), (3, 3), (2, 3), (4, 3)];
 
 /// The most it carries.
 pub const MOST: u16 = PLACES.len() as u16;
@@ -94,6 +97,7 @@ pub(crate) fn spawn(
     let mut map = TileMap::filled(rows[0].len() as u16, rows.len() as u16, TileKind::Floor);
     map.set_underlay(Underlay::Space);
     plan.draw(&mut map);
+    slant_hull(&mut map);
     let mut level = Level::new(map);
     level.atmos = Atmosphere::new_filled(&level.tile_map);
     let id = grids.spawn_grid(Levels::single(level), at, false);

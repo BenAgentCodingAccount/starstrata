@@ -44,6 +44,8 @@ pub struct Automatic {
     pink: &'static [(u16, u16)],
     /// The tiles the teal wire runs under.
     teal: &'static [(u16, u16)],
+    /// How far the tiles of both lie from where they run ([`Self::moved`]).
+    by: (i16, i16),
 }
 
 /// The suit room at the corridor's west end.
@@ -78,6 +80,7 @@ pub const SUIT_ROOM: Automatic = Automatic {
         (65, 91),
         (66, 91),
     ],
+    by: (0, 0),
 };
 
 /// The suit room on the docking bridge ([`super::pier`]).
@@ -111,11 +114,38 @@ pub const EVA_ROOM: Automatic = Automatic {
         (122, 94),
         (122, 95),
     ],
+    by: (0, 0),
 };
 
+/// `(x, y)`, `by` further on.
+const fn on((x, y): (u16, u16), by: (i16, i16)) -> (u16, u16) {
+    (x.wrapping_add_signed(by.0), y.wrapping_add_signed(by.1))
+}
+
+/// `f`, `by` further on.
+const fn part(f: Facing, by: (i16, i16)) -> Facing {
+    (on(f.0, by), f.1)
+}
+
 impl Automatic {
+    /// The same one, `by` further on.
+    pub const fn moved(self, by: (i16, i16)) -> Self {
+        Self {
+            outer: on(self.outer, by),
+            inner: on(self.inner, by),
+            switches: [part(self.switches[0], by), part(self.switches[1], by)],
+            sensor: part(self.sensor, by),
+            pump: part(self.pump, by),
+            vent: on(self.vent, by),
+            logic: part(self.logic, by),
+            pink: self.pink,
+            teal: self.teal,
+            by: (self.by.0 + by.0, self.by.1 + by.1),
+        }
+    }
+
     /// Put what the airlock is made of onto the station's level 0, `map`.
-    pub(super) fn build(&self, map: &mut TileMap) {
+    pub(crate) fn build(&self, map: &mut TileMap) {
         let things = [
             (self.switches[0], TileKind::SignalSwitch),
             (self.switches[1], TileKind::SignalSwitch),
@@ -132,7 +162,8 @@ impl Automatic {
         let open = TileState::Door { open: true };
         let _ = map.set_state(self.inner.0, self.inner.1, open);
         for (kind, tiles) in [(PINK, self.pink), (TEAL, self.teal)] {
-            for &(x, y) in tiles {
+            for &at in tiles {
+                let (x, y) = on(at, self.by);
                 let laid = map.laid(x, y).with(kind);
                 let _ = map.set_laid(x, y, laid);
             }
@@ -174,8 +205,7 @@ impl Automatic {
     }
 }
 
-/// How the parts of both are set.
-pub(crate) fn rules() -> BTreeMap<(u16, u16), Wired> {
-    let both = [SUIT_ROOM, EVA_ROOM];
+/// How the parts of `both` are set.
+pub(crate) fn rules(both: &[Automatic]) -> BTreeMap<(u16, u16), Wired> {
     both.iter().flat_map(Automatic::rules).collect()
 }

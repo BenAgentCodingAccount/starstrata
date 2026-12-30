@@ -6,6 +6,7 @@
 //! reactor on level 0 powers the wall lights of both.
 
 use super::plan::Plan;
+use super::slant_hull;
 use crate::game::grid::GridTransform;
 use crate::game::level::{Level, Levels};
 use crate::game::world::{TileKind, TileMap, Underlay};
@@ -78,6 +79,7 @@ pub fn outpost_levels() -> Levels {
         let mut map = TileMap::filled(OUTPOST_WIDTH, OUTPOST_HEIGHT, TileKind::Floor);
         map.set_underlay(Underlay::Space);
         plan.draw(&mut map);
+        slant_hull(&mut map);
         Level::new(map)
     };
     Levels::from_levels(-1, vec![level(&OUTPOST_LOWER), level(&OUTPOST_TOP)])

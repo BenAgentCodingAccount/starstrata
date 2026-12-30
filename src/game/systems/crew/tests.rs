@@ -444,7 +444,11 @@ fn crew_can_enter_door_open_and_closed() {
 fn crew_routine_validate_demo_routines() {
     let engine = GameEngine::new_demo_scene();
     assert!(
-        crate::game::routine::validate_routines(engine.grids(), engine.defs()),
+        crate::game::routine::validate_routines(
+            engine.grids(),
+            engine.defs(),
+            crate::game::routine::Station::Small
+        ),
         "all demo routines must be valid"
     );
 }

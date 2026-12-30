@@ -33,7 +33,8 @@ asks about shapes must ask that first (`TileMap::is_by_shape`).
   room seems thin: a machine that tops it up would never stop.
 - **Shots, sight, meteoroids, people adrift** meet its real surface
   (`guns/surface.rs`), and **ships** its solid part (`collision/shaped.rs`).
-- **Light** goes round it, and lights what is solid of it and the wall behind.
+- **Light** goes round it, and lights what is solid of it and the wall behind. A
+  corner of the hull has the light of the walls beside it.
 - **What hangs on a wall** (lights, turrets, mining modules) needs a side that is
   solid all along (`TileMap::is_flush`).
 - **A raiders' charge** goes on a whole wall only.
@@ -51,9 +52,13 @@ under the tool in hand; F goes through them and R turns the one chosen.
 
 ## Where they are
 
-- **The station** (`demo_scene/shapes.rs`): the corners of the hull are slanted
-  and every room's corner is rounded, worked out from the finished floor plan. A
+- **The stations and the shuttle** (`demo_scene/shapes.rs`): the corners of the
+  hull are slanted and every room's corner is rounded, worked out from the finished
+  floor plan. A wall in steps of one tile becomes one slanting line, inside and
+  out, of glass where it is between windows. A
   corner stays square where a door leads into it, something hangs over it or lies
   on it, or it is the only place to use something from.
+- **Raiders' and traders' ships, derelicts, outposts and beacons**: only the corners
+  of the hull (`slant_hull`).
 - **Asteroids** (`sector/belt.rs`): the outer corners of plain rock are slanted
   and give half the ore. Rock with a vein in it is whole, and so is what mining lays bare.

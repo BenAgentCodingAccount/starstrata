@@ -253,12 +253,39 @@ fn light_shapes(
     for &(li, (x, y)) in &shaped {
         let (map, defs) = (levels[li].tile_map, levels[li].defs);
         let lvl = values[li][idx(li, (x, y))].saturating_sub(1);
-        let walls = sides_of(map, x, y)
-            .filter(|&(x, y)| map.shape(x, y).is_none() && blocks_light(defs, map, x, y));
-        for at in walls {
+        for at in walls_by(defs, map, (x, y)) {
             raise(values, li, idx(li, at), lvl);
         }
     }
+    // A corner of the hull has no light but its walls'.
+    let corners: BTreeSet<_> = shaped
+        .iter()
+        .flat_map(|&(li, at)| {
+            let (map, defs) = (levels[li].tile_map, levels[li].defs);
+            let beyond = walls_by(defs, map, at).flat_map(move |(x, y)| sides_of(map, x, y));
+            beyond.chain([at]).map(move |at| (li, at))
+        })
+        .collect();
+    for (li, (x, y)) in corners {
+        let (map, defs) = (levels[li].tile_map, levels[li].defs);
+        if dark_shape(defs, map, x, y).is_none() {
+            continue;
+        }
+        let lvl = walls_by(defs, map, (x, y)).map(|at| values[li][idx(li, at)]);
+        let lvl = lvl.max().unwrap_or(0).saturating_sub(1);
+        raise(values, li, idx(li, (x, y)), lvl);
+    }
+}
+
+/// The whole tiles on the sides of `(x, y)` that stop light.
+fn walls_by<'a>(
+    defs: &'a Defs,
+    map: &'a TileMap,
+    (x, y): (u16, u16),
+) -> impl Iterator<Item = (u16, u16)> + 'a {
+    let whole = move |&(x, y): &(u16, u16)| map.shape(x, y).is_none();
+    let sides = sides_of(map, x, y).filter(whole);
+    sides.filter(move |&(x, y)| blocks_light(defs, map, x, y))
 }
 
 /// The tiles on the sides of `(x, y)`, on the map.
@@ -369,6 +396,26 @@ mod tests {
         let lm = compute_light_map(Defs::builtin(), &map, &power, &[], None);
         assert!(light_at(&lm, 1, 1) > 1);
         assert_eq!(light_at(&lm, 0, 1), light_at(&lm, 1, 1) - 1);
+    }
+
+    /// A slanted corner of the hull is lit as the walls beside it are.
+    #[test]
+    fn a_corner_of_the_hull_is_lit_by_its_walls() {
+        use crate::game::world::{ShapeForm, TileShape};
+        let mut map = TileMap::filled(5, 5, TileKind::Space);
+        for (x, y) in (1..4).flat_map(|y| (1..4).map(move |x| (x, y))) {
+            map.set_tile(x, y, TileKind::Wall).unwrap();
+        }
+        map.set_tile(2, 2, TileKind::Lamp).unwrap();
+        let slant = TileShape::new(ShapeForm::Slant, 3, false);
+        map.set_shape(1, 1, Some(slant)).unwrap();
+        let power = PowerStatus {
+            powered: vec![(2, 2)],
+            ..Default::default()
+        };
+        let lm = compute_light_map(Defs::builtin(), &map, &power, &[], None);
+        assert!(light_at(&lm, 2, 1) > 1);
+        assert_eq!(light_at(&lm, 1, 1), light_at(&lm, 2, 1) - 1);
     }
 
     fn empty_map() -> TileMap {

@@ -84,10 +84,21 @@ impl RoutineSpot {
     }
 }
 
+/// The stations there are routines for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Station {
+    /// Where a new game starts ([`crate::game::home`]).
+    Home,
+    /// The tests' ([`crate::game::demo_scene`]).
+    Small,
+}
+
 /// One crew member's routine: home (bunk) and work spot. Defined in
 /// `assets/defs/routines.ron` ([`crate::game::defs::Defs::routines`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoutineDef {
+    /// Which station it is for.
+    pub station: Station,
     /// Crew role.
     pub role: CrewRole,
     /// Home (bunk).
@@ -140,11 +151,12 @@ pub fn goal_spot(def: &RoutineDef, phase: Phase, bleeding: bool) -> (RoutineSpot
     }
 }
 
-/// Verify that every home, work and medbay spot of every routine in
-/// `defs` is enterable by crew, and that a path exists from each home to
+/// Verify that every home, work and medbay spot of every routine for
+/// `station` in `defs` is enterable by crew, and that a path exists from each home to
 /// its work spot and its medbay (across levels and docks).
-pub fn validate_routines(grids: &Grids, defs: &Defs) -> bool {
-    defs.routines.iter().all(|def| {
+pub fn validate_routines(grids: &Grids, defs: &Defs, station: Station) -> bool {
+    let mut here = defs.routines.iter().filter(|r| r.station == station);
+    here.all(|def| {
         let enterable = |spot: RoutineSpot| {
             grids
                 .get(GridId(spot.grid))

@@ -10,7 +10,7 @@ use crate::game::atmosphere::{Atmosphere, GasMix};
 use crate::game::defs::Defs;
 use crate::game::demo_scene::plan::Plan;
 use crate::game::demo_scene::{
-    DERELICT_BREACH, DERELICT_PLAN, DERELICT_RAIDER, DERELICT_REACTOR, DERELICT_STORE,
+    slant_hull, DERELICT_BREACH, DERELICT_PLAN, DERELICT_RAIDER, DERELICT_REACTOR, DERELICT_STORE,
 };
 use crate::game::farming::{grown, Tray};
 use crate::game::grid::{Grid, GridId, GridOwner, GridTransform, Grids};
@@ -259,6 +259,7 @@ impl Hulk {
         let mut map = TileMap::filled(rows[0].len() as u16, rows.len() as u16, TileKind::Floor);
         map.set_underlay(Underlay::Space);
         self.plan.draw(&mut map);
+        slant_hull(&mut map);
         if let Some(((x, y), _)) = self.breach {
             let _ = map.set_tile(x, y, TileKind::Space);
         }
