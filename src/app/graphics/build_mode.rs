@@ -15,10 +15,10 @@
 
 use starstrata::game::blueprint::designate::Plan;
 use starstrata::game::construction::{SiteAction, Structure};
-use starstrata::game::defs::{Defs, PaintColorId, StockpileFilter};
+use starstrata::game::defs::{Defs, EmblemId, PaintColorId, StockpileFilter};
 use starstrata::game::engine::Brush;
 use starstrata::game::facing;
-use starstrata::game::world::{Heading, Paint, Position, TileKind};
+use starstrata::game::world::{Art, Heading, Paint, Position, TileKind};
 use starstrata::game::GameEngine;
 use starstrata::render::build_preview::PreviewTile;
 use starstrata::render::RenderBackend;
@@ -46,6 +46,18 @@ pub(super) enum BuildTool {
     StockpileRect(Option<StockpileFilter>),
     /// Paint the floor of a rectangle, or take its paint off.
     Paint(Brush),
+    /// Paint an emblem or words with their middle on the tile clicked.
+    Stencil(Stencil, PaintColorId),
+}
+
+/// What is painted over several tiles at once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Stencil {
+    Emblem(EmblemId),
+    /// [`BuildMode::words`], one tile high, or two.
+    Words {
+        large: bool,
+    },
 }
 
 /// The tool in hand and where the left button went down with it.
@@ -56,6 +68,8 @@ pub(super) struct BuildMode {
     pub turned: Option<Heading>,
     /// The paint colour last chosen, kept with no tool in hand.
     pub color: Option<PaintColorId>,
+    /// The words last typed to paint, kept too.
+    pub words: String,
     /// The makes last chosen in the build window of what has several, kept
     /// too.
     pub makes: Vec<SiteAction>,
@@ -99,6 +113,7 @@ impl BuildMode {
         *self = Self {
             color: self.color,
             makes: std::mem::take(&mut self.makes),
+            words: std::mem::take(&mut self.words),
             ..Self::with(tool)
         };
     }
@@ -112,6 +127,22 @@ impl BuildMode {
     /// Put the tool away.
     pub fn stop(&mut self) {
         self.take(BuildTool::None);
+    }
+
+    /// The emblem or words in hand, with their colour and the way their top
+    /// is.
+    fn art(&self) -> Option<(Art<'_>, PaintColorId, Heading)> {
+        let BuildTool::Stencil(stencil, color) = self.tool else {
+            return None;
+        };
+        let art = match stencil {
+            Stencil::Emblem(id) => Art::Emblem(id),
+            Stencil::Words { large } => Art::Words {
+                words: &self.words,
+                large,
+            },
+        };
+        Some((art, color, self.turned.unwrap_or(Heading::N)))
     }
 
     /// The way a marking is painted: untouched, as its picture in the
@@ -156,6 +187,7 @@ pub(super) fn badge(defs: &Defs, build: &BuildMode, blocked: bool) -> Option<Str
     let turns = match tool {
         BuildTool::Place(action) => facing::turns(defs, action) || action.shape().is_some(),
         BuildTool::Paint(brush) => marking_turns(defs, brush),
+        BuildTool::Stencil(..) => true,
         _ => false,
     };
     let turn = match tool {
@@ -210,6 +242,17 @@ pub(super) fn tool_name(defs: &Defs, tool: BuildTool) -> String {
         }
         BuildTool::StockpileRect(None) => "Remove stockpile".to_string(),
         BuildTool::Paint(brush) => brush_name(defs, brush),
+        BuildTool::Stencil(stencil, c) => {
+            let color = defs.paint.color(c).map_or("", |c| c.name.as_str());
+            let what = match stencil {
+                Stencil::Emblem(id) => {
+                    let emblem = defs.paint.emblem(id);
+                    emblem.map_or(String::new(), |e| e.name.clone())
+                }
+                Stencil::Words { .. } => "words".into(),
+            };
+            format!("Floor paint: {what}, {color}")
+        }
     }
 }
 
@@ -255,6 +298,11 @@ pub(super) fn turn(
         BuildTool::Place(action) => action,
         BuildTool::Paint(brush) if marking_turns(engine.defs(), brush) => {
             ui.build.turned = facing::next(ui.build.paint_turn(), Heading::S);
+            return;
+        }
+        BuildTool::Stencil(..) => {
+            let turned = ui.build.turned.unwrap_or(Heading::N);
+            ui.build.turned = facing::next(turned, Heading::N);
             return;
         }
         BuildTool::Paint(_) => {
@@ -316,6 +364,15 @@ pub(super) fn follow(
             }
             // Paused, no tick would have the readout count again.
             ui.resources.tally.forget();
+            return;
+        }
+        BuildTool::Stencil(..) => {
+            let art = ui.build.art();
+            let painted = art.map(|(art, color, turn)| engine.paint_art(to, art, color, turn));
+            if painted == Some(0) {
+                ui.say("Nothing to paint there");
+            }
+            ui.world.forget();
             return;
         }
         BuildTool::Paint(brush) => {
@@ -410,6 +467,14 @@ pub(super) fn preview(
             };
             let tiles = engine.plan_stockpile(from, to, filter).into_iter();
             tiles.map(|at| (at, shown)).collect()
+        }
+        BuildTool::Stencil(..) => {
+            let art = ui.build.art();
+            let plan = art.map(|(art, color, turn)| engine.plan_art(to, art, color, turn));
+            return Preview {
+                paint: plan.unwrap_or_default(),
+                ..Preview::default()
+            };
         }
         BuildTool::Paint(brush) => {
             let paint = engine.plan_paint(from, to, brush, ui.build.paint_turn());

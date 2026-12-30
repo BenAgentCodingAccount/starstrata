@@ -173,7 +173,7 @@ impl Plan {
             let _ = map.set_subfloor(x, y, !bare);
             let _ = map.set_laid(x, y, laid);
             if let Some(wall) = light {
-                let _ = map.set_fixture((x, y, wall), Some(Fixture::new(FixtureKind::WallLight)));
+                let _ = map.set_fixture((x, y, wall), Some(Fixture::new(FixtureKind::WALL_LIGHT)));
             }
         }
     }
@@ -203,7 +203,7 @@ mod tests {
         assert!(!map.has_subfloor(2, 1));
         assert_eq!(
             map.fixture((1, 1, Heading::N)),
-            Some(Fixture::new(FixtureKind::WallLight))
+            Some(Fixture::new(FixtureKind::WALL_LIGHT))
         );
         assert_eq!(map.fixtures().len(), 1);
     }

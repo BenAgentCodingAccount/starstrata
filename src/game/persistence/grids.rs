@@ -33,6 +33,7 @@ pub(super) fn grid_record(grid: &Grid) -> GridRecord {
         unfinished: grid.unfinished,
         pipes: grid.pipes.nets.clone(),
         name: grid.name.clone(),
+        machine_log: grid.machine_log.clone(),
     }
 }
 
@@ -140,6 +141,10 @@ pub(super) fn grid_from_record(
     }
     grid.pipes.nets.clone_from(&record.pipes);
     grid.name.clone_from(&record.name);
+    if record.machine_log.0.len() > crate::game::machine_log::KEPT {
+        return Err(bad(format!("grid {}'s machine log is too long", record.id)));
+    }
+    grid.machine_log.clone_from(&record.machine_log);
     let (vx, vy, vangle) = record.velocity;
     grid.velocity = GridVelocity {
         x: vx,
@@ -296,6 +301,9 @@ fn level_from_record(record: &LevelRecord, defs: &Defs) -> Result<Level, LoadErr
     }
     for (&at, &fixture) in &record.fixtures {
         on_map(at.0, at.1, "a wall fixture")?;
+        if !defs.has_fixture(fixture.kind) || !defs.displays.knows(fixture.shows) {
+            return Err(bad(format!("what hangs at {at:?} is not known")));
+        }
         tile_map
             .set_fixture(at, Some(fixture))
             .map_err(set_failed)?;

@@ -22,6 +22,7 @@ mod laid;
 mod layers;
 mod paint;
 mod power;
+mod screens;
 mod site_menu;
 mod stockpiles;
 #[cfg(test)]
@@ -45,7 +46,8 @@ pub use flung::FlungLayer;
 pub use ghosts::Ghost;
 pub use laid::LaidView;
 pub use layers::{LayerOrders, SpriteLayers, MAX_LAYERS};
-pub use paint::TilePaint;
+pub use paint::{ArtLook, Cell, TilePaint};
+pub use screens::ScreenView;
 pub use site_menu::site_menu_at;
 pub use text::{inventory_lines, snapshot_to_grid};
 
@@ -355,6 +357,8 @@ pub struct RenderSnapshot {
     /// Marks on this layer's tiles, drawn under people and things: bullet
     /// holes, blood (`render::shots`, put on by the window each frame).
     pub marks: Vec<Dab>,
+    /// The pictures of this layer's wall screens, over its walls.
+    pub screens: Cells<ScreenView>,
     /// Shots in the air and what they throw off, over every grid, in this
     /// grid's frame (the top snapshot only).
     pub shots: Vec<Dab>,

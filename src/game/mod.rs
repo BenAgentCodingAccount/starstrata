@@ -55,6 +55,7 @@ pub mod level;
 pub mod lighting;
 pub mod look;
 pub mod looting;
+pub mod machine_log;
 pub mod medical;
 pub mod melee;
 pub mod meteoroids;
@@ -104,6 +105,7 @@ pub mod test_room;
 #[cfg(test)]
 pub(crate) mod test_support;
 pub mod thrust;
+mod tile_set;
 pub mod trade;
 pub mod traits;
 pub mod trig;

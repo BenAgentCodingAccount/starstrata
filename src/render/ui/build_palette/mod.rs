@@ -22,7 +22,7 @@ const SEARCH_H: i32 = 36;
 const TAB_H: i32 = 38;
 const HEADING_H: i32 = 24;
 /// A card's height, less where they would not fit.
-const CARD_H: (i32, i32) = (36, 54);
+const CARD_H: (i32, i32) = (34, 54);
 /// The narrowest a card is.
 const CARD_W: i32 = 176;
 /// Under this height a card has only its name.

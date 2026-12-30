@@ -25,11 +25,19 @@ pub struct LookFixture {
     pub on: bool,
     /// It has power this tick.
     pub powered: bool,
+    /// It needs power at all: a sign doesn't.
+    pub works: bool,
+    /// Using the tile switches it ([`crate::game::fixtures::is_switched`]).
+    pub switched: bool,
 }
 
 impl LookFixture {
-    /// Its name and state: "Wall light (on)", "(off)" or "(no power)".
+    /// Its name and state: "Wall light (on)", "(off)" or "(no power)";
+    /// only its name when there is nothing to work.
     pub fn label(&self) -> String {
+        if !self.works {
+            return self.name.clone();
+        }
         let state = match (self.on, self.powered) {
             (false, _) => "off",
             (true, true) => "on",
@@ -563,6 +571,8 @@ fn fixtures_over(
         .range((x, y, Heading::S)..=(x, y, Heading::W))
         .map(|(&(_, _, wall), f)| LookFixture {
             name: defs.fixture(f.kind).name.clone(),
+            works: defs.fixture(f.kind).is_powered(),
+            switched: crate::game::fixtures::is_switched(defs, *f),
             wall,
             on: f.on,
             powered: level.power.fixture_powered(x, y, wall),

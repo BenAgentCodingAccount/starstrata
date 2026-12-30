@@ -12,7 +12,7 @@ use crate::game::heading::Heading;
 use crate::game::world::{Paint, Position};
 use crate::game::GameEngine;
 use crate::render::shots::place::layer_of;
-use crate::render::snapshot::{Color, Ghost, RenderSnapshot};
+use crate::render::snapshot::{ArtLook, Color, Ghost, RenderSnapshot};
 use crate::render::sprite_registry::SpriteRegistry;
 use crate::render::square::square;
 
@@ -118,6 +118,7 @@ pub fn push_paint_preview(
             edge: Some(PreviewTile::Ok.colors().1),
             laid: None,
             shaped: None,
+            art: None,
         };
         let floor = paint.floor.and_then(rgb);
         let floor = floor.map(|c| ghost(sprites.painted_plate(), c, Heading::N));
@@ -125,6 +126,17 @@ pub fn push_paint_preview(
             let picture = sprites.paint_pattern(m.pattern)?;
             Some(ghost(picture, rgb(m.color)?, m.turn))
         });
+        // An emblem and words are seen whole over what is painted there.
+        if let Some(art) = paint.art.and_then(|art| ArtLook::of(defs, art)) {
+            layer.ghosts.push(Ghost {
+                picture: None,
+                art: Some(art),
+                fill: Some(PreviewTile::Ok.colors().0),
+                edge: None,
+                ..ghost(sprites.painted_plate(), art.color, Heading::N)
+            });
+            continue;
+        }
         layer.ghosts.extend(floor.into_iter().chain(marking));
     }
 }

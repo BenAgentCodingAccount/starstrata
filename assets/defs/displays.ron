@@ -1,0 +1,73 @@
+// What signs and screens can say.
+//
+//   station_names: what a new game's station may be called: serious, 4 to 18
+//                  letters (one is picked at random; Grid::name keeps it)
+//   departments: id:     number used in saves; never reuse or renumber one
+//                name:   on signs and screens
+//                color:  (r, g, b) it is known by
+//                emblem: an emblem of paint.ron
+//   pictures:    id:     number used in saves; never reuse or renumber one
+//                name:   in the list of what a screen can show
+//                sprite: its picture under assets/sprites/, 2 by 1 tiles
+(
+    station_names: [
+        "Halcyon Station",
+        "Meridian Station",
+        "Port Ansel",
+        "Kestrel Station",
+        "Tycho Landing",
+        "Corvane Station",
+        "Port Meridian",
+        "Ashford Station",
+        "Calder Station",
+        "Lindqvist Dock",
+        "Port Sorrel",
+        "Arden Station",
+        "Vantage Point",
+        "Holloway Station",
+        "Port Verity",
+        "Stellwagen",
+        "Brannock Station",
+        "Thorne Station",
+        "Port Harrow",
+        "Lysander Station",
+        "Marlowe Station",
+        "Erebus Dock",
+        "Port Callow",
+        "Whitlock Station",
+        "Orrin Station",
+        "Keller Point",
+        "Port Desmond",
+        "Sable Station",
+        "Aldous Station",
+        "Port Winter",
+        "Farrow Station",
+        "Talbot Station",
+        "Cassel Reach",
+        "Port Iridian",
+        "Hadley Station",
+        "Norrland Station",
+        "Quill Station",
+        "Port Lumen",
+        "Dunmore Station",
+        "Veritas Station",
+    ],
+    departments: [
+        (id: 1, name: "Engineering", color: (232, 130, 45), emblem: 1),
+        (id: 2, name: "Medical", color: (38, 176, 162), emblem: 2),
+        (id: 3, name: "Cargo", color: (163, 158, 92), emblem: 3),
+        (id: 4, name: "Command", color: (56, 130, 220), emblem: 4),
+        (id: 5, name: "Hydroponics", color: (62, 163, 80), emblem: 5),
+        (id: 6, name: "Galley", color: (246, 170, 66), emblem: 6),
+        (id: 7, name: "Quarters", color: (150, 82, 204), emblem: 7),
+        (id: 8, name: "Security", color: (214, 62, 66), emblem: 8),
+        (id: 9, name: "Docking", color: (242, 190, 52), emblem: 9),
+        (id: 10, name: "Maintenance", color: (140, 143, 152), emblem: 10),
+    ],
+    pictures: [
+        (id: 1, name: "Ringed giant", sprite: "entities/pictures/giant"),
+        (id: 2, name: "Mountain lake", sprite: "entities/pictures/lake"),
+        (id: 3, name: "Forest", sprite: "entities/pictures/forest"),
+        (id: 4, name: "City at night", sprite: "entities/pictures/city"),
+    ],
+)

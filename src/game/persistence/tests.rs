@@ -1287,6 +1287,7 @@ fn paint(color: u16) -> crate::game::world::Paint {
             turn: crate::game::heading::Heading::E,
             color: PaintColorId(5),
         }),
+        art: None,
     }
 }
 

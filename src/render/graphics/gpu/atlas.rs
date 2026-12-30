@@ -15,7 +15,9 @@
 use crate::game::fast_hash::FastMap;
 
 use super::batch::ImageKey;
+use crate::game::world::Heading;
 use crate::render::graphics::limits::{MAX_ATLAS_COUNT, MAX_ATLAS_DIMENSION};
+use crate::render::snapshot::Cell;
 
 /// Atlas page side length in pixels.
 pub const ATLAS_SIZE: u32 = MAX_ATLAS_DIMENSION;
@@ -127,12 +129,22 @@ impl AtlasLayout {
 
     /// Where an image sits, or `None` when it is not in the atlas.
     pub fn spot(&self, key: ImageKey) -> Option<AtlasSpot> {
-        self.spots.get(&key).copied()
+        let ImageKey::Cell(Cell { sprite, at, of }) = key else {
+            return self.spots.get(&key).copied();
+        };
+        let whole = self.spots.get(&ImageKey::Entity(sprite, Heading::S))?;
+        let [u0, v0, u1, v1] = whole.uv;
+        let (w, h) = ((u1 - u0) / f32::from(of.0), (v1 - v0) / f32::from(of.1));
+        let (u, v) = (u0 + w * f32::from(at.0), v0 + h * f32::from(at.1));
+        Some(AtlasSpot {
+            page: whole.page,
+            uv: [u, v, u + w, v + h],
+        })
     }
 
     /// Whether an image is in the atlas.
     pub fn contains(&self, key: ImageKey) -> bool {
-        self.spots.contains_key(&key)
+        self.spot(key).is_some()
     }
 
     /// How many pages are open (at least one).
@@ -439,9 +451,10 @@ mod tests {
         let mut key = 0u64;
         for file in &files {
             let s = SpriteLoader::load_native(file, ONE_TILE).unwrap();
-            // Those of shaped walls only as they are.
-            let shaped = file.components().any(|c| c.as_os_str() == "shaped");
-            for _ in 0..if shaped { 1 } else { 3 } {
+            // Those of shaped walls, floor paint and screens only as they are.
+            let once = ["shaped", "paint", "emblems", "pictures"];
+            let once = once.map(|dir| file.components().any(|c| c.as_os_str() == dir));
+            for _ in 0..if once.contains(&true) { 1 } else { 3 } {
                 key += 1;
                 let up = atlas.add_rgba(ImageKey::Glyph(key), s.width(), s.height(), s.as_bytes());
                 assert!(up.is_some(), "{} did not fit", file.display());

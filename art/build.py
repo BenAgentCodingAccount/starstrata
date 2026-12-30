@@ -15,8 +15,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from draw import clothing, crops, effects, food, furniture, games, ground, held, hull, machines, materials, morgue  # noqa: E402
-from draw import medical, openings, organs, paint, people, shaped, tools, veins, ways, weapons, worn  # noqa: E402
+from draw import clothing, crops, decor, effects, emblems, food, furniture, games, ground, held, hull, machines, materials, morgue  # noqa: E402
+from draw import medical, openings, organs, paint, people, shaped, tools, veins, walls, ways, weapons, worn  # noqa: E402
 from draw.finish import item, on_deck  # noqa: E402
 from kit import Canvas  # noqa: E402
 
@@ -75,7 +75,19 @@ def pictures():
             yield f"entities/worn/{f.__name__}_{h}", lambda f=f, h=h: f(h)
         yield f"entities/fixtures/wall_light_{h}", lambda h=h: effects.wall_light(h, True)
         yield f"entities/fixtures/wall_light_off_{h}", lambda h=h: effects.wall_light(h, False)
+        for name in walls.SIGNS:
+            yield f"entities/fixtures/sign_{name}_{h}", lambda n=name, h=h: walls.sign(n, h)
+        for f in walls.PLAIN:
+            yield f"entities/fixtures/{f.__name__}_{h}", lambda f=f, h=h: f(h)
+        for lit, off in ((True, ""), (False, "_off")):
+            yield f"entities/fixtures/screen{off}_{h}", lambda h=h, lit=lit: walls.screen(h, lit)
+        for how in ("", "_off", "_alert", "_alarm"):
+            yield f"entities/fixtures/status{how}_{h}", lambda h=h, how=how: walls.status(h, how)
     yield "entities/reactor", effects.reactor
+    for name, f in decor.ALL.items():
+        yield f"entities/decor/{name}", f
+    for name, f in decor.PICTURES.items():
+        yield f"entities/pictures/{name}", f
 
     for f in (effects.bullet_hole, effects.scorch, effects.blood_spatter, effects.sparks, effects.dust_puff):
         yield f"entities/effects/{f.__name__}", lambda f=f: _bare(f)
@@ -99,6 +111,11 @@ def tiles():
         yield f"tiles/{name}", getattr(ground, name)
     for f in paint.WHOLE:
         yield f"tiles/paint/{f.__name__}", f
+    for name in emblems.MARKS:
+        yield f"tiles/emblems/{name}", lambda n=name: emblems.department(n)
+    for name, f in emblems.FLOOR.items():
+        yield f"tiles/emblems/{name}", f
+    yield "tiles/paint/letters", emblems.letters
     # Turned to each side in turn; west is no mirrored east.
     for f in paint.TURNED:
         for i, h in enumerate("nesw"):

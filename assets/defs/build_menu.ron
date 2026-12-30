@@ -42,7 +42,7 @@
             (what: Structure(CableRiser), about: "Takes every cable, pipe and signal wire up or down to the next level."),
         ]),
         (name: "Lights", things: [
-            (what: Fixture(WallLight), about: "Lights a room from the wall and takes up no floor.", goes_on: Some("A wall, facing the room")),
+            (what: Fixture(1), about: "Lights a room from the wall and takes up no floor.", goes_on: Some("A wall, facing the room")),
             (what: Structure(Lamp), about: "As bright as a wall light, but stands on the floor: for the middle of a large room."),
         ]),
         (name: "Other", things: [
@@ -150,6 +150,59 @@
             (what: Structure(SignalSwitch), about: "Sends its number for as long as it is on."),
             (what: Structure(SignalSensor), about: "Sends what it reads: air pressure, a gas, heat, people near, a pipe, a battery."),
             (what: Structure(LogicBox), about: "Makes one number out of two: sums, comparisons, a memory or a delay."),
+        ]),
+    ]),
+    // Floor paint, emblems and words have a tab of their own, made in code: they
+    // are not built.
+    (name: "Signs & Screens", groups: [
+        (name: "Screens and signs", things: [
+            (what: Fixture(2), about: "Shows what you choose: the time, power, fuel, alerts, the crew, a graph or a picture. Click it to see it large. Those side by side that show the same join into one.", goes_on: Some("A wall, facing the room")),
+            (what: Fixture(3), about: "Green while all is well, orange while something is wrong and red in danger.", goes_on: Some("A wall, facing the room")),
+            (what: Fixture(20), about: "Says which part of the station this is. It needs no power.", goes_on: Some("A wall, facing the room")),
+            (what: Fixture(21), about: "Says which part of the station this is. It needs no power.", goes_on: Some("A wall, facing the room")),
+            (what: Fixture(22), about: "Says which part of the station this is. It needs no power.", goes_on: Some("A wall, facing the room")),
+            (what: Fixture(23), about: "Says which part of the station this is. It needs no power.", goes_on: Some("A wall, facing the room")),
+            (what: Fixture(24), about: "Says which part of the station this is. It needs no power.", goes_on: Some("A wall, facing the room")),
+            (what: Fixture(25), about: "Says which part of the station this is. It needs no power.", goes_on: Some("A wall, facing the room")),
+            (what: Fixture(26), about: "Says which part of the station this is. It needs no power.", goes_on: Some("A wall, facing the room")),
+            (what: Fixture(27), about: "Says which part of the station this is. It needs no power.", goes_on: Some("A wall, facing the room")),
+            (what: Fixture(28), about: "Says which part of the station this is. It needs no power.", goes_on: Some("A wall, facing the room")),
+            (what: Fixture(29), about: "Says which part of the station this is. It needs no power.", goes_on: Some("A wall, facing the room")),
+            (what: Fixture(8), about: "Rotas, lost gloves, a song contest. Only for looks.", goes_on: Some("A wall, facing the room")),
+        ]),
+        (name: "On the wall", things: [
+            (what: Fixture(4), about: "Pipes along the wall that carry nothing. Only for looks.", goes_on: Some("A wall, facing the room")),
+            (what: Fixture(5), about: "Pipes along the wall that carry nothing. Only for looks.", goes_on: Some("A wall, facing the room")),
+            (what: Fixture(6), about: "It moves no air: for that, use an air vent. Only for looks.", goes_on: Some("A wall, facing the room")),
+            (what: Fixture(7), about: "Cables in clips that carry nothing. Only for looks.", goes_on: Some("A wall, facing the room")),
+        ]),
+    ]),
+    (name: "Decorations", groups: [
+        (name: "Furnishings", things: [
+            (what: Object(2), about: "Something green. Only for looks."),
+            (what: Object(3), about: "Broad fronds in a round pot. Only for looks."),
+            (what: Object(4), about: "A long box of leaves, to part a hall from its walkway. Only for looks."),
+            (what: Object(5), about: "A seat along a wall that goes across. Only for looks."),
+            (what: Object(6), about: "A seat along a wall that goes down the map. Only for looks."),
+            (what: Object(15), about: "Woven and worn. Anyone can walk on it. Only for looks."),
+            (what: Object(14), about: "Somewhere to stand and talk. Only for looks."),
+            (what: Object(13), about: "Sold out for years. Only for looks."),
+            (what: Object(21), about: "Whoever built this place, in bronze. Only for looks."),
+        ]),
+        (name: "Cargo and clutter", things: [
+            (what: Object(7), about: "Nailed shut and empty: it holds nothing. Only for looks."),
+            (what: Object(8), about: "Three crates, one on two. They hold nothing. Only for looks."),
+            (what: Object(9), about: "Two tiles long and sealed: it holds nothing. Only for looks."),
+            (what: Object(10), about: "Empty. Only for looks."),
+            (what: Object(11), about: "Four together, empty. Only for looks."),
+            (what: Object(20), about: "Half unpacked since the move. Only for looks."),
+            (what: Object(12), about: "Drawers and a tray of old tools nobody uses. Only for looks."),
+        ]),
+        (name: "Mess", things: [
+            (what: Object(16), about: "Wrappers and cans, dropped and left. Only for looks."),
+            (what: Object(17), about: "Reports nobody read. Only for looks."),
+            (what: Object(18), about: "Years of boots. Only for looks."),
+            (what: Object(19), about: "Something leaked here once. Only for looks."),
         ]),
     ]),
 ]

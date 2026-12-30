@@ -29,31 +29,54 @@ pub struct FixtureDef {
     /// `(item id, count)` to build it, refunded when it comes down.
     #[serde(default)]
     pub cost: Vec<(u16, u16)>,
+    /// Whether it is a screen: it shows what it is told to
+    /// ([`crate::game::world::Shows`]).
+    #[serde(default)]
+    pub screen: bool,
+    /// Whether it lights up by how the station is doing (a status strip).
+    #[serde(default)]
+    pub status: bool,
     /// Its picture: a path under `assets/sprites/` without the extension.
     /// Only viewports read it. Default: none.
     #[serde(default)]
     pub sprite: String,
 }
 
+impl FixtureDef {
+    /// Whether it does something with power, and so can be switched off.
+    pub fn is_powered(&self) -> bool {
+        self.power_draw > 0
+    }
+}
+
 impl Defs {
+    /// Whether there is a fixture of `kind`.
+    pub fn has_fixture(&self, kind: FixtureKind) -> bool {
+        self.fixtures.iter().any(|d| d.kind == kind)
+    }
+
     /// The definition of fixture kind `kind`.
     pub fn fixture(&self, kind: FixtureKind) -> &FixtureDef {
         self.fixtures
             .iter()
             .find(|d| d.kind == kind)
-            .expect("validated definitions cover every fixture kind")
+            .expect("what hangs is of a defined kind")
     }
 
-    /// Check `fixtures.ron`: one entry per kind, each hanging on something,
+    /// Check `fixtures.ron`: each kind once, each hanging on something,
     /// light in range, costs naming known items.
     pub(super) fn validate_fixtures(&self) -> Result<(), String> {
-        for kind in FixtureKind::ALL {
-            let n = self.fixtures.iter().filter(|d| d.kind == kind).count();
-            if n != 1 {
-                return Err(format!(
-                    "fixtures.ron: {kind:?} has {n} entries, needs exactly 1"
-                ));
+        for def in &self.fixtures {
+            if self.fixtures.iter().filter(|d| d.kind == def.kind).count() > 1 {
+                return Err(format!("fixtures.ron: kind {} is there twice", def.kind.0));
             }
+        }
+        if !self
+            .fixtures
+            .iter()
+            .any(|d| d.kind == FixtureKind::WALL_LIGHT)
+        {
+            return Err("fixtures.ron: kind 1, the wall light, is missing".into());
         }
         for def in &self.fixtures {
             if def.mounts_on.is_empty() {

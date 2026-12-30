@@ -415,7 +415,7 @@ mod tests {
         // two consoles x 2, the medbay's sleeper (6) and body scanner (4), two rechargers x 4,
         // two refineries x 40, two fabricators x 2, 22 air intakes and 14 vents x 1, two air
         // supplies x 8, the ice melter (3), an oxygen generator (2) (the decks' too), 60 wall lights here and 21 on
-        // the decks x 2, the morgue's incinerator (4) and ejection chute (1), 21 hydroponics trays, the stove and the lounge's two arcade cabinets x 1.
+        // the decks x 2, 20 wall screens and 6 status strips x 1, the morgue's incinerator (4) and ejection chute (1), 21 hydroponics trays, the stove and the lounge's two arcade cabinets x 1.
         assert_eq!(
             net.demand,
             4 * 8
@@ -434,6 +434,8 @@ mod tests {
                 + 3
                 + 2
                 + (60 + 21) * 2
+                + 20
+                + 6
                 + 2
                 + 4
                 + 1

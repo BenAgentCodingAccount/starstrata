@@ -16,8 +16,9 @@
 use std::path::Path;
 
 use crate::render::graphics::gpu::batch::{
-    layers_back_to_front, other_stacks, push_background, push_coats, push_dabs, push_ghosts,
-    push_grid, push_paint, push_shapes, push_sight, stack_views, Pose, TilesAt, Uprights,
+    draw_screens, layers_back_to_front, other_stacks, push_above, push_background, push_coats,
+    push_dabs, push_ghosts, push_ground, push_paint, push_shapes, push_sight, stack_views, Pose,
+    TilesAt, Uprights,
 };
 use crate::render::graphics::native::ONE_TILE;
 use crate::render::graphics::raster::draw_quads;
@@ -215,6 +216,9 @@ pub fn draw_frame_cpu(
             push_paint(assets, l.layer, camera, at, &mut quads);
             push_shapes(assets, l.layer, camera, at, &mut quads);
             push_coats(assets, l, camera, &mut quads);
+            draw_quads(assets, &quads, camera, fb);
+            quads.clear();
+            draw_screens(assets, l, camera, fb)?;
             push_dabs(&l.layer.marks, Pose::IDENTITY, &mut quads);
             let still = Pose::IDENTITY;
             push_ghosts(assets, l.layer, still, still, &mut quads);
@@ -223,7 +227,11 @@ pub fn draw_frame_cpu(
             draw_site_overlays(&l.layer.sites, camera, fb, assets.site_overlay.as_ref())?;
             assets.sprites.draw(l.layer, camera, fb)?;
         } else {
-            push_grid(assets, l, camera, &mut quads);
+            push_ground(assets, l, camera, &mut quads);
+            draw_quads(assets, &quads, camera, fb);
+            quads.clear();
+            draw_screens(assets, l, camera, fb)?;
+            push_above(assets, l, camera, &mut quads);
         }
     }
     push_dabs(&snapshot.shots, Pose::IDENTITY, &mut quads);

@@ -12,6 +12,7 @@ pub use crate::game::heading::Heading;
 mod commands;
 mod components;
 mod fixtures;
+mod floor_art;
 mod shaped_tiles;
 mod subfloor;
 mod tile_damage;
@@ -26,6 +27,9 @@ mod tile_wreck;
 pub use commands::*;
 pub use components::*;
 pub use fixtures::*;
+pub use floor_art::{
+    is_letter, letters_of, quarters, Art, ArtPiece, FloorArt, LETTERS, MOST_LETTERS,
+};
 pub use subfloor::*;
 pub use tile_made::MadeAt;
 pub use tile_map::*;

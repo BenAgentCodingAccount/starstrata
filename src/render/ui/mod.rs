@@ -26,6 +26,7 @@ mod escape;
 mod fabricator;
 mod face;
 mod helm;
+pub mod holo;
 mod icons;
 mod inventory;
 mod item_window;
@@ -50,7 +51,9 @@ pub mod theme;
 mod tile_window;
 mod trade;
 mod under_floor;
+pub mod wall_screen;
 pub mod widgets;
+pub mod words;
 
 pub use action_bar::*;
 pub use activity::{
@@ -253,6 +256,13 @@ pub enum UiElement {
         sprite: crate::render::snapshot::SpriteId,
         /// What its colours are multiplied by; `None` as it is.
         tint: Option<(u8, u8, u8)>,
+    },
+    /// A piece of a sprite's picture, all over `rect`, its colours
+    /// multiplied by `tint`.
+    Picture {
+        rect: Rect,
+        cell: crate::render::snapshot::Cell,
+        tint: (u8, u8, u8),
     },
 }
 

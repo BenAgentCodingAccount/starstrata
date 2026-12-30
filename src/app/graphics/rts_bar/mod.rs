@@ -39,9 +39,10 @@ use crate::app::winit_input::WinitInputHandler;
 pub(super) fn model(engine: &GameEngine, ui: &UiState) -> BarModel {
     let tool = match ui.build.tool {
         BuildTool::None => None,
-        BuildTool::Place(_) | BuildTool::StockpileRect(_) | BuildTool::Paint(_) => {
-            Some(BarTool::Build)
-        }
+        BuildTool::Place(_)
+        | BuildTool::StockpileRect(_)
+        | BuildTool::Paint(_)
+        | BuildTool::Stencil(..) => Some(BarTool::Build),
         BuildTool::DeconstructRect => Some(BarTool::Deconstruct),
         BuildTool::CancelRect => Some(BarTool::Cancel),
     };

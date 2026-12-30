@@ -18,6 +18,7 @@ fn make_snapshot(w: u32, h: u32) -> RenderSnapshot {
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
+        screens: Default::default(),
         shots: Vec::new(),
         headings: Vec::new().into(),
         tiles: vec![TileKind::Floor; (w * h) as usize].into(),

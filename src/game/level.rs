@@ -19,6 +19,7 @@ use crate::game::defs::StatOverrides;
 use crate::game::grid::TileOverride;
 use crate::game::lighting::LightMap;
 use crate::game::power::PowerStatus;
+use crate::game::tile_set::TileSet;
 use crate::game::world::TileMap;
 
 /// One level of a grid: its tiles and the simulation state that lives per
@@ -79,7 +80,7 @@ pub struct Level {
     overrides_generation: u64,
     /// The tiles objects block walking on ([`crate::game::objects`]):
     /// derived from the objects, rebuilt every tick, never saved.
-    blocked_by_objects: std::collections::BTreeSet<(u16, u16)>,
+    blocked_by_objects: TileSet,
     /// Bumped when `blocked_by_objects` comes out different. Never saved.
     objects_generation: u64,
 }
@@ -87,7 +88,7 @@ pub struct Level {
 impl Level {
     /// Whether an object (a reactor) blocks walking on `(x, y)`.
     pub fn blocked_by_object(&self, x: u16, y: u16) -> bool {
-        self.blocked_by_objects.contains(&(x, y))
+        self.blocked_by_objects.contains(x, y)
     }
 
     /// Whether objects block walking onto any of its tiles.
@@ -103,7 +104,8 @@ impl Level {
 
     /// Replace the tiles objects block walking on.
     pub fn set_blocked_by_objects(&mut self, tiles: impl IntoIterator<Item = (u16, u16)>) {
-        let tiles = tiles.into_iter().collect();
+        let size = (self.tile_map.width(), self.tile_map.height());
+        let tiles = TileSet::of(size, tiles);
         if self.blocked_by_objects != tiles {
             self.blocked_by_objects = tiles;
             self.objects_generation += 1;
@@ -139,7 +141,7 @@ impl Level {
             wired: BTreeMap::new(),
             tile_overrides: BTreeMap::new(),
             overrides_generation: 0,
-            blocked_by_objects: std::collections::BTreeSet::new(),
+            blocked_by_objects: TileSet::default(),
             objects_generation: 0,
         }
     }

@@ -299,7 +299,7 @@ fn sample_commands() -> Vec<PlayerCommand> {
 fn sample_site_actions() -> Vec<SiteAction> {
     let builds = Structure::ALL.into_iter().map(SiteAction::Build);
     let side = starstrata::game::world::Heading::N;
-    let kind = starstrata::game::world::FixtureKind::WallLight;
+    let kind = starstrata::game::world::FixtureKind::WALL_LIGHT;
     let slanted = sample_shape();
     builds
         .chain([
@@ -507,6 +507,26 @@ fn sample_defs() -> starstrata::game::Defs {
                 name: "Border".to_string(),
                 sprite: "tiles/paint/border".to_string(),
                 turns: true,
+            }],
+            emblems: vec![starstrata::game::defs::EmblemDef {
+                id: starstrata::game::defs::EmblemId(1),
+                name: "Crest".to_string(),
+                sprite: "tiles/emblems/crest".to_string(),
+                size: (4, 4),
+            }],
+        },
+        displays: starstrata::game::defs::DisplaysDef {
+            station_names: vec!["Port Verity".to_string()],
+            departments: vec![starstrata::game::defs::DepartmentDef {
+                id: starstrata::game::defs::DepartmentId(1),
+                name: "Cargo".to_string(),
+                color: (1, 2, 3),
+                emblem: starstrata::game::defs::EmblemId(1),
+            }],
+            pictures: vec![starstrata::game::defs::PictureDef {
+                id: starstrata::game::defs::PictureId(1),
+                name: "Lake".to_string(),
+                sprite: "entities/pictures/lake".to_string(),
             }],
         },
         materials: vec![starstrata::game::defs::MaterialDef {
@@ -808,13 +828,15 @@ fn sample_defs() -> starstrata::game::Defs {
             }),
         }],
         fixtures: vec![starstrata::game::defs::FixtureDef {
-            kind: starstrata::game::world::FixtureKind::WallLight,
+            kind: starstrata::game::world::FixtureKind::WALL_LIGHT,
             name: "Wall light".to_string(),
             mounts_on: vec![TileKind::Wall],
             power_draw: 2,
             light: 15,
             light_color: starstrata::game::defs::LightColor(7, 8, 9),
             cost: vec![(4, 1), (5, 1)],
+            screen: true,
+            status: true,
             sprite: "entities/fixtures/wall_light".to_string(),
         }],
         routines: vec![RoutineDef {
@@ -1166,6 +1188,13 @@ fn sample_state() -> SimState {
         rng_state: 0xDEAD_BEEF,
         player: Some(1),
         grids: vec![starstrata::game::state::GridRecord {
+            machine_log: starstrata::game::machine_log::MachineLog(
+                [starstrata::game::machine_log::Machines {
+                    running: 3,
+                    without: 1,
+                }]
+                .into(),
+            ),
             id: 0,
             transform: (1, -2, 3, -4),
             sector: starstrata::game::sector::SectorId(1),
@@ -1347,6 +1376,7 @@ fn sample_state() -> SimState {
                             turn: starstrata::game::heading::Heading::E,
                             color: starstrata::game::defs::PaintColorId(2),
                         }),
+                        art: None,
                     },
                 )]
                 .into_iter()
@@ -1354,8 +1384,9 @@ fn sample_state() -> SimState {
                 fixtures: [(
                     (2, 4, starstrata::game::heading::Heading::N),
                     starstrata::game::world::Fixture {
-                        kind: starstrata::game::world::FixtureKind::WallLight,
+                        kind: starstrata::game::world::FixtureKind::WALL_LIGHT,
                         on: false,
+                        shows: starstrata::game::world::Shows::Machines,
                     },
                 )]
                 .into_iter()
@@ -2191,6 +2222,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 150: walls and windows that fill part of their tile
     // (`LevelRecord::tile_shapes`), and building them (`SiteAction::Shaped`).
     (150, 0x378ee97a0d3e56bc),
+    // 151: a station's picked name (`Grid::name`), what a wall screen shows
+    // (`Fixture::shows`), emblems and words on floors (`Paint::art`) and how
+    // many machines ran and stood without power (`MachineLog`).
+    (151, 0x63be30b2f939de41),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

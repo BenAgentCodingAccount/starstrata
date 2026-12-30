@@ -1,6 +1,7 @@
 // Floor paint: the colours and patterns a floor plate can be painted with
 // (`src/game/world/tile_paint.rs`). A plate has at most a floor colour
-// and one marking: a pattern, which way it is turned, and a colour.
+// and one marking: a pattern, which way it is turned, and a colour; over
+// them goes a piece of an emblem or of words, over as many plates as it takes.
 //
 //   colors:    id:     number used in saves; never reuse or renumber one
 //              name:   shown in the build menu
@@ -14,6 +15,11 @@
 //                      border along the north side, a corner in the
 //                      north-west, a turn from east to south, an arrow
 //                      pointing north
+//   emblems:   id:     number used in saves; never reuse or renumber one
+//              name:   shown in the build menu
+//              sprite: its picture under assets/sprites/, white and a little
+//                      see-through, drawn by art/draw/emblems.py
+//              size:   plates across and down, up to 4
 (
     colors: [
         (id: 1, name: "White", color: (226, 233, 236)),
@@ -44,5 +50,23 @@
         (id: 10, name: "Checker", sprite: "tiles/paint/checker", turns: false),
         (id: 11, name: "Box", sprite: "tiles/paint/box", turns: false),
         (id: 12, name: "Arrow", sprite: "tiles/paint/arrow", turns: true),
+    ],
+    emblems: [
+        (id: 1, name: "Engineering", sprite: "tiles/emblems/engineering", size: (2, 2)),
+        (id: 2, name: "Medical", sprite: "tiles/emblems/medical", size: (2, 2)),
+        (id: 3, name: "Cargo", sprite: "tiles/emblems/cargo", size: (2, 2)),
+        (id: 4, name: "Command", sprite: "tiles/emblems/command", size: (2, 2)),
+        (id: 5, name: "Hydroponics", sprite: "tiles/emblems/hydroponics", size: (2, 2)),
+        (id: 6, name: "Galley", sprite: "tiles/emblems/galley", size: (2, 2)),
+        (id: 7, name: "Quarters", sprite: "tiles/emblems/quarters", size: (2, 2)),
+        (id: 8, name: "Security", sprite: "tiles/emblems/security", size: (2, 2)),
+        (id: 9, name: "Docking", sprite: "tiles/emblems/docking", size: (2, 2)),
+        (id: 10, name: "Maintenance", sprite: "tiles/emblems/maintenance", size: (2, 2)),
+        (id: 11, name: "Station crest", sprite: "tiles/emblems/crest", size: (4, 4)),
+        (id: 12, name: "Landing ring", sprite: "tiles/emblems/ring", size: (4, 4)),
+        (id: 13, name: "Warning circle", sprite: "tiles/emblems/warning", size: (3, 3)),
+        (id: 14, name: "Big arrow", sprite: "tiles/emblems/arrow", size: (2, 3)),
+        (id: 15, name: "Compass rose", sprite: "tiles/emblems/compass", size: (3, 3)),
+        (id: 16, name: "No entry", sprite: "tiles/emblems/no_entry", size: (2, 2)),
     ],
 )

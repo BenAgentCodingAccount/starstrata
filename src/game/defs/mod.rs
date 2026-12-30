@@ -39,6 +39,7 @@ mod characters;
 mod crafting;
 mod crops;
 mod day;
+mod displays;
 mod encumbrance;
 mod fabricator;
 mod fire;
@@ -100,6 +101,7 @@ pub use crafting::{
 };
 pub use crops::{CropDef, CropsDef, TrayDef};
 pub use day::{DayDef, FunDef, RestDef, ShiftDef, Slot, HOURS};
+pub use displays::{DepartmentDef, DepartmentId, DisplaysDef, PictureDef, PictureId};
 pub use encumbrance::EncumbranceDef;
 pub use fabricator::{FabRecipeDef, FabTab, FabricatorDef};
 pub use fire::{
@@ -129,7 +131,9 @@ pub use mining::MiningDef;
 pub use mood::{BreakKind, BreakKindDef, BreakdownDef, Cause, MoodDef, ThoughtDef};
 pub use morale::{About, EncounterTimes, MoraleDef, Sound, SoundDef, Trait, TraitDef, TraitsDef};
 pub use outfits::{OutfitDef, OutfitItem};
-pub use paint::{PaintColorDef, PaintColorId, PaintDefs, PaintPatternDef, PaintPatternId};
+pub use paint::{
+    EmblemDef, EmblemId, PaintColorDef, PaintColorId, PaintDefs, PaintPatternDef, PaintPatternId,
+};
 pub use pipes::{MoverDef, PipesDef};
 pub use power::{BatteryDef, FaultDef};
 pub use protection::Protection;
@@ -591,6 +595,8 @@ pub struct Defs {
     pub materials: Vec<MaterialDef>,
     /// The colours and patterns floors are painted with.
     pub paint: PaintDefs,
+    /// What signs and screens can say (`displays.ron`).
+    pub displays: DisplaysDef,
     /// Decoration kinds, by `kind`.
     pub decorations: Vec<DecorationDef>,
     /// Wall fixtures, one per `FixtureKind`.
@@ -680,7 +686,7 @@ pub struct Defs {
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 45] = [
+const BUILTIN: [(&str, &str); 46] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -692,6 +698,10 @@ const BUILTIN: [(&str, &str); 45] = [
         include_str!("../../../assets/defs/materials.ron"),
     ),
     ("paint.ron", include_str!("../../../assets/defs/paint.ron")),
+    (
+        "displays.ron",
+        include_str!("../../../assets/defs/displays.ron"),
+    ),
     (
         "decorations.ron",
         include_str!("../../../assets/defs/decorations.ron"),
@@ -848,7 +858,7 @@ impl Defs {
     }
 
     /// Read the files from `dir` (`items.ron`, `structures.ron`,
-    /// `tiles.ron`, `materials.ron`, `paint.ron`, `decorations.ron`, `fixtures.ron`, `routines.ron`, `characters.ron`,
+    /// `tiles.ron`, `materials.ron`, `paint.ron`, `displays.ron`, `decorations.ron`, `fixtures.ron`, `routines.ron`, `characters.ron`,
     /// `slots.ron`, `layers.ron`, `encumbrance.ron`, `repair.ron`, `outfits.ron`, `medical.ron`, `reagents.ron`,
     /// `subfloor.ron`, `surgery.ron`, `sizes.ron`, `handling.ron`,
     /// `hitbox.ron`, `fire.ron`, `threats.ron`, `trade.ron`, `flight.ron`, `spacewalk.ron`, `stockpiles.ron`, `skills.ron`,
@@ -876,6 +886,7 @@ impl Defs {
             tiles: one("tiles.ron", &text)?,
             materials: one("materials.ron", &text)?,
             paint: one("paint.ron", &text)?,
+            displays: one("displays.ron", &text)?,
             decorations: one("decorations.ron", &text)?,
             fixtures: one("fixtures.ron", &text)?,
             routines: one("routines.ron", &text)?,
@@ -1014,6 +1025,7 @@ impl Defs {
         self.validate_wrecks()?;
         self.validate_materials()?;
         self.validate_paint()?;
+        self.validate_displays()?;
         self.validate_armor()?;
         self.validate_guns()?;
         self.validate_handling()?;

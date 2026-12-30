@@ -1,12 +1,20 @@
-# Wall fixtures (wall lights)
+# Wall fixtures (lights, screens, signs)
 
 A wall light hangs on one side of a wall, as in Space Station 13. It lights the floor in front of the wall and doesn't take up a tile: people walk under it and items lie there. Freestanding lamps (the `Lamp` tile) stay buildable.
 
 ## Data
 
 - **Where it is.** Each level's `TileMap` keeps its fixtures sparsely, keyed by `(x, y, wall)` (`src/game/world/fixtures.rs`). `(x, y)` is the walkable tile in front of the wall, where the fixture is drawn and looked at. `wall` is the side of that tile the wall is on. A light shines the other way.
-- **What it is.** Its kind is `FixtureKind` (only `WallLight` today), plus whether it is switched on. Stats are in `assets/defs/fixtures.ron`: the walls it hangs on (`mounts_on`), `power_draw`, `light`, `cost` and `sprite`.
+- **What it is.** Its kind is `FixtureKind`, a row of `assets/defs/fixtures.ron`, plus whether it is switched on and, for a screen, what it shows (`decorations.md`). Stats are in `assets/defs/fixtures.ron`: the walls it hangs on (`mounts_on`), `power_draw`, `light`, `cost` and `sprite`.
 - **Side effects of a change.** Hanging, removing or switching a fixture bumps the map's `generation`, so power and light recompute as they would for a changed tile. Fixtures move with their grid, and saves keep them on the level record (SAVE_VERSION 30).
+
+## The other kinds
+
+- **Holo screens** show what is chosen (`decorations.md`) and give a little light. They draw 1.
+- **Status strips** are green while all is well, orange while an alert stands and red while one is urgent, on every grid of the player's (`GameEngine::standing`). They draw 1.
+- **Signs, pipes, vents, conduits and notice boards** draw nothing, take no power and can't be switched.
+
+What is said below of a wall light goes for all of them, but for switching and light.
 
 ## Rules (`src/game/fixtures/`)
 

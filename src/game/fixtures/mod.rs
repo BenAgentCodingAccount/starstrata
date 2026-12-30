@@ -60,8 +60,8 @@ pub fn options(defs: &Defs, map: &TileMap, wx: u16, wy: u16, side: Heading) -> V
     if map.fixture(at).is_some() {
         return vec![SiteAction::Unmount { side }];
     }
-    FixtureKind::ALL
-        .into_iter()
+    let kinds = defs.fixtures.iter().map(|d| d.kind);
+    kinds
         .filter(|&kind| can_hang(defs, map, kind, at))
         .map(|kind| SiteAction::Mount { kind, side })
         .collect()
@@ -143,11 +143,23 @@ pub fn refund_at(defs: &Defs, map: &TileMap, at: FixtureAt) -> Wares {
         .map_or(Vec::new(), |f| paid_for(defs, map, at, f))
 }
 
+/// Whether using `fixture` switches it: a light, not a sign, nor a screen,
+/// which is looked at.
+pub fn is_switched(defs: &Defs, fixture: Fixture) -> bool {
+    let def = defs.fixture(fixture.kind);
+    def.is_powered() && !def.screen
+}
+
 /// The fixture someone at `user` switches by using tile `target`: on a
 /// wall beside them, the one hanging over their own tile on that side;
 /// otherwise the first (by wall side) hanging over `target`. Both must be
 /// on the same grid and level.
-pub fn use_target(map: &TileMap, user: Position, target: Position) -> Option<FixtureAt> {
+pub fn use_target(
+    defs: &Defs,
+    map: &TileMap,
+    user: Position,
+    target: Position,
+) -> Option<FixtureAt> {
     if (user.grid, user.z) != (target.grid, target.z) {
         return None;
     }
@@ -159,13 +171,13 @@ pub fn use_target(map: &TileMap, user: Position, target: Position) -> Option<Fix
         .and_then(|(dx, dy)| Heading::from_offset(dx, dy));
     if let Some(side) = beside {
         let at = (user.x, user.y, side);
-        if map.fixture(at).is_some() {
+        if map.fixture(at).is_some_and(|f| is_switched(defs, f)) {
             return Some(at);
         }
     }
     map.fixtures()
         .range((target.x, target.y, Heading::S)..=(target.x, target.y, Heading::W))
-        .next()
+        .find(|(_, &f)| is_switched(defs, f))
         .map(|(&at, _)| at)
 }
 

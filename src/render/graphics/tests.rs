@@ -51,6 +51,7 @@ fn make_snapshot(
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
+        screens: Default::default(),
         shots: Vec::new(),
     }
 }
@@ -184,6 +185,7 @@ fn debug_overlay_text_crew_lines() {
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
+        screens: Default::default(),
         shots: Vec::new(),
     };
     let camera = Camera::new(800, 600);
@@ -265,6 +267,7 @@ fn debug_overlay_text_power_line() {
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
+        screens: Default::default(),
         shots: Vec::new(),
     };
     let camera = Camera::new(800, 600);
@@ -316,6 +319,7 @@ fn debug_overlay_text_power_no_machines() {
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
+        screens: Default::default(),
         shots: Vec::new(),
     };
     let camera = Camera::new(800, 600);
@@ -370,6 +374,7 @@ fn debug_overlay_text_air_line() {
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
+        screens: Default::default(),
         shots: Vec::new(),
     };
     let camera = Camera::new(800, 600);
@@ -426,6 +431,7 @@ fn debug_overlay_text_air_line_vacuum_and_sealed() {
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
+        screens: Default::default(),
         shots: Vec::new(),
     };
     let camera = Camera::new(800, 600);
@@ -477,6 +483,7 @@ fn debug_overlay_text_air_line_no_player() {
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
+        screens: Default::default(),
         shots: Vec::new(),
     };
     let camera = Camera::new(800, 600);
@@ -525,6 +532,7 @@ fn debug_overlay_text_f3_site_line() {
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
+        screens: Default::default(),
         shots: Vec::new(),
     };
     let camera = Camera::new(800, 600);
@@ -573,6 +581,7 @@ fn debug_overlay_text_f3_no_site_line_when_no_faced_site() {
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
+        screens: Default::default(),
         shots: Vec::new(),
     };
     let camera = Camera::new(800, 600);

@@ -17,7 +17,7 @@ const SIDES: [&str; 2] = ["_l", "_r"];
 
 impl<'a> SpriteRegistry<'a> {
     fn first_trunk(&self) -> SpriteId {
-        self.first_paint() + 1 + self.defs.paint.patterns.len() as SpriteId
+        self.after_paint()
     }
 
     fn first_limb(&self) -> SpriteId {

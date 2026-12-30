@@ -1,7 +1,8 @@
 // Wall fixtures: things hung on one side of a wall, drawn on the tile in
 // front of it and leaving that tile walkable. One entry per fixture kind.
 //
-//   kind:       which fixture (fixed list in code)
+//   kind:       number used in saves; never reuse or renumber one. 1 is the
+//               wall light, which the demo scene hangs
 //   name:       shown in the build menu, tooltips and the right-click menu
 //   mounts_on:  [tile kind, ...] the walls it hangs on; the tile in front
 //               must be walkable
@@ -13,10 +14,31 @@
 //               white)
 //   cost:       [(item id, count), ...] taken when its site is placed and
 //               refunded when it comes down (default nothing)
+//   screen:     it shows what it is told to, drawn by code while it has
+//               power (default false)
+//   status:     it lights up by how the station is doing: `_alert` and
+//               `_alarm` are added to its picture too (default false)
 //   sprite:     its picture under assets/sprites/, without the extension;
 //               `_off` is added while it is dark, then the heading it
 //               shines toward (`_s`, `_n`, `_e`; west mirrors `_e`)
 //               (default: none, drawn as a plain bar)
 [
-    (kind: WallLight, name: "Wall light", mounts_on: [Wall], power_draw: 2, light: 15, light_color: (238, 243, 255), cost: [(4, 1), (5, 1)], sprite: "entities/fixtures/wall_light"),
+    (kind: 1, name: "Wall light", mounts_on: [Wall], power_draw: 2, light: 15, light_color: (238, 243, 255), cost: [(4, 1), (5, 1)], sprite: "entities/fixtures/wall_light"),
+    (kind: 2, name: "Holo screen", mounts_on: [Wall], power_draw: 1, light: 4, light_color: (120, 205, 255), screen: true, cost: [(4, 1), (5, 1)], sprite: "entities/fixtures/screen"),
+    (kind: 3, name: "Status strip", mounts_on: [Wall], power_draw: 1, status: true, cost: [(117, 1), (5, 1)], sprite: "entities/fixtures/status"),
+    (kind: 4, name: "Wall pipes", mounts_on: [Wall], cost: [(4, 1)], sprite: "entities/fixtures/pipes"),
+    (kind: 5, name: "Wall pipes with a valve", mounts_on: [Wall], cost: [(4, 1)], sprite: "entities/fixtures/pipes_valve"),
+    (kind: 6, name: "Wall vent", mounts_on: [Wall], cost: [(4, 1)], sprite: "entities/fixtures/vent"),
+    (kind: 7, name: "Wall conduit", mounts_on: [Wall], cost: [(4, 1)], sprite: "entities/fixtures/conduit"),
+    (kind: 8, name: "Notice board", mounts_on: [Wall], cost: [(117, 1)], sprite: "entities/fixtures/notices"),
+    (kind: 20, name: "Engineering sign", mounts_on: [Wall], cost: [(117, 1)], sprite: "entities/fixtures/sign_engineering"),
+    (kind: 21, name: "Medical sign", mounts_on: [Wall], cost: [(117, 1)], sprite: "entities/fixtures/sign_medical"),
+    (kind: 22, name: "Cargo sign", mounts_on: [Wall], cost: [(117, 1)], sprite: "entities/fixtures/sign_cargo"),
+    (kind: 23, name: "Command sign", mounts_on: [Wall], cost: [(117, 1)], sprite: "entities/fixtures/sign_command"),
+    (kind: 24, name: "Hydroponics sign", mounts_on: [Wall], cost: [(117, 1)], sprite: "entities/fixtures/sign_hydroponics"),
+    (kind: 25, name: "Galley sign", mounts_on: [Wall], cost: [(117, 1)], sprite: "entities/fixtures/sign_galley"),
+    (kind: 26, name: "Quarters sign", mounts_on: [Wall], cost: [(117, 1)], sprite: "entities/fixtures/sign_quarters"),
+    (kind: 27, name: "Security sign", mounts_on: [Wall], cost: [(117, 1)], sprite: "entities/fixtures/sign_security"),
+    (kind: 28, name: "Docking sign", mounts_on: [Wall], cost: [(117, 1)], sprite: "entities/fixtures/sign_docking"),
+    (kind: 29, name: "Maintenance sign", mounts_on: [Wall], cost: [(117, 1)], sprite: "entities/fixtures/sign_maintenance"),
 ]

@@ -4,7 +4,7 @@
 //! solid as the work goes on. What has no picture (taking something down,
 //! mending it) is a see-through blue square.
 
-use super::{Color, SpriteId};
+use super::{ArtLook, Color, SpriteId};
 use crate::game::construction::{SiteAction, SITE_WORK};
 use crate::game::defs::Defs;
 use crate::game::grid::GridId;
@@ -46,6 +46,9 @@ pub struct Ghost {
     /// The wall or window that fills only part of its tile it is drawn as,
     /// in place of the picture.
     pub shaped: Option<(ShapedPart, TileShape)>,
+    /// The piece of an emblem or of some words it is, in place of the
+    /// picture.
+    pub art: Option<ArtLook>,
 }
 
 impl Ghost {
@@ -91,6 +94,7 @@ impl Ghost {
                 };
                 (part, shape)
             }),
+            art: None,
         }
     }
 

@@ -119,6 +119,9 @@ Built: `shaped-walls.md` says how.
 
 ## 6. Decoration and screens
 
+Built: `decorations.md`, `floor-paint.md` and `wall-fixtures.md` say how. Signs and
+decorations have a card each, over two tabs, rather than one card with a picker.
+
 - **Floor:** lettering over several tiles in any paint colour, with words the
   player types; emblems two to four tiles wide (a crest, department signs, arrows,
   warning circles). Free and at once, like floor paint.

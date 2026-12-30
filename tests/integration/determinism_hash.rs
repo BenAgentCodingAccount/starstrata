@@ -442,7 +442,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for uranium, fuel rods and stronger reactors (SAVE_VERSION 147): other items, five reactors, two refineries and two fabricators.
 /// Changed: asteroids of veins, ore bins on the shuttle, marked rock and auto-mine in the save.
 /// The station's corners are slanted and rounded, asteroids' edges slanted.
-const DEMO_SCENE_HASH_1000: u64 = 11785649538352111114;
+/// The station is decorated: signs, screens, furnishings and floor emblems (save 151).
+const DEMO_SCENE_HASH_1000: u64 = 7482003790738018403;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -728,7 +729,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for uranium, fuel rods and stronger reactors (SAVE_VERSION 147): other items, five reactors, two refineries and two fabricators.
 /// Changed: asteroids of veins, ore bins on the shuttle, marked rock and auto-mine in the save.
 /// The station's corners are slanted and rounded, asteroids' edges slanted.
-const DEMO_CREW_HASH_3000: u64 = 1739532002258762551;
+/// The station is decorated: signs, screens, furnishings and floor emblems (save 151).
+const DEMO_CREW_HASH_3000: u64 = 743424653289363930;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -800,9 +802,10 @@ fn persist_ids_demo_scene_sequential_no_gaps() {
     let lying = LYING.len() + LYING_ON_SHUTTLE.len();
     assert_eq!(
         ids.len(),
-        6 + lying + 8 + 1 + units + carried,
+        6 + lying + 8 + 1 + units + carried + 19,
         "demo scene has 1 player + 5 crew + the items lying about + 8 reactors + the \
-         derelict's raider, its storage units, and the outfits and stock they hold"
+         derelict's raider, its storage units, the outfits and stock they hold, and the 19 \
+         pieces that furnish the station"
     );
     for (i, id) in ids.iter().enumerate() {
         assert_eq!(
@@ -929,7 +932,7 @@ fn save_load_demo_scene_preserves_entities_and_hash() {
                 .any(|c| matches!(c, ComponentRecord::Item(_)))
         })
         .count();
-    let reactor_count = having(|c| matches!(c, ComponentRecord::Decoration(_)));
+    let reactor_count = having(|c| matches!(c, ComponentRecord::Decoration(1)));
 
     assert_eq!(player_count, 1, "exactly 1 player");
     assert_eq!(crew_count, 6, "exactly 6 crew, the player one of them");

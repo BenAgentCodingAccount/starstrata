@@ -194,10 +194,13 @@ impl GameEngine {
     }
 
     /// A new game: the demo scene with the given definitions, on the system
-    /// map that `map_seed` makes, with the crew on their shifts.
+    /// map that `map_seed` makes, with the crew on their shifts and a name
+    /// for the station by the same number.
     pub fn new_game(defs: crate::game::defs::Defs, map_seed: u64) -> Self {
         let map = SectorMap::generate(&defs.sectors, map_seed);
+        let name = defs.displays.station_name(map_seed).to_string();
         let mut engine = Self::new_demo_scene_with_defs(defs);
+        engine.grids_mut().primary_mut().name = name;
         engine.ecs.insert_resource(map);
         crate::game::clock::give_schedules(&mut engine.ecs);
         crate::game::traits::give_traits(&mut engine.ecs);
@@ -301,6 +304,7 @@ impl GameEngine {
         crate::game::demo_scene::stock_derelict(&mut engine.ecs, derelict);
         engine.mark_demo_stockpiles(shuttle);
         crate::game::demo_scene::shape_station(&mut engine);
+        crate::game::demo_scene::decorate_station(&mut engine);
         engine.fill_demo_station();
         engine.charge_air_pipes();
         engine.rebuild_power_status();

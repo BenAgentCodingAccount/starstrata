@@ -370,6 +370,7 @@ mod tests {
             y: y as u16,
             floor: Some((plate, (200, 60, 60))),
             marking: None,
+            art: None,
         }
     }
 

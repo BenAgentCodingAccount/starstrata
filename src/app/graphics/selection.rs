@@ -17,7 +17,7 @@ use starstrata::render::ui::UiElement;
 use starstrata::render::RenderBackend;
 
 use super::glue::{camera, window_to_fb};
-use super::screens::{FabricatorScreen, ItemScreen, MachineScreen, TileScreen};
+use super::screens::{FabricatorScreen, ItemScreen, MachineScreen, TileScreen, WallScreen};
 use super::state::UiState;
 use super::system_map::SystemMapScreen;
 use crate::app::winit_input::WinitInputHandler;
@@ -224,7 +224,7 @@ fn pick(engine: &GameEngine, point: (f32, f32), ui: &mut UiState) -> bool {
 
 /// Open the window of what is at `point`, in tiles of the view grid: of the
 /// item pointed at, else the console of the machine there, else all that
-/// lies or is stored on the tile. Returns whether there is anything.
+/// lies or is stored on the tile, else the screen on the wall. Returns whether there is anything.
 fn open_thing(engine: &GameEngine, point: (f32, f32), ui: &mut UiState) -> bool {
     let Some(at) = engine.tile_at_point(units(point.0), units(point.1)) else {
         return false;
@@ -236,6 +236,8 @@ fn open_thing(engine: &GameEngine, point: (f32, f32), ui: &mut UiState) -> bool 
         ui.screens.push(screen);
     } else if open_console(engine, at, ui) {
     } else if let Some(screen) = TileScreen::open(engine, at, ui.picks.ids()) {
+        ui.screens.push(screen);
+    } else if let Some(screen) = WallScreen::open(engine, at) {
         ui.screens.push(screen);
     } else if !seen && engine.has_things_at(at) {
         ui.say("None of your people can see what is there");

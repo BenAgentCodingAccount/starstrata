@@ -167,6 +167,7 @@ fn paint_all(engine: &mut GameEngine) {
                 turn: Heading::ALL[i % 4],
                 color: colors[(i + 4) % colors.len()].id,
             }),
+            art: None,
         };
         if map.takes_paint(x, y) {
             map.set_paint(x, y, paint).unwrap();

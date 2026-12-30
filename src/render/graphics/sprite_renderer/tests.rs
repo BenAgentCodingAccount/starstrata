@@ -101,6 +101,7 @@ fn sprite_centered_on_tile_center() {
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
+        screens: Default::default(),
         shots: Vec::new(),
     };
 
@@ -195,6 +196,7 @@ fn sprite_matches_tilemap_renderer_alignment() {
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
+        screens: Default::default(),
         shots: Vec::new(),
     };
 
@@ -282,6 +284,7 @@ fn player_at_room_center_aligned() {
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
+        screens: Default::default(),
         shots: Vec::new(),
     };
 
@@ -365,6 +368,7 @@ fn sprite_16x16_at_zoom_8_fits_one_tile() {
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
+        screens: Default::default(),
         shots: Vec::new(),
     };
 
@@ -473,6 +477,7 @@ fn sprite_16x16_at_zoom_32_fits_one_tile() {
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
+        screens: Default::default(),
         shots: Vec::new(),
     };
 
@@ -570,6 +575,7 @@ fn sprite_non_square_16x8_fits_one_tile() {
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
+        screens: Default::default(),
         shots: Vec::new(),
     };
 
@@ -687,6 +693,7 @@ fn sprite_16x24_at_zoom_16_stands_on_tile_bottom() {
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
+        screens: Default::default(),
         shots: Vec::new(),
     };
 
@@ -773,6 +780,7 @@ fn draw_one_entity_at_origin(renderer: &SpriteRenderer, sprite: SpriteId) -> Fra
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
+        screens: Default::default(),
         shots: Vec::new(),
     };
     renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -892,6 +900,7 @@ fn sprite_32x32_at_zoom_8_size_2x2_anchor_quarter_center() {
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
+        screens: Default::default(),
         shots: Vec::new(),
     };
 
@@ -985,6 +994,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
+        screens: Default::default(),
         shots: Vec::new(),
     };
 
@@ -1047,6 +1057,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
+        screens: Default::default(),
         shots: Vec::new(),
     };
 
@@ -1118,6 +1129,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
+        screens: Default::default(),
         shots: Vec::new(),
     };
 
@@ -1180,6 +1192,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
+        screens: Default::default(),
         shots: Vec::new(),
     };
 
@@ -1279,6 +1292,7 @@ fn draw_order_y_sort_within_layer() {
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
+        screens: Default::default(),
         shots: Vec::new(),
     };
 
@@ -1408,23 +1422,28 @@ fn register_def_sprites_missing_item_and_crew_falls_back() {
     let effects = effects + 2 + 2 * Defs::builtin().crops.crops.len();
     // Four grains of ore, 16 pictures each, and what glints.
     let effects = effects + 4 * 16 + 1;
-    // A wall light misses its lit and its dark picture.
-    let fixtures = 2 * Defs::builtin()
-        .fixtures
-        .iter()
-        .filter(|d| !d.sprite.is_empty())
-        .count();
     let entries = SpriteRegistry::new(Defs::builtin()).entries();
     // The reactor's picture is there, so its blueprint's is too.
     let ghosts = entries.iter().filter(|e| e.ghost);
     let ghosts = ghosts.filter(|e| e.key != "entities/reactor").count();
+    // Every look of what hangs on walls (a light is lit or dark), and what
+    // decorates rooms.
+    let missing = |of: &str| {
+        let files = entries.iter().filter(|e| !e.ghost && e.key.starts_with(of));
+        let files: std::collections::BTreeSet<_> = files.map(|e| e.file()).collect();
+        files.len()
+    };
+    let fixtures = missing("entities/fixtures/") + missing("entities/decor/");
     // Each shape of wall and window, in every part.
     let shaped = entries
         .iter()
         .filter(|e| e.key.starts_with("tiles/shaped/"));
     let effects = effects + shaped.count();
-    // A whole painted plate and each pattern.
-    let paint = 1 + Defs::builtin().paint.patterns.len();
+    // A whole painted plate, each pattern, the letters and each emblem, and
+    // the pictures on screens.
+    let paint = &Defs::builtin().paint;
+    let pictures = Defs::builtin().displays.pictures.len();
+    let paint = 1 + paint.patterns.len() + 1 + paint.emblems.len() + pictures;
     assert_eq!(
         warnings.len(),
         // And the raider, another side's people (`Who::Hostile`), and every

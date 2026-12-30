@@ -28,8 +28,9 @@ use crate::render::graphics::tilemap_renderer::{background_level, TileVisual};
 use crate::render::graphics::ui_draw::draw_ui;
 use crate::render::graphics_errors::GraphicsError;
 use crate::render::lighting::brightness;
-use crate::render::snapshot::{RenderSnapshot, SpriteId};
+use crate::render::snapshot::{Cell, RenderSnapshot, SpriteId};
 use crate::render::ui::shape::Shape;
+use crate::render::ui::Rect;
 
 /// Which coordinate space a quad's rectangle is in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -50,6 +51,8 @@ pub enum ImageKey {
     Glow,
     /// One of the UI's shapes, worked out in the shader ([`Quad::shape`]).
     Shape,
+    /// One cell of a sprite's image: a piece of its spot in the atlas.
+    Cell(Cell),
     /// A tile visual's image for a heading, by
     /// [`crate::render::graphics::tilemap_renderer::TileVisual::index`].
     Tile(u8, Heading),
@@ -235,6 +238,15 @@ impl Quad {
     }
 }
 
+impl From<Cell> for ImageKey {
+    fn from(cell: Cell) -> Self {
+        match cell.of {
+            (1, 1) => ImageKey::Entity(cell.sprite, Heading::S),
+            _ => ImageKey::Cell(cell),
+        }
+    }
+}
+
 /// A glyph bitmap the atlas does not hold yet.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GlyphBitmap {
@@ -331,6 +343,13 @@ pub fn build_frame_with(
     for (i, l) in layers.iter().enumerate() {
         cache.push_ground(assets, i, l, camera, &mut quads);
         above.clear();
+        if let Some(font) = &mut assets.font {
+            let mut glyphs = Glyphs {
+                known: known_glyph,
+                new: &mut batch.new_glyphs,
+            };
+            push_screens(font, l, camera, &mut glyphs, &mut above)?;
+        }
         push_above(assets, l, camera, &mut above);
         quads.push(&above);
     }
@@ -353,14 +372,17 @@ pub fn build_frame_with(
     if let Some(font) = &mut assets.font {
         let (width, height) = camera.viewport();
         let mut canvas = QuadCanvas {
-            batch: &mut batch,
+            quads: &mut batch.quads,
+            glyphs: Glyphs {
+                known: known_glyph,
+                new: &mut batch.new_glyphs,
+            },
             width,
             height,
             scale: camera.scale(),
-            known_glyph,
         };
         if !snapshot.ui.is_empty() {
-            // Sprite icons come from the atlas (QuadCanvas::draw_sprite).
+            // Sprite icons come from the atlas (QuadCanvas::draw_picture).
             draw_ui(&snapshot.ui, camera, font, &mut canvas, None)?;
         }
         draw_debug_text(&snapshot.debug_text, font, &mut canvas)?;
@@ -484,12 +506,12 @@ pub(super) fn push_sites(
 
 /// [`Canvas`] that records screen-space quads instead of pixels.
 struct QuadCanvas<'a> {
-    batch: &'a mut FrameBatch,
+    quads: &'a mut Vec<Quad>,
+    glyphs: Glyphs<'a>,
     width: u32,
     height: u32,
     /// Screen pixels to one of the canvas's.
     scale: f32,
-    known_glyph: &'a dyn Fn(u64) -> bool,
 }
 
 impl Canvas for QuadCanvas<'_> {
@@ -514,34 +536,26 @@ impl Canvas for QuadCanvas<'_> {
         };
         let ((x0, x1), (y0, y1)) = (span(x, w), span(y, h));
         let rect = [x0, y0, x1, y1];
-        self.batch
-            .quads
-            .push(Quad::solid(Space::Screen, rect, color));
+        self.quads.push(Quad::solid(Space::Screen, rect, color));
     }
 
     /// One quad, which the shader draws.
     fn draw_shape(&mut self, shape: &Shape) {
-        self.batch.quads.push(Quad::shape(shape));
+        self.quads.push(Quad::shape(shape));
     }
 
-    /// The sprite's own atlas image, as a screen quad.
-    fn draw_sprite(
+    /// From the atlas, as a screen quad.
+    fn draw_picture(
         &mut self,
-        id: SpriteId,
+        cell: Cell,
         _image: Option<&crate::render::graphics::sprite_loader::Sprite>,
-        x: i32,
-        y: i32,
-        size: u32,
+        rect: Rect,
         (r, g, b): (u8, u8, u8),
     ) {
-        let (x, y, s) = (x as f32, y as f32, size as f32);
-        self.batch.quads.push(Quad {
+        let edges = [rect.x, rect.y, rect.right(), rect.bottom()];
+        self.quads.push(Quad {
             mul: [r, g, b, 255],
-            ..Quad::image(
-                Space::Screen,
-                [x, y, x + s, y + s],
-                ImageKey::Entity(id, Heading::S),
-            )
+            ..Quad::image(Space::Screen, edges.map(|v| v as f32), cell.into())
         });
     }
 
@@ -550,7 +564,7 @@ impl Canvas for QuadCanvas<'_> {
     }
 
     fn wants_coverage(&self, key: u64) -> bool {
-        !(self.known_glyph)(key) && !self.batch.new_glyphs.contains_key(&key)
+        self.glyphs.wants(key)
     }
 
     fn draw_glyph(
@@ -566,16 +580,7 @@ impl Canvas for QuadCanvas<'_> {
         if w == 0 || h == 0 {
             return Ok(());
         }
-        if self.wants_coverage(key) {
-            self.batch.new_glyphs.insert(
-                key,
-                GlyphBitmap {
-                    w,
-                    h,
-                    coverage: coverage.to_vec(),
-                },
-            );
-        }
+        self.glyphs.offer(key, w, h, coverage);
         let own = |v: f32| v / self.scale;
         let (x, y) = (left as f32, top as f32);
         let mut quad = Quad::image(
@@ -584,7 +589,7 @@ impl Canvas for QuadCanvas<'_> {
             ImageKey::Glyph(key),
         );
         quad.mul = [color.r, color.g, color.b, color.a];
-        self.batch.quads.push(quad);
+        self.quads.push(quad);
         Ok(())
     }
 }
@@ -604,6 +609,7 @@ mod kept;
 mod layers;
 mod paint;
 mod pose;
+mod screens;
 mod shapes;
 mod sight;
 mod steady;
@@ -621,6 +627,8 @@ pub use layers::{
 };
 pub use paint::push_paint;
 pub use pose::Pose;
+pub use screens::draw_screens;
+use screens::{push_screens, Glyphs};
 pub use shapes::push_shapes;
 pub use sight::push_sight;
 pub use tiles::{push_tiles, TilesAt};

@@ -95,6 +95,21 @@ impl Pose {
         }
     }
 
+    /// The turn of this pose, without its place, `quarters` quarter turns
+    /// clockwise further round.
+    pub fn quarter_turned(&self, quarters: u8) -> Pose {
+        let (mut cos, mut sin) = (self.cos, self.sin);
+        for _ in 0..quarters % 4 {
+            (cos, sin) = (-sin, cos);
+        }
+        Pose {
+            cos,
+            sin,
+            dx: 0.0,
+            dy: 0.0,
+        }
+    }
+
     /// Quarter turns (clockwise, 0 to 3) from a grid at this pose to `up`:
     /// a direction `d` on the grid points `d.turned(turns)` along `up`.
     pub fn turns_to(&self, up: Pose) -> u8 {

@@ -3,9 +3,9 @@
 
 use super::GameEngine;
 use crate::game::blueprint::designate::rect_tiles;
-use crate::game::defs::{PaintColorId, PaintPatternId};
+use crate::game::defs::{PaintColorId, PaintPatternId, RoomPart};
 use crate::game::heading::Heading;
-use crate::game::world::{Marking, Paint, Position};
+use crate::game::world::{Art, Marking, Paint, Position};
 
 /// What painting a floor plate does to the paint on it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,12 +72,58 @@ impl GameEngine {
             .collect()
     }
 
+    /// The floor plates that painting `art` with its middle on `at` would
+    /// change, and their paint after it. What has no plate stays bare, and
+    /// so do walls, which would hide it.
+    pub fn plan_art(
+        &self,
+        at: Position,
+        art: Art,
+        color: PaintColorId,
+        turn: Heading,
+    ) -> Vec<(Position, Paint)> {
+        let grid = self.grids().get(at.grid).filter(|g| g.owner.is_player());
+        let Some(level) = grid.and_then(|g| g.level(at.z)) else {
+            return Vec::new();
+        };
+        let map = &level.tile_map;
+        let laid = art.laid(&self.defs().paint, turn, color).into_iter();
+        laid.filter_map(|((dx, dy), art)| {
+            let x = u16::try_from(i32::from(at.x) + dx).ok()?;
+            let y = u16::try_from(i32::from(at.y) + dy).ok()?;
+            let was = map.paint(x, y);
+            let art = Some(art);
+            let bound = |kind| self.defs().tile(kind).room == RoomPart::Bound;
+            let shows = map.takes_paint(x, y) && !map.tile(x, y).is_some_and(bound);
+            (shows && was.art != art).then_some((at.with_xy(x, y), Paint { art, ..was }))
+        })
+        .collect()
+    }
+
+    /// Paint `art` with its middle on `at` ([`Self::plan_art`]). Returns
+    /// how many plates changed.
+    pub fn paint_art(
+        &mut self,
+        at: Position,
+        art: Art,
+        color: PaintColorId,
+        turn: Heading,
+    ) -> usize {
+        let plan = self.plan_art(at, art, color, turn);
+        self.put_paint(at, plan)
+    }
+
     /// Paint the rectangle `a`..`b` ([`Self::plan_paint`]). Returns how
     /// many plates changed.
     pub fn paint_rect(&mut self, a: Position, b: Position, brush: Brush, turn: Heading) -> usize {
         let plan = self.plan_paint(a, b, brush, turn);
-        let grid = self.grids_mut().get_mut(a.grid);
-        let Some(level) = grid.and_then(|g| g.level_mut(a.z)) else {
+        self.put_paint(a, plan)
+    }
+
+    /// Paint what is planned, on the level `on` is on.
+    fn put_paint(&mut self, on: Position, plan: Vec<(Position, Paint)>) -> usize {
+        let grid = self.grids_mut().get_mut(on.grid);
+        let Some(level) = grid.and_then(|g| g.level_mut(on.z)) else {
             return 0;
         };
         let painted = plan.into_iter().filter(|&(at, paint)| {
@@ -125,6 +171,7 @@ mod tests {
         let both = Paint {
             floor: Some(RED),
             marking: Some(marking),
+            art: None,
         };
         assert_eq!((paint(&engine, a), paint(&engine, b)), (both, both));
         engine.paint_rect(a, a, Brush::Floor(BLUE), Heading::N);
@@ -142,6 +189,24 @@ mod tests {
         let turned = Brush::Marking(BORDER, RED);
         engine.paint_rect(a, b, turned, Heading::S);
         assert_eq!(engine.plan_paint(a, b, turned, Heading::W).len(), 2);
+    }
+
+    #[test]
+    fn words_go_over_the_paint_there_is_and_come_off_with_it() {
+        let (mut engine, a, b) = room();
+        engine.paint_rect(a, b, Brush::Floor(RED), Heading::N);
+        let words = Art::Words {
+            words: "DOCK A",
+            large: false,
+        };
+        // The middle of its three plates has no floor.
+        let at = a.with_xy(4, 3);
+        assert_eq!(engine.paint_art(at, words, BLUE, Heading::N), 2);
+        let after = paint(&engine, a);
+        assert!(after.floor == Some(RED) && after.art.is_some());
+        assert_eq!(engine.paint_art(at, words, BLUE, Heading::N), 0);
+        engine.paint_rect(a, b, Brush::Clean, Heading::N);
+        assert!(paint(&engine, a).is_plain());
     }
 
     #[test]

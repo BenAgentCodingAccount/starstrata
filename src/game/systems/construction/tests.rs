@@ -1531,7 +1531,7 @@ fn a_slanted_wall_is_built_slanted_and_takes_no_light_on_its_slope() {
     assert_eq!(map.tile(5, 6), Some(TileKind::Wall));
     assert_eq!(map.shape(5, 6), Some(shape));
     let hangs =
-        |at| crate::game::fixtures::can_hang(engine.defs(), map, FixtureKind::WallLight, at);
+        |at| crate::game::fixtures::can_hang(engine.defs(), map, FixtureKind::WALL_LIGHT, at);
     assert!(!hangs((5, 5, Heading::S)), "over the slope");
     assert!(hangs((5, 7, Heading::N)), "on its whole side");
 }

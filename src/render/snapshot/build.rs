@@ -300,6 +300,7 @@ fn grid_stack_snapshot(
                 .get(idx)
                 .is_some_and(|&d| d > depth || (d == depth && !roof))
         });
+        layer.screens = screens_in_view(&layer, see_depth, roofs).into();
         light_roofs_from_above(engine, grid, below, &mut layer, see_depth, roofs);
         layer.see_depth = see_depth.clone();
         layer.roofs = roofs.clone();
@@ -308,6 +309,16 @@ fn grid_stack_snapshot(
     top.see_depth = see_depth.clone();
     top.roofs = roofs.clone();
     top
+}
+
+/// The screens of `layer`, seen from above, that no roof is over.
+fn screens_in_view(layer: &RenderSnapshot, see_depth: &[u8], roofs: &[bool]) -> Vec<ScreenView> {
+    let open = |view: &&ScreenView| {
+        let idx = usize::from(view.at.1) * layer.width as usize + usize::from(view.at.0);
+        let deep = see_depth.get(idx).is_some_and(|&d| d >= layer.depth);
+        deep && roofs.get(idx) != Some(&true)
+    };
+    layer.screens.iter().filter(open).cloned().collect()
 }
 
 /// A layer of empty space the size of `layer` (built with nothing shown,
@@ -329,6 +340,7 @@ fn space_layer(mut layer: RenderSnapshot) -> RenderSnapshot {
     layer.coats = Default::default();
     layer.paint = Default::default();
     layer.marks.clear();
+    layer.screens = Default::default();
     layer
 }
 
@@ -519,6 +531,7 @@ fn grid_layer_snapshot(
         paint: ground.paint.clone(),
         ghosts,
         marks,
+        screens: super::screens::screens(engine, grid, z).into(),
         shots: Vec::new(),
     };
     #[cfg(feature = "graphics")]

@@ -24,6 +24,8 @@ mod ship;
 mod tile;
 mod trade;
 mod under_floor;
+mod wall_screen;
+mod words;
 
 use starstrata::game::blueprint::designate::Plan;
 use starstrata::game::GameEngine;
@@ -44,6 +46,8 @@ pub(super) use ship::ShipScreen;
 pub(super) use tile::TileScreen;
 pub(super) use trade::TradeScreen;
 pub(super) use under_floor::UnderFloorScreen;
+pub(super) use wall_screen::WallScreen;
+pub(super) use words::WordsScreen;
 
 /// What a screen's input did to it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
