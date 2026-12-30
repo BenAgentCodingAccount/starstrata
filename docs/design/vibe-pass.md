@@ -82,7 +82,8 @@ Every save-format change breaks older saves, as usual.
   - *Pointing at rock* shows what the tile is, how rich, and its grade. What the
     whole asteroid holds is left for a later mining scanner, with grades of
     scanner that tell more; the readout is built so that a scan can gate it.
-  - *Mining box* in the Systems panel: what each drill works on, how far, how
+  - *Mining box*, a pane of its own under the flight pane (the Systems panel had
+    no room for it above the log's bar): what each drill works on, how far, how
     rich; then the last kinds mined with this trip's count, five lines at most,
     the rest in one line. Small notes rise from the drill as ore comes in.
 

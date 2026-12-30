@@ -58,16 +58,18 @@ fn tile_visual_covers_all_nine_visuals() {
     assert_eq!(tile_visual(TileKind::Storage, None), TileVisual::Storage);
 
     // Every visual has a valid index, and every one with a picture a
-    // distinct sprite key (Open has none: it shows the level below).
+    // distinct sprite key (Open has none: it shows the level below; a vein is
+    // rock with a coat on).
     let mut names = std::collections::HashSet::new();
     for (i, visual) in TileVisual::ALL.iter().enumerate() {
         assert_eq!(visual.index(), i, "index must match position in ALL");
         match visual.sprite_key(Defs::builtin()) {
+            Some(key) if *visual == TileVisual::OreVein => assert!(names.contains(&key)),
             Some(key) => assert!(names.insert(key)),
             None => assert_eq!(*visual, TileVisual::Open),
         }
     }
-    assert_eq!(names.len(), TileVisual::ALL.len() - 1);
+    assert_eq!(names.len(), TileVisual::ALL.len() - 2);
 }
 
 #[test]

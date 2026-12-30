@@ -21,7 +21,7 @@ fn room(rows: &[&str]) -> RenderSnapshot {
             'W' => TileKind::Window,
             'D' => TileKind::Door,
             'r' => TileKind::AsteroidRock,
-            'v' => TileKind::RareOreVein,
+            'v' => TileKind::OreVein,
             _ => TileKind::Floor,
         })
         .collect();
@@ -46,7 +46,7 @@ fn a_wall_runs_on_into_windows_and_doors_but_not_rock() {
     assert_eq!(at(1, 0), joined(TileVisual::Window, 10));
     assert_eq!(at(3, 0), joined(TileVisual::DoorClosed, 8), "not rock");
     assert_eq!(at(3, 1), joined(TileVisual::AsteroidRock, 4), "not a door");
-    assert_eq!(at(2, 2), joined(TileVisual::RareOreVein, 2));
+    assert_eq!(at(2, 2), joined(TileVisual::OreVein, 2));
     // Docked a quarter turn round, the wall's sides turn with it.
     let turned = source(&renderer, &snap, (0, 0), 1);
     assert_eq!(turned, joined(TileVisual::Wall, 12));

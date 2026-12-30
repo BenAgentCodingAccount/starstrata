@@ -102,7 +102,7 @@ pub enum TileKind {
     /// ([`crate::game::mining`]). Blocks movement.
     AsteroidRock,
     /// A vein of rare ore in an asteroid: rock with better ore in it.
-    RareOreVein,
+    OreVein,
     /// Mining module: hangs on the outside of a hull, drills the rock in
     /// front of it and passes the ore inside ([`crate::game::mining`]).
     /// Blocks movement.
@@ -176,6 +176,9 @@ pub enum TileKind {
     Incinerator,
     /// Ejection chute in a hull wall: shoots what is put into it into space.
     EjectionChute,
+    /// Ore bin: a storage unit for ore, which a mining module fills and crew
+    /// empty.
+    OreBin,
     /// Broken window: the empty frame a window leaves, with jagged glass.
     /// Slow to climb through, and lets air and shots pass. What it was is
     /// in [`TileMap::wreck`]; it deconstructs to Floor.
@@ -276,7 +279,7 @@ impl TileKind {
     }
 
     /// Every tile kind, in declaration order.
-    pub const ALL: [TileKind; 63] = [
+    pub const ALL: [TileKind; 64] = [
         TileKind::Wall,
         TileKind::Floor,
         TileKind::Door,
@@ -307,7 +310,7 @@ impl TileKind {
         TileKind::OxygenGenerator,
         TileKind::Battery,
         TileKind::AsteroidRock,
-        TileKind::RareOreVein,
+        TileKind::OreVein,
         TileKind::MiningModule,
         TileKind::LaserTurret,
         TileKind::Refinery,
@@ -338,6 +341,7 @@ impl TileKind {
         TileKind::MorgueSlab,
         TileKind::Incinerator,
         TileKind::EjectionChute,
+        TileKind::OreBin,
         TileKind::BrokenWindow,
         TileKind::BrokenMachine,
     ];
@@ -431,6 +435,9 @@ pub struct TileMap {
     /// The paint on floor plates ([`super::tile_paint`]). Sparse; cleared
     /// when a tile's plate goes.
     pub(super) paint: std::collections::BTreeMap<(u16, u16), super::Paint>,
+    /// The ore in the rock ([`super::tile_vein`]). Sparse; an entry goes when
+    /// its tile changes kind.
+    pub(super) veins: super::Veins,
     /// What each wreck was ([`super::tile_wreck`]). Sparse; cleared when a
     /// tile changes kind.
     pub(super) wrecks: std::collections::BTreeMap<(u16, u16), super::Wreck>,
@@ -479,6 +486,7 @@ impl TileMap {
             materials: std::collections::BTreeMap::new(),
             made: std::collections::BTreeMap::new(),
             paint: std::collections::BTreeMap::new(),
+            veins: super::Veins::default(),
             wrecks: std::collections::BTreeMap::new(),
             generation: 0,
             door_changes: 0,
@@ -734,6 +742,8 @@ impl TileMap {
             self.materials.remove(&(x, y));
             self.forget_made(x, y, kind);
             self.wrecks.remove(&(x, y));
+            self.veins.tiles.remove(&(x, y));
+            self.veins.marked.remove(&(x, y));
             if !kind.has_floor_plate() {
                 self.paint.remove(&(x, y));
             }
@@ -846,7 +856,7 @@ pub fn blocks_movement(kind: TileKind, state: Option<TileState>) -> bool {
         | TileKind::Window
         | TileKind::Space
         | TileKind::AsteroidRock
-        | TileKind::RareOreVein
+        | TileKind::OreVein
         | TileKind::MiningModule
         | TileKind::LaserTurret
         | TileKind::Refinery
@@ -910,7 +920,7 @@ pub fn discriminant_to_tile(byte: u8) -> Result<TileKind, &'static str> {
         31 => Ok(TileKind::Battery),
         32 => Ok(TileKind::AsteroidRock),
         33 => Ok(TileKind::MiningModule),
-        34 => Ok(TileKind::RareOreVein),
+        34 => Ok(TileKind::OreVein),
         35 => Ok(TileKind::LaserTurret),
         36 => Ok(TileKind::Refinery),
         37 => Ok(TileKind::Fabricator),
@@ -940,6 +950,7 @@ pub fn discriminant_to_tile(byte: u8) -> Result<TileKind, &'static str> {
         61 => Ok(TileKind::MorgueSlab),
         62 => Ok(TileKind::Incinerator),
         63 => Ok(TileKind::EjectionChute),
+        64 => Ok(TileKind::OreBin),
         _ => Err("invalid tile discriminant"),
     }
 }
@@ -982,7 +993,7 @@ pub fn tile_to_discriminant(kind: TileKind) -> u8 {
         TileKind::Battery => 31,
         TileKind::AsteroidRock => 32,
         TileKind::MiningModule => 33,
-        TileKind::RareOreVein => 34,
+        TileKind::OreVein => 34,
         TileKind::LaserTurret => 35,
         TileKind::Refinery => 36,
         TileKind::Fabricator => 37,
@@ -1012,5 +1023,6 @@ pub fn tile_to_discriminant(kind: TileKind) -> u8 {
         TileKind::MorgueSlab => 61,
         TileKind::Incinerator => 62,
         TileKind::EjectionChute => 63,
+        TileKind::OreBin => 64,
     }
 }

@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use super::build::see_depths;
-use super::{coats, paint, Cells, LadderLook, LaidView, TileCoat, TilePaint};
+use super::{coats, paint, veins, Cells, LadderLook, LaidView, TileCoat, TilePaint};
 use crate::game::defs::Defs;
 use crate::game::lighting::Light;
 use crate::game::vertical::ladder_ends;
@@ -213,7 +213,8 @@ impl LevelGround {
     fn new(defs: &Defs, grid: &Grid, z: i16, shown: Option<Shown>) -> Self {
         let level = grid.level(z).expect("the level exists");
         let map = &level.tile_map;
-        let mut coats = coats::tile_coats(defs, map);
+        let mut coats = veins::vein_coats(defs, map);
+        coats.extend(coats::tile_coats(defs, map));
         coats.extend(coats::crop_coats(defs, &coats::growing(defs, level)));
         let (kinds, _) = map.cells();
         let is_shown = |idx: usize| shown.is_none_or(|s| s.at(idx));

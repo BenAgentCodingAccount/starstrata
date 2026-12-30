@@ -28,6 +28,7 @@ mod ghosts;
 mod limbs;
 mod map_icons;
 mod paint;
+mod veins;
 pub use effects::Effect;
 pub use fixtures::DARK_SUFFIX;
 pub use gear::{HELD_SUFFIX, WIELDED_SUFFIX};
@@ -222,6 +223,7 @@ impl<'a> SpriteRegistry<'a> {
         self.push_effect_entries(&mut out);
         self.push_map_icon_entries(&mut out);
         self.push_coat_entries(&mut out);
+        self.push_vein_entries(&mut out);
         self.push_crop_entries(&mut out);
         self.push_ghost_entries(&mut out);
         self.push_paint_entries(&mut out);

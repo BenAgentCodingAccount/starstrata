@@ -385,7 +385,7 @@ impl TilemapRenderer {
                     g: 92,
                     b: 170,
                     a: 255,
-                }), // RareOreVein #7A5CAA
+                }), // OreVein #7A5CAA
                 TileStyle::Solid(Color {
                     r: 196,
                     g: 140,
@@ -566,6 +566,12 @@ impl TilemapRenderer {
                     b: 120,
                     a: 255,
                 }), // EjectionChute #5A6478
+                TileStyle::Solid(Color {
+                    r: 150,
+                    g: 110,
+                    b: 60,
+                    a: 255,
+                }), // OreBin #966E3C
                 TileStyle::Solid(Color {
                     r: 60,
                     g: 70,

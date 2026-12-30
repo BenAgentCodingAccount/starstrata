@@ -1,6 +1,7 @@
 //! The helm: a ship's flight display, round the edges of the screen so the
 //! ship can be flown with it on. What it shows is [`HelmView`].
 
+use super::mining::{auto_key, mining_pane};
 use super::{see_through, Deck, Key};
 use crate::game::thrust::Push;
 use crate::game::view::{HelmContact, HelmView};
@@ -14,14 +15,17 @@ use crate::render::ui::{filled, theme, Align, Rect, UiElement};
 pub enum HelmKey {
     /// Dock, or undock when docked.
     Dock,
-    /// Switch the mining modules on or off.
+    /// Go into mining mode, or out of it.
     Mining,
     /// Open the system map, to pick where the ship goes.
     Map,
     Leave,
+    /// Mine whatever is in reach, or only what is marked.
+    AutoMine,
 }
 
 impl HelmKey {
+    /// Those along the bottom.
     const ALL: [HelmKey; 4] = [HelmKey::Dock, HelmKey::Mining, HelmKey::Map, HelmKey::Leave];
 }
 
@@ -33,10 +37,13 @@ struct Parts {
     right: Rect,
     keys: [Rect; 4],
     ring: Rect,
+    /// In mining mode: the pane of what is mined, and auto-mine's button.
+    mining: Option<(Rect, Rect)>,
 }
 
 impl Parts {
-    fn of((w, h): (u32, u32)) -> Self {
+    /// The parts in a window `(w, h)`, with the ship in mining mode or not.
+    fn of((w, h): (u32, u32), mining: bool) -> Self {
         let deck = Deck::new((w, h), None);
         let (w, h, m) = (w as i32, h as i32, theme::SCREEN_MARGIN);
         let side = deck.px(236);
@@ -44,36 +51,53 @@ impl Parts {
         let (each, gap, high) = (deck.px(172), deck.px(10), deck.px(52));
         let row = 4 * each + 3 * gap;
         let from = (w - row) / 2;
+        let left = Rect::new(m, y, side, deck.px(352));
+        let keys: [Rect; 4] = std::array::from_fn(|i| {
+            Rect::new(from + i as i32 * (each + gap), h - m - high, each, high)
+        });
+        let mining = mining.then(|| {
+            let top = left.bottom() + gap;
+            let pane = Rect::new(m, top, side, h - m - top);
+            let [_, over, ..] = keys;
+            let auto = Rect::new(over.x, over.y - gap - high, each, high);
+            (pane, auto)
+        });
         let across = (h * 62 / 100).min(w - 2 * (side + 3 * m));
         Self {
             top: Rect::new((w - deck.px(420)) / 2, m, deck.px(420), deck.px(50)),
-            left: Rect::new(m, y, side, deck.px(352)),
+            left,
             right: Rect::new(w - m - side, y, side, deck.px(352)),
-            keys: std::array::from_fn(|i| {
-                Rect::new(from + i as i32 * (each + gap), h - m - high, each, high)
-            }),
+            mining,
+            keys,
             ring: Rect::new((w - across) / 2, (h - across) / 2, across, across),
         }
     }
 }
 
-/// The button at pixel `(x, y)`.
-pub fn key_at(win: (u32, u32), (x, y): (i32, i32)) -> Option<HelmKey> {
-    let keys = Parts::of(win).keys;
-    let on = keys.iter().position(|r| r.contains(x, y))?;
+/// The button at pixel `(x, y)`, in `mining` mode or not.
+pub fn key_at(win: (u32, u32), mining: bool, (x, y): (i32, i32)) -> Option<HelmKey> {
+    let parts = Parts::of(win, mining);
+    if parts.mining.is_some_and(|(_, auto)| auto.contains(x, y)) {
+        return Some(HelmKey::AutoMine);
+    }
+    let on = parts.keys.iter().position(|r| r.contains(x, y))?;
     Some(HelmKey::ALL[on])
 }
 
-/// Whether pixel `(x, y)` is on a part of the display that hides the world.
-pub fn covers(win: (u32, u32), (x, y): (i32, i32)) -> bool {
-    let parts = Parts::of(win);
+/// Whether pixel `(x, y)` is on a part of the display that hides the world,
+/// in `mining` mode or not.
+pub fn covers(win: (u32, u32), mining: bool, (x, y): (i32, i32)) -> bool {
+    let parts = Parts::of(win, mining);
     let panes = [parts.top, parts.left, parts.right];
-    panes.iter().chain(&parts.keys).any(|r| r.contains(x, y))
+    let mining = parts.mining.map(|(pane, auto)| [pane, auto]);
+    let all = panes.iter().chain(&parts.keys);
+    all.chain(mining.iter().flatten()).any(|r| r.contains(x, y))
 }
 
-/// The top edge of the buttons: messages go over it.
-pub fn keys_top(win: (u32, u32)) -> u32 {
-    Parts::of(win).keys[0].y as u32
+/// The top edge of the buttons, in `mining` mode or not: messages go over it.
+pub fn keys_top(win: (u32, u32), mining: bool) -> u32 {
+    let parts = Parts::of(win, mining);
+    parts.mining.map_or(parts.keys[0], |(_, auto)| auto).y as u32
 }
 
 /// The point `r` pixels from the middle of `of`, `degrees` clockwise from
@@ -91,11 +115,15 @@ fn on_ring(of: Rect, r: i32, degrees: u16) -> (i32, i32) {
 /// The display, with what is under `cursor` brighter.
 pub fn elements(view: &HelmView, win: (u32, u32), cursor: Option<(i32, i32)>) -> Vec<UiElement> {
     let mut deck = Deck::new(win, cursor);
-    let parts = Parts::of(win);
+    let parts = Parts::of(win, view.mining.as_ref().is_some_and(|m| m.on));
     ring(&mut deck, view, parts.ring);
     top(&mut deck, view, parts.top);
     flight(&mut deck, view, parts.left);
     systems(&mut deck, view, parts.right);
+    if let Some((mining, (pane, auto))) = view.mining.as_ref().zip(parts.mining) {
+        mining_pane(&mut deck, mining, pane);
+        auto_key(&mut deck, mining, auto);
+    }
     keys(&mut deck, view, parts.keys);
     let all = Rect::new(0, 0, win.0 as i32, win.1 as i32);
     let dark = Shape {
@@ -347,25 +375,21 @@ fn systems(deck: &mut Deck, view: &HelmView, r: Rect) {
     let at = bar(deck, 106);
     deck.meter(at, part(wide(view.stored)), theme::HOLO);
     let at = row(deck, 134);
-    let (mining, color) = match view.mining {
+    let (mining, color) = match &view.mining {
         None => ("not fitted", theme::HOLO_OFF),
-        Some(false) => ("off", theme::HOLO_DIM),
-        Some(true) => ("ON", theme::HEAT_BRIGHT),
+        Some(m) if m.on => ("ON", theme::HEAT_BRIGHT),
+        Some(_) => ("off", theme::HOLO_DIM),
     };
-    deck.reading(at, "MINING", mining, color);
-    for (i, line) in view.mining_lines.iter().take(3).enumerate() {
-        let at = row(deck, 156 + 20 * i as i32);
-        deck.text(at, Align::Left, 13, theme::HOLO, line.as_str());
-    }
-    let at = row(deck, 226);
+    deck.reading(at, "MINING MODE", mining, color);
+    let at = row(deck, 166);
     deck.reading(
         at,
         "CONTACTS",
         &view.contacts.len().to_string(),
         theme::HOLO_BRIGHT,
     );
-    for (i, c) in view.contacts.iter().take(2).enumerate() {
-        let at = row(deck, 248 + 20 * i as i32);
+    for (i, c) in view.contacts.iter().take(5).enumerate() {
+        let at = row(deck, 188 + 20 * i as i32);
         let mut name = at;
         if c.blocks_jump {
             let s = deck.px(28);
@@ -397,12 +421,12 @@ fn keys(deck: &mut Deck, view: &HelmView, [dock, mine, nav, leave]: [Rect; 4]) {
             Err(why) => deck.key(dock, ("DOCK", why, "F"), Key::Off),
         }
     }
-    let (note, look) = match view.mining {
+    let (note, look) = match &view.mining {
         None => ("No mining module", Key::Off),
-        Some(false) => ("Switched off", Key::Ready),
-        Some(true) => ("Switched on", Key::On),
+        Some(m) if m.on => ("Click rock to mark it", Key::On),
+        Some(_) => ("Switched off", Key::Ready),
     };
-    deck.key(mine, ("MINING", note, "X"), look);
+    deck.key(mine, ("MINING MODE", note, "X"), look);
     let map = match view.under_way {
         true => "Turn round",
         false => "Pick a destination",
@@ -414,6 +438,7 @@ fn keys(deck: &mut Deck, view: &HelmView, [dock, mine, nav, leave]: [Rect; 4]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::view::MiningView;
 
     fn view() -> HelmView {
         HelmView {
@@ -437,7 +462,6 @@ mod tests {
             power: (40, 120),
             stored: (0, 0),
             mining: None,
-            mining_lines: Vec::new(),
             contacts: vec![HelmContact {
                 name: "Station".to_string(),
                 bearing: 270,
@@ -456,14 +480,21 @@ mod tests {
     #[test]
     fn each_button_is_clicked_where_it_is_drawn() {
         for win in [(1280, 720), (2176, 1224)] {
-            let parts = Parts::of(win);
-            for (r, key) in parts.keys.iter().zip(HelmKey::ALL) {
-                assert_eq!(key_at(win, r.centre()), Some(key));
-                assert!(covers(win, r.centre()));
+            for mining in [false, true] {
+                let parts = Parts::of(win, mining);
+                for (r, key) in parts.keys.iter().zip(HelmKey::ALL) {
+                    assert_eq!(key_at(win, mining, r.centre()), Some(key));
+                    assert!(covers(win, mining, r.centre()));
+                }
+                let middle = parts.ring.centre();
+                assert_eq!(key_at(win, mining, middle), None);
+                assert!(!covers(win, mining, middle), "the world is seen there");
+                assert!(parts.right.bottom() < parts.keys[0].y);
+                assert!(parts.left.right() < parts.keys[0].x);
             }
-            let middle = parts.ring.centre();
-            assert_eq!(key_at(win, middle), None);
-            assert!(!covers(win, middle), "the world is seen in the ring");
+            let auto = Parts::of(win, true).mining.unwrap().1.centre();
+            assert_eq!(key_at(win, true, auto), Some(HelmKey::AutoMine));
+            assert_eq!(key_at(win, false, auto), None);
         }
     }
 
@@ -489,8 +520,12 @@ mod tests {
         assert!(says(&view, "No mining module"));
         assert!(says(&view, "100°"), "its course in space");
         view.docked_to = Some("Station".to_string());
-        view.mining = Some(true);
-        assert!(says(&view, "UNDOCK") && says(&view, "Switched on"));
+        view.mining = Some(MiningView {
+            on: true,
+            ..Default::default()
+        });
+        assert!(says(&view, "UNDOCK") && says(&view, "Click rock to mark it"));
+        assert!(says(&view, "Marked rock only") && says(&view, "Nothing yet"));
         assert!(says(&view, "DOCKED TO STATION  /  ASTEROID BELT"));
     }
 }

@@ -89,6 +89,12 @@ pub enum PlayerCommand {
     /// Switch the mining modules of the grid the player is piloting on or
     /// off: the helm's Mining. Consumed by `mining_system`.
     SetMining { on: bool },
+    /// Have those modules mine whatever is in reach, or only what is marked:
+    /// the helm's Auto-mine. Consumed by `mining_system`.
+    SetAutoMine { on: bool },
+    /// Mark the rock at `at` to be mined, or no longer, from a helm.
+    /// Consumed by `mining_system`.
+    MarkRock { at: super::Position, on: bool },
     /// Set the helm controls of the grid the player is piloting, each -1, 0
     /// or 1: `forward` (+1 thrusts towards the nose, local -y), `strafe` (+1
     /// slides right, local +x) and `turn` (+1 turns clockwise). They hold

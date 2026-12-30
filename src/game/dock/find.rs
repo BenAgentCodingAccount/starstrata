@@ -241,5 +241,8 @@ pub fn undock(
         }
     }
     grids.docks.remove(ship);
+    if let Some(ship) = grids.get_mut(ship) {
+        ship.mined = Default::default();
+    }
     Ok(link)
 }

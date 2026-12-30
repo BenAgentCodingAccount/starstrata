@@ -47,7 +47,7 @@ impl TileKind {
                     | TileKind::Subfloor
                     | TileKind::Open
                     | TileKind::AsteroidRock
-                    | TileKind::RareOreVein
+                    | TileKind::OreVein
             )
     }
 }

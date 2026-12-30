@@ -13,7 +13,7 @@ use super::sites::{SectorMap, SectorSite, SiteKind};
 use super::SectorId;
 use crate::game::ai::raiders::{shoddy, spawn_raider, RAIDER_FACTION};
 use crate::game::crafting::gear::rated;
-use crate::game::defs::{Defs, LootDef, OutpostDef};
+use crate::game::defs::{AsteroidsDef, Defs, LootDef, OutpostDef};
 use crate::game::equipment::Contents;
 use crate::game::grid::{GridId, GridOwner, GridTransform, Grids};
 use crate::game::read;
@@ -37,7 +37,10 @@ pub(crate) fn make(world: &mut World, grids: &mut Grids, to: SectorId) {
     let mut rng = SimRng::new(site.seed);
     match site.kind {
         SiteKind::Home | SiteKind::Orbit => {}
-        SiteKind::AsteroidField => asteroids(grids, &site),
+        SiteKind::AsteroidField => {
+            let def = &world.resource::<Defs>().sectors.asteroids;
+            asteroids(def, grids, &site);
+        }
         SiteKind::Derelict => derelict(world, grids, &site, &mut rng),
         SiteKind::DistressBeacon => {
             let id = put(world, grids, &BEACON, &site, &mut rng);
@@ -61,7 +64,7 @@ const ROCK: u32 = 40;
 const HULL: u32 = 8;
 
 /// How heavy what `seed` makes at a site of `kind` is, in tons.
-pub(super) fn tons(kind: SiteKind, seed: u64, richness: u16) -> u32 {
+pub(super) fn tons(def: &AsteroidsDef, kind: SiteKind, seed: u64, richness: u16) -> u32 {
     let of = |hulk: &Hulk| {
         let built = hulk.plan.tiles().filter(|t| t.2 != ' ').count();
         built as u32 * HULL
@@ -70,7 +73,7 @@ pub(super) fn tons(kind: SiteKind, seed: u64, richness: u16) -> u32 {
     match kind {
         SiteKind::Home | SiteKind::Orbit => 0,
         SiteKind::AsteroidField => {
-            let rocks = asteroid_belt(seed, richness);
+            let rocks = asteroid_belt(def, seed, richness);
             let solid = |map: &crate::game::world::TileMap| {
                 let tiles = map.cells().0.iter();
                 tiles.filter(|&&k| k != TileKind::Space).count()
@@ -85,8 +88,9 @@ pub(super) fn tons(kind: SiteKind, seed: u64, richness: u16) -> u32 {
 
 /// The asteroids of a field: rocks with ore in them, nobody's, fixed in
 /// place.
-fn asteroids(grids: &mut Grids, site: &SectorSite) {
-    for (n, (map, transform)) in (1..).zip(asteroid_belt(site.seed, site.richness)) {
+fn asteroids(def: &AsteroidsDef, grids: &mut Grids, site: &SectorSite) {
+    let rocks = asteroid_belt(def, site.seed, site.richness);
+    for (n, (map, transform)) in (1..).zip(rocks) {
         let id = grids.spawn_grid(map, transform, true);
         if let Some(rock) = grids.get_mut(id) {
             rock.sector = site.id;

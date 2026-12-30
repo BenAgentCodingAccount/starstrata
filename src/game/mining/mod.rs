@@ -12,34 +12,43 @@
 //! off to begin with, and as left when nobody is there. Off, they draw no
 //! power.
 //!
-//! While it is on and has power, a rock tile in reach ([`target`]) and room for the
-//! ore, it drills; each `mine_ticks` of work takes one rock tile away and
-//! leaves `yield_per_cycle` of one ore in the bay. Someone at the helm of
-//! its ship speeds it up. Without any of those it waits, keeping the work
-//! it has done ([`crate::game::level::Level::mining`], saved). Its numbers
-//! are its tile's `mining` in `tiles.ron` ([`MiningDef`]); what a rock
-//! holds is that tile's `ores`.
+//! They mine the tiles the player has marked and, with auto-mining on,
+//! whatever else is in reach, veins before plain rock ([`target`],
+//! `orders.rs`).
+//!
+//! While it is on and has power, such a tile and room for the ore, it
+//! drills; each `mine_ticks` of work takes one tile away and leaves what it
+//! held ([`holds`]) in the storage unit in the bay, an ore bin mostly, or on
+//! the floor. Someone at the helm of its ship speeds it up. Without any of
+//! those it waits, keeping the work it has done
+//! ([`crate::game::level::Level::mining`], saved). Its numbers are its
+//! tile's `mining` in `tiles.ron` ([`MiningDef`]), those of rock and veins
+//! `asteroids` in `sectors.ron`.
 
 use std::collections::BTreeMap;
 
 use bevy_ecs::world::World;
 
 use crate::game::crafting::grade::graded;
-use crate::game::defs::{Defs, MiningDef};
-use crate::game::equipment::stock::pile_up_made;
-use crate::game::grid::{GridId, Grids, TRANSFORM_UNITS_PER_TILE as TILE};
+use crate::game::crafting::Ware;
+use crate::game::defs::Defs;
+use crate::game::grid::Grids;
 use crate::game::heading::Heading;
-use crate::game::orders::take_commands;
 use crate::game::rng::SimRng;
 use crate::game::schedule::with_grids;
-use crate::game::systems::{notify, TAKE_THE_HELM};
-use crate::game::world::{Piloting, PlayerCommand, Position, TileKind, TileMap};
+use crate::game::storage::stow;
+use crate::game::world::{Piloting, Position, TileKind, TileMap};
 
+mod haul;
+mod orders;
+mod reach;
 mod status;
 mod vein;
 
+pub use haul::{Lot, RecentLots, Trip, LOT_SHOWS};
+pub use reach::target;
 pub use status::{modules, status, Status};
-pub use vein::{vein_grade, vein_grades};
+pub use vein::{holds, vein_grade, vein_grades, Holds};
 
 /// The work each module has done on its present rock, by `(x, y)`: percent
 /// of a plain tick, summed. A module without an entry has done none.
@@ -92,86 +101,20 @@ pub fn hull_behind(map: &TileMap, at: (u16, u16)) -> Option<(u16, u16)> {
     map.heading(at.0, at.1).opposite().step(at.0, at.1)
 }
 
-/// The rock tile a module at `at` works on: the nearest one with ore within
-/// `range_tiles`, middle to middle, in the quarter in front of it, on any
-/// grid of its sector at its world level. Ties go to the lowest grid, then `(y, x)`.
-pub fn target(grids: &Grids, defs: &Defs, at: Position) -> Option<Position> {
-    let grid = grids.get(at.grid)?;
-    let facing = grid.level(at.z)?.tile_map.heading(at.x, at.y);
-    let range = i64::from(defs.mining().range_tiles);
-    let middle = |v: u16| i64::from(v) * TILE + TILE / 2;
-    let (mx, my) = (middle(at.x), middle(at.y));
-    let from = grid.transform.to_parent(mx, my);
-    let ahead = grid.transform.to_parent(
-        mx + i64::from(facing.dx()) * TILE,
-        my + i64::from(facing.dy()) * TILE,
-    );
-    let world_level = i32::from(grid.transform.level) + i32::from(at.z);
-    let mut best: Option<(i64, Position)> = None;
-    for other in grids.in_sector(grid.sector) {
-        let z = i16::try_from(world_level - i32::from(other.transform.level)).ok();
-        let Some((z, level)) = z.and_then(|z| Some((z, other.level(z)?))) else {
-            continue;
-        };
-        let map = &level.tile_map;
-        // The module's middle and the way it faces, in the other's tiles.
-        let (cx, cy) = other.transform.from_parent(from.0, from.1);
-        let (ax, ay) = other.transform.from_parent(ahead.0, ahead.1);
-        let (fx, fy) = (ax - cx, ay - cy);
-        let span = |c: i64, size: u16| {
-            let tile = c.div_euclid(TILE);
-            let end = (tile + range + 1).clamp(0, i64::from(size));
-            (tile - range).clamp(0, i64::from(size)) as u16..end as u16
-        };
-        for y in span(cy, map.height()) {
-            for x in span(cx, map.width()) {
-                if !map.tile(x, y).is_some_and(|k| defs.is_ore_rock(k)) {
-                    continue;
-                }
-                let (dx, dy) = (middle(x) - cx, middle(y) - cy);
-                let (forward, side) = (dx * fx + dy * fy, dx * fy - dy * fx);
-                let away = dx * dx + dy * dy;
-                let reached =
-                    forward > 0 && side.abs() <= forward && away <= (range * TILE) * (range * TILE);
-                if reached && best.is_none_or(|(b, _)| away < b) {
-                    best = Some((away, Position::new(other.id, x, y, z)));
-                }
-            }
-        }
-    }
-    best.map(|(_, rock)| rock)
-}
-
 /// Mining system: a tick of every module that has power, by grid, level and
-/// tile, once it has switched them as `PlayerCommand::SetMining` says.
+/// tile, once the orders from the helms are carried out.
 /// Runs right after `power_system`, on this tick's power.
 pub fn mining_system(world: &mut World) {
-    let orders = take_commands(world, |c| matches!(c, PlayerCommand::SetMining { .. }));
+    haul::forget_old(world);
+    let orders = orders::take(world);
     with_grids(world, |world, grids| {
         for order in orders {
-            let PlayerCommand::SetMining { on } = order.command else {
-                continue;
-            };
-            let ship = world.get::<Piloting>(order.actor).map(|p| p.grid);
-            notify(world, order.actor, switch(grids, ship, on));
+            orders::obey(world, grids, order);
         }
         for (at, work) in ready(world, grids) {
             drill(world, grids, at, work);
         }
     });
-}
-
-/// Switch the modules of `ship` on or off; says how it went.
-fn switch(grids: &mut Grids, ship: Option<GridId>, on: bool) -> &'static str {
-    let Some(grid) = ship.and_then(|id| grids.get_mut(id)) else {
-        return TAKE_THE_HELM;
-    };
-    grid.mining_on = on;
-    if on {
-        "Mining on"
-    } else {
-        "Mining off"
-    }
 }
 
 /// The powered modules that are switched on, with the work each does this tick. Work done by
@@ -212,11 +155,7 @@ fn ready(world: &mut World, grids: &mut Grids) -> Vec<(Position, u32)> {
 /// for the ore; enough of it takes the rock away.
 fn drill(world: &mut World, grids: &mut Grids, at: Position, work: u32) {
     let defs = world.resource::<Defs>();
-    let MiningDef {
-        mine_ticks,
-        yield_per_cycle,
-        ..
-    } = *defs.mining();
+    let mine_ticks = defs.mining().mine_ticks;
     let Some(bay) = bay_of(grids, defs, at) else {
         return;
     };
@@ -232,15 +171,16 @@ fn drill(world: &mut World, grids: &mut Grids, at: Position, work: u32) {
         return;
     }
     level.mining.remove(&(at.x, at.y));
-    let kind = grids.get(rock.grid).and_then(|g| {
-        let map = &g.level(rock.z)?.tile_map;
-        map.tile(rock.x, rock.y)
-    });
-    if let (Some(kind), Some(ore)) = (kind, take_rock(world, grids, rock)) {
-        let grade = vein_grade(world, grids, rock.grid, kind, ore);
-        let variant = graded(world, ore, grade);
-        pile_up_made(world, bay, (ore, variant), yield_per_cycle);
+    let Some((ore, held)) = take_rock(world, grids, rock) else {
+        return;
+    };
+    let grade = vein_grade(world, grids, rock.grid, ore, held.is_rich());
+    let variant = graded(world, ore, grade);
+    stow(world, bay, Ware { item: ore, variant }, held.count);
+    if let Some(ship) = grids.get_mut(at.grid) {
+        ship.mined.add(ore, held.count);
     }
+    haul::note(world, at, ore, held.count);
 }
 
 /// Where the module at `at` puts its ore; `None` while it isn't on a hull
@@ -251,22 +191,22 @@ pub fn bay_of(grids: &Grids, defs: &Defs, at: Position) -> Option<Position> {
     Some(at.with_xy(found.bay.0, found.bay.1))
 }
 
-/// Take the rock at `rock` away, leaving what is under it, and roll which of
-/// its ores it held.
-fn take_rock(world: &mut World, grids: &mut Grids, rock: Position) -> Option<u16> {
+/// Take the rock at `rock` away, leaving what is under it: which ore it
+/// held (rolled, for one that holds some of several) and what it was.
+fn take_rock(world: &mut World, grids: &mut Grids, rock: Position) -> Option<(u16, Holds)> {
     let map = &mut grids.get_mut(rock.grid)?.level_mut(rock.z)?.tile_map;
-    let kind = map.tile(rock.x, rock.y)?;
+    let held = holds(world.resource(), map, rock.x, rock.y)?;
     let bare = crate::game::construction::underlay_tile(map.underlay());
     map.set_tile(rock.x, rock.y, bare).ok()?;
     crate::game::systems::settle_changed_tile(world, map, rock);
-    let ores = world.resource::<Defs>().tile(kind).ores.clone();
-    let total: u32 = ores.iter().map(|&(_, share)| share).sum();
+    let total: u32 = held.ores.iter().map(|&(_, share)| share).sum();
     let mut roll = world.resource_mut::<SimRng>().range(1, total.max(1));
-    ores.into_iter().find_map(|(ore, share)| {
+    let ore = held.ores.iter().find_map(|&(ore, share)| {
         let hit = roll <= share;
         roll = roll.saturating_sub(share);
         hit.then_some(ore)
-    })
+    })?;
+    Some((ore, held))
 }
 
 #[cfg(test)]

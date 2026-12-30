@@ -556,19 +556,6 @@ impl GameEngine {
         any.then_some(ship.mining_on)
     }
 
-    /// What each mining module of the ship the player is piloting does, a
-    /// line each; nothing while they are switched off.
-    pub fn mining_lines(&self) -> Vec<String> {
-        if self.mining_switch() != Some(true) {
-            return Vec::new();
-        }
-        let ship = self.piloting().and_then(|p| self.grids().get(p.grid));
-        let modules = ship.map_or(Vec::new(), crate::game::mining::modules);
-        let doing = |at| crate::game::mining::status(self.grids(), self.defs(), at);
-        let doing = modules.into_iter().filter_map(doing);
-        doing.map(|s| s.label(self.defs())).collect()
-    }
-
     /// Whether the grid the player is piloting is docked to another.
     pub fn piloted_grid_docked(&self) -> bool {
         self.piloting()

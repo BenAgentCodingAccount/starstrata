@@ -1,14 +1,15 @@
 //! Tests of sectors: grids of different ones never meet, the belt, and a
 //! ship's transit with everything aboard.
 
-use super::belt::{asteroid_belt, ASTEROIDS, BELT_SEED};
+use super::belt::{self, pieces, BELT_SEED};
 use super::transit::TOO_CLOSE;
 use super::*;
+use crate::game::defs::{Defs, Takes};
 use crate::game::dock::{find_dock, undock};
 use crate::game::grid::{GridOwner, GridTransform, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::game::power::fuel::ReactorFuel;
 use crate::game::test_support::*;
-use crate::game::world::{Decoration, Piloting, PlayerCommand};
+use crate::game::world::{Decoration, Piloting, PlayerCommand, Richness};
 use crate::game::{demo_scene::SHUTTLE_HELM, read};
 
 const SHIP: GridId = GridId(1);
@@ -91,24 +92,104 @@ fn aboard(engine: &GameEngine) -> Vec<(u64, Position)> {
     found
 }
 
+fn asteroid_belt(seed: u64, richness: u16) -> Vec<(TileMap, GridTransform)> {
+    belt::asteroid_belt(&Defs::builtin().sectors.asteroids, seed, richness)
+}
+
+/// How many pieces of `ore` the veins of `map` hold.
+fn in_veins(map: &TileMap, ore: u16) -> u32 {
+    let gives = Defs::builtin().sectors.asteroids.gives;
+    let of = map.veins().tiles.values().filter(|v| v.ore == ore);
+    of.map(|v| u32::from(gives.of(v.rich))).sum()
+}
+
+#[test]
+fn every_asteroid_is_large_and_holds_enough_of_every_ore() {
+    let defs = Defs::builtin();
+    let def = &defs.sectors.asteroids;
+    // The most of one refined material that anything is made of.
+    let refined = |item| defs.refining.recipes.iter().any(|r| r.output.0 == item);
+    let slots = defs.fabricator.recipes.iter().flat_map(|r| &r.slots);
+    let slots = slots.filter(|s| match s.takes {
+        Takes::Item(item) => refined(item),
+        _ => true,
+    });
+    let most = slots.map(|s| s.count).max().unwrap();
+    let mut uranium = Vec::new();
+    for seed in 0..60 {
+        let richness = 1 + (seed % 5) as u16;
+        for (map, _) in asteroid_belt(seed, richness) {
+            let holds = pieces(def, &map);
+            assert!(
+                (1000..=def.most(richness)).contains(&holds),
+                "seed {seed}: {holds}"
+            );
+            let tiles = map.cells().0.iter().filter(|&&k| k != TileKind::Space);
+            assert!((215..=275).contains(&tiles.count()), "seed {seed}");
+            for vein in &def.veins {
+                let there = in_veins(&map, vein.ore);
+                assert!(
+                    there >= u32::from(most),
+                    "seed {seed}: {} {there}",
+                    vein.name
+                );
+            }
+            let main = map.veins().main.unwrap();
+            let of = |ore| map.veins().tiles.values().filter(|v| v.ore == ore).count();
+            let others = def.veins.iter().map(|v| v.ore).filter(|&o| o != main);
+            assert!(others.map(of).max().unwrap() * 2 < of(main), "seed {seed}");
+            if main != 168 {
+                uranium.push(in_veins(&map, 168));
+            }
+        }
+    }
+    // Reactor fuel for the starting station, at two sheets a rod and ten
+    // rods an hour: never under an hour, about two as a rule.
+    uranium.sort_unstable();
+    assert!(uranium[0] >= 22, "{uranium:?}");
+    let middle = uranium[uranium.len() / 2];
+    assert!((36..=56).contains(&middle), "{middle}");
+}
+
+#[test]
+fn a_rich_field_has_more_rich_veins_and_more_of_the_rare_asteroids() {
+    let count = |richness| {
+        let (mut rich, mut rare) = (0, 0);
+        for seed in 0..40 {
+            for (map, _) in asteroid_belt(seed, richness) {
+                let veins = map.veins();
+                let is_rich = |v: &&crate::game::world::Vein| v.rich == Richness::Rich;
+                rich += veins.tiles.values().filter(is_rich).count();
+                rare += usize::from([96, 97, 98, 151, 168].contains(&veins.main.unwrap()));
+            }
+        }
+        (rich, rare)
+    };
+    let (near, far) = (count(1), count(9));
+    assert!(
+        far.0 * 2 > near.0 * 3 && far.1 > near.1 * 3 / 2,
+        "{near:?} {far:?}"
+    );
+}
+
 #[test]
 fn the_same_seed_makes_the_same_belt_clear_in_the_middle() {
     let belt = asteroid_belt(BELT_SEED, 3);
     let tiles = |b: &[(TileMap, GridTransform)]| -> Vec<_> {
-        b.iter().map(|(m, t)| (m.cells().0.to_vec(), *t)).collect()
+        let all = b
+            .iter()
+            .map(|(m, t)| (m.cells().0.to_vec(), m.veins().clone(), *t));
+        all.collect()
     };
     assert_eq!(tiles(&belt), tiles(&asteroid_belt(BELT_SEED, 3)));
     assert_ne!(tiles(&belt), tiles(&asteroid_belt(BELT_SEED + 1, 3)));
     for seed in 0..40 {
         let belt = asteroid_belt(seed, 3);
-        assert_eq!(belt.len(), usize::from(ASTEROIDS));
+        assert_eq!(belt.len(), 5);
         for (map, at) in &belt {
-            let count = |kind| map.cells().0.iter().filter(|&&k| k == kind).count();
-            assert!(count(TileKind::AsteroidRock) > 30, "seed {seed}");
-            assert!(count(TileKind::RareOreVein) > 3, "seed {seed}");
             let half = i64::from(map.width()) * TILE / 2;
             let (x, y) = ((at.x + half) / TILE, (at.y + half) / TILE);
-            assert!(x * x + y * y >= 24 * 24, "seed {seed}: ({x}, {y})");
+            assert!(x * x + y * y >= 38 * 38, "seed {seed}: ({x}, {y})");
         }
         // No two overlap, by their maps' squares.
         for (i, (a, ta)) in belt.iter().enumerate() {
@@ -305,7 +386,7 @@ fn a_transit_takes_the_ship_and_everything_aboard_for_fuel() {
         ship.transform.y + i64::from(map.height()) * TILE / 2,
     );
     assert_eq!((middle, ship.transform.angle), ((0, 0), 0));
-    assert_eq!(check(&engine, SectorId::HOME), Err(TOO_CLOSE));
+    assert_eq!(check(&engine, SectorId::HOME), Ok(()), "clear of the rocks");
 }
 
 #[test]
@@ -567,7 +648,7 @@ fn mine_out(engine: &mut GameEngine, id: GridId, columns: std::ops::Range<u16>) 
 fn a_rock_mined_away_blocks_less_shows_farther_and_is_gone_at_the_last_tile() {
     let mut engine = flown((1000, 1000));
     // Its hull ends at column 12: the rock's first tile is 10 off.
-    let id = rock(&mut engine, 30, TileKind::RareOreVein, (1022, 1005));
+    let id = rock(&mut engine, 30, TileKind::OreVein, (1022, 1005));
     let seen = |engine: &GameEngine| {
         let contacts = engine.helm_view().unwrap().contacts;
         let found = contacts.into_iter().find(|c| c.name == "Asteroid");

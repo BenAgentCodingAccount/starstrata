@@ -14,8 +14,6 @@ pub struct MiningDef {
     pub range_tiles: u16,
     /// Ticks it takes to drill one rock tile away, with nobody at the helm.
     pub mine_ticks: u32,
-    /// How many of an ore a rock tile gives.
-    pub yield_per_cycle: u16,
     /// Percent of its plain speed while someone flies its ship.
     pub helm_pct: u32,
     /// The hull tiles it can be mounted on.
@@ -43,7 +41,6 @@ impl Defs {
             let works = |m: &MiningDef| {
                 (1..=64).contains(&m.range_tiles)
                     && (1..=1_000_000).contains(&m.mine_ticks)
-                    && m.yield_per_cycle > 0
                     && (1..=10_000).contains(&m.helm_pct)
                     && !m.mounts_on.is_empty()
             };

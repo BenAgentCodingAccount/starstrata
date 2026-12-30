@@ -30,6 +30,7 @@ mod pointer;
 mod possession;
 mod production;
 mod resource_panel;
+mod rock_pointer;
 mod rts_bar;
 mod screens;
 mod selection;

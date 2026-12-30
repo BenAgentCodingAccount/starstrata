@@ -73,20 +73,15 @@ fn the_shuttles_own_modules_mine_a_rock() {
     };
     ship.previous_transform = ship.transform;
     ship.mining_on = true;
+    ship.auto_mine = true;
     for _ in 0..150 {
         engine.tick();
     }
     let ore = |x: u16| {
-        let lying = crate::game::read::with::<Item>(&engine.ecs);
-        let at = |e: &bevy_ecs::world::EntityRef| e.get::<Position>().copied();
-        lying
-            .filter(|(e, _)| at(e) == Some(Position::new(SHIP, x, 3, 0)))
-            .count()
+        let bin = crate::game::storage::unit_at(&engine.ecs, Position::new(SHIP, x, 3, 0));
+        crate::game::equipment::carried::contents(&engine.ecs, bin.unwrap()).len()
     };
-    assert!(
-        ore(3) > 0 && ore(11) > 0,
-        "ore in both of the cockpit's corners"
-    );
+    assert!(ore(3) > 0 && ore(11) > 0, "ore in both bins");
 }
 
 #[test]

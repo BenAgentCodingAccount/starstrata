@@ -218,6 +218,10 @@ fn left_click(
     backend: &mut RenderBackend,
     ui: &mut UiState,
 ) {
+    if let Some(rock) = super::rock_pointer::under(engine, backend, (fx, fy)) {
+        engine.enqueue(engine.mark_toggle(rock));
+        return;
+    }
     let on = tile_under(backend, fx, fy).filter(|&tile| ui.sees(tile) && !piloting);
     let on = on.and_then(|(x, y)| Some(engine.player_position()?.with_xy(x, y)));
     if let Some(command) = on.and_then(|at| engine.break_or_hit(at)) {

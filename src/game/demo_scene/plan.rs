@@ -26,6 +26,7 @@
 //! | `c` | Card table | `a` | Arcade cabinet |
 //! | `D` | Morgue tray over cable | `Y` | Morgue slab |
 //! | `I` | Incinerator over cable | `E` | Ejection chute facing east, over cable |
+//! | `u` | Ore bin over cable | | |
 //!
 //! `^`, `v`, `[` and `]` are Floor with a cable under it and a wall light
 //! hanging over it on the wall to its north, south, west or east
@@ -97,6 +98,7 @@ pub fn glyph(c: char) -> Option<(TileKind, SubfloorSet, Option<Heading>)> {
         'I' => return Some((TileKind::Incinerator, cable, None)),
         'E' => return Some((TileKind::EjectionChute, cable, None)),
         'Y' => TileKind::MorgueSlab,
+        'u' => return Some((TileKind::OreBin, cable, None)),
         '*' => return Some((TileKind::Space, SubfloorSet::EMPTY, None)),
         '^' => return lit(Heading::N),
         'v' => return lit(Heading::S),

@@ -76,7 +76,7 @@ pub enum TileVisual {
     /// Asteroid rock.
     AsteroidRock,
     /// A vein of rare ore.
-    RareOreVein,
+    OreVein,
     /// A mining module.
     MiningModule,
     /// A laser turret's base.
@@ -161,11 +161,13 @@ pub enum TileVisual {
     EjectionChute,
     /// Ejection chute about to go off.
     EjectionChuteLit,
+    /// Ore bin.
+    OreBin,
 }
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 79] = [
+    pub const ALL: [TileVisual; 80] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -205,7 +207,7 @@ impl TileVisual {
         TileVisual::Battery,
         TileVisual::AsteroidRock,
         TileVisual::MiningModule,
-        TileVisual::RareOreVein,
+        TileVisual::OreVein,
         TileVisual::LaserTurret,
         TileVisual::Refinery,
         TileVisual::RefineryOff,
@@ -245,6 +247,7 @@ impl TileVisual {
         TileVisual::IncineratorLit,
         TileVisual::EjectionChute,
         TileVisual::EjectionChuteLit,
+        TileVisual::OreBin,
     ];
 
     /// What this visual adds to its tile kind's sprite key: the state of
@@ -361,7 +364,7 @@ impl TileVisual {
             TileVisual::OxygenGenerator => TileKind::OxygenGenerator,
             TileVisual::Battery => TileKind::Battery,
             TileVisual::AsteroidRock => TileKind::AsteroidRock,
-            TileVisual::RareOreVein => TileKind::RareOreVein,
+            TileVisual::OreVein => TileKind::OreVein,
             TileVisual::MiningModule => TileKind::MiningModule,
             TileVisual::LaserTurret => TileKind::LaserTurret,
             TileVisual::Refinery | TileVisual::RefineryOff => TileKind::Refinery,
@@ -392,6 +395,7 @@ impl TileVisual {
             TileVisual::MorgueSlab => TileKind::MorgueSlab,
             TileVisual::Incinerator | TileVisual::IncineratorLit => TileKind::Incinerator,
             TileVisual::EjectionChute | TileVisual::EjectionChuteLit => TileKind::EjectionChute,
+            TileVisual::OreBin => TileKind::OreBin,
             TileVisual::BrokenWindow => TileKind::BrokenWindow,
             TileVisual::BrokenMachine => TileKind::BrokenMachine,
             TileVisual::Roof
@@ -443,7 +447,7 @@ impl TileVisual {
             TileVisual::Battery => 36,
             TileVisual::AsteroidRock => 37,
             TileVisual::MiningModule => 38,
-            TileVisual::RareOreVein => 39,
+            TileVisual::OreVein => 39,
             TileVisual::LaserTurret => 40,
             TileVisual::Refinery => 41,
             TileVisual::RefineryOff => 42,
@@ -483,6 +487,7 @@ impl TileVisual {
             TileVisual::IncineratorLit => 76,
             TileVisual::EjectionChute => 77,
             TileVisual::EjectionChuteLit => 78,
+            TileVisual::OreBin => 79,
         }
     }
 }
@@ -526,7 +531,7 @@ pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
         (TileKind::OxygenGenerator, _) => TileVisual::OxygenGenerator,
         (TileKind::Battery, _) => TileVisual::Battery,
         (TileKind::AsteroidRock, _) => TileVisual::AsteroidRock,
-        (TileKind::RareOreVein, _) => TileVisual::RareOreVein,
+        (TileKind::OreVein, _) => TileVisual::OreVein,
         (TileKind::MiningModule, _) => TileVisual::MiningModule,
         (TileKind::LaserTurret, _) => TileVisual::LaserTurret,
         (TileKind::Refinery, _) => TileVisual::Refinery,
@@ -569,6 +574,7 @@ pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
         (TileKind::MorgueSlab, _) => TileVisual::MorgueSlab,
         (TileKind::Incinerator, _) => TileVisual::Incinerator,
         (TileKind::EjectionChute, _) => TileVisual::EjectionChute,
+        (TileKind::OreBin, _) => TileVisual::OreBin,
         (TileKind::BrokenWindow, _) => TileVisual::BrokenWindow,
         (TileKind::BrokenMachine, _) => TileVisual::BrokenMachine,
     }

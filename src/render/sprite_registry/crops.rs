@@ -1,6 +1,6 @@
 //! What grows in trays, laid over them: a seedling and a dead plant alike
 //! for all, then each crop's half grown and ripe pictures, in file order.
-//! Their ids follow the coats'.
+//! Their ids follow the veins'.
 
 use super::{SpriteEntry, SpriteRegistry, SpriteShape};
 use crate::game::farming::Growth;

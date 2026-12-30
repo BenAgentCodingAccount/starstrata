@@ -297,6 +297,7 @@ fn snapshot_site_menu_floor_labels_and_costs() {
             "Morgue slab",
             "Incinerator",
             "Ejection chute",
+            "Ore bin",
             "Reactor",
             "Deconstruct"
         ]

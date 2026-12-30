@@ -158,6 +158,10 @@ pub struct StorageDef {
     /// Tags an item needs one of to go in; empty takes anything.
     #[serde(default)]
     pub allows: Vec<String>,
+    /// Whether things only wait in it: free crew carry them on to a
+    /// stockpile, as they do what lies loose.
+    #[serde(default)]
+    pub passes_on: bool,
 }
 
 impl ItemDef {
