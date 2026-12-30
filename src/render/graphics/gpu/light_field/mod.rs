@@ -37,6 +37,10 @@ pub const STILL_AIR: [u8; 4] = [128, 128, 0, 128];
 /// Tile `idx`'s air texel: its flow and heat, biased to 128, and how thin
 /// it is.
 fn air_texel(layer: &RenderSnapshot, idx: usize) -> [u8; 4] {
+    // The air is under the roof, out of sight.
+    if layer.roof_at(idx) {
+        return STILL_AIR;
+    }
     let [fx, fy] = layer.atmos.flow.get(idx).copied().unwrap_or([0, 0]);
     let thin = layer.atmos.thin.get(idx).copied().unwrap_or(0);
     let heat = layer.atmos.heat.get(idx).copied().unwrap_or(0);

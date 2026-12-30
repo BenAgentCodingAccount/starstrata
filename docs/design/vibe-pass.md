@@ -141,6 +141,8 @@ decorations have a card each, over two tabs, rather than one card with a picker.
 
 ## 7. The new station and ships
 
+Built: `home-station.md` says how.
+
 - **Station:** three decks, all redrawn. Grown over the years: a solid core with
   mismatched wings, clearly lopsided, jagged and curved. Somewhat larger than now,
   with walks about as long. Every department stays; new are an observation deck,

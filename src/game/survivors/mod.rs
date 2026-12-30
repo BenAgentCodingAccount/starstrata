@@ -16,7 +16,7 @@ use crate::game::medical::{is_downed, Body, BodyPart, DamageKind};
 use crate::game::mood;
 use crate::game::people::people;
 use crate::game::rng::SimRng;
-use crate::game::routine::{CrewRole as Role, Phase};
+use crate::game::routine::{CrewRole as Role, Phase, RoutineDef};
 use crate::game::schedule::with_grids;
 use crate::game::sector::{SectorMap, SiteKind};
 use crate::game::test_room::Crew;
@@ -98,15 +98,24 @@ fn is_found(world: &World, grids: &Grids, ours: &[Position], at: Position) -> bo
     ours.iter().any(|&us| sees(defs, grids, us, at, reach))
 }
 
+/// The first routine for `role` on the station the crew keep theirs on.
+fn routine_for(world: &World, role: Option<Role>) -> u8 {
+    let routines = &world.resource::<Defs>().routines;
+    let kept = crate::game::read::with::<Routine>(world)
+        .filter_map(|(_, r)| routines.get(usize::from(r.def_index)))
+        .map(|r| r.station)
+        .next();
+    let fits = |r: &RoutineDef| Some(r.role) == role && kept.is_none_or(|s| s == r.station);
+    routines.iter().position(fits).unwrap_or(0) as u8
+}
+
 /// `who` is one of the crew from now on, with the first routine there is for
 /// their trade and the hours the fewest keep. (So is anyone else still
 /// without hours.)
 fn join(world: &mut World, who: Entity) {
     let role = world.get::<CrewRole>(who).map(|r| r.0);
-    let routines = &world.resource::<Defs>().routines;
-    let shift = routines.iter().position(|r| Some(r.role) == role);
     let routine = Routine {
-        def_index: shift.unwrap_or(0) as u8,
+        def_index: routine_for(world, role),
         phase: Phase::Work,
         idle_ticks_left: 0,
         replan_ticks_left: 0,

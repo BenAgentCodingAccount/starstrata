@@ -131,7 +131,7 @@ pub fn demo_station_levels(mut base: TileMap) -> Levels {
     let _ = lower.set_tile(LADDER.0, LADDER.1, TileKind::Ladder);
     let upper = upper_deck(w, h);
     let mut base = Level::new(base);
-    base.wired = airlock::rules();
+    base.wired = airlock::rules(&[airlock::SUIT_ROOM, airlock::EVA_ROOM]);
     Levels::from_levels(-1, vec![Level::new(lower), base, Level::new(upper)])
         .expect("every demo level has the demo map's size")
 }

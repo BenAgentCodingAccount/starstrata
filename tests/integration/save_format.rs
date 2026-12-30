@@ -840,6 +840,7 @@ fn sample_defs() -> starstrata::game::Defs {
             sprite: "entities/fixtures/wall_light".to_string(),
         }],
         routines: vec![RoutineDef {
+            station: starstrata::game::routine::Station::Small,
             role: CrewRole::Engineer,
             home: spot,
             work: spot,
@@ -2226,6 +2227,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // (`Fixture::shows`), emblems and words on floors (`Paint::art`) and how
     // many machines ran and stood without power (`MachineLog`).
     (151, 0x63be30b2f939de41),
+    // 152: which station a routine is for (`RoutineDef::station`).
+    (152, 0x0a8c9ef23330153a),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

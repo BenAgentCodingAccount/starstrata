@@ -1080,7 +1080,12 @@ fn alerts(s: &mut Shown) {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 181] = [
+const SCENES: [Scene; 182] = [
+    // What a new game opens on.
+    ("new-game", |s| {
+        s.engine = GameEngine::new_game(starstrata::game::Defs::builtin().clone(), 1);
+        s.engine.tick();
+    }),
     ("screen-graph", |s| wall_screen(s, (83, 89), 9000)),
     ("screen-graph-zoomed", |s| {
         wall_screen(s, (83, 89), 9000);

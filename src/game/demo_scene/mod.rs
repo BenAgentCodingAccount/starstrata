@@ -1,4 +1,5 @@
-//! Demo scene: showcases the 2D graphics engine with varied tiles and entities.
+//! The tests' scene: a small station that stays as it is, so that a test can
+//! name its tiles. A new game starts at another ([`crate::game::home`]).
 //!
 //! Spawns the player at center plus decorative entities at interesting
 //! positions to demonstrate sprite rendering, camera pan/zoom, and tile culling.
@@ -6,14 +7,9 @@
 //! Intended for `cargo run --features graphics -- --new-game`. The Phase 1
 //! test room (`test_room.rs`) is unchanged and still used by tests and `--save`.
 
-use super::test_room::{Crew, Player};
-use crate::game::defs::Who;
-use crate::game::equipment::outfit::dress;
-use crate::game::routine::{CrewRole as RoutineCrewRole, Phase};
-use crate::game::world::{
-    CrewRole, Decoration, Heading, MoveSpeed, OpenedDoor, Path, Position, Routine, StepCooldown,
-    TileMap,
-};
+use crate::game::routine::CrewRole as RoutineCrewRole;
+use crate::game::scene::spawn_crew;
+use crate::game::world::{Decoration, Position, TileMap};
 use crate::game::{item_of_kind, spawn_with_id};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
@@ -40,33 +36,11 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
 
     let mut entities = Vec::new();
 
-    // Player at the center of the corridor (90, 90) - unchanged from issue
+    // One of the crew, an Assistant with a bunk of their own (routine 4), in
+    // the middle of the corridor: let go of, they work and keep their shifts
+    // like the rest. `Player` only says whose body the game starts in.
     let player_pos = Position::primary(width / 2, height / 2);
-    // One of the crew, an Assistant with a bunk of their own (routine 4):
-    // let go of, they work and keep their shifts like the rest. `Player`
-    // only says whose body the game starts in.
-    let player = spawn_with_id(
-        world,
-        (
-            player_pos,
-            Player,
-            Crew,
-            CrewRole(ASSISTANT),
-            Path(vec![]),
-            MoveSpeed::CREW,
-            StepCooldown(0),
-            OpenedDoor(Vec::new()),
-            Heading::S,
-            Routine {
-                def_index: 4,
-                phase: Phase::Work,
-                idle_ticks_left: 0,
-                replan_ticks_left: 0,
-            },
-        ),
-    );
-    dress(world, player, Who::Crew, Some(ASSISTANT));
-    crate::game::skills::give(world, player, Who::Crew, Some(ASSISTANT));
+    let player = spawn_crew(world, player_pos, ASSISTANT, 4, true);
     entities.push(player);
 
     // Crew: spawn at home bunks with roles and routines per #87.
@@ -86,28 +60,8 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
     // Routine 4 is the Assistant's, spawned above.
     let routines = [0u8, 1, 2, 3, 5];
     for (def_index, (pos, role)) in routines.into_iter().zip(&crew_defs) {
-        let entity = spawn_with_id(
-            world,
-            (
-                Position::primary(pos.0, pos.1),
-                Crew,
-                CrewRole(*role),
-                Path(vec![]),
-                MoveSpeed::CREW,
-                StepCooldown(0),
-                OpenedDoor(Vec::new()),
-                Heading::S,
-                Routine {
-                    def_index,
-                    phase: Phase::Work,
-                    idle_ticks_left: 0,
-                    replan_ticks_left: 0,
-                },
-            ),
-        );
-        dress(world, entity, Who::Crew, Some(*role));
-        crate::game::skills::give(world, entity, Who::Crew, Some(*role));
-        entities.push(entity);
+        let at = Position::primary(pos.0, pos.1);
+        entities.push(spawn_crew(world, at, *role, def_index, false));
     }
 
     // Its storage units are stocked once they exist (`storage.rs`).
@@ -135,6 +89,7 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
 }
 
 pub mod airlock;
+mod build;
 mod crops;
 mod decor;
 mod derelict;
@@ -160,7 +115,7 @@ pub use outpost::{
     outpost_levels, OUTPOST_HEIGHT, OUTPOST_LADDER, OUTPOST_PORTS, OUTPOST_REACTOR, OUTPOST_RISER,
     OUTPOST_TRANSFORM, OUTPOST_WIDTH,
 };
-pub(crate) use shapes::shape_station;
+pub(crate) use shapes::{shape_grid, slant_hull};
 pub use shuttle::{
     build_demo_shuttle, SHUTTLE_ENGINES, SHUTTLE_HEIGHT, SHUTTLE_HELM, SHUTTLE_MARGIN,
     SHUTTLE_MINING, SHUTTLE_PLAN, SHUTTLE_PORT, SHUTTLE_REACTORS, SHUTTLE_SENSORS,

@@ -1,6 +1,7 @@
 //! The station's corners in shapes (`docs/design/shaped-walls.md`): those of
 //! the hull slanted, those of walls that stick out into a room rounded, and
-//! a curve in every room's corner, which takes a tile of its floor.
+//! a curve in every room's corner, which takes a tile of its floor. Walls
+//! that go down in steps of one tile become one slanting line.
 //!
 //! Worked out from the finished station, so no floor plan has to say it: a
 //! corner with anything on it, over it or used from it stays square.
@@ -48,11 +49,51 @@ fn open_sides(map: &TileMap, at: (u16, u16), turn: u8) -> [Option<TileKind>; 3] 
     [(dx, 0), (0, dy), (dx, dy)].map(|by| beside(map, at, by))
 }
 
+/// Whether the floor's corner at `at`, of `turn`, is one of a flight of
+/// steps: the tile across from it either way is a corner the same way round.
+fn is_step(map: &TileMap, (x, y): (u16, u16), turn: u8) -> bool {
+    let along = [(1, 1), (1, -1), (1, 1), (1, -1)][usize::from(turn)];
+    [along, (-along.0, -along.1)].iter().any(|&(dx, dy)| {
+        let (Some(x), Some(y)) = (x.checked_add_signed(dx), y.checked_add_signed(dy)) else {
+            return false;
+        };
+        map.tile(x, y) == Some(TileKind::Floor) && corner(map, (x, y)) == Some(turn)
+    })
+}
+
+/// Whether the wall that sticks out at `at` is one of a flight of steps, so
+/// the slants on both its sides hide it.
+fn is_buried(map: &TileMap, (x, y): (u16, u16)) -> bool {
+    let sides = BESIDE.into_iter().filter_map(|(dx, dy)| {
+        let at = (x.checked_add_signed(dx)?, y.checked_add_signed(dy)?);
+        (map.tile(at.0, at.1) == Some(TileKind::Floor)).then_some(at)
+    });
+    sides
+        .into_iter()
+        .all(|at| corner(map, at).is_some_and(|turn| is_step(map, at, turn)))
+}
+
+/// What a floor's corner at `at` is filled with: glass between two windows.
+fn filling(map: &TileMap, at: (u16, u16)) -> TileKind {
+    let walls = BESIDE.map(|by| beside(map, at, by));
+    let all_glass = walls.iter().all(|&k| k != Some(TileKind::Wall));
+    match map.tile(at.0, at.1) {
+        Some(TileKind::Floor) if all_glass => TileKind::Window,
+        Some(TileKind::Window) => TileKind::Window,
+        _ => TileKind::Wall,
+    }
+}
+
 /// Whether anything hangs on a wall over the tile at `(x, y)`.
 fn has_fixture(map: &TileMap, (x, y): (u16, u16)) -> bool {
     Heading::ALL
         .iter()
         .any(|&side| map.fixture((x, y, side)).is_some())
+}
+
+/// Whether there is nothing at `kind`, or off the map's edge.
+fn is_void(kind: Option<TileKind>) -> bool {
+    matches!(kind, None | Some(TileKind::Space))
 }
 
 /// What becomes of the tile at `at`, if it is a corner to shape. `taken` are
@@ -61,14 +102,20 @@ fn shaped(map: &TileMap, at: (u16, u16), taken: &BTreeSet<(u16, u16)>) -> Option
     let turn = corner(map, at)?;
     let open = open_sides(map, at, turn);
     let form = match map.tile(at.0, at.1)? {
-        TileKind::Wall if open[..2] == [Some(TileKind::Space); 2] => ShapeForm::Slant,
+        TileKind::Wall | TileKind::Window if open[..2].iter().all(|&k| is_void(k)) => {
+            ShapeForm::Slant
+        }
         TileKind::Wall if open == [Some(TileKind::Floor); 3] => {
             let hung = map.fixtures().keys().any(|&f| wall_of(f) == Some(at));
-            (!hung).then_some(ShapeForm::Round)?
+            (!hung && !is_buried(map, at)).then_some(ShapeForm::Round)?
         }
         TileKind::Floor if open[..2].iter().all(|&k| is_inside(k)) && !is_wall(open[2]) => {
             let free = !taken.contains(&at) && !has_fixture(map, at);
-            free.then_some(ShapeForm::Hollow)?
+            let form = match is_step(map, at, turn) {
+                true => ShapeForm::Slant,
+                false => ShapeForm::Hollow,
+            };
+            free.then_some(form)?
         }
         _ => return None,
     };
@@ -82,22 +129,34 @@ fn shape_level(level: &mut Level, taken: &BTreeSet<(u16, u16)>) {
     let tiles = (0..map.height()).flat_map(|y| (0..map.width()).map(move |x| (x, y)));
     // All worked out before any is changed.
     let found: Vec<_> = tiles
-        .filter_map(|at| Some((at, shaped(map, at, taken)?)))
+        .filter_map(|at| Some((at, filling(map, at), shaped(map, at, taken)?)))
         .collect();
-    for ((x, y), shape) in found {
-        let _ = map.set_tile(x, y, TileKind::Wall);
+    for ((x, y), kind, shape) in found {
+        let _ = map.set_tile(x, y, kind);
         let _ = map.set_shape(x, y, Some(shape));
     }
 }
 
-/// The floor tiles of level `z` of the station that must stay: with
+/// Slant the corners of the hull of a ship or a place drawn on `map`, and
+/// nothing inside it.
+pub(crate) fn slant_hull(map: &mut TileMap) {
+    let tiles = (0..map.height()).flat_map(|y| (0..map.width()).map(move |x| (x, y)));
+    let walls = tiles.filter(|&(x, y)| is_wall(map.tile(x, y)));
+    let slanted = |at| shaped(map, at, &BTreeSet::new()).filter(|s| s.form() == ShapeForm::Slant);
+    let found: Vec<_> = walls.filter_map(|at| Some((at, slanted(at)?))).collect();
+    for ((x, y), shape) in found {
+        let _ = map.set_shape(x, y, Some(shape));
+    }
+}
+
+/// The floor tiles of level `z` of `grid` that must stay: with
 /// something or someone on them, part of a stockpile, the only place
 /// something can be used from, or round something of several tiles.
-fn taken(engine: &GameEngine, z: i16) -> BTreeSet<(u16, u16)> {
-    let here = |p: &Position| (p.grid, p.z) == (GridId::PRIMARY, z);
+fn taken(engine: &GameEngine, grid: GridId, z: i16) -> BTreeSet<(u16, u16)> {
+    let here = |p: &Position| (p.grid, p.z) == (grid, z);
     let on = read::with::<Position>(&engine.ecs).map(|(_, p)| *p);
     let mut out: BTreeSet<_> = on.filter(here).map(|p| p.xy()).collect();
-    if let Some(level) = engine.grids().primary().level(z) {
+    if let Some(level) = engine.grids().get(grid).and_then(|g| g.level(z)) {
         out.extend(level.stockpiles.keys());
         let (map, defs) = (&level.tile_map, engine.defs());
         for (x, y) in (0..map.height()).flat_map(|y| (0..map.width()).map(move |x| (x, y))) {
@@ -121,13 +180,18 @@ fn taken(engine: &GameEngine, z: i16) -> BTreeSet<(u16, u16)> {
     out
 }
 
-/// Shape the station's corners, on all its levels. Its air is put in anew
-/// after it: a shaped tile has less room.
-pub(crate) fn shape_station(engine: &mut GameEngine) {
-    let zs: Vec<i16> = engine.grids().primary().levels.zs().collect();
+/// Shape the corners of `grid`, on all its levels. Air must be put in it
+/// anew after it: a shaped tile has less room.
+pub(crate) fn shape_grid(engine: &mut GameEngine, grid: GridId) {
+    let found = engine.grids().get(grid);
+    let zs: Vec<i16> = found.map_or(Vec::new(), |g| g.levels.zs().collect());
     for z in zs {
-        let taken = taken(engine, z);
-        if let Some(level) = engine.grids_mut().primary_mut().level_mut(z) {
+        let taken = taken(engine, grid, z);
+        if let Some(level) = engine
+            .grids_mut()
+            .get_mut(grid)
+            .and_then(|g| g.level_mut(z))
+        {
             shape_level(level, &taken);
         }
     }

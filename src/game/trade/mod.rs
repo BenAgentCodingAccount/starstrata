@@ -78,20 +78,23 @@ const GIVE_UP_TICKS: u16 = 300;
 /// With no free airlock, or raiders about, another try after this long.
 const AGAIN_TICKS: u32 = 1200;
 
-/// Its ship: a hold full of shelves, as big as a raiders' craft, so that the
+/// Its ship: a round hold full of shelves, as big as a raiders' craft, so that the
 /// way in is found the same way.
 const PLAN: Plan = Plan {
     origin: (0, 0),
     rows: &[
-        "##A##", //
-        "#S=S#", //
-        "#S=S#", //
-        "#S=S#", //
-        "#=H=#", //
-        "#S==#", //
-        "#===#", //
-        "##o##", //
-        "*J*J*", //
+        "**#A#**", //
+        "*##=##*", //
+        "##[=]##", //
+        "#S.=.S#", //
+        "#S.=.S#", //
+        "#S.=.S#", //
+        "#[===]#", //
+        "##=H=##", //
+        "*#===#*", //
+        "*#===#*", //
+        "*##o##*", //
+        "**J*J**", //
     ],
 };
 

@@ -443,7 +443,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Changed: asteroids of veins, ore bins on the shuttle, marked rock and auto-mine in the save.
 /// The station's corners are slanted and rounded, asteroids' edges slanted.
 /// The station is decorated: signs, screens, furnishings and floor emblems (save 151).
-const DEMO_SCENE_HASH_1000: u64 = 7482003790738018403;
+/// The scene's derelict and outpost have slanted corners, stepped walls are one slant, hull corners are lit, and routines are saved with their station (save 152).
+const DEMO_SCENE_HASH_1000: u64 = 18067212272813696702;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -730,7 +731,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Changed: asteroids of veins, ore bins on the shuttle, marked rock and auto-mine in the save.
 /// The station's corners are slanted and rounded, asteroids' edges slanted.
 /// The station is decorated: signs, screens, furnishings and floor emblems (save 151).
-const DEMO_CREW_HASH_3000: u64 = 743424653289363930;
+/// The scene's derelict and outpost have slanted corners, stepped walls are one slant, hull corners are lit, and routines are saved with their station (save 152).
+const DEMO_CREW_HASH_3000: u64 = 4307623032604443705;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

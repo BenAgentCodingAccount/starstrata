@@ -164,18 +164,23 @@ impl Plan {
     /// are fixed scene data, checked by the scenes' tests.
     pub fn draw(&self, map: &mut TileMap) {
         for (x, y, c) in self.tiles() {
-            let (kind, laid, light) =
-                glyph(c).unwrap_or_else(|| panic!("plan character {c:?} at ({x}, {y})"));
-            map.set_tile(x, y, kind)
-                .unwrap_or_else(|_| panic!("plan tile ({x}, {y}) is off the map"));
-            let _ = map.set_heading(x, y, facing(c));
-            let bare = matches!(kind, TileKind::Open | TileKind::Space | TileKind::Engine);
-            let _ = map.set_subfloor(x, y, !bare);
-            let _ = map.set_laid(x, y, laid);
-            if let Some(wall) = light {
-                let _ = map.set_fixture((x, y, wall), Some(Fixture::new(FixtureKind::WALL_LIGHT)));
-            }
+            draw_tile(map, (x, y), c);
         }
+    }
+}
+
+/// Draw what `c` stands for onto `map` at `(x, y)`, as [`Plan::draw`] does.
+pub fn draw_tile(map: &mut TileMap, (x, y): (u16, u16), c: char) {
+    let (kind, laid, light) =
+        glyph(c).unwrap_or_else(|| panic!("plan character {c:?} at ({x}, {y})"));
+    map.set_tile(x, y, kind)
+        .unwrap_or_else(|_| panic!("plan tile ({x}, {y}) is off the map"));
+    let _ = map.set_heading(x, y, facing(c));
+    let bare = matches!(kind, TileKind::Open | TileKind::Space | TileKind::Engine);
+    let _ = map.set_subfloor(x, y, !bare);
+    let _ = map.set_laid(x, y, laid);
+    if let Some(wall) = light {
+        let _ = map.set_fixture((x, y, wall), Some(Fixture::new(FixtureKind::WALL_LIGHT)));
     }
 }
 
