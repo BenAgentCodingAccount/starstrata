@@ -89,7 +89,8 @@ fn place_site(
     // or hang or take down a fixture on the player's side of it.
     let fixture_options =
         crate::game::fixtures::options(defs(world), &level.tile_map, tx, ty, facing.opposite());
-    if !crate::game::objects::site_options_at(world, &level.tile_map, here).contains(&command)
+    let options = crate::game::objects::site_options_at(world, &level.tile_map, here);
+    if !options.contains(&command.plain())
         && !fixture_options.contains(&command)
         && !crate::game::subfloor::under_cover(&level.tile_map, tx, ty, command)
         && parts::refit_at(world, grids, here) != Some(command)
@@ -122,6 +123,12 @@ fn place_site(
     if waiting.is_none() && crate::game::blueprint::planned_for(world, here, command) {
         return;
     }
+    // One with no shape said takes that of the plan.
+    let planned = waiting.and_then(|bp| world.get::<Blueprint>(bp));
+    let command = match (command.shape(), planned) {
+        (None, Some(plan)) => plan.action,
+        _ => command,
+    };
 
     // A person on the tile (or another it takes up) blocks placement. (An
     // object covering it allows only Deconstruct, checked above.)
@@ -401,7 +408,7 @@ fn work(world: &mut World, grids: &mut Grids, actor: Entity) {
     // Full progress: finish unless the result blocks a tile someone stands
     // on.
     let object = crate::game::objects::object_at(world, site_pos);
-    let would_block = match action {
+    let would_block = match action.plain() {
         SiteAction::Build(structure) => build_blocks(defs(world).structure(structure).becomes),
         SiteAction::BuildMaterial(id) => {
             defs(world).material(id).is_some_and(|m| build_blocks(m.of))
@@ -429,6 +436,7 @@ fn work(world: &mut World, grids: &mut Grids, actor: Entity) {
         | SiteAction::Lay(_)
         | SiteAction::TakeUp(_)
         | SiteAction::RepairObject(_)
+        | SiteAction::Shaped(..)
         | SiteAction::Refit(_) => false,
     };
 
@@ -539,7 +547,7 @@ fn finish_site(
             let _ = tile_map.set_made((wx, wy, layer), made.clone());
         }
     };
-    match action {
+    match action.plain() {
         SiteAction::Build(structure) => {
             let _ = apply_build(defs(world), tile_map, wx, wy, structure);
             keep(tile_map);
@@ -571,7 +579,7 @@ fn finish_site(
             crate::game::power::fault::mend_at(world, player_pos.with_xy(wx, wy));
         }
         // Done in `work`, with the whole grid at hand.
-        SiteAction::BuildObject(_) | SiteAction::Refit(_) => {}
+        SiteAction::BuildObject(_) | SiteAction::Refit(_) | SiteAction::Shaped(..) => {}
         SiteAction::Deconstruct => {
             let result = deconstruct(defs(world), tile_map, wx, wy, below);
             // Refund the cost: inventory first, overflow dropped on the
@@ -586,6 +594,10 @@ fn finish_site(
             let refund = crate::game::subfloor::finish(defs(world), tile_map, wx, wy, action, made);
             refund_items(world, actor, player_pos, &refund);
         }
+    }
+
+    if action.takes_shape(defs(world)) {
+        let _ = tile_map.set_shape(wx, wy, action.shape());
     }
 
     // Fixtures that came down give their cost back.

@@ -236,19 +236,6 @@ impl GameEngine {
         crate::game::demo_scene::build_demo_station(&mut tile_map);
         let levels = crate::game::demo_levels::demo_station_levels(tile_map);
         let mut engine = GameEngine::new_with_defs(levels, defs);
-        // Replace default atmosphere with demo atmosphere (station starts full
-        // of air, on every level)
-        let station = engine.grids_mut().primary_mut();
-        for (_, level) in station.levels.iter_mut() {
-            use crate::game::demo_scene::{
-                STATION_MAX_X, STATION_MAX_Y, STATION_MIN_X, STATION_MIN_Y,
-            };
-            level.atmos = Atmosphere::new_filled_in(
-                &level.tile_map,
-                (STATION_MIN_X, STATION_MIN_Y),
-                (STATION_MAX_X, STATION_MAX_Y),
-            );
-        }
         let demo = setup_demo_scene(&mut engine.ecs);
         engine.set_player(demo.player);
         engine.grids_mut().primary_mut().name = "Station".to_string();
@@ -313,6 +300,8 @@ impl GameEngine {
         crate::game::demo_scene::stock_shuttle(&mut engine.ecs, shuttle);
         crate::game::demo_scene::stock_derelict(&mut engine.ecs, derelict);
         engine.mark_demo_stockpiles(shuttle);
+        crate::game::demo_scene::shape_station(&mut engine);
+        engine.fill_demo_station();
         engine.charge_air_pipes();
         engine.rebuild_power_status();
         engine.rebuild_light_map();
@@ -325,6 +314,19 @@ impl GameEngine {
             crate::game::front::turn_to_open(world.resource::<crate::game::Defs>(), grids);
             crate::game::storage::note_kinds(world, grids);
         });
+    }
+
+    /// Fill the station with air, on every level: its hull only, not the
+    /// space round it.
+    fn fill_demo_station(&mut self) {
+        use crate::game::demo_scene::{STATION_MAX_X, STATION_MAX_Y, STATION_MIN_X, STATION_MIN_Y};
+        let (from, to) = (
+            (STATION_MIN_X, STATION_MIN_Y),
+            (STATION_MAX_X, STATION_MAX_Y),
+        );
+        for (_, level) in self.grids_mut().primary_mut().levels.iter_mut() {
+            level.atmos = Atmosphere::new_filled_in(&level.tile_map, from, to);
+        }
     }
 
     /// Fill the pipes every air supply feeds, as if it had run for long.
@@ -639,7 +641,8 @@ impl GameEngine {
                 total: 100,
             });
         };
-        let kind = match action {
+        let kind = match action.plain() {
+            SiteAction::Shaped(..) => return None,
             SiteAction::Build(structure) => PlayerActionKind::Build(structure),
             SiteAction::BuildMaterial(id) => PlayerActionKind::BuildMaterial(id),
             SiteAction::Deconstruct => match crate::game::objects::object_at(&self.ecs, site) {

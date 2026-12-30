@@ -78,6 +78,7 @@ pub fn work_of(defs: &Defs, action: SiteAction) -> Work {
         SiteAction::BuildObject(_) | SiteAction::Refit(_) => Work::Machines,
         SiteAction::Build(_)
         | SiteAction::BuildMaterial(_)
+        | SiteAction::Shaped(..)
         | SiteAction::Mount { .. }
         | SiteAction::Lay(_) => Work::Build,
         SiteAction::Deconstruct | SiteAction::Unmount { .. } | SiteAction::TakeUp(_) => {

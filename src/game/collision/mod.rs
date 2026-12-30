@@ -2,7 +2,8 @@
 //! damage*). Pure simulation: no rendering, no frame time.
 //!
 //! - A tile **collides** when its kind's `collides` def is true (every kind
-//!   but Space and Open). Tiles are whole squares, turned with their grid;
+//!   but Space and Open). Tiles are whole squares, or what a shaped wall
+//!   fills of one ([`shaped`]), turned with their grid;
 //!   two tiles that only touch along an edge or at a corner do not collide
 //!   ([`CONTACT_SLACK`] absorbs the rounding of turned transforms).
 //! - Two grids collide only where they have levels on one world level, and
@@ -18,11 +19,12 @@
 
 pub mod geometry;
 pub mod motion;
+mod shaped;
 
 use crate::game::defs::Defs;
 use crate::game::grid::{GridId, GridTransform, Grids, TRANSFORM_UNITS_PER_TILE};
 use crate::game::sector::SectorId;
-use crate::game::world::{TileKind, TileMap};
+use crate::game::world::{TileKind, TileMap, TileShape};
 
 pub use motion::{fly, Flown};
 
@@ -85,7 +87,8 @@ pub(crate) struct SolidLevel {
     grid: GridId,
     z: i16,
     size: (u16, u16),
-    tiles: Vec<(u16, u16)>,
+    /// Each with its shape, if it does not fill its square.
+    tiles: Vec<((u16, u16), Option<TileShape>)>,
 }
 
 /// Every colliding tile of every grid of `tree`, by grid then level.
@@ -109,7 +112,7 @@ pub(crate) fn solid_levels(grids: &Grids, tree: &[GridId], collides: &Collides) 
 }
 
 /// The colliding tiles of a map, row-major.
-fn solid_tiles(map: &TileMap, collides: &Collides) -> Vec<(u16, u16)> {
+fn solid_tiles(map: &TileMap, collides: &Collides) -> Vec<((u16, u16), Option<TileShape>)> {
     let (tiles, _) = map.cells();
     let w = usize::from(map.width());
     tiles
@@ -117,6 +120,7 @@ fn solid_tiles(map: &TileMap, collides: &Collides) -> Vec<(u16, u16)> {
         .enumerate()
         .filter(|(_, k)| collides[**k as usize])
         .map(|(i, _)| ((i % w) as u16, (i / w) as u16))
+        .map(|(x, y)| ((x, y), map.shape(x, y)))
         .collect()
 }
 

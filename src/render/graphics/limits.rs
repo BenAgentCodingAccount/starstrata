@@ -57,10 +57,10 @@ pub const MAX_ATLAS_DIMENSION: u32 = 2048;
 
 /// Most pages the GPU atlas opens (layers of its texture array).
 ///
-/// Caps atlas texture memory: 12 pages of 2048 x 2048 RGBA, with their
+/// Caps atlas texture memory: 14 pages of 2048 x 2048 RGBA, with their
 /// smaller copies (a third more), are the resource pool. A page holds about
 /// 800 tile-sized sprites; pages open only as they are needed.
-pub const MAX_ATLAS_COUNT: usize = 12;
+pub const MAX_ATLAS_COUNT: usize = 14;
 
 // Every page fits the resource pool together.
 const _: () = assert!(
@@ -70,9 +70,9 @@ const _: () = assert!(
 
 /// Total resource-pool memory budget in bytes.
 ///
-/// 256 MiB. Covers atlases, decoded images, fonts, and glyph cache entries.
+/// 320 MiB. Covers atlases, decoded images, fonts, and glyph cache entries.
 /// The framebuffer pool ([`MAX_FRAMEBUFFER_BYTES`]) is separate.
-pub const MAX_RESOURCE_MEMORY_BYTES: usize = 268_435_456;
+pub const MAX_RESOURCE_MEMORY_BYTES: usize = 335_544_320;
 
 /// Maximum number of glyph cache entries.
 ///
@@ -165,8 +165,8 @@ mod tests {
         assert_eq!(MAX_FRAMEBUFFER_DIMENSION, 4096);
         assert_eq!(MAX_FRAMEBUFFER_BYTES, 67_108_864);
         assert_eq!(MAX_ATLAS_DIMENSION, 2048);
-        assert_eq!(MAX_ATLAS_COUNT, 12);
-        assert_eq!(MAX_RESOURCE_MEMORY_BYTES, 268_435_456);
+        assert_eq!(MAX_ATLAS_COUNT, 14);
+        assert_eq!(MAX_RESOURCE_MEMORY_BYTES, 335_544_320);
         assert_eq!(MAX_GLYPH_CACHE_ENTRIES, 4096);
         assert_eq!(MAX_GLYPH_CACHE_BYTES, 33_554_432);
         assert_eq!(MAX_GLYPH_DIMENSION, 512);
@@ -195,7 +195,7 @@ mod tests {
     fn framebuffer_pool_is_separate_from_resource_pool() {
         // Documented accounting model: framebuffer bytes are capped at
         // MAX_FRAMEBUFFER_BYTES (16 MiB), resource pool at
-        // MAX_RESOURCE_MEMORY_BYTES (256 MiB). They are independent.
+        // MAX_RESOURCE_MEMORY_BYTES (320 MiB). They are independent.
         const { assert!(MAX_FRAMEBUFFER_BYTES != MAX_RESOURCE_MEMORY_BYTES) };
         const { assert!(MAX_RESOURCE_MEMORY_BYTES > MAX_FRAMEBUFFER_BYTES) };
     }

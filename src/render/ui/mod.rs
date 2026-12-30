@@ -40,6 +40,7 @@ mod prompt;
 mod rect;
 mod resource_counter;
 pub mod shape;
+mod shape_row;
 pub mod sheet;
 mod ship;
 mod skills;
@@ -83,6 +84,7 @@ pub use production::*;
 pub use prompt::*;
 pub use rect::Rect;
 pub use resource_counter::*;
+pub use shape_row::*;
 pub use ship::{ship_elements, ship_hit, ShipHit};
 pub use skills::*;
 pub use system_map::{

@@ -16,6 +16,8 @@ pub const OPAQUE: u8 = 255;
 /// How hard tile `(x, y)` of `map` is to see through, 0 (clear) to
 /// [`OPAQUE`]: what stops light stops sight, and a whole pane takes its
 /// glass's share. (A broken one can be walked through, and seen through.)
+/// Of one that fills only part of its tile, this is what is solid
+/// ([`Path::stopped_in`] says whether a line meets that).
 /// Off the map is opaque.
 pub fn tile_opacity(defs: &Defs, map: &TileMap, x: u16, y: u16) -> u8 {
     let Some(kind) = map.tile(x, y) else {
@@ -54,12 +56,12 @@ fn clear(defs: &Defs, level: &Level, a: (u16, u16), b: (u16, u16)) -> bool {
         b: middle(b),
     };
     let cells = line.cells();
-    let between = cells.iter().skip(1).take(cells.len().saturating_sub(2));
-    between.into_iter().all(|cell| {
-        let (Ok(x), Ok(y)) = (u16::try_from(cell.x), u16::try_from(cell.y)) else {
+    let map = &level.tile_map;
+    (1..cells.len().saturating_sub(1)).all(|i| {
+        let (Ok(x), Ok(y)) = (u16::try_from(cells[i].x), u16::try_from(cells[i].y)) else {
             return false;
         };
-        tile_opacity(defs, &level.tile_map, x, y) < OPAQUE
+        tile_opacity(defs, map, x, y) < OPAQUE || line.stopped_in(map, &cells, i).is_none()
     })
 }
 
@@ -124,8 +126,9 @@ fn hidden_by(
     if line.inside((0, 0), far).is_none() {
         return false;
     }
-    line.cells().into_iter().any(|cell| {
-        let (Ok(x), Ok(y)) = (u16::try_from(cell.x), u16::try_from(cell.y)) else {
+    let cells = line.cells();
+    (0..cells.len()).any(|i| {
+        let (Ok(x), Ok(y)) = (u16::try_from(cells[i].x), u16::try_from(cells[i].y)) else {
             return false;
         };
         let at = Position::new(grid.id, x, y, z);
@@ -133,6 +136,7 @@ fn hidden_by(
             && Some(at) != ends.0
             && Some(at) != ends.1
             && tile_opacity(defs, map, x, y) == OPAQUE
+            && line.stopped_in(map, &cells, i).is_some()
     })
 }
 

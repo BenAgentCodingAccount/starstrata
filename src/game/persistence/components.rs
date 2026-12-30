@@ -644,7 +644,10 @@ impl LoadContext<'_> {
 
     /// `Err` when `action` is of a material the save's definitions lack.
     fn site_action(&self, action: &SiteAction) -> Result<(), String> {
-        match action {
+        if action.shape().is_some() && !action.takes_shape(self.defs) {
+            return Err("a site for a shape of what has none".to_string());
+        }
+        match &action.plain() {
             SiteAction::BuildMaterial(id) if self.defs.material(*id).is_none() => {
                 Err(format!("a site of unknown material {}", id.0))
             }

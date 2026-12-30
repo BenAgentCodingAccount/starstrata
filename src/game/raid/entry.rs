@@ -87,9 +87,9 @@ fn ways(grid: &Grid, airlocks: bool) -> Vec<PortRef> {
     out
 }
 
-/// The side of the wall at `(x, y)` that is space, if just one is.
+/// The side of the wall at `(x, y)` that is space, if just one is and it fills its tile.
 fn wall_normal(map: &TileMap, x: u16, y: u16) -> Option<(i8, i8)> {
-    if map.tile(x, y) != Some(TileKind::Wall) {
+    if map.tile(x, y) != Some(TileKind::Wall) || map.shape(x, y).is_some() {
         return None;
     }
     let is_space = |&(dx, dy): &(i8, i8)| {

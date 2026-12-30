@@ -174,6 +174,8 @@ fn every_tile_coat_picture_is_there() {
         .filter(|e| !e.ghost)
         .map(|e| format!("{}{}", e.key, e.suffix))
         .filter(|key| key.starts_with("tiles/") && !key.starts_with("tiles/paint/"))
+        // Checked beside their own code (`sprite_registry/shaped.rs`).
+        .filter(|key| !key.starts_with("tiles/shaped/"))
         .collect();
     // And a seedling, a dead plant and two stages of each crop; four grains
     // of ore, 16 pictures each, and what glints.

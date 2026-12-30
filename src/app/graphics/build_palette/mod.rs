@@ -12,18 +12,21 @@ mod contents;
 use std::collections::HashMap;
 
 use starstrata::game::blueprint::designate::Plan;
+use starstrata::game::construction::SiteAction;
 use starstrata::game::defs::{Defs, PaintColorId};
 use starstrata::game::facing;
-use starstrata::game::world::{Heading, PlayerCommand};
+use starstrata::game::world::{Heading, PlayerCommand, TileShape};
 use starstrata::game::GameEngine;
 use starstrata::render::graphics::ui_draw::MenuHit;
 use starstrata::render::snapshot::SiteMenuRow;
 use starstrata::render::ui::widgets::{Ink, Rich};
-use starstrata::render::ui::{build_hint, palette_elements, palette_hit, palette_step};
+use starstrata::render::ui::{
+    build_hint, next_shape, palette_elements, palette_hit, palette_step, shape_picked,
+};
 use starstrata::render::ui::{Card, Detail, PaletteHit, PaletteView, UiElement};
 use starstrata::render::{RenderBackend, StarstrataInput};
 
-use super::build_mode::BuildMode;
+use super::build_mode::{BuildMode, BuildTool};
 use super::screens::{Cx, MaterialScreen, Outcome, Purpose, Screen};
 use contents::{Entry, Pick, Tab};
 
@@ -46,6 +49,8 @@ pub(super) struct BuildPalette {
     /// The paint colours, and which is chosen.
     colors: Vec<(String, (u8, u8, u8))>,
     color: usize,
+    /// The shape walls and windows are built in.
+    shape: Option<TileShape>,
     /// It is about the tile before the possessed person.
     beside: bool,
     /// The thing R turned there, and which way.
@@ -70,6 +75,16 @@ impl BuildPalette {
             color: chosen,
             ..Self::with(contents::all(defs, id), with_plating(defs, stock))
         }
+    }
+
+    /// With the makes chosen that were last time, `last` ([`BuildMode::makes`]).
+    pub fn choosing(mut self, last: &[SiteAction]) -> Self {
+        let entries = self.tabs.iter_mut().flat_map(|t| &mut t.groups);
+        for entry in entries.flat_map(|g| &mut g.entries) {
+            let known = |e: &Entry| e.builds_or_lays().is_some_and(|a| last.contains(&a));
+            entry.make = entry.makes.iter().position(known).unwrap_or(0);
+        }
+        self
     }
 
     /// For the possessed person, who can do `rows` to a tile with what they
@@ -108,6 +123,7 @@ impl BuildPalette {
             stock,
             colors: Vec::new(),
             color: 0,
+            shape: None,
             beside: false,
             turned: None,
             cursor: None,
@@ -142,8 +158,9 @@ impl BuildPalette {
                 .map(|(_, e)| e)
                 .collect::<Vec<_>>()
         };
-        let named = found(&|_, e| has(&e.name));
-        let about = found(&|t, e| !has(&e.name) && has(&format!("{} {}", t.name, e.about)));
+        let is_named = |e: &Entry| has(&e.name) || e.makes.iter().any(|m| has(&m.name));
+        let named = found(&|_, e| is_named(e));
+        let about = found(&|t, e| !is_named(e) && has(&format!("{} {}", t.name, e.about)));
         let mut room = MOST_FOUND;
         let mut out = Vec::new();
         for (name, mut entries) in [("Found", named), ("Has to do with it", about)] {
@@ -156,9 +173,55 @@ impl BuildPalette {
         out
     }
 
-    fn picked(&self) -> Option<&Entry> {
+    /// The card pointed at.
+    fn pointed(&self) -> Option<&Entry> {
         let mut all = self.shown().into_iter().flat_map(|(_, entries)| entries);
         all.nth(self.selected)
+    }
+
+    /// The thing pointed at: the make chosen on its card.
+    fn picked(&self) -> Option<&Entry> {
+        self.pointed().map(Entry::chosen)
+    }
+
+    /// Choose the `make`th make of what is pointed at, and remember it in
+    /// `build`.
+    fn choose_make(&mut self, make: usize, build: &mut BuildMode) {
+        let Some(old) = self.pointed().filter(|e| make < e.makes.len()) else {
+            return;
+        };
+        let known: Vec<_> = old.makes.iter().map(Entry::builds_or_lays).collect();
+        build.makes.retain(|&a| !known.contains(&Some(a)));
+        build.makes.extend(known[make]);
+        let first = old.pick;
+        let groups = self.tabs.iter_mut().flat_map(|t| &mut t.groups);
+        for entry in groups.flat_map(|g| &mut g.entries) {
+            if entry.pick == first {
+                entry.make = make;
+            }
+        }
+    }
+
+    /// F: walls and windows in the next shape from now on.
+    fn next_shape(&mut self, cx: &mut Cx) {
+        let defs = cx.engine.defs();
+        match self.picked().and_then(Entry::builds) {
+            Some(action) if action.takes_shape(defs) => self.shape = next_shape(self.shape),
+            _ => cx.ui.say("That comes in one shape"),
+        }
+    }
+
+    /// What picking `entry` does, in the shape chosen if it has shapes.
+    fn shaped(&self, defs: &Defs, pick: Pick) -> Pick {
+        let shaped = |action: SiteAction| action.in_shape(defs, self.shape);
+        match pick {
+            Pick::Tool(BuildTool::Place(a)) => Pick::Tool(BuildTool::Place(shaped(a))),
+            Pick::Do(PlayerCommand::PlaceSite { action }) => {
+                let action = shaped(action);
+                Pick::Do(PlayerCommand::PlaceSite { action })
+            }
+            other => other,
+        }
     }
 
     fn show(&mut self, tab: usize) {
@@ -209,6 +272,11 @@ impl BuildPalette {
             selected: self.selected,
             detail: self.picked().map(|e| self.detail(defs, e)),
             beside: self.beside,
+            shape: {
+                let picked = self.picked().and_then(Entry::builds);
+                let shaped = picked.filter(|a| a.takes_shape(defs));
+                shaped.map(|_| self.shape)
+            },
         }
     }
 
@@ -222,6 +290,9 @@ impl BuildPalette {
     }
 
     fn card(&self, defs: &Defs, entry: &Entry) -> Card {
+        let makes = entry.makes.iter();
+        let makes = makes.map(|m| m.color.unwrap_or((255, 255, 255))).collect();
+        let (make, entry) = (entry.make, entry.chosen());
         let short = entry.cost.iter().any(|c| self.short(c));
         // One kind of item by name; more are only counted, for room.
         let words = match entry.cost.len() {
@@ -239,6 +310,8 @@ impl BuildPalette {
             },
             icon: entry.icon,
             short,
+            makes,
+            make,
         }
     }
 
@@ -271,7 +344,7 @@ impl BuildPalette {
         let Some(entry) = self.picked() else {
             return Outcome::Stay;
         };
-        let command = match entry.pick {
+        let command = match self.shaped(cx.engine.defs(), entry.pick) {
             Pick::Tool(tool) => {
                 cx.ui.build.take(tool);
                 return Outcome::Close;
@@ -317,7 +390,8 @@ impl BuildPalette {
     /// What is pointed at, on the tile before the person, if it builds
     /// something there.
     fn plan(&self, engine: &GameEngine) -> Option<Plan> {
-        engine.faced_plan(self.builds()?, self.turned())
+        let action = self.builds()?.in_shape(engine.defs(), self.shape);
+        engine.faced_plan(action, self.turned())
     }
 
     /// The way R turned what is pointed at; `None` as it sits by itself.
@@ -329,6 +403,20 @@ impl BuildPalette {
     /// R beside someone: turn what is pointed at, if it has a front.
     fn turn(&mut self, cx: &mut Cx) {
         let engine: &GameEngine = cx.engine;
+        let picked = self.picked().and_then(Entry::builds);
+        if picked.is_some_and(|a| a.takes_shape(engine.defs())) {
+            match self.shape {
+                Some(shape) => self.shape = Some(shape.next_turn()),
+                None => cx
+                    .ui
+                    .say("Pick a shape first (F): a whole one looks the same every way"),
+            }
+            return;
+        }
+        // In hand it turns by the mouse, where it is seen.
+        if !self.beside {
+            return;
+        }
         let faces = |turned| engine.faced_plan(self.builds()?, turned)?.facing;
         match faces(self.turned()).zip(faces(None)) {
             Some((shown, by_itself)) => {
@@ -340,7 +428,7 @@ impl BuildPalette {
     }
 
     /// What picking the thing pointed at builds before the person.
-    fn builds(&self) -> Option<starstrata::game::construction::SiteAction> {
+    fn builds(&self) -> Option<SiteAction> {
         match self.picked()?.pick {
             Pick::Do(PlayerCommand::PlaceSite { action }) if action.is_build() => Some(action),
             _ => None,
@@ -406,6 +494,14 @@ impl BuildPalette {
                 self.selected = i;
                 return self.pick(cx);
             }
+            (Some(H::Make(card, make)), _) => {
+                self.selected = card;
+                self.choose_make(make, &mut cx.ui.build);
+                return self.pick(cx);
+            }
+            (Some(H::Shape(i)), _) => self.shape = shape_picked(i, self.shape),
+            (None, I::SlotKey(i)) => self.choose_make(usize::from(i), &mut cx.ui.build),
+            (None, I::Reload) => self.next_shape(cx),
             (None, I::Confirm) => return self.pick(cx),
             (Some(H::Tab(tab)), _) => self.show(tab),
             (Some(H::Search), _) => self.typing = true,
@@ -415,7 +511,7 @@ impl BuildPalette {
             (None, I::Left | I::FaceLeft) => self.step((-1, 0), defs, win),
             (None, I::Up) => self.step((0, -1), defs, win),
             (None, I::Down) => self.step((0, 1), defs, win),
-            (None, I::Rest) if self.beside => self.turn(cx),
+            (None, I::Rest) => self.turn(cx),
             (Some(H::Panel), _) | (None, _) => {}
         }
         Outcome::Stay
@@ -471,7 +567,7 @@ impl Screen for BuildPalette {
         match palette_hit(&self.view(engine.defs()), win, pixel(at)) {
             PaletteHit::Outside => MenuHit::Outside,
             PaletteHit::Close => MenuHit::Close,
-            PaletteHit::Card(i) => MenuHit::Row(i),
+            PaletteHit::Card(i) | PaletteHit::Make(i, _) => MenuHit::Row(i),
             _ => MenuHit::Panel,
         }
     }

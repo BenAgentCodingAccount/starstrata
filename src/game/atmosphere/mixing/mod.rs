@@ -7,7 +7,9 @@
 //! rounded toward zero, with its energy at its source's temperature. So
 //! carbon dioxide breathed out at even pressure spreads, a scrubber draws
 //! it in from round about, and what life support adds or takes evens out
-//! without waking the pressure step. All integer maths; no gas or energy
+//! without waking the pressure step. Beside what fills part of a tile, by
+//! the room there is and through the open part of the side between
+//! (`super::shaped`). All integer maths; no gas or energy
 //! is made or lost.
 //!
 //! A pass looks only where the gases may be uneven ([`MixMarks`]):
@@ -16,6 +18,7 @@
 //! move anything, so the pass gives exactly what a pass over the whole
 //! level would. With nothing changed and nothing moved, it is skipped.
 
+use super::shaped::Joint;
 use super::step::{move_energy, move_gas};
 use super::{holds_air, Atmosphere};
 use crate::game::world::TileMap;
@@ -61,13 +64,19 @@ pub fn mix_step(atmos: &mut Atmosphere, tile_map: &TileMap) -> bool {
     } = &mut *atmos;
     // The pairs to look at, found once for all the gases.
     let mut pairs: Vec<(usize, usize)> = Vec::new();
+    let mut shaped: Vec<(usize, usize, Joint)> = Vec::new();
     for tile in &air.tiles {
         if mix_marks.at(tile.idx) {
-            if tile.right {
-                pairs.push((tile.idx, tile.idx + 1));
-            }
-            if tile.down {
-                pairs.push((tile.idx, tile.idx + width));
+            let [right, down] = air.joints(tile);
+            for (joined, beside, joint) in [
+                (tile.right, tile.idx + 1, right),
+                (tile.down, tile.idx + width, down),
+            ] {
+                match joined {
+                    true if joint == Joint::PLAIN => pairs.push((tile.idx, beside)),
+                    true => shaped.push((tile.idx, beside, joint)),
+                    false => {}
+                }
             }
         }
     }
@@ -76,18 +85,28 @@ pub fn mix_step(atmos: &mut Atmosphere, tile_map: &TileMap) -> bool {
     let mut seen = vec![false; temperatures.len()];
     for (row, start) in amounts.iter_mut().zip(back_amounts.iter()) {
         let (row, start) = (row.as_mut_slice(), start.as_slice());
+        let mut moved = |(a, b): (usize, usize)| {
+            for moved in [a, b] {
+                if !seen[moved] {
+                    seen[moved] = true;
+                    touched.push(moved);
+                }
+            }
+        };
         for &(a, b) in &pairs {
             // Most pairs are even, or as good as: past those quickly.
             if start[a].abs_diff(start[b]) < MIX_LEAST {
                 continue;
             }
-            if mix_gas(row, start, back_temperatures, back_energy, a, b) {
-                for moved in [a, b] {
-                    if !seen[moved] {
-                        seen[moved] = true;
-                        touched.push(moved);
-                    }
-                }
+            let much = mixing(start, (a, b));
+            if mix_gas(row, much, back_temperatures, back_energy, (a, b)) {
+                moved((a, b));
+            }
+        }
+        for &(a, b, joint) in &shaped {
+            let much = mixing_by_room(start, (a, b), joint);
+            if mix_gas(row, much, back_temperatures, back_energy, (a, b)) {
+                moved((a, b));
             }
         }
     }
@@ -159,22 +178,35 @@ fn mix_pair(
 ) -> bool {
     let mut moved = false;
     for (row, start_row) in amounts.iter_mut().zip(start) {
-        moved |= mix_gas(row, start_row, start_temps, energy, a, b);
+        moved |= mix_gas(row, mixing(start_row, (a, b)), start_temps, energy, (a, b));
     }
     moved
 }
 
-/// One gas moving between tiles `a` and `b`, from its start amounts.
+/// How much of a gas goes from tile `a` to `b` (back, below 0), from its
+/// start amounts.
+fn mixing(start: &[u32], (a, b): (usize, usize)) -> i64 {
+    (i64::from(start[a]) - i64::from(start[b])) / (2 * MIX_DIVISOR)
+}
+
+/// [`mixing`] between tiles joined as `joint` tells: toward as much of it for
+/// the room in each.
+fn mixing_by_room(start: &[u32], (a, b): (usize, usize), joint: Joint) -> i64 {
+    let [ra, rb] = joint.rooms.map(|room| room as i64);
+    let apart = i64::from(start[a]) * rb - i64::from(start[b]) * ra;
+    let much = apart / ((ra + rb) * MIX_DIVISOR);
+    much.signum() * joint.through(much.unsigned_abs()) as i64
+}
+
+/// `d` of one gas moving from tile `a` to `b`, or back when it is below 0.
 /// Returns whether any did.
 fn mix_gas(
     row: &mut [u32],
-    start: &[u32],
+    d: i64,
     start_temps: &[u32],
     energy: &mut [u64],
-    a: usize,
-    b: usize,
+    (a, b): (usize, usize),
 ) -> bool {
-    let d = (i64::from(start[a]) - i64::from(start[b])) / (2 * MIX_DIVISOR);
     if d == 0 {
         return false;
     }

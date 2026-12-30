@@ -12,12 +12,14 @@ pub use crate::game::heading::Heading;
 mod commands;
 mod components;
 mod fixtures;
+mod shaped_tiles;
 mod subfloor;
 mod tile_damage;
 mod tile_made;
 mod tile_map;
 mod tile_material;
 mod tile_paint;
+mod tile_shape;
 mod tile_vein;
 mod tile_wreck;
 
@@ -28,6 +30,9 @@ pub use subfloor::*;
 pub use tile_made::MadeAt;
 pub use tile_map::*;
 pub use tile_paint::{Marking, Paint};
+pub use tile_shape::{
+    corner_turn, side_of, takes_shape, ShapeFacts, ShapeForm, TileShape, BESIDE, PARTS,
+};
 pub use tile_vein::{Richness, Vein, Veins};
 pub use tile_wreck::Wreck;
 

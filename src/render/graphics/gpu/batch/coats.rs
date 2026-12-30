@@ -1,9 +1,10 @@
 //! What is laid over tiles ([`TileCoat`]: a material's frame colour,
 //! glass, damage) as quads, for both renderers.
 
+use super::shapes::{part_of, shaped_quad};
 use super::tiles::{slot_quad, tile_light};
-use super::{tinted, visible_tiles, DrawLayer, ImageKey, Quad};
-use crate::game::world::Heading;
+use super::{tinted, visible_tiles, DrawLayer, ImageKey, Quad, TilesAt};
+use crate::game::world::{Heading, TileShape};
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::frame::RenderAssets;
 use crate::render::graphics::tilemap_renderer::{runs_upright, turn_mask, SpriteSlot, TileSource};
@@ -27,6 +28,10 @@ pub fn push_coats(assets: &RenderAssets, l: &DrawLayer, camera: &Camera, quads: 
             continue;
         }
         let tilemap = &assets.tilemap;
+        if let Some(shape) = l.layer.shape_at(idx) {
+            quads.extend(shaped_coat(assets, l, (tx, ty), shape, coat));
+            continue;
+        }
         let mut look = tilemap.tile_look_turned(l.layer, tx, ty, &unpowered, turns);
         let light = tile_light(l.light, &mut look, turns);
         let (x, y) = (tx as f32, ty as f32);
@@ -60,6 +65,38 @@ pub fn push_coats(assets: &RenderAssets, l: &DrawLayer, camera: &Camera, quads: 
         quads.push(quad);
     }
 }
+
+/// `coat` over a tile that fills only part of its square.
+fn shaped_coat(
+    assets: &RenderAssets,
+    l: &DrawLayer,
+    (tx, ty): (u32, u32),
+    shape: TileShape,
+    coat: &TileCoat,
+) -> Option<Quad> {
+    let at = TilesAt {
+        pose: l.pose,
+        up: l.up.tiles,
+        light: l.light,
+        glow: false,
+    };
+    let own = part_of(l.layer.tiles[ty as usize * l.layer.width as usize + tx as usize]);
+    let glass = coat.picture.and_then(|id| assets.shaped.part_like(id));
+    let part = glass.unwrap_or(own);
+    let mut quad = shaped_quad(assets, l.layer, at, (tx, ty), shape, part)?;
+    if let Some(id) = coat.picture.filter(|_| glass.is_none()) {
+        // Cracks and dents, small enough to lie on what is solid.
+        let (x, y) = shape.middle();
+        let (x, y) = (tx as f32 + x, ty as f32 + y);
+        quad.rect = [x - CRACKS, y - CRACKS, x + CRACKS, y + CRACKS];
+        quad.image = ImageKey::Entity(id, Heading::S);
+    }
+    quad.mul = coloured(quad.mul, coat);
+    Some(quad)
+}
+
+/// Half of how wide damage is drawn on a shaped tile, in tiles.
+const CRACKS: f32 = 0.22;
 
 /// `mul` in the colour and opacity of `coat`.
 fn coloured(mul: [u8; 4], coat: &TileCoat) -> [u8; 4] {

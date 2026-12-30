@@ -82,13 +82,15 @@ impl Repair {
     }
 
     /// Mend the tile at `(x, y)`: a wreck is again what it was, facing as it
-    /// did and of its material; damage is gone. Nothing when something else
+    /// did, in its shape and of its material; damage is gone. Nothing when something else
     /// stands there by now.
     pub fn finish(&self, map: &mut TileMap, x: u16, y: u16) -> Result<(), &'static str> {
         if let Some(wreck) = map.wreck(x, y).filter(|w| w.was == self.of) {
             let material = map.material(x, y);
             let made = map.made_top(x, y).cloned();
+            let shape = map.shape(x, y);
             map.set_tile(x, y, wreck.was)?;
+            map.set_shape(x, y, shape)?;
             map.set_made((x, y, Layer::Top), made.unwrap_or_default())?;
             map.set_heading(x, y, wreck.heading)?;
             return map.set_material(x, y, material);

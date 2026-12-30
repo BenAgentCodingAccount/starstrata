@@ -604,6 +604,7 @@ mod kept;
 mod layers;
 mod paint;
 mod pose;
+mod shapes;
 mod sight;
 mod steady;
 mod tiles;
@@ -620,6 +621,7 @@ pub use layers::{
 };
 pub use paint::push_paint;
 pub use pose::Pose;
+pub use shapes::push_shapes;
 pub use sight::push_sight;
 pub use tiles::{push_tiles, TilesAt};
 

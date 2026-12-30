@@ -1046,7 +1046,7 @@ fn alerts(s: &mut Shown) {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 161] = [
+const SCENES: [Scene; 165] = [
     // Micrometeoroids seen on their way: the alert, and the log.
     ("meteoroids-coming", |s| {
         s.free();
@@ -1742,6 +1742,13 @@ const SCENES: [Scene; 161] = [
         s.free();
         s.send(&[I::Build, I::Left, I::Down]);
     }),
+    // A wall in the window, its shapes to choose from.
+    ("build-shapes", |s| {
+        s.free();
+        s.send(&[I::Build, I::Rest]);
+        s.send(&[I::Right, I::Right, I::Rest]);
+        s.send(&[I::Reload, I::Rest]);
+    }),
     ("build-paint", |s| {
         s.free();
         s.ui.build.color = Some(starstrata::game::defs::PaintColorId(5));
@@ -1815,6 +1822,52 @@ const SCENES: [Scene; 161] = [
         let (x, y) = cam.world_to_screen(13.5, 3.5);
         s.point((x as i32, y as i32));
         s.send(&[I::Rest]);
+    }),
+    // The station's own slanted and rounded corners.
+    ("shapes-station", |s| {
+        s.free();
+        let cam = glue::camera(&mut s.backend).unwrap();
+        cam.set_zoom(26.0);
+        cam.set_position(74.0, 88.0);
+    }),
+    // A wall dragged out at a slant, a plan of another shape beside it.
+    ("shapes-drag", |s| {
+        use super::build_mode::{BuildMode, BuildTool};
+        use starstrata::game::construction::{SiteAction, Structure};
+        use starstrata::game::world::{ShapeForm, TileShape};
+        s.free();
+        let wall = SiteAction::Build(Structure::Wall);
+        let defs = s.engine.defs().clone();
+        let at = |x, y| Position::primary(x, y);
+        for (x, form) in (78..).step_by(2).zip(ShapeForm::ALL) {
+            let shape = TileShape::new(form, 0, false);
+            let what = wall.in_shape(&defs, Some(shape));
+            s.engine.place_line(at(x, 90), at(x, 90), what, None, &[]);
+        }
+        let window = SiteAction::Build(Structure::Window);
+        s.engine
+            .place_line(at(76, 103), at(81, 100), window, None, &[]);
+        s.ui.build = BuildMode::with(BuildTool::Place(wall));
+        s.ui.build.press_at(at(76, 98));
+        s.handler.left_down = true;
+        let cam = glue::camera(&mut s.backend).unwrap();
+        cam.set_zoom(48.0);
+        cam.set_position(82.0, 96.0);
+        let (x, y) = cam.world_to_screen(80.5, 94.5);
+        s.point((x as i32, y as i32));
+    }),
+    // A slanted wall in hand, turned, its shapes under the badge.
+    ("shapes-tool", |s| {
+        use super::build_mode::{BuildMode, BuildTool};
+        use starstrata::game::construction::{SiteAction, Structure};
+        s.free();
+        s.ui.build = BuildMode::with(BuildTool::Place(SiteAction::Build(Structure::Wall)));
+        s.send(&[I::Reload, I::Rest]);
+        let cam = glue::camera(&mut s.backend).unwrap();
+        cam.set_zoom(48.0);
+        cam.set_position(82.0, 96.0);
+        let (x, y) = cam.world_to_screen(80.5, 94.5);
+        s.point((x as i32, y as i32));
     }),
     ("build-blocked", |s| {
         use starstrata::game::construction::{SiteAction, Structure};

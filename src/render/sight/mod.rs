@@ -15,10 +15,11 @@ mod kept;
 #[cfg(test)]
 mod tests;
 
+use crate::game::trig::QUARTER_TURN;
 use crate::game::world::{TileKind, TileMap};
 use crate::game::{GameEngine, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::render::snapshot::RenderSnapshot;
-use cast::{cast, UNIT};
+use cast::{cast, Outline, UNIT};
 pub use kept::SightCache;
 
 /// How far one can see, in tiles: just past the edge of the window at the
@@ -87,7 +88,11 @@ pub fn look_around(engine: &GameEngine, snapshot: &RenderSnapshot) -> Option<Sig
         .map(|i| cell_at(engine, &decks, origin.0 + i % side, origin.1 + i / side))
         .collect();
     let index = |dx: i32, dy: i32| ((dy + SIGHT_TILES) * side + dx + SIGHT_TILES) as usize;
-    let reach = cast(SIGHT_TILES, |dx, dy| cells[index(dx, dy)].opacity);
+    let reach = cast(
+        SIGHT_TILES,
+        |dx, dy| cells[index(dx, dy)].opacity,
+        |dx, dy| cells[index(dx, dy)].outline,
+    );
     let eyes = engine.eyes();
     let hidden = cells
         .iter()
@@ -130,6 +135,8 @@ fn how_hidden(cell: &Cell, reach: i32, distance_sq: i32, (sight, night): (u16, u
 struct Cell {
     /// How hard it is to see through ([`cast`]).
     opacity: u8,
+    /// What is solid of it, when something fills only part of it.
+    outline: Option<Outline>,
     /// Its light level; `None` for open space, which needs none.
     light: Option<u8>,
 }
@@ -185,13 +192,19 @@ fn cell_at(engine: &GameEngine, decks: &[Deck], x: i32, y: i32) -> Cell {
             continue;
         }
         let idx = usize::from(ty) * deck.shown.width as usize + usize::from(tx);
+        let turns = deck.pose.map_or(0, |pose| {
+            (pose.angle.wrapping_add(QUARTER_TURN / 2) / QUARTER_TURN) as u8
+        });
+        let shape = deck.map.shape(tx, ty).map(|shape| shape.turned(turns));
         return Cell {
+            outline: shape.map(|shape| &shape.facts().outline[..]),
             opacity: opacity(engine, deck.map, kind, (tx, ty)),
             light: Some(deck.shown.light.get(idx).copied().unwrap_or(0)),
         };
     }
     Cell {
         opacity: 0,
+        outline: None,
         light: None,
     }
 }

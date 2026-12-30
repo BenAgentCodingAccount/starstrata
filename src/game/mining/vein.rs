@@ -6,7 +6,7 @@
 use bevy_ecs::world::World;
 
 use crate::game::crafting::grade::FINEST;
-use crate::game::defs::Defs;
+use crate::game::defs::{AsteroidsDef, Defs};
 use crate::game::grid::{GridId, Grids};
 use crate::game::rng::SimRng;
 use crate::game::sector::{SectorId, SectorMap};
@@ -31,6 +31,16 @@ impl Holds {
     }
 }
 
+/// How many pieces the rock at `at` gives, of `vein` or plain: one that
+/// fills only part of its tile gives half.
+pub fn pieces_in(def: &AsteroidsDef, map: &TileMap, at: (u16, u16), vein: Option<Vein>) -> u16 {
+    let whole = vein.map_or(def.rock_gives, |v| def.gives.of(v.rich));
+    match map.shape(at.0, at.1) {
+        Some(_) => whole.div_ceil(2),
+        None => whole,
+    }
+}
+
 /// What the rock at `(x, y)` of `map` holds; `None` where there is none.
 pub fn holds(defs: &Defs, map: &TileMap, x: u16, y: u16) -> Option<Holds> {
     let kind = map.tile(x, y).filter(|&k| defs.is_ore_rock(k))?;
@@ -39,7 +49,7 @@ pub fn holds(defs: &Defs, map: &TileMap, x: u16, y: u16) -> Option<Holds> {
     Some(Holds {
         kind,
         vein,
-        count: vein.map_or(def.rock_gives, |v| def.gives.of(v.rich)),
+        count: pieces_in(def, map, (x, y), vein),
         ores: match vein {
             Some(vein) => vec![(vein.ore, 1)],
             None => defs.tile(kind).ores.clone(),
@@ -84,6 +94,16 @@ mod tests {
     use crate::game::GameEngine;
 
     const IRON: u16 = 105;
+
+    #[test]
+    fn a_slanted_edge_gives_half() {
+        use crate::game::world::{ShapeForm, TileShape};
+        let mut map = TileMap::filled(2, 1, TileKind::AsteroidRock);
+        let slant = TileShape::new(ShapeForm::Slant, 0, false);
+        map.set_shape(1, 0, Some(slant)).unwrap();
+        let count = |x| holds(Defs::builtin(), &map, x, 0).unwrap().count;
+        assert_eq!((count(0), count(1)), (2, 1));
+    }
 
     #[test]
     fn an_asteroid_has_a_grade_for_each_ore_near_the_middle_and_better_far_out() {

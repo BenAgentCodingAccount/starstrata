@@ -78,6 +78,9 @@ half size, so what must be seen there has to be a unit wide or more.
 - **Joined tiles** (wall, window, door, airlock, rock, roof): sixteen pictures,
   by the sides they run on to. A side that joins has no edge; one that ends
   shows its trim, or for rock its broken rim.
+- **Shaped walls** (`draw/shaped.py`, `shaped-walls.md`): one drawing makes every
+  shape. Half a tile taller than a tile, since a front that ends in a slant shows
+  over the wall behind it.
 - **Windows** are a frame only. Their glass is laid over in its material's colour, so
   `window_glass` is light and nearly grey. The same goes for the labels of
   bottles, pills and medipens: white, coloured as they load.

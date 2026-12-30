@@ -14,7 +14,7 @@ use crate::game::world::{TileKind, TileMap};
 
 /// The tile kind `action` builds, if it builds one.
 pub fn builds(defs: &Defs, action: SiteAction) -> Option<TileKind> {
-    match action {
+    match action.plain() {
         SiteAction::Build(structure) => Some(defs.structure(structure).becomes),
         SiteAction::BuildMaterial(id) => defs.material(id).map(|m| m.of),
         _ => None,

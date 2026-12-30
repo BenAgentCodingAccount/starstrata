@@ -35,6 +35,7 @@ mod rock_pointer;
 mod rts_bar;
 mod screens;
 mod selection;
+mod shape_bar;
 mod shortcuts;
 mod skills_panel;
 mod state;

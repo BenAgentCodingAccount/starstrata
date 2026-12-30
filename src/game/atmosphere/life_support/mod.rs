@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use bevy_ecs::system::Local;
 use bevy_ecs::world::World;
 
-use super::{holds_air, Atmosphere, Gas, MIX_INTERVAL};
+use super::{air_passes, holds_air, Atmosphere, Gas, MIX_INTERVAL};
 use crate::game::defs::{Defs, LifeSupport};
 use crate::game::grid::GridId;
 use crate::game::level::Level;
@@ -87,7 +87,7 @@ pub fn run(defs: &Defs, level: &mut Level, reaches: &mut Reaches, at: (GridId, i
                 LifeSupport::Scrub { reach, .. } | LifeSupport::Oxygen { reach, .. } => reach,
             };
             let tiles = reaches.of(at, tile_map, (x, y), reach);
-            work(atmos, tiles, support, MIX_INTERVAL as u32);
+            work(atmos, tile_map, tiles, support, MIX_INTERVAL as u32);
         }
     }
 }
@@ -97,7 +97,13 @@ pub fn run(defs: &Defs, level: &mut Level, reaches: &mut Reaches, at: (GridId, i
 /// `per_tick` is spent. A generator fills a tile with no air at all too
 /// (a room patched after a breach), at room temperature
 /// ([`Atmosphere::add_gas`]); its reach never takes in space.
-pub fn work(atmos: &mut Atmosphere, tiles: &[(u16, u16)], support: LifeSupport, ticks: u32) {
+pub fn work(
+    atmos: &mut Atmosphere,
+    map: &TileMap,
+    tiles: &[(u16, u16)],
+    support: LifeSupport,
+    ticks: u32,
+) {
     match support {
         LifeSupport::Scrub { per_tick, .. } => {
             let mut left = per_tick.saturating_mul(ticks);
@@ -116,7 +122,7 @@ pub fn work(atmos: &mut Atmosphere, tiles: &[(u16, u16)], support: LifeSupport, 
                 if left == 0 {
                     break;
                 }
-                let air = atmos.mix(x, y);
+                let air = atmos.air_at(map, x, y);
                 if air.partial_pa(Gas::O2) < u64::from(up_to_pa) {
                     left -= atmos.add_gas(x, y, Gas::O2, left);
                 }
@@ -138,13 +144,14 @@ pub fn in_reach(tile_map: &TileMap, from: (u16, u16), reach: u8) -> Vec<(u16, u1
         let mut next = Vec::new();
         for &(x, y) in &ring {
             let near = [
-                x.checked_sub(1).map(|x| (x, y)),
-                x.checked_add(1).map(|x| (x, y)),
-                y.checked_sub(1).map(|y| (x, y)),
-                y.checked_add(1).map(|y| (x, y)),
+                (3, x.checked_sub(1).map(|x| (x, y))),
+                (1, x.checked_add(1).map(|x| (x, y))),
+                (0, y.checked_sub(1).map(|y| (x, y))),
+                (2, y.checked_add(1).map(|y| (x, y))),
             ];
-            for (nx, ny) in near.into_iter().flatten() {
-                if holds_air(tile_map, nx, ny) && !found.contains(&(nx, ny)) {
+            for (side, beside) in near {
+                let Some((nx, ny)) = beside else { continue };
+                if air_passes(tile_map, x, y, side) && !found.contains(&(nx, ny)) {
                     found.push((nx, ny));
                     next.push((nx, ny));
                 }

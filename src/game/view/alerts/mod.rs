@@ -75,7 +75,9 @@ const PLANS: usize = 12;
 /// that holds the air in before they come to space.
 fn is_shut_in(map: &TileMap, x: u16, y: u16) -> bool {
     // A door just opened has had no air come in yet.
-    if matches!(map.tile(x, y), Some(TileKind::Door | TileKind::Airlock)) {
+    // Nor is what a wall fills part of a place to stand.
+    let is_doorway = matches!(map.tile(x, y), Some(TileKind::Door | TileKind::Airlock));
+    if is_doorway || map.is_blocked(x, y) {
         return false;
     }
     let from = Position::primary(x, y);
@@ -84,8 +86,8 @@ fn is_shut_in(map: &TileMap, x: u16, y: u16) -> bool {
             Position::primary(x, y).faced(*way)
         });
         let end = line
-            .map(|(x, y)| (map.tile(x, y), holds_air(map, x, y)))
-            .find(|&(kind, holds)| kind.is_none_or(|k| k == TileKind::Space) || !holds);
+            .map(|(x, y)| (map.tile(x, y), map.is_blocked(x, y)))
+            .find(|&(kind, shut)| kind.is_none_or(|k| k == TileKind::Space) || shut);
         end.is_some_and(|(kind, _)| kind.is_some_and(|k| k != TileKind::Space))
     };
     Heading::ALL.iter().filter(|h| meets_a_wall(h)).count() >= 3
@@ -258,7 +260,7 @@ impl GameEngine {
                         if !holds_air(map, x, y) {
                             continue;
                         }
-                        let wrong = wrong(level.atmos.mix(x, y));
+                        let wrong = wrong(level.atmos.air_at(map, x, y));
                         let at = Position::new(grid.id, x, y, z);
                         for (is, all) in wrong.into_iter().zip(&mut found) {
                             let told = || all.iter().any(|&a| is_near(a, at));

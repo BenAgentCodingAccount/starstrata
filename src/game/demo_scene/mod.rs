@@ -143,6 +143,7 @@ mod outpost;
 pub(crate) mod paint;
 pub mod pier;
 pub mod plan;
+mod shapes;
 mod shuttle;
 mod station;
 mod stockpiles;
@@ -157,6 +158,7 @@ pub use outpost::{
     outpost_levels, OUTPOST_HEIGHT, OUTPOST_LADDER, OUTPOST_PORTS, OUTPOST_REACTOR, OUTPOST_RISER,
     OUTPOST_TRANSFORM, OUTPOST_WIDTH,
 };
+pub(crate) use shapes::shape_station;
 pub use shuttle::{
     build_demo_shuttle, SHUTTLE_ENGINES, SHUTTLE_HEIGHT, SHUTTLE_HELM, SHUTTLE_MARGIN,
     SHUTTLE_MINING, SHUTTLE_PLAN, SHUTTLE_PORT, SHUTTLE_REACTORS, SHUTTLE_SENSORS,

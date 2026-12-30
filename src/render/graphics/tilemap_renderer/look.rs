@@ -141,6 +141,29 @@ impl TilemapRenderer {
         );
         let level = if band.is_some() { MAX_LEVEL } else { level };
 
+        // What of a shaped tile is open shows the floor, or space; the
+        // rest goes over it (`gpu/batch/shapes.rs`).
+        if let Some(shape) = snapshot.shape_at(idx) {
+            let outside = snapshot.is_open_to_space(tx, ty, shape);
+            if outside || !snapshot.roof_at(idx) {
+                return TileLook {
+                    source: match (&self.tile_sprites[TileVisual::Floor.index()], outside) {
+                        (_, true) => TileSource::Nothing,
+                        (Some(_), _) => TileSource::Sprite(SpriteSlot::Tile(
+                            TileVisual::Floor,
+                            Heading::default(),
+                        )),
+                        (None, _) => TileSource::Style(self.styles[TileKind::Floor as usize]),
+                    },
+                    level,
+                    band,
+                    dim: false,
+                    flip_x: false,
+                    laid: SubfloorSet::EMPTY,
+                };
+            }
+        }
+
         // A room seen from above through Space shows only its roof.
         if snapshot.roof_at(idx) {
             return TileLook {

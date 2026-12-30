@@ -26,13 +26,13 @@ pub(in crate::app::graphics) struct LastBuilt(Vec<(SiteAction, Vec<Pick>)>);
 
 impl LastBuilt {
     fn of(&self, action: SiteAction) -> Option<&[Pick]> {
-        let found = self.0.iter().find(|(a, _)| *a == action);
+        let found = self.0.iter().find(|(a, _)| *a == action.plain());
         found.map(|(_, picks)| &picks[..])
     }
 
     fn remember(&mut self, action: SiteAction, picks: &[Pick]) {
-        self.0.retain(|(a, _)| *a != action);
-        self.0.push((action, picks.to_vec()));
+        self.0.retain(|(a, _)| *a != action.plain());
+        self.0.push((action.plain(), picks.to_vec()));
     }
 }
 

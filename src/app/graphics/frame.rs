@@ -99,7 +99,9 @@ pub(super) fn compose_frame(
     starstrata::render::rock_marks::push_rock_marks(&mut snapshot, engine, rock);
     super::pointer::push(&mut snapshot, engine, backend, ui);
     let below = super::rts_bar::places_bottom(engine, backend, ui);
-    push_atmos_legend(&mut snapshot, backend.width(), below);
+    // Clear of the row of shapes too.
+    let under_shapes = super::shape_bar::bottom(engine, backend, ui).or(below);
+    push_atmos_legend(&mut snapshot, backend.width(), under_shapes);
     // Path dots go first so they draw behind the overlay and menus.
     if ui.view.path_debug {
         push_crew_paths(&mut snapshot);
@@ -151,6 +153,8 @@ pub(super) fn compose_frame(
         let badge = starstrata::render::hud::tool_badge(text, backend.width(), below);
         snapshot.ui.push(badge);
     }
+    let shapes = super::shape_bar::elements(engine, backend, handler, ui);
+    snapshot.ui.extend(shapes);
     super::alerts_panel::refresh(engine, ui);
     let alerts = super::alerts_panel::elements(engine, backend, handler, ui);
     snapshot.ui.extend(alerts);

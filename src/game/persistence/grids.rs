@@ -75,6 +75,7 @@ fn level_record(level: &Level) -> LevelRecord {
         tile_materials: map.materials().clone(),
         tile_made: map.all_made().clone(),
         tile_paint: map.painted().clone(),
+        tile_shapes: map.shapes().clone(),
         veins: map.veins().clone(),
         tile_wrecks: map.wrecks().clone(),
         fixtures: map.fixtures().clone(),
@@ -251,6 +252,11 @@ fn level_from_record(record: &LevelRecord, defs: &Defs) -> Result<Level, LoadErr
             )));
         }
         tile_map.set_wreck(x, y, wreck).map_err(set_failed)?;
+    }
+    for (&(x, y), &shape) in &record.tile_shapes {
+        on_map(x, y, "a tile shape")?;
+        let set = tile_map.set_shape(x, y, Some(shape));
+        set.map_err(|_| bad(format!("the tile at ({x}, {y}) takes no shape")))?;
     }
     for (&(x, y), &material) in &record.tile_materials {
         on_map(x, y, "a tile material")?;

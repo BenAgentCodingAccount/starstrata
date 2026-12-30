@@ -12,7 +12,7 @@ use super::{
     light_layers, push_background, push_ground, visible_tiles, DrawLayer, FrameBatch, Pose, Quad,
 };
 use crate::game::view::LightLoad;
-use crate::game::world::{Heading, SubfloorSet, TileKind, TileState};
+use crate::game::world::{Heading, SubfloorSet, TileKind, TileShape, TileState};
 use crate::render::atmos_colors::AtmosOverlayMode;
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::frame::RenderAssets;
@@ -83,6 +83,7 @@ struct LayerCells {
     tiles: Cells<TileKind>,
     states: Cells<Option<TileState>>,
     headings: Cells<Heading>,
+    shapes: Cells<Option<TileShape>>,
     light: Cells<u8>,
     hue: Cells<[u8; 3]>,
     see_depth: Cells<u8>,
@@ -113,6 +114,7 @@ impl LayerCells {
             tiles: s.tiles.clone(),
             states: s.tile_states.clone(),
             headings: s.headings.clone(),
+            shapes: s.shapes.clone(),
             light: s.light.clone(),
             hue: s.light_hue.clone(),
             see_depth: s.see_depth.clone(),
@@ -143,6 +145,7 @@ impl LayerCells {
             && self.tiles.same(&s.tiles)
             && self.states.same(&s.tile_states)
             && self.headings.same(&s.headings)
+            && self.shapes.same(&s.shapes)
             && self.light.same(&s.light)
             && self.hue.same(&s.light_hue)
             && self.see_depth.same(&s.see_depth)

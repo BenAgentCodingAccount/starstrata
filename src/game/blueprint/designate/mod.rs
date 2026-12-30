@@ -2,7 +2,11 @@
 //! a straight line of one build, taking down the top layer of everything
 //! in a rectangle, and cancelling every blueprint and site in one.
 //!
+//! Walls dragged at a slant are in `slope.rs`.
+//!
 //! Lines and rectangles are on one level of one grid: the start's.
+
+mod slope;
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
@@ -39,6 +43,24 @@ pub fn line_tiles(start: Position, end: Position) -> Vec<Position> {
             start.with_xy(x as u16, y as u16)
         })
         .collect()
+}
+
+/// The tiles of a line of `action` from `start` towards `end`, each with
+/// what is to go there: walls and windows go at a slant too ([`slope`]), all
+/// else, and what has a shape already, along a row or a column.
+pub fn line_of(
+    defs: &Defs,
+    start: Position,
+    end: Position,
+    action: SiteAction,
+) -> Vec<(Position, SiteAction)> {
+    match action.takes_shape(defs) && action.shape().is_none() {
+        true => slope::sloped(defs, start, end, action),
+        false => {
+            let tiles = line_tiles(start, end).into_iter();
+            tiles.map(|at| (at, action)).collect()
+        }
+    }
 }
 
 /// The tiles of the rectangle with corners `a` and `b`, row by row.

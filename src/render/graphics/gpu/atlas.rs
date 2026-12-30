@@ -439,7 +439,9 @@ mod tests {
         let mut key = 0u64;
         for file in &files {
             let s = SpriteLoader::load_native(file, ONE_TILE).unwrap();
-            for _ in 0..3 {
+            // Those of shaped walls only as they are.
+            let shaped = file.components().any(|c| c.as_os_str() == "shaped");
+            for _ in 0..if shaped { 1 } else { 3 } {
                 key += 1;
                 let up = atlas.add_rgba(ImageKey::Glyph(key), s.width(), s.height(), s.as_bytes());
                 assert!(up.is_some(), "{} did not fit", file.display());

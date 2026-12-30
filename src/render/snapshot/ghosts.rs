@@ -9,9 +9,9 @@ use crate::game::construction::{SiteAction, SITE_WORK};
 use crate::game::defs::Defs;
 use crate::game::grid::GridId;
 use crate::game::heading::Heading;
-use crate::game::world::{Position, SubfloorKind};
+use crate::game::world::{Position, SubfloorKind, TileKind, TileShape};
 use crate::game::GameEngine;
-use crate::render::sprite_registry::SpriteRegistry;
+use crate::render::sprite_registry::{ShapedPart, SpriteRegistry};
 
 /// The fill of a plan with no picture while it waits for materials.
 pub const GHOST_FILL: Color = (90, 170, 255, 60);
@@ -43,6 +43,9 @@ pub struct Ghost {
     /// What is laid under floors: drawn joined to its neighbours, planned
     /// and laid, in place of the picture.
     pub laid: Option<SubfloorKind>,
+    /// The wall or window that fills only part of its tile it is drawn as,
+    /// in place of the picture.
+    pub shaped: Option<(ShapedPart, TileShape)>,
 }
 
 impl Ghost {
@@ -79,6 +82,15 @@ impl Ghost {
             fill: (picture.is_none() || laid.is_some()).then_some(GHOST_FILL),
             edge: boxed.then_some(GHOST_EDGE),
             laid,
+            shaped: action.shape().map(|shape| {
+                let window = crate::game::facing::builds(defs, action) == Some(TileKind::Window);
+                let part = if window {
+                    ShapedPart::Window
+                } else {
+                    ShapedPart::Wall
+                };
+                (part, shape)
+            }),
         }
     }
 

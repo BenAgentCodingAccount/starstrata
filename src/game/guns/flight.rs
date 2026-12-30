@@ -5,7 +5,8 @@
 //! its exact line and is checked against everything on that stretch, on
 //! every grid it crosses: people by their figure ([`super::figure`]), those
 //! adrift between grids too, tiles
-//! and objects whose kind stops shots. The nearest one ends it; else it
+//! and objects whose kind stops shots, a tile only where it is solid
+//! ([`super::surface`]). The nearest one ends it; else it
 //! flies on until its range does.
 //!
 //! A shot keeps the motion of the ship it was fired from, and each grid is
@@ -37,7 +38,7 @@ use crate::game::schedule::with_grids;
 use crate::game::sector::SectorId;
 use crate::game::skills::{practise, Amount, Work};
 use crate::game::structure_damage::hit_tile;
-use crate::game::world::{Decoration, PersistId, Position, StepCooldown};
+use crate::game::world::{Decoration, PersistId, Position, StepCooldown, TileMap};
 
 /// A shot in flight. Distances are in 1/65536 tiles.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -136,15 +137,12 @@ pub(in crate::game) fn drift(grids: &Grids, id: GridId) -> Point {
         .map_or((0, 0), |root| (root.velocity.x, root.velocity.y))
 }
 
-/// Whether the tile at `at` stops shots: its kind does and it is not open,
-/// or an object on it does.
-fn stops(defs: &Defs, grid: &Grid, objects: &[Position], at: Position) -> bool {
-    let Some(map) = grid.level(at.z).map(|l| &l.tile_map) else {
-        return false;
-    };
+/// Whether the tile of `map` at `at` stops shots: its kind does and it is
+/// not open.
+fn stops(defs: &Defs, map: &TileMap, at: Position) -> bool {
     let kind_stops = defs.stops_shots_at(map, at.x, at.y);
     // Open means open to light and shots alike.
-    kind_blocks_light(kind_stops, map.state(at.x, at.y)) || objects.contains(&at)
+    kind_blocks_light(kind_stops, map.state(at.x, at.y))
 }
 
 /// The first thing on `grid` a shot meets on the way from `start` to `end`
@@ -178,14 +176,22 @@ fn first_on(
 
     let mut last = None;
     let mut tile = None;
-    for cell in path.cells() {
+    let cells = path.cells();
+    for (i, cell) in cells.iter().enumerate() {
         if !(0..w).contains(&cell.x) || !(0..h).contains(&cell.y) {
             continue;
         }
         let at = Position::new(grid.id, cell.x as u16, cell.y as u16, z);
-        if at != shot.from && stops(defs, grid, &targets.objects, at) {
-            tile = Some((cell.t, at));
-            break;
+        if at != shot.from {
+            let met = match targets.objects.contains(&at) {
+                true => Some(cell.t),
+                false if stops(defs, map, at) => path.stopped_in(map, &cells, i),
+                false => None,
+            };
+            if let Some(t) = met {
+                tile = Some((t, at));
+                break;
+            }
         }
         last = Some(at);
     }

@@ -393,7 +393,7 @@ impl GameEngine {
         let def = defs.tile(tile);
         let power_draw = crate::game::power::draw_of(level.tile_override(x, y), def.power_draw);
         let has_air = crate::game::atmosphere::holds_air(tile_map, x, y);
-        let mix = level.atmos.mix(x, y);
+        let mix = level.atmos.air_at(tile_map, x, y);
         let network = network_at(level, x, y);
         let battery = (tile == TileKind::Battery).then(|| LookBattery {
             charge: level.batteries.get(&(x, y)).copied().unwrap_or(0),

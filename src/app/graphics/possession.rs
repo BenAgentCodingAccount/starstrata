@@ -152,7 +152,8 @@ pub(super) fn handle_free_input(
             super::picks::carry_to(at, handler.modifiers.shift_key(), engine, ui);
         }
         I::Build => {
-            let palette = super::build_palette::BuildPalette::open(engine, ui.build.color);
+            let palette = super::build_palette::BuildPalette::open(engine, ui.build.color)
+                .choosing(&ui.build.makes);
             ui.screens.push(palette);
         }
         I::MouseLeft { x, y } => {
@@ -194,6 +195,12 @@ pub(super) fn handle_free_input(
         // Nobody to lie down: the key is free, for what is being built or
         // else the resource menu.
         I::Rest if ui.build.active() => super::build_mode::turn(engine, backend, handler, ui),
+        // There is no gun to load: the key shapes the wall in hand.
+        I::Reload if ui.build.active() => {
+            if !super::shape_bar::next(engine, ui) {
+                ui.say("That comes in one shape");
+            }
+        }
         I::Rest => ui.resources.toggle_menu(),
         I::ItemMenu => ui.screens.push(SystemMapScreen::open(engine, false)),
         I::ClimbUp => {

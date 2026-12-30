@@ -8,7 +8,8 @@
 //! lit and dark ([`fixtures`]), then the effects of shots ([`effects`]),
 //! then the system map's icons ([`map_icons`]),
 //! then what is laid over tiles ([`coats`]) and grows in trays ([`crops`]), then the blueprints'
-//! ([`ghosts`]), then floor paint's ([`paint`]).
+//! ([`ghosts`]), then floor paint's ([`paint`]), the limbs' ([`limbs`]) and the shaped
+//! tiles' ([`shaped`]).
 //! The snapshot ([`SpriteRegistry::id`]) and the loader
 //! ([`SpriteRegistry::entries`]) count the same way, so the same `Defs`
 //! give the same ids on both sides with nothing stored between them.
@@ -28,11 +29,13 @@ mod ghosts;
 mod limbs;
 mod map_icons;
 mod paint;
+mod shaped;
 mod veins;
 pub use effects::Effect;
 pub use fixtures::DARK_SUFFIX;
 pub use gear::{HELD_SUFFIX, WIELDED_SUFFIX};
 pub use map_icons::MapIcon;
+pub use shaped::{ShapedPart, ShapedPictures};
 
 /// The sprite of an item whose def names none, or whose picture is
 /// missing.
@@ -228,6 +231,7 @@ impl<'a> SpriteRegistry<'a> {
         self.push_ghost_entries(&mut out);
         self.push_paint_entries(&mut out);
         self.push_limb_entries(&mut out);
+        self.push_shaped_entries(&mut out);
         out.retain(|e| !e.key.is_empty());
         out
     }

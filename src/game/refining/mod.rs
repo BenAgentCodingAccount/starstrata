@@ -238,7 +238,7 @@ fn refine(world: &mut World, grids: &mut Grids, at: Position, mut load: Refining
 fn foul(level: &mut Level, at: Position, recipe: &RecipeDef, waste: u32) {
     let tiles: Vec<(u16, u16)> = beside(at)
         .map(|(p, _)| p.xy())
-        .filter(|&(x, y)| holds_air(&level.tile_map, x, y))
+        .filter(|&(x, y)| holds_air(&level.tile_map, x, y) && !level.tile_map.is_blocked(x, y))
         .collect();
     let share = |all: u32| scaled(all, waste) / (tiles.len().max(1) as u32);
     for &(x, y) in &tiles {

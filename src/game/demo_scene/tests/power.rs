@@ -158,7 +158,7 @@ fn the_stations_air_stays_good() {
     for (z, level) in engine.grids().primary().levels.iter() {
         for y in 0..level.tile_map.height() {
             for x in 0..level.tile_map.width() {
-                let mix = level.atmos.mix(x, y);
+                let mix = level.atmos.air_at(&level.tile_map, x, y);
                 let bad = crate::game::look::BadAir::of(&defs, &mix);
                 assert_eq!(bad, None, "level {z} ({x}, {y}): {mix:?}");
                 let co2 = mix.partial_pa(crate::game::atmosphere::Gas::CO2);

@@ -24,6 +24,10 @@ impl<'a> SpriteRegistry<'a> {
         self.first_trunk() + self.defs.characters.len() as SpriteId
     }
 
+    pub(super) fn first_shaped(&self) -> SpriteId {
+        self.first_limb() + 2 * self.defs.items.len() as SpriteId
+    }
+
     /// The character drawn as `body`, without arms and legs.
     pub fn trunk(&self, body: SpriteId) -> Option<SpriteId> {
         let i = body.checked_sub(1)?;

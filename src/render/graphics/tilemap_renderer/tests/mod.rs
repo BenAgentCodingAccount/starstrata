@@ -134,6 +134,7 @@ fn blue_sprite() -> Sprite {
 fn floor_snapshot() -> RenderSnapshot {
     RenderSnapshot {
         coats: Vec::new().into(),
+        shapes: Vec::new().into(),
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
@@ -177,6 +178,7 @@ fn floor_snapshot() -> RenderSnapshot {
 fn door_snapshot(open: bool) -> RenderSnapshot {
     RenderSnapshot {
         coats: Vec::new().into(),
+        shapes: Vec::new().into(),
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
@@ -251,6 +253,7 @@ fn floor_sprite_fills_tile_rect_at_zoom_16() {
 fn overlay_snapshot(kind: TileKind, mode: AtmosOverlayMode) -> RenderSnapshot {
     RenderSnapshot {
         coats: Vec::new().into(),
+        shapes: Vec::new().into(),
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
@@ -343,6 +346,7 @@ fn overlay_leaves_wall_unchanged_and_lit() {
         &renderer,
         &RenderSnapshot {
             coats: Vec::new().into(),
+            shapes: Vec::new().into(),
             paint: Vec::new().into(),
             ghosts: Vec::new(),
             marks: Vec::new(),
@@ -381,6 +385,7 @@ fn overlay_off_draws_as_without_atmosphere_data() {
     let with_air = overlay_snapshot(TileKind::Floor, AtmosOverlayMode::Off);
     let without = RenderSnapshot {
         coats: Vec::new().into(),
+        shapes: Vec::new().into(),
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
@@ -411,6 +416,7 @@ fn overlay_real_floor_sprite_is_tinted_original() {
     let mut fb = FrameBuffer::new(32, 32).unwrap();
     let plain = RenderSnapshot {
         coats: Vec::new().into(),
+        shapes: Vec::new().into(),
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
@@ -435,6 +441,7 @@ fn floor_tile_level_0_draws_darkened() {
     // A floor tile at level 0 draws darkened (darken(floor base, 0)).
     let snapshot = RenderSnapshot {
         coats: Vec::new().into(),
+        shapes: Vec::new().into(),
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
@@ -530,6 +537,7 @@ fn wall_falls_back_to_style_when_no_tile_sprite() {
     // No tile sprites loaded: every visual falls back to its color style.
     let snapshot = RenderSnapshot {
         coats: Vec::new().into(),
+        shapes: Vec::new().into(),
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
@@ -583,6 +591,7 @@ fn wall_falls_back_to_style_when_no_tile_sprite() {
 fn four_tile_floor_snapshot() -> RenderSnapshot {
     RenderSnapshot {
         coats: Vec::new().into(),
+        shapes: Vec::new().into(),
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
@@ -745,6 +754,7 @@ fn tile_sprite_partly_offscreen_samples_correct_columns() {
 fn machine_snapshot(unpowered: bool) -> RenderSnapshot {
     RenderSnapshot {
         coats: Vec::new().into(),
+        shapes: Vec::new().into(),
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
@@ -874,6 +884,7 @@ fn space_ground_subfloor_draw_fallback_colors() {
         let renderer = TilemapRenderer::new();
         let snapshot = RenderSnapshot {
             coats: Vec::new().into(),
+            shapes: Vec::new().into(),
             paint: Vec::new().into(),
             ghosts: Vec::new(),
             marks: Vec::new(),
@@ -963,6 +974,7 @@ fn space_tile_draws_loaded_sprite() {
     ));
     let snapshot = RenderSnapshot {
         coats: Vec::new().into(),
+        shapes: Vec::new().into(),
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
@@ -1082,6 +1094,7 @@ fn tile_screen_center(cam: &Camera, tx: u32, ty: u32) -> (u32, u32) {
 fn tiles_snapshot(tiles: &[TileKind], width: u32, height: u32) -> RenderSnapshot {
     RenderSnapshot {
         coats: Vec::new().into(),
+        shapes: Vec::new().into(),
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
@@ -1265,6 +1278,7 @@ fn red_left_blue_right() -> Sprite {
 fn turned_machine(heading: Heading) -> RenderSnapshot {
     RenderSnapshot {
         coats: Vec::new().into(),
+        shapes: Vec::new().into(),
         paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),

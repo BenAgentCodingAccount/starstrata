@@ -114,7 +114,8 @@ fn end(level: &Level, z: i16, net_of: &NetOf, at: Option<(u16, u16)>, wants: Wan
     }
     match map.tile(x, y) {
         Some(TileKind::Space) => End::Space,
-        _ if holds_air(map, x, y) => End::Room(x, y),
+        // Into what a wall leaves of a tile, nothing opens.
+        _ if holds_air(map, x, y) && !map.is_blocked(x, y) => End::Room(x, y),
         _ => End::Shut,
     }
 }

@@ -6,7 +6,9 @@
 
 use super::activity::wrap;
 use super::widgets::{self, boxed, button, heading, label, titled_window, Ink, Look, Rich};
+use super::{shape_row, shape_row_hit, SHAPE_ROW_W, SHAPE_SIDE};
 use super::{theme, Align, Rect, UiElement};
+use crate::game::world::TileShape;
 use crate::render::snapshot::SpriteId;
 
 /// The window's size, less in a small one.
@@ -25,6 +27,9 @@ const CARD_H: (i32, i32) = (36, 54);
 const CARD_W: i32 = 176;
 /// Under this height a card has only its name.
 const TWO_LINES: i32 = 46;
+/// A make's button on a card.
+const MAKE_W: i32 = 26;
+const MAKE_H: i32 = 16;
 const SWATCH_H: i32 = 34;
 const LINE_H: i32 = 20;
 /// The picture at the top of the details.
@@ -52,6 +57,8 @@ pub struct PaletteView {
     /// The card pointed at, which the details are of.
     pub selected: usize,
     pub detail: Option<Detail>,
+    /// The shape what is pointed at is built in, if it comes in shapes.
+    pub shape: Option<Option<TileShape>>,
     /// It is about the tile before someone, who stays in view at the right.
     pub beside: bool,
 }
@@ -66,6 +73,10 @@ pub struct Card {
     /// Whether too little is there for it: drawn dim, though it can be
     /// planned.
     pub short: bool,
+    /// The colours of its makes, a button for each, and which is chosen.
+    /// None where there is only one.
+    pub makes: Vec<(u8, u8, u8)>,
+    pub make: usize,
 }
 
 /// All there is to know of a thing.
@@ -94,7 +105,11 @@ pub enum PaletteHit {
     Clear,
     Tab(usize),
     Card(usize),
+    /// A make's button on a card.
+    Make(usize, usize),
     Swatch(usize),
+    /// A button of the row of shapes.
+    Shape(usize),
 }
 
 /// Where everything is.
@@ -231,8 +246,49 @@ pub fn palette_hit(view: &PaletteView, win: (u32, u32), (x, y): (i32, i32)) -> P
     if let Some(i) = at.swatches.iter().position(on) {
         return PaletteHit::Swatch(i);
     }
-    let card = at.cards.iter().position(on);
-    card.map_or(PaletteHit::Panel, PaletteHit::Card)
+    if let Some(i) = shape_place(view, &at).and_then(|p| shape_row_hit(p, (x, y))) {
+        return PaletteHit::Shape(i);
+    }
+    let Some(card) = at.cards.iter().position(on) else {
+        return PaletteHit::Panel;
+    };
+    let makes = make_rects(at.cards[card], &view.cards[card]);
+    match makes.iter().position(on) {
+        Some(make) => PaletteHit::Make(card, make),
+        None => PaletteHit::Card(card),
+    }
+}
+
+/// The left top of the row of shapes, at the bottom of the details.
+fn shape_place(view: &PaletteView, at: &Layout) -> Option<(i32, i32)> {
+    view.shape?;
+    let (detail, r) = (view.detail.as_ref()?, at.detail.inset(14, 12));
+    let hint = wrap(&detail.hint, theme::SMALL, r.w as i32 - 4).len() as i32;
+    let y = r.bottom() - hint * LINE_H - 8 - SHAPE_SIDE;
+    Some((r.x + (r.w as i32 - SHAPE_ROW_W) / 2, y))
+}
+
+/// The buttons of the makes of `card`, drawn in `r`: on its second line.
+fn make_rects(r: Rect, card: &Card) -> Vec<Rect> {
+    let room = r.right() - 6 - words_x(r, card);
+    let count = card.makes.len() as i32;
+    let step = (room / count.max(1)).min(MAKE_W + 4);
+    let y = r.bottom() - 6 - MAKE_H;
+    let at = |i| Rect::new(words_x(r, card) + i * step, y, step - 4, MAKE_H);
+    (0..count).map(at).collect()
+}
+
+/// How high the picture of a card `r` is.
+fn icon_side(r: Rect) -> i32 {
+    r.h.saturating_sub(8).min(44) as i32
+}
+
+/// Where the words of a card in `r` begin.
+fn words_x(r: Rect, card: &Card) -> i32 {
+    match card.icon {
+        Some(_) => r.x + 6 + icon_side(r) + 8,
+        None => r.x + 10,
+    }
 }
 
 /// The window drawn, what is under `cursor` brighter.
@@ -279,11 +335,27 @@ pub fn palette_elements(
     }
     let tint = view.swatches.get(view.swatch).map(|s| s.1);
     for (i, (r, card)) in at.cards.iter().zip(&view.cards).enumerate() {
-        let hovered = under == Some(PaletteHit::Card(i));
+        let make = match under {
+            Some(PaletteHit::Make(of, make)) if of == i => Some(make),
+            _ => None,
+        };
+        let hovered = under == Some(PaletteHit::Card(i)) || make.is_some();
         out.extend(card_elements(*r, card, i == view.selected, hovered, tint));
+        out.extend(make_elements(*r, card, make));
     }
     if let Some(detail) = &view.detail {
-        out.extend(detail_elements(at.detail, detail, tint));
+        let shapes = shape_place(view, &at);
+        out.extend(detail_elements(
+            at.detail,
+            detail,
+            tint,
+            shapes.map(|p| p.1),
+        ));
+        let row = shapes.zip(view.shape);
+        out.extend(
+            row.into_iter()
+                .flat_map(|(p, now)| shape_row(p, now, cursor)),
+        );
     }
     out
 }
@@ -304,14 +376,13 @@ fn card_elements(
     };
     let mut out = vec![boxed(r, fill, edge)];
     out.extend(on.then(|| widgets::on_bar(r, 0)));
-    let mut x = r.x + 10;
+    let x = words_x(r, card);
     if let Some(sprite) = card.icon {
-        let side = r.h.saturating_sub(8).min(44) as i32;
+        let side = icon_side(r);
         let y = r.y + (r.h as i32 - side) / 2;
         let tint = if dimmed { dark(tint) } else { tint };
         let well = Rect::new(r.x + 6, y, side, side);
         out.extend(widgets::slot(well, Some(sprite), tint));
-        x = well.right() + 8;
     }
     let words = Rect::new(x, r.y, r.right() - 6 - x, r.h as i32);
     let fits = widgets::text_width(&card.name, theme::BODY) <= words.w as i32;
@@ -329,7 +400,30 @@ fn card_elements(
         false => (theme::TEXT_DIM, card.line.clone()),
     };
     out.push(label(upper, Align::Left, size, color, card.name.as_str()));
-    out.push(label(lower, Align::Left, theme::SMALL, dim, line));
+    // The makes' buttons take its place.
+    if card.makes.is_empty() {
+        out.push(label(lower, Align::Left, theme::SMALL, dim, line));
+    }
+    out
+}
+
+/// The buttons of the makes of `card` in `r`, the one under the mouse
+/// brighter and the chosen one ringed.
+fn make_elements(r: Rect, card: &Card, under: Option<usize>) -> Vec<UiElement> {
+    let mut out = Vec::new();
+    let rects = make_rects(r, card).into_iter().zip(&card.makes);
+    for (i, (r, &(red, green, blue))) in rects.enumerate() {
+        let on = i == card.make;
+        let edge = match (on, under == Some(i)) {
+            (true, _) => theme::TEXT,
+            (false, true) => theme::ACCENT_LINE,
+            (false, false) => theme::EDGE,
+        };
+        if on {
+            out.push(boxed(r.inset(-2, -2), theme::TEXT, theme::TEXT));
+        }
+        out.push(boxed(r, (red, green, blue, 255), edge));
+    }
     out
 }
 
@@ -360,7 +454,13 @@ fn head_h(detail: &Detail) -> i32 {
 }
 
 /// All about a thing, down `r`.
-fn detail_elements(r: Rect, detail: &Detail, tint: Option<(u8, u8, u8)>) -> Vec<UiElement> {
+/// `shapes` is where the row of shapes begins, over the hint.
+fn detail_elements(
+    r: Rect,
+    detail: &Detail,
+    tint: Option<(u8, u8, u8)>,
+    shapes: Option<i32>,
+) -> Vec<UiElement> {
     let mut out = vec![boxed(r, theme::WELL, theme::EDGE)];
     let r = r.inset(14, 12);
     let (x, w) = (r.x, r.w as i32);
@@ -420,12 +520,13 @@ fn detail_elements(r: Rect, detail: &Detail, tint: Option<(u8, u8, u8)>) -> Vec<
     }
     let hint = wrap(&detail.hint, theme::SMALL, w - 4);
     // Under all else, or at the bottom.
+    let foot = r.bottom() - hint.len() as i32 * LINE_H;
     debug_assert!(
-        y <= r.bottom() - hint.len() as i32 * LINE_H,
+        y <= shapes.unwrap_or(foot),
         "{} has more to say than fits",
         detail.name
     );
-    let mut y = r.bottom() - hint.len() as i32 * LINE_H;
+    let mut y = foot;
     for line in hint {
         out.push(small(y, line, theme::TEXT_HEADING));
         y += LINE_H;

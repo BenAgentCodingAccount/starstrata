@@ -37,7 +37,7 @@ fn airless(grids: &Grids, port: &PortRef) -> bool {
     match level.tile_map.tile(x, y) {
         None | Some(TileKind::Space) => true,
         Some(_) if !holds_air(&level.tile_map, x, y) => false,
-        Some(_) => level.atmos.mix(x, y).pressure_pa() < AIRLESS_PA,
+        Some(_) => level.atmos.air_at(&level.tile_map, x, y).pressure_pa() < AIRLESS_PA,
     }
 }
 

@@ -12,6 +12,7 @@ fn view(groups: &[usize]) -> PaletteView {
         line: "1 Steel Sheet".into(),
         icon: Some(1),
         short: i == 1,
+        ..Card::default()
     };
     let names = ["Structure", "Power & Light", "Orders"];
     PaletteView {

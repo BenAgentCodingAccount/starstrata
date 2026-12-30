@@ -12,7 +12,7 @@ use super::{coats, paint, veins, Cells, LadderLook, LaidView, TileCoat, TilePain
 use crate::game::defs::Defs;
 use crate::game::lighting::Light;
 use crate::game::vertical::ladder_ends;
-use crate::game::world::{Heading, Position, TileKind, TileMap, TileState};
+use crate::game::world::{Heading, Position, TileKind, TileMap, TileShape, TileState};
 use crate::game::{Grid, GridId};
 
 /// The ground of the grids in the last snapshot. Good while the same game
@@ -191,6 +191,7 @@ pub(super) struct LevelGround {
     pub tiles: Cells<TileKind>,
     pub states: Cells<Option<TileState>>,
     pub headings: Cells<Heading>,
+    pub shapes: Cells<Option<TileShape>>,
     pub coats: Cells<TileCoat>,
     pub paint: Cells<TilePaint>,
     /// What is laid, with no site open on it.
@@ -249,6 +250,7 @@ impl LevelGround {
             tiles: shown_tiles(grid, kinds, z).into(),
             states: shown_states(map, shown),
             headings: drawn_headings(defs, map).into(),
+            shapes: drawn_shapes(map).into(),
             coats: coats.into(),
             paint: paint::tile_paint(defs, map).into(),
             laid: LaidView::of(map, std::iter::empty()),
@@ -327,6 +329,20 @@ fn drawn_headings(defs: &Defs, tile_map: &TileMap) -> Vec<Heading> {
         headings[y as usize * width + x as usize] = heading;
     }
     headings
+}
+
+/// The row-major list of shapes for [`RenderSnapshot::shapes`], empty when
+/// `map` has none.
+fn drawn_shapes(map: &TileMap) -> Vec<Option<TileShape>> {
+    if map.shapes().is_empty() {
+        return Vec::new();
+    }
+    let width = usize::from(map.width());
+    let mut shapes = vec![None; map.cells().0.len()];
+    for (&(x, y), &shape) in map.shapes() {
+        shapes[usize::from(y) * width + usize::from(x)] = Some(shape);
+    }
+    shapes
 }
 
 #[cfg(test)]

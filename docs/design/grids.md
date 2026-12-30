@@ -353,6 +353,8 @@ data cables through ports.
   colour (`render/snapshot/veins.rs`). Rock collides, and it
   takes a lot to break it but by mining (breaking gives no ore). It glows a little (`glow`),
   or it could not be seen.
+- **The outer corners of its plain rock are slanted**: half a tile, with half the
+  ore (`shaped-walls.md`).
 - **A module hangs outside**: a Space tile with a hull wall behind it, open
   floor behind that, and Space in front. It faces away from the hull whoever
   builds it, and leaves Space when it is taken down.
