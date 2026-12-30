@@ -70,7 +70,7 @@ impl Buildable {
     pub fn is_built_by(self, action: SiteAction) -> bool {
         match (self, action) {
             (Buildable::Fixture(a), SiteAction::Mount { kind, .. }) => a == kind,
-            _ => self.action() == action,
+            _ => self.action() == action.plain(),
         }
     }
 }

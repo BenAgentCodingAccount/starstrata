@@ -9,7 +9,12 @@ use std::borrow::Cow;
 use crate::game::building::{paid, Wares};
 use crate::game::defs::{Defs, Host, MaterialId};
 use crate::game::repair::Repair;
-use crate::game::world::{FixtureKind, Heading, SubfloorKind, TileKind, TileMap, Underlay};
+use crate::game::world::{
+    FixtureKind, Heading, SubfloorKind, TileKind, TileMap, TileShape, Underlay,
+};
+
+pub mod shaped;
+pub use shaped::Shapeable;
 
 /// A buildable structure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -145,6 +150,9 @@ pub enum SiteAction {
     /// Build the kind this material is a make of, of that material
     /// (`materials.ron`).
     BuildMaterial(MaterialId),
+    /// Build a wall or a window that fills only part of its tile
+    /// ([`shaped`]).
+    Shaped(Shapeable, TileShape),
     /// Build the object of this decoration kind, anchored on the site's
     /// tile and over its whole footprint ([`crate::game::objects::build`]).
     BuildObject(u16),
@@ -181,7 +189,7 @@ impl SiteAction {
     /// Whether it builds a tile, plain or of a material, or an object.
     pub fn is_build(self) -> bool {
         matches!(
-            self,
+            self.plain(),
             SiteAction::Build(_) | SiteAction::BuildMaterial(_) | SiteAction::BuildObject(_)
         )
     }
@@ -197,6 +205,7 @@ impl SiteAction {
                 .map_or(&[], |f| &f.repair),
             SiteAction::Build(structure) => defs.structure_cost(structure),
             SiteAction::BuildMaterial(id) => defs.material(id).map_or(&[], |m| &m.cost),
+            SiteAction::Shaped(..) => return self.plain().cost(defs),
             SiteAction::BuildObject(kind) => defs.decoration(kind).map_or(&[], |d| &d.cost),
             SiteAction::Mount { kind, .. } => &defs.fixture(kind).cost,
             SiteAction::Lay(kind) => &defs.subfloor(kind).cost,
@@ -217,6 +226,9 @@ impl SiteAction {
                 .material(id)
                 .map_or("Unknown", |m| m.name.as_str())
                 .to_string(),
+            SiteAction::Shaped(_, shape) => {
+                format!("{} {}", shape.form().adjective(), self.plain().label(defs))
+            }
             SiteAction::BuildObject(kind) => defs
                 .decoration(kind)
                 .map_or("Unknown", |d| d.name.as_str())

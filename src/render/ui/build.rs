@@ -9,6 +9,7 @@ pub fn build_hint(command: &crate::game::world::PlayerCommand) -> Option<String>
         | crate::game::world::PlayerCommand::PlaceMade { action, .. } => match action {
             crate::game::construction::SiteAction::Build(_)
             | crate::game::construction::SiteAction::BuildMaterial(_)
+            | crate::game::construction::SiteAction::Shaped(..)
             | crate::game::construction::SiteAction::BuildObject(_)
             | crate::game::construction::SiteAction::Mount { .. }
             | crate::game::construction::SiteAction::Lay(_) => {

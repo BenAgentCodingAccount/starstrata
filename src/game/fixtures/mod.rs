@@ -28,14 +28,17 @@ use crate::game::world::{
 };
 
 /// Whether a fixture of `kind` can hang at `at` on `map`: its wall is a
-/// kind it `mounts_on`, and the tile in front is walkable.
+/// kind it `mounts_on`, flat on that side, and the tile in front is walkable.
 pub fn can_hang(defs: &Defs, map: &TileMap, kind: FixtureKind, at: FixtureAt) -> bool {
     let Some(front) = map.tile(at.0, at.1) else {
         return false;
     };
-    let Some(wall) = wall_of(at).and_then(|(wx, wy)| map.tile(wx, wy)) else {
+    let Some((wall_at, wall)) = wall_of(at).and_then(|at| Some((at, map.tile(at.0, at.1)?))) else {
         return false;
     };
+    if !map.is_flush(wall_at, at.2.opposite()) {
+        return false;
+    }
     defs.tile(front).walkable && defs.fixture(kind).mounts_on.contains(&wall)
 }
 

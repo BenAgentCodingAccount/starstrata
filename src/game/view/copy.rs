@@ -8,7 +8,7 @@ use crate::game::world::{Heading, Position};
 
 impl GameEngine {
     /// What builds the tile at `at`, and the way it faces if it has a
-    /// front; `None` for what nobody builds.
+    /// front, in the shape it has; `None` for what nobody builds.
     pub fn build_of(&self, at: Position) -> Option<(SiteAction, Option<Heading>)> {
         let map = &level_of(self.grids(), at)?.tile_map;
         let kind = map.tile(at.x, at.y)?;
@@ -20,6 +20,7 @@ impl GameEngine {
                 SiteAction::Build(all.find(|s| s.becomes == kind)?.structure)
             }
         };
+        let action = action.in_shape(defs, map.shape(at.x, at.y));
         let turned = facing::turns(defs, action).then(|| map.heading(at.x, at.y));
         Some((action, turned))
     }

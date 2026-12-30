@@ -59,6 +59,17 @@ impl ShapeForm {
         }
     }
 
+    /// What something of it is, before its name: "Slanted Wall".
+    pub fn adjective(self) -> &'static str {
+        match self {
+            ShapeForm::Slant => "Slanted",
+            ShapeForm::Low | ShapeForm::High => "Gently Sloped",
+            ShapeForm::Round => "Rounded",
+            ShapeForm::Hollow => "Hollowed",
+            ShapeForm::Notch => "Notched",
+        }
+    }
+
     /// Whether its mirror image is another shape than itself turned.
     fn has_mirror(self) -> bool {
         matches!(self, ShapeForm::Low | ShapeForm::High)
@@ -244,6 +255,12 @@ impl TileShape {
         Self::new(form, (turn + turns) % 4, flipped)
     }
 
+    /// Its mirror image, left for right.
+    pub fn mirrored(self) -> Self {
+        let (form, turn, flipped) = MADE[self.index()];
+        Self::new(form, (4 - turn) % 4, !flipped)
+    }
+
     /// The next one round: each turn, then the mirror image's, if it has one.
     pub fn next_turn(self) -> Self {
         let (form, turn, flipped) = MADE[self.index()];
@@ -360,6 +377,13 @@ impl TileMap {
     /// broken pane keeps none out.
     fn airtight_shape(&self, x: u16, y: u16) -> Option<TileShape> {
         self.shape(x, y).filter(|_| self.is_blocked(x, y))
+    }
+
+    /// Whether the side of the tile at `(x, y)` toward `side` is solid all
+    /// along, so that something can be mounted on it. Only the shape is
+    /// looked at.
+    pub fn is_flush(&self, (x, y): (u16, u16), side: Heading) -> bool {
+        self.shape(x, y).is_none_or(|s| s.is_flush(side))
     }
 
     /// How much room for air the tile at `(x, y)` has that holds any, in

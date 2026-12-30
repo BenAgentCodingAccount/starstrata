@@ -25,16 +25,17 @@ use crate::game::objects::site_tiles;
 use crate::game::people::people;
 use crate::game::read;
 use crate::game::repair::Repair;
-use crate::game::world::Position;
+use crate::game::world::{Position, TileShape};
 
-/// `hit` happened to the tile at `at`, which was of `material` and `made`
-/// before it: plan its mending. What is built again takes the same metal.
+/// `hit` happened to the tile at `at`, which was of `material` and `made`,
+/// in `shape`, before it: plan its mending. What is built again takes the
+/// same metal and shape.
 pub(super) fn plan_mending(
     world: &mut World,
     grids: &Grids,
     at: Position,
     hit: TileHit,
-    (material, made): (Option<MaterialId>, Option<MadeOf>),
+    (material, made, shape): (Option<MaterialId>, Option<MadeOf>, Option<TileShape>),
 ) {
     if !matches!(hit, TileHit::Damaged { .. } | TileHit::Broken { .. }) {
         return;
@@ -50,6 +51,10 @@ pub(super) fn plan_mending(
     }
     let Some(action) = wanted(world, grids, at, hit, material) else {
         return;
+    };
+    let action = match action.is_build() {
+        true => action.in_shape(world.resource::<Defs>(), shape),
+        false => action,
     };
     let tiles = site_tiles(world, at);
     if read::with::<ConstructionSite>(world)

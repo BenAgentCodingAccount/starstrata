@@ -83,7 +83,7 @@ pub fn hangs(defs: &Defs, map: &TileMap, at: (u16, u16), facing: Heading) -> boo
     mount_facing(defs, map, at, facing).is_some()
 }
 
-/// [`mount`] for one way of facing.
+/// [`mount`] for one way of facing: the hull tile is flat on both sides.
 fn mount_facing(defs: &Defs, map: &TileMap, at: (u16, u16), facing: Heading) -> Option<Mount> {
     let front = facing
         .step(at.0, at.1)
@@ -93,7 +93,8 @@ fn mount_facing(defs: &Defs, map: &TileMap, at: (u16, u16), facing: Heading) -> 
     let bay = facing.opposite().step(hull.0, hull.1)?;
     let on_hull = defs.mining().mounts_on.contains(&map.tile(hull.0, hull.1)?);
     let open = map.in_bounds(bay.0, bay.1) && !map.is_blocked(bay.0, bay.1);
-    (front == TileKind::Space && on_hull && open).then_some(Mount { facing, hull, bay })
+    let flat = map.is_flush(hull, facing) && map.is_flush(hull, facing.opposite());
+    (front == TileKind::Space && on_hull && flat && open).then_some(Mount { facing, hull, bay })
 }
 
 /// The hull tile the module at `at` is fixed to, whatever is there now.

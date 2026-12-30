@@ -14,7 +14,7 @@ use crate::game::defs::{combined, Defs, FormulaInput, Prop, RecipeSlot, Stat, To
 use crate::game::engine::GameEngine;
 use crate::game::fabricator::{goodness, makers, Maker, Order, Owned, Pick};
 use crate::game::skills;
-use crate::game::world::{Position, TileKind};
+use crate::game::world::Position;
 
 /// One thing something takes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -43,21 +43,12 @@ pub struct Outcome {
 
 /// How tough what `action` builds is of plain steel, if it stands for itself.
 fn toughness(defs: &Defs, action: SiteAction) -> Option<&Toughness> {
-    match action {
+    match action.plain() {
         SiteAction::Build(s) => defs.tile(defs.structure(s).becomes).toughness.as_ref(),
         SiteAction::BuildMaterial(id) => {
             let made = defs.material(id)?;
             defs.toughness_of(made.of, Some(id))
         }
-        _ => None,
-    }
-}
-
-/// The tile `action` builds.
-fn becomes(defs: &Defs, action: SiteAction) -> Option<TileKind> {
-    match action {
-        SiteAction::Build(s) => Some(defs.structure(s).becomes),
-        SiteAction::BuildMaterial(id) => defs.material(id).map(|m| m.of),
         _ => None,
     }
 }
@@ -374,7 +365,7 @@ impl GameEngine {
             let integrity = make.toughness(plain).integrity;
             say("Strength", Some(integrity), make.strength, true);
         }
-        if becomes(defs, action).is_some() {
+        if crate::game::facing::builds(defs, action).is_some() {
             say("Stands heat", None, make.heat, true);
             say("Weight on a ship", None, make.weight, false);
         }

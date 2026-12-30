@@ -639,7 +639,8 @@ impl GameEngine {
                 total: 100,
             });
         };
-        let kind = match action {
+        let kind = match action.plain() {
+            SiteAction::Shaped(..) => return None,
             SiteAction::Build(structure) => PlayerActionKind::Build(structure),
             SiteAction::BuildMaterial(id) => PlayerActionKind::BuildMaterial(id),
             SiteAction::Deconstruct => match crate::game::objects::object_at(&self.ecs, site) {

@@ -333,6 +333,9 @@ pub struct LevelRecord {
         std::collections::BTreeMap<crate::game::world::MadeAt, crate::game::building::MadeOf>,
     /// The paint on floor plates, by `(x, y)`. SAVE_VERSION 85+.
     pub tile_paint: std::collections::BTreeMap<(u16, u16), crate::game::world::Paint>,
+    /// The walls and windows that fill only part of their tile, by
+    /// `(x, y)`. SAVE_VERSION 150+.
+    pub tile_shapes: std::collections::BTreeMap<(u16, u16), crate::game::world::TileShape>,
     /// The veins in its rock and what is marked to be mined. SAVE_VERSION
     /// 148+.
     pub veins: crate::game::world::Veins,
@@ -479,6 +482,7 @@ mod tests {
                     tile_materials: Default::default(),
                     tile_made: Default::default(),
                     tile_paint: Default::default(),
+                    tile_shapes: Default::default(),
                     veins: Default::default(),
                     tile_wrecks: Default::default(),
                     fixtures: Default::default(),

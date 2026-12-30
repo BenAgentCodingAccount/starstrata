@@ -6,7 +6,7 @@
 use bevy_ecs::entity::Entity;
 
 use super::GameEngine;
-use crate::game::blueprint::designate::{self, line_tiles, Plan};
+use crate::game::blueprint::designate::{self, line_of, Plan};
 use crate::game::blueprint::{choose, place_blueprint, place_turned, Blueprint};
 use crate::game::construction::SiteAction;
 use crate::game::fabricator::{Order, Pick};
@@ -32,9 +32,9 @@ impl GameEngine {
         action: SiteAction,
         turned: Option<Heading>,
     ) -> Vec<Plan> {
-        line_tiles(from, to)
+        line_of(self.defs(), from, to, action)
             .into_iter()
-            .map(|at| designate::plan(&self.ecs, self.grids(), at, action, turned))
+            .map(|(at, action)| designate::plan(&self.ecs, self.grids(), at, action, turned))
             .collect()
     }
 

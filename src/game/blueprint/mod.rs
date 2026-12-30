@@ -120,6 +120,8 @@ pub(crate) fn can_be_done(world: &World, grids: &Grids, at: Position, action: Si
     }
     let map = &level.tile_map;
     let defs = world.resource::<Defs>();
+    // Whatever its shape, it goes where the plain one does.
+    let action = action.plain();
     let builds = matches!(action, SiteAction::Build(_) | SiteAction::BuildMaterial(_));
     if builds && map.tile(at.x, at.y) == Some(TileKind::Space) {
         // Not where a ship docked there is.
@@ -174,10 +176,11 @@ fn any_planned(world: &World, tiles: &[Position]) -> bool {
         || read::with::<ConstructionSite>(world).any(|(e, s)| on(&e, s.action))
 }
 
-/// The blueprint for `action` on the very tile `at`, if there is one.
+/// The blueprint for `action`, in whatever shape, on the very tile `at`, if
+/// there is one.
 pub fn waiting_for(world: &World, at: Position, action: SiteAction) -> Option<Entity> {
     read::with::<Blueprint>(world)
-        .find(|(e, b)| b.action == action && e.get::<Position>() == Some(&at))
+        .find(|(e, b)| b.action.plain() == action.plain() && e.get::<Position>() == Some(&at))
         .map(|(e, _)| e.id())
 }
 
@@ -248,7 +251,7 @@ pub(crate) fn set_up(world: &mut World, site: Entity, made: MadeOf, parts: Insta
 
 /// Whether what `action` builds blocks its tile when done.
 pub(crate) fn blocks(defs: &Defs, action: SiteAction) -> bool {
-    match action {
+    match action.plain() {
         SiteAction::Build(structure) => build_blocks(defs.structure(structure).becomes),
         SiteAction::BuildMaterial(id) => defs.material(id).is_some_and(|m| build_blocks(m.of)),
         SiteAction::BuildObject(kind) => defs.decoration(kind).is_some_and(|d| !d.walkable),
