@@ -34,7 +34,7 @@ fn all() -> Vec<ResourceCategory> {
         },
         ResourceCategory {
             group: ResourceGroup::Fuel,
-            rows: vec![row(FUEL, "Fuel Canister", (3, 0), (3, 0))],
+            rows: vec![row(FUEL, "Fuel Rod", (3, 0), (3, 0))],
         },
     ]
 }
@@ -182,7 +182,7 @@ fn ore_fuel_and_what_is_spoken_for_look_different() {
         (Ink::Good, "30 free"),
         (Ink::Ore, "Titanium Ore"),
         (Ink::Warn, "0 free"),
-        (Ink::Fuel, "Fuel Canister"),
+        (Ink::Fuel, "Fuel Rod"),
     ];
     assert_eq!(said, want);
     // In its category's own tooltip only the ore stands out.

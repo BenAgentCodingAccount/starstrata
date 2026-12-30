@@ -299,8 +299,8 @@ mod tests {
         let belt = SectorId::ASTEROID_BELT;
         assert_eq!(map.distance(SectorId::HOME, belt), Some(30));
         assert_eq!(map.trip(def, SectorId::HOME, belt), Some(301));
-        assert_eq!(map.fuel(def, SectorId::HOME, belt), Some(1203));
-        assert_eq!(map.fuel(def, belt, SectorId::HOME), Some(1203));
+        assert_eq!(map.fuel(def, SectorId::HOME, belt), Some(401));
+        assert_eq!(map.fuel(def, belt, SectorId::HOME), Some(401));
         map.sites[1].coords = (120, 0);
         assert_eq!(map.trip(def, SectorId::HOME, belt), Some(602));
         assert_eq!(map.fuel(def, SectorId::HOME, SectorId(99)), None);

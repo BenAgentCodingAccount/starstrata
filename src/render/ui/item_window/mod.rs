@@ -46,6 +46,8 @@ pub struct ItemSheet {
     pub name: String,
     pub class: String,
     pub about: String,
+    /// A remark under that.
+    pub note: String,
     pub picture: Option<SpriteId>,
     /// What it weighs and the like, in a line or two.
     pub basics: Vec<Rich>,
@@ -88,6 +90,7 @@ impl ItemSheet {
             name: view.map_or_else(|| defs.item_name(kind).into(), |v| v.row.name.clone()),
             class: words(|t| &t.class),
             about: words(|t| &t.about),
+            note: words(|t| &t.note),
             picture: icons.get(kind),
             basics: basics(defs, kind, view),
             beside: beside.map(|b| format!("Compared with the {} {}", b.has.row.name, b.how)),
@@ -224,6 +227,8 @@ struct Layout {
     panel: Rect,
     picture: Rect,
     about: Vec<String>,
+    /// The remark, under it.
+    note: Vec<String>,
     /// The top left corner of what it says of it.
     about_at: (i32, i32),
     /// Each block's top left corner, and its lines.
@@ -253,8 +258,9 @@ impl Layout {
         let picture = Rect::new(x, y, ASIDE_BOX, ASIDE_BOX);
         y += ASIDE_BOX + 8;
         let about = wrap(&sheet.about, theme::BODY, COLUMN_W);
+        let note = wrap(&sheet.note, theme::SMALL, COLUMN_W);
         let about_y = y;
-        y += about.len() as i32 * LINE_H + 8;
+        y += (about.len() + note.len()) as i32 * LINE_H + 8;
         let beside = Rect::new(x, y, COLUMN_W, LINE_H);
         if sheet.beside.is_some() {
             y += LINE_H + 4;
@@ -285,6 +291,7 @@ impl Layout {
             panel: Rect::new(left, top, ASIDE_W, y + foot),
             picture: down(picture),
             about,
+            note,
             about_at: (x, top + about_y),
             blocks,
             beside: down(beside),
@@ -296,6 +303,7 @@ impl Layout {
     fn with(sheet: &ItemSheet, buttons: &[ItemButton], (w, h): (u32, u32), side: i32) -> Self {
         let text_w = W - 2 * theme::PAD - side - SPACE;
         let about = wrap(&sheet.about, theme::BODY, text_w);
+        let note = wrap(&sheet.note, theme::SMALL, text_w);
         let top = theme::TITLE_H + theme::PAD + side + theme::PAD;
         let beside_h = if sheet.beside.is_some() {
             LINE_H + 4
@@ -338,6 +346,7 @@ impl Layout {
             panel,
             picture: Rect::new(x + theme::PAD, y + theme::TITLE_H + theme::PAD, side, side),
             about,
+            note,
             about_at: (
                 x + theme::PAD + side + SPACE,
                 y + theme::TITLE_H + theme::PAD + LINE_H + 4,
@@ -433,6 +442,16 @@ fn header(out: &mut Vec<UiElement>, sheet: &ItemSheet, layout: &Layout) {
             LINE_H,
         );
         out.push(label(r, Align::Left, body, theme::TEXT, &**words));
+        about += LINE_H;
+    }
+    for words in &layout.note {
+        let r = Rect::new(
+            from,
+            about,
+            layout.panel.right() - theme::PAD - from,
+            LINE_H,
+        );
+        out.push(widgets::note(r, theme::TEXT_DIM, words));
         about += LINE_H;
     }
     let mut y = picture.bottom() - sheet.basics.len() as i32 * LINE_H;

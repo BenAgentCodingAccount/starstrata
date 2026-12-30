@@ -6,7 +6,7 @@ use super::super::theme;
 use super::super::widgets::{self, Look};
 use super::super::{Align, Rect, UiElement};
 
-const W: i32 = 820;
+const W: i32 = 920;
 const LINE_H: i32 = 36;
 const MOST: usize = 14;
 const HEAD_H: i32 = 46;

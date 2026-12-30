@@ -77,30 +77,7 @@ pub const LADDER: (u16, u16) = (74, 100);
 
 /// The reactors (entities) in the reactor hall on level −1: in rows either
 /// side of the cable run at y 98 that takes their power to the riser at (86, 100).
-pub const HALL_REACTORS: [(u16, u16); 22] = [
-    (74, 97),
-    (76, 97),
-    (78, 97),
-    (80, 97),
-    (83, 97),
-    (85, 97),
-    (87, 97),
-    (89, 97),
-    (92, 97),
-    (94, 97),
-    (96, 97),
-    (98, 97),
-    (76, 100),
-    (78, 100),
-    (81, 100),
-    (83, 100),
-    (85, 100),
-    (88, 100),
-    (90, 100),
-    (93, 100),
-    (95, 100),
-    (97, 100),
-];
+pub const HALL_REACTORS: [(u16, u16); 4] = [(81, 97), (89, 97), (82, 100), (89, 100)];
 
 /// The lower deck, the reactor hall (the plan legend is in
 /// [`crate::game::demo_scene::plan`]). The reactors stand on its floor

@@ -3,6 +3,11 @@
 use super::*;
 use crate::game::world::TileMap;
 
+/// The power on `map`, of reactors of 20.
+fn weak_status(map: &TileMap, decorations: &[(Position, u16)]) -> PowerStatus {
+    status_with(&crate::game::test_support::weak_defs(), map, decorations)
+}
+
 fn make_map() -> TileMap {
     TileMap::filled(10, 10, TileKind::Floor)
 }
@@ -19,7 +24,7 @@ fn reactor_and_cable_powers_two_machines() {
     let _ = map.set_tile(5, 7, TileKind::Machine);
     let _ = map.set_tile(7, 7, TileKind::Machine);
     let decorations = vec![(Position::primary(5, 5), 1)];
-    let status = compute_power_status(&map, &decorations);
+    let status = weak_status(&map, &decorations);
     assert_eq!(status.networks.len(), 1);
     assert_eq!(status.networks[0].supply, 20);
     assert_eq!(status.networks[0].demand, 16);
@@ -40,7 +45,7 @@ fn cable_layers_on_the_same_tiles_stay_apart() {
     map.lay(1, 6, SubfloorKind::Cable).unwrap();
     map.set_tile(1, 7, TileKind::Machine).unwrap();
     map.set_tile(7, 7, TileKind::Machine).unwrap();
-    let status = compute_power_status(&map, &[(Position::primary(5, 5), 1)]);
+    let status = weak_status(&map, &[(Position::primary(5, 5), 1)]);
     assert_eq!(status.networks.len(), 3);
     assert_eq!(status.powered, [(7, 7)], "the other is on layer 1");
     let supplies: Vec<u32> = status.networks.iter().map(|n| n.supply).collect();
@@ -58,7 +63,7 @@ fn any_layer_powers_a_machine_but_layers_do_not_meet() {
             map.lay(x, 6, kind).unwrap();
         }
         map.set_tile(7, 7, TileKind::Machine).unwrap();
-        let status = compute_power_status(&map, &[(Position::primary(2, 5), 1)]);
+        let status = weak_status(&map, &[(Position::primary(2, 5), 1)]);
         assert_eq!(!status.powered.is_empty(), powered, "{far:?}");
     }
 }
@@ -74,7 +79,7 @@ fn three_machines_first_two_powered() {
     let _ = map.set_tile(6, 7, TileKind::Machine);
     let _ = map.set_tile(7, 7, TileKind::Machine);
     let decorations = vec![(Position::primary(5, 5), 1)];
-    let status = compute_power_status(&map, &decorations);
+    let status = weak_status(&map, &decorations);
     assert_eq!(status.networks[0].supply, 20);
     assert_eq!(status.networks[0].demand, 24);
     // (y,x) order: (7,5),(7,6),(7,7); first two powered
@@ -92,7 +97,7 @@ fn machine_not_connected_to_reactor_is_unpowered() {
     }
     let _ = map.set_tile(0, 7, TileKind::Machine);
     let decorations = vec![(Position::primary(5, 5), 1)];
-    let status = compute_power_status(&map, &decorations);
+    let status = weak_status(&map, &decorations);
     // Only the cable network exists (the isolated reactor forms none);
     // supply 0, machine unpowered.
     assert_eq!(status.networks.len(), 1);
@@ -117,7 +122,7 @@ fn two_networks_only_reactor_network_powered() {
     }
     let _ = map.set_tile(0, 7, TileKind::Machine);
     let decorations = vec![(Position::primary(5, 5), 1)];
-    let status = compute_power_status(&map, &decorations);
+    let status = weak_status(&map, &decorations);
     assert_eq!(status.networks.len(), 2);
     let powered_net = status
         .networks
@@ -142,7 +147,7 @@ fn machine_touching_two_cable_lines_merges_networks() {
     let _ = map.set_tile(6, 6, TileKind::Machine);
     let _ = map.set_tile(6, 8, TileKind::Machine);
     let decorations = vec![(Position::primary(5, 5), 1)];
-    let status = compute_power_status(&map, &decorations);
+    let status = weak_status(&map, &decorations);
     assert_eq!(status.networks.len(), 1);
     assert_eq!(status.networks[0].machines, 2);
 }
@@ -155,7 +160,7 @@ fn diagonal_cable_does_not_connect() {
     // its anchor.
     let _ = map.lay(4, 6, SubfloorKind::Cable);
     let decorations = vec![(Position::primary(5, 5), 1)];
-    let status = compute_power_status(&map, &decorations);
+    let status = weak_status(&map, &decorations);
     assert_eq!(status.networks.len(), 1);
     assert_eq!(status.networks[0].supply, 0);
     assert!(status.powered.is_empty());
@@ -171,7 +176,7 @@ fn machine_with_no_state_is_on() {
     let _ = map.set_tile(5, 7, TileKind::Machine);
     // no state set -> counts as on
     let decorations = vec![(Position::primary(5, 5), 1)];
-    let status = compute_power_status(&map, &decorations);
+    let status = weak_status(&map, &decorations);
     assert_eq!(status.powered, vec![(5, 7)]);
     assert_eq!(status.networks[0].demand, 8);
 }
@@ -186,7 +191,7 @@ fn machine_off_is_unpowered_and_not_in_demand() {
     let _ = map.set_tile(5, 7, TileKind::Machine);
     let _ = map.set_state(5, 7, TileState::Machine { on: false });
     let decorations = vec![(Position::primary(5, 5), 1)];
-    let status = compute_power_status(&map, &decorations);
+    let status = weak_status(&map, &decorations);
     assert!(status.powered.is_empty());
     assert_eq!(status.networks[0].demand, 0);
     assert_eq!(status.networks[0].machines, 1);
@@ -205,7 +210,7 @@ fn switching_off_first_machine_powers_third() {
     // switch off first machine (5,7)
     let _ = map.set_state(5, 7, TileState::Machine { on: false });
     let decorations = vec![(Position::primary(5, 5), 1)];
-    let status = compute_power_status(&map, &decorations);
+    let status = weak_status(&map, &decorations);
     // on machines in (y,x) order: (7,6),(7,7); supply 20 powers both
     assert_eq!(status.powered, vec![(6, 7), (7, 7)]);
     assert_eq!(status.networks[0].demand, 16);
@@ -253,7 +258,7 @@ fn nine_lamps_and_one_machine_shed_in_yx_order() {
     // One machine at (14, 7) - last in (y, x) order, so it is shed first.
     let _ = map.set_tile(14, 7, TileKind::Machine);
     let decorations = vec![(Position::primary(5, 5), 1)];
-    let status = compute_power_status(&map, &decorations);
+    let status = weak_status(&map, &decorations);
     assert_eq!(status.networks.len(), 1);
     assert_eq!(status.networks[0].supply, 20);
     // 9 lamps x 2 + 1 machine x 8 = 26.
@@ -275,13 +280,13 @@ fn machines_counts_only_machines_not_lamps() {
     let _ = map.set_tile(6, 7, TileKind::Lamp);
     let _ = map.set_tile(7, 7, TileKind::Machine);
     let decorations = vec![(Position::primary(5, 5), 1)];
-    let net = &compute_power_status(&map, &decorations).networks[0];
+    let net = &weak_status(&map, &decorations).networks[0];
     assert_eq!(net.machines, 1);
     assert_eq!(net.powered_machines, 1, "both counts leave the lamps out");
 
     // A network of lamps alone has no machines.
     let _ = map.set_tile(7, 7, TileKind::Lamp);
-    let net = &compute_power_status(&map, &decorations).networks[0];
+    let net = &weak_status(&map, &decorations).networks[0];
     assert_eq!((net.machines, net.powered_machines), (0, 0));
 }
 

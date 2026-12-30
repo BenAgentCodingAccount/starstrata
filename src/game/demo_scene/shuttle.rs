@@ -26,9 +26,9 @@ pub const SHUTTLE_WIDTH: u16 = 11 + 2 * SHUTTLE_MARGIN;
 /// The shuttle's map in tiles.
 pub const SHUTTLE_HEIGHT: u16 = 16 + 2 * SHUTTLE_MARGIN;
 
-/// The demo shuttle's reactors (entities) side by side in its engine room, in
-/// shuttle tile coordinates: enough for its engines, its mining and all its sensors at once.
-pub const SHUTTLE_REACTORS: [(u16, u16); 4] = [(3, 15), (5, 15), (7, 15), (9, 15)];
+/// The demo shuttle's reactor (an entity) in its engine room, in shuttle tile
+/// coordinates: enough for its engines, its mining and all its sensors at once.
+pub const SHUTTLE_REACTORS: [(u16, u16); 1] = [(6, 15)];
 
 /// The demo shuttle's helm, at its nose, in shuttle tile coordinates. The
 /// pilot stands on the tile below it, facing up.
@@ -62,7 +62,7 @@ pub const SHUTTLE_SENSORS: [(TileKind, (u16, u16)); 3] = [
 /// units), the cabin with the airlock on its west side (its docking port, in
 /// a chamber behind a door, so going outside doesn't empty the cabin) and
 /// windows on its east between two lockers, a mess table, an air intake and an air
-/// vent, and the engine room behind a door: the reactors, three battery banks its own air supply and an oxygen generator to fill tanks.
+/// vent, and the engine room behind a door: the reactor, three battery banks its own air supply and an oxygen generator to fill tanks.
 /// Each compartment has a cable run round its walls, joined
 /// through the doorway and the walls, with wall lights over it. The run reaches the
 /// port, so a cable beside the station's port joins the two networks.

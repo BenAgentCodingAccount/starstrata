@@ -248,7 +248,7 @@ pub(super) fn count_of(engine: &GameEngine, kind: u16) -> u32 {
 fn robbers_take_what_is_worth_most_leave_the_unarmed_be_and_are_gone() {
     let mut engine = station(true);
     let crew = crate::game::test_support::crew_entity_at(&mut engine, 5, 8).unwrap();
-    // Refined alloy, and steel nobody would come for.
+    // Alloy sheets, and steel nobody would come for.
     lay(&mut engine, (10, 5), 100, 10);
     lay(&mut engine, (10, 10), 4, 1);
     let ship = with_grids(&mut engine.ecs, |world, grids| {

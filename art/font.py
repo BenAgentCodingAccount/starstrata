@@ -1,4 +1,5 @@
-"""Draws the machine font, `assets/fonts/StarstrataPlate-Bold.ttf`.
+"""Draws the machine font, `assets/fonts/StarstrataPlate-Bold.ttf`, and slants
+Chakra Petch into the one for remarks, `StarstrataNote-Oblique.ttf`.
 
     python art/font.py
 
@@ -11,9 +12,15 @@ closes one into a ring.
 from pathlib import Path
 
 from fontTools.fontBuilder import FontBuilder
+from fontTools.pens.recordingPen import DecomposingRecordingPen
+from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.ttLib import TTFont
 
-OUT = Path(__file__).parent.parent / "assets" / "fonts" / "StarstrataPlate-Bold.ttf"
+FONTS = Path(__file__).parent.parent / "assets" / "fonts"
+OUT = FONTS / "StarstrataPlate-Bold.ttf"
+NOTE = FONTS / "StarstrataNote-Oblique.ttf"
+LEAN = 0.2  # how far right for each step up
 EM = 1000
 THICK = 122
 HALF = THICK / 2
@@ -221,5 +228,35 @@ def main():
     fb.save(OUT)
 
 
+def slanted():
+    """Every sign of `default.ttf`, leaning. Its licence (OFL) goes with it."""
+    font = TTFont(FONTS / "default.ttf", recalcTimestamp=False)
+    table, signs, wide = font["glyf"], font.getGlyphSet(), font["hmtx"]
+    drawn = {}
+    for name in font.getGlyphOrder():
+        flat = DecomposingRecordingPen(signs)
+        signs[name].draw(flat)
+        pen = TTGlyphPen(None)
+        flat.replay(TransformPen(pen, (1, 0, LEAN, 1, 0, 0)))
+        drawn[name] = pen.glyph()
+    for name, glyph in drawn.items():
+        table[name] = glyph
+        glyph.recalcBounds(table)
+        wide[name] = (wide[name][0], getattr(glyph, "xMin", 0))
+    # Hints are for upright letters.
+    for hints in ("fpgm", "prep", "cvt ", "gasp"):
+        if hints in font:
+            del font[hints]
+    for record in list(font["name"].names):
+        if record.nameID in (1, 3, 4, 6, 16):
+            told = {3: "StarstrataNote-Oblique", 6: "StarstrataNote-Oblique", 4: "Starstrata Note Oblique"}
+            record.string = told.get(record.nameID, "Starstrata Note")
+        elif record.nameID in (2, 17):
+            record.string = "Oblique"
+    font["post"].italicAngle = -11.3
+    font.save(NOTE)
+
+
 if __name__ == "__main__":
     main()
+    slanted()

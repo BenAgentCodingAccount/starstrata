@@ -17,22 +17,10 @@ use crate::game::world::Position;
 
 /// `(x, y, item kind, count)` of each stack, in the unit on that tile.
 /// A unit named twice holds each stack, in this order.
-pub const STOCK: [(u16, u16, u16, u16); 151] = [
-    // Reactor fuel: 46 canisters, two for each of the station's 23
-    // reactors, which all run low together;
-    // each lasts one 20 minutes at full load.
-    (103, 95, 95, 4), // Fuel Canister x4
-    (103, 95, 95, 4), // Fuel Canister x4
-    (103, 95, 95, 4), // Fuel Canister x4
-    (103, 95, 95, 4), // Fuel Canister x4
-    (103, 95, 95, 4), // Fuel Canister x4
-    (103, 95, 95, 4), // Fuel Canister x4
-    (104, 95, 95, 4), // Fuel Canister x4
-    (104, 95, 95, 4), // Fuel Canister x4
-    (104, 95, 95, 4), // Fuel Canister x4
-    (104, 95, 95, 4), // Fuel Canister x4
-    (104, 95, 95, 4), // Fuel Canister x4
-    (104, 95, 95, 2), // Fuel Canister x2
+pub const STOCK: [(u16, u16, u16, u16); 140] = [
+    // Fuel for the station's five reactors: with what is in them, about two
+    // hours of it.
+    (103, 95, 95, 10), // Fuel Rod x10
     // Food.
     (105, 95, 2, 10), // Ration x10
     (106, 95, 2, 10), // Ration x10
@@ -43,7 +31,7 @@ pub const STOCK: [(u16, u16, u16, u16); 151] = [
     (110, 95, 4, 20),   // Steel Sheet x20
     (110, 95, 4, 20),   // Steel Sheet x20
     (111, 95, 5, 20),   // Cable Coil x20
-    (111, 95, 148, 20), // Refined Copper x20
+    (111, 95, 148, 20), // Copper Sheet x20
     (112, 95, 6, 5),    // Machine Parts x5
     (112, 95, 6, 5),    // Machine Parts x5
     // Two sets of EVA gear: suit, helmet, oxygen tank and gas mask.
@@ -187,15 +175,14 @@ pub const STOCK: [(u16, u16, u16, u16); 151] = [
 
 /// The shuttle's, in its own coordinates: ammunition for the guns on its
 /// table, and a full load of reactor fuel.
-pub const SHUTTLE_STOCK: [(u16, u16, u16, u16); 8] = [
+pub const SHUTTLE_STOCK: [(u16, u16, u16, u16); 7] = [
     (4, 4, 112, 1), // Rifle Magazine
     (4, 4, 112, 1),
     (4, 4, 112, 1),
     (4, 4, 115, 20), // Shotgun Shell x20
     (4, 4, 115, 20),
     (4, 4, 114, 30), // Rifle Round x30
-    (10, 4, 95, 4),  // Fuel Canister x4
-    (10, 4, 95, 4),
+    (10, 4, 95, 3),  // Fuel Rod x3
 ];
 
 /// Put [`SHUTTLE_STOCK`] into the units of the shuttle, the grid `shuttle`.

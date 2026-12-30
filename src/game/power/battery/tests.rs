@@ -27,6 +27,7 @@ fn station() -> (GameEngine, Entity) {
     map.set_tile(4, 4, TileKind::Scrubber).unwrap();
     map.set_tile(BANK.0, BANK.1, TileKind::Battery).unwrap();
     let mut engine = GameEngine::new(map);
+    weaken_reactors(&mut engine);
     let reactor = engine.spawn_with_id((Position::primary(4, 7), Decoration { kind: 1 }));
     (engine, reactor)
 }

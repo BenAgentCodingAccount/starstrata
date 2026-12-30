@@ -250,7 +250,7 @@ pub const OUTPOSTS: [Hulk; 3] = [
 ];
 
 /// What is in an outpost's reactor: about half of what it takes.
-const OUTPOST_FUEL: u32 = 12_000;
+const OUTPOST_FUEL: u32 = 18_000;
 
 impl Hulk {
     /// Its tiles.

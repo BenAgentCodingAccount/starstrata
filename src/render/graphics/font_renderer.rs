@@ -16,11 +16,24 @@ use crate::render::graphics::limits::*;
 use crate::render::graphics_errors::{FontError, GraphicsError};
 use crate::render::ui::Face;
 
-/// Set in the key of a glyph of [`Face::Mono`]; a character and a size
+/// How many faces there are besides [`Face::Words`].
+const OTHERS: usize = 3;
+
+/// Where the font of `face` is among the others; `None` for the first.
+fn slot(face: Face) -> Option<usize> {
+    match face {
+        Face::Words => None,
+        Face::Mono => Some(0),
+        Face::Machine => Some(1),
+        Face::Note => Some(2),
+    }
+}
+
+/// Set in the key of a glyph of the font in `slot`; a character and a size
 /// leave it clear.
-const MONO_BIT: u64 = 1 << 63;
-/// The same for [`Face::Machine`].
-const MACHINE_BIT: u64 = 1 << 62;
+fn face_bit(slot: usize) -> u64 {
+    1 << (63 - slot)
+}
 
 /// `font`, or `words` for a sign it has no picture of.
 fn with_sign<'a>(font: &'a fontdue::Font, words: &'a fontdue::Font, ch: char) -> &'a fontdue::Font {
@@ -38,10 +51,9 @@ fn with_sign<'a>(font: &'a fontdue::Font, words: &'a fontdue::Font, ch: char) ->
 #[derive(Debug)]
 pub struct FontRenderer {
     font: fontdue::Font,
-    /// [`Face::Mono`]'s; without it that is drawn in the first.
-    mono: Option<fontdue::Font>,
-    /// [`Face::Machine`]'s, likewise. A sign it lacks is drawn in the first.
-    machine: Option<fontdue::Font>,
+    /// The other faces', by [`slot`]; without one that face is drawn in the
+    /// first, and so is a sign one lacks.
+    others: [Option<fontdue::Font>; OTHERS],
     cache: GlyphCache,
     metrics: FastMap<u64, fontdue::Metrics>,
 }
@@ -55,22 +67,19 @@ impl FontRenderer {
     pub fn new(font_bytes: &[u8]) -> Result<Self, GraphicsError> {
         Ok(FontRenderer {
             font: Self::parse(font_bytes)?,
-            mono: None,
-            machine: None,
+            others: Default::default(),
             cache: GlyphCache::new(),
             metrics: FastMap::default(),
         })
     }
 
-    /// Take the font of [`Face::Mono`] from its bytes, checked as the first.
-    pub fn add_mono(&mut self, font_bytes: &[u8]) -> Result<(), GraphicsError> {
-        self.mono = Some(Self::parse(font_bytes)?);
-        Ok(())
-    }
-
-    /// Take the font of [`Face::Machine`] from its bytes, checked as the first.
-    pub fn add_machine(&mut self, font_bytes: &[u8]) -> Result<(), GraphicsError> {
-        self.machine = Some(Self::parse(font_bytes)?);
+    /// Take the font of `face` from its bytes, checked as the first.
+    pub fn add_face(&mut self, face: Face, font_bytes: &[u8]) -> Result<(), GraphicsError> {
+        let font = Self::parse(font_bytes)?;
+        match slot(face) {
+            Some(slot) => self.others[slot] = Some(font),
+            None => self.font = font,
+        }
         Ok(())
     }
 
@@ -132,16 +141,12 @@ impl FontRenderer {
     ) -> Result<(), GraphicsError> {
         let FontRenderer {
             font: words,
-            mono,
-            machine,
+            others,
             cache,
             metrics: known,
         } = self;
-        let (face_font, face_bit) = match (face, mono.as_ref(), machine.as_ref()) {
-            (Face::Mono, Some(mono), _) => (mono, MONO_BIT),
-            (Face::Machine, _, Some(machine)) => (machine, MACHINE_BIT),
-            _ => (&*words, 0),
-        };
+        let other = slot(face).and_then(|s| Some((others[s].as_ref()?, face_bit(s))));
+        let (face_font, face_bit) = other.unwrap_or((&*words, 0));
         if known.len() > MAX_GLYPH_CACHE_ENTRIES {
             known.clear();
         }
@@ -255,11 +260,8 @@ impl FontRenderer {
 
     /// The font of `face`; the first one without it.
     fn face(&self, face: Face) -> &fontdue::Font {
-        match face {
-            Face::Mono => self.mono.as_ref().unwrap_or(&self.font),
-            Face::Machine => self.machine.as_ref().unwrap_or(&self.font),
-            Face::Words => &self.font,
-        }
+        let other = slot(face).and_then(|s| self.others[s].as_ref());
+        other.unwrap_or(&self.font)
     }
 
     /// How many bytes from the start of `text`, whole characters, are no
@@ -447,7 +449,7 @@ mod tests {
         let words = include_bytes!("../../../assets/fonts/default.ttf");
         let mono = include_bytes!("../../../assets/fonts/JetBrainsMono-Regular.ttf");
         let mut font = FontRenderer::new(words).unwrap();
-        font.add_mono(mono).unwrap();
+        font.add_face(Face::Mono, mono).unwrap();
         for text in ["1,250 / 3,000", "47%", "NAV-2", "−10"] {
             let real = font.measure_in(Face::Mono, text, 16.0).0 as i32;
             assert!((real - mono_text_width(text, 1600)).abs() <= 1, "{text}");

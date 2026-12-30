@@ -296,6 +296,7 @@ mod tests {
             let _ = map.set_tile(x, 4, TileKind::Machine);
         }
         let mut engine = GameEngine::new(map);
+        weaken_reactors(&mut engine);
         let reactor = engine.spawn_with_id((
             Position::primary(4, 6),
             crate::game::world::Decoration { kind: 1 },
@@ -316,7 +317,7 @@ mod tests {
         assert_eq!(engine.power_status().networks[0].supply, 24);
         assert_eq!(engine.power_status().powered.len(), 3);
         // The definition is untouched.
-        assert_eq!(engine.defs().power_output(1), 20);
+        assert_eq!(engine.defs().power_output(1), WEAK);
         // Saves keep the override.
         let mut loaded = GameEngine::from_sim_state(&engine.sim_state()).unwrap();
         loaded.tick();
@@ -373,6 +374,7 @@ mod tests {
         }
         let _ = map.set_tile(4, 4, TileKind::Machine);
         let mut engine = GameEngine::new(map);
+        weaken_reactors(&mut engine);
 
         // Correct before the first tick: one network, no supply.
         assert!(engine.power_status().powered.is_empty());
@@ -405,13 +407,13 @@ mod tests {
         let status = engine.power_status();
         // One network: every room's cable run, joined through the corridor,
         // with engineering's reactor and, through the risers, the reactor
-        // hall's 22 below, and the decks' lights.
+        // hall's 4 below, and the decks' lights.
         assert_eq!(status.networks.len(), 1);
         let net = &status.networks[0];
-        assert_eq!(net.supply, 23 * 20);
+        assert_eq!(net.supply, 5 * 120);
         // The two suit rooms' pumps are off. 4 machines x 8, the telescope and passive radar (3 each), the active radar (4) and
         // two consoles x 2, the medbay's sleeper (6) and body scanner (4), two rechargers x 4,
-        // the refinery (40), the fabricator (2), 22 air intakes and 14 vents x 1, two air
+        // two refineries x 40, two fabricators x 2, 22 air intakes and 14 vents x 1, two air
         // supplies x 8, the ice melter (3), an oxygen generator (2) (the decks' too), 60 wall lights here and 21 on
         // the decks x 2, the morgue's incinerator (4) and ejection chute (1), 21 hydroponics trays, the stove and the lounge's two arcade cabinets x 1.
         assert_eq!(
@@ -424,8 +426,8 @@ mod tests {
                 + 6
                 + 4
                 + 2 * 4
-                + 40
-                + 2
+                + 2 * 40
+                + 2 * 2
                 + 22
                 + 14
                 + 2 * 8
@@ -438,8 +440,8 @@ mod tests {
                 + 21
                 + 1
         );
-        assert_eq!((net.machines, net.powered_machines), (88, 86));
-        assert_eq!(status.powered.len(), 68);
+        assert_eq!((net.machines, net.powered_machines), (90, 88));
+        assert_eq!(status.powered.len(), 70);
         assert_eq!(
             status.powered_fixtures.len(),
             engine.tile_map().fixtures().len()
@@ -516,11 +518,12 @@ mod tests {
         assert!(!lit(&lower_deck_lamp(false)), "a lone riser joins nothing");
         let engine = lower_deck_lamp(true);
         assert!(lit(&engine), "the reactor on level 0 feeds the lamp below");
+        let one = engine.defs().power_output(1);
         // Both levels report the joined network's totals.
         let lower = &engine.grids().primary().level(-1).unwrap().power;
         let base = &engine.grids().primary().level(0).unwrap().power;
-        assert_eq!(lower.networks[0].supply, 20);
-        assert!(base.networks.iter().any(|n| n.supply == 20));
+        assert_eq!(lower.networks[0].supply, one);
+        assert!(base.networks.iter().any(|n| n.supply == one));
     }
 
     #[test]

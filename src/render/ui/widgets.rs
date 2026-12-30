@@ -125,6 +125,18 @@ pub fn machine(
     }
 }
 
+/// A small slanted remark, beside what is said.
+pub fn note(rect: Rect, color: Rgba, text: &str) -> UiElement {
+    UiElement::Label {
+        rect,
+        align: Align::Left,
+        face: Face::Note,
+        size: theme::SMALL,
+        color,
+        text: text.into(),
+    }
+}
+
 /// A small flat box with a key or a tag in it.
 pub fn chip(r: Rect, color: Rgba, text: &str) -> [UiElement; 2] {
     let back = Shape::plate(r, [0; 4], theme::EDGE, theme::WELL);

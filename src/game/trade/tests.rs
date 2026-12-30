@@ -138,7 +138,7 @@ fn each_grade_is_a_ware_of_its_own_and_a_better_one_costs_more() {
     let at = |ware| rows.iter().position(|r| r.ware == ware).unwrap();
     assert!(at(poor) < at(fine));
     assert!(rows[at(poor)].asks < rows[at(fine)].asks);
-    assert_eq!(rows[at(fine)].name, "Refined Copper 9");
+    assert_eq!(rows[at(fine)].name, "Copper Sheet 9");
     engine.trade(&BTreeMap::from([(fine, 5)])).unwrap();
     let inside = entry::inner(&trader(&engine.ecs).unwrap().link.parent);
     let bought = crate::game::read::with::<Item>(&engine.ecs)

@@ -7,7 +7,8 @@
 //!
 //! A fuelled decoration with no [`ReactorFuel`] yet (a scene just made, a
 //! test's reactor) is full: [`burn`] gives it one on its first tick.
-//! Fuel is made from ice ([`crate::game::refining`]).
+//! Which item that is and what it is worth is data (`decorations.ron`), so
+//! one kind of generator can burn something else than the next.
 
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;

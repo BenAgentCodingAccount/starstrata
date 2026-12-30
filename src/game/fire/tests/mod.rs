@@ -7,6 +7,7 @@ use super::{set_alight, Burning, ItemCondition};
 use crate::game::atmosphere::{Atmosphere, Gas, ROOM_TEMPERATURE};
 use crate::game::blueprint::{missing_materials, place_blueprint, Blueprint};
 use crate::game::construction::{SiteAction, Structure};
+use crate::game::defs::{BurnDef, ExplosionDef};
 use crate::game::grid::Grids;
 use crate::game::jobs::board::open_jobs;
 use crate::game::jobs::JobKind;
@@ -22,7 +23,7 @@ mod tiles;
 const STEEL: u16 = 4;
 const CABLE: u16 = 5;
 const BOX: u16 = 19;
-const FUEL: u16 = 95;
+const TANK: u16 = 22;
 const WRENCH: u16 = 1;
 
 /// A 24 by 12 room of floor with good air, walled round, a window in the
@@ -42,6 +43,26 @@ fn room() -> GameEngine {
     let level = engine.base_level_mut();
     level.atmos = Atmosphere::new_filled(&level.tile_map);
     engine
+}
+
+/// Make [`TANK`] a tank of something that burns and then blows up: nothing in
+/// the game does yet, the rules are there for what will.
+fn with_a_volatile(engine: &mut GameEngine) {
+    let mut defs = engine.defs().clone();
+    let tank = defs.items.iter_mut().find(|d| d.id == TANK).unwrap();
+    tank.burns = Some(BurnDef {
+        ignite_temp: 52_000,
+        burn_ticks: 40,
+        heat: 6_000,
+        oxygen: 1_800,
+    });
+    tank.explodes = Some(ExplosionDef {
+        radius: 3,
+        damage: 120,
+        demolition_pct: 200,
+        heat: 30_000,
+    });
+    engine.ecs.insert_resource(defs);
 }
 
 fn drop_item(engine: &mut GameEngine, kind: u16, (x, y): (u16, u16)) -> Entity {
@@ -212,9 +233,10 @@ fn a_staged_stack_that_burns_is_needed_again_and_hauled_again() {
 }
 
 #[test]
-fn a_fuel_canister_burns_through_and_blows_out_the_window_which_is_planned_again() {
+fn what_explodes_burns_through_and_blows_out_the_window_which_is_planned_again() {
     let mut engine = room();
-    let fuel = drop_item(&mut engine, FUEL, (10, 1));
+    with_a_volatile(&mut engine);
+    let fuel = drop_item(&mut engine, TANK, (10, 1));
     spawn_crew_at(&mut engine, 12, 2);
     let near = crew_entity_at(&mut engine, 12, 2).unwrap();
     spawn_crew_at(&mut engine, 20, 5);
@@ -226,7 +248,7 @@ fn a_fuel_canister_burns_through_and_blows_out_the_window_which_is_planned_again
             .insert(Body::whole(BloodType::default()));
     }
     set_alight(&mut engine.ecs, fuel);
-    let burn = engine.defs().burns(FUEL).unwrap();
+    let burn = engine.defs().burns(TANK).unwrap();
     ticks(&mut engine, u32::from(burn.burn_ticks) - 1);
     assert_eq!(tile(&mut engine, (10, 0)), Some(TileKind::Window));
     engine.tick();
@@ -266,7 +288,8 @@ fn a_blast_hurts_nobody_behind_a_wall() {
         .ecs
         .entity_mut(behind)
         .insert(Body::whole(BloodType::default()));
-    let blast = engine.defs().explodes(FUEL).unwrap();
+    with_a_volatile(&mut engine);
+    let blast = engine.defs().explodes(TANK).unwrap();
     let grids: &mut Grids = &mut std::mem::take(engine.grids_mut());
     super::explode_at(&mut engine.ecs, grids, Position::primary(11, 5), blast);
     *engine.grids_mut() = std::mem::take(grids);
@@ -292,7 +315,7 @@ fn a_fire_goes_the_same_saved_or_not() {
         for (i, x) in (4..9).enumerate() {
             drop_item(&mut engine, if i % 2 == 0 { BOX } else { 7 }, (x, 5));
         }
-        drop_item(&mut engine, FUEL, (9, 5));
+        drop_item(&mut engine, BOX, (9, 5));
         let first = drop_item(&mut engine, BOX, (3, 5));
         set_alight(&mut engine.ecs, first);
         engine

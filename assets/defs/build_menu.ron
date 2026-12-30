@@ -29,7 +29,7 @@
     ]),
     (name: "Power & Light", groups: [
         (name: "Making and keeping power", things: [
-            (what: Object(1), about: "Makes power from fuel canisters, which the crew bring. Keep an engineer near: at full load it can go wrong."),
+            (what: Object(1), about: "Makes power from fuel rods, which the crew bring. Keep an engineer near: at full load it can go wrong."),
             (what: Structure(Battery), about: "Keeps spare power and gives it back when the network runs short. It makes none itself."),
         ]),
         (name: "Carrying power", things: [

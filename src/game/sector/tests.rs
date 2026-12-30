@@ -215,10 +215,10 @@ fn the_drive_needs_distance_fuel_and_an_undocked_ship_of_the_players() {
     assert_eq!(check(&engine, BELT), Ok(()));
     let checks = engine.transit_checks();
     let belt = checks.iter().find(|c| c.to == BELT).unwrap();
-    assert_eq!((belt.label.as_str(), belt.fuel), ("Asteroid Belt", 1203));
+    assert_eq!((belt.label.as_str(), belt.fuel), ("Asteroid Belt", 401));
     assert_eq!(belt.check, Ok(()));
 
-    let cost = 1203;
+    let cost = 401;
     let (tank, _) = reactor(&engine);
     engine.ecs.entity_mut(tank).insert(ReactorFuel(cost - 1));
     assert_eq!(check(&engine, BELT), Err("Not enough reactor fuel"));
@@ -293,7 +293,7 @@ fn a_transit_takes_the_ship_and_everything_aboard_for_fuel() {
     assert_eq!(engine.grids().primary().transform, station);
     assert_eq!(engine.grids().sector_of(GridId::PRIMARY), SectorId::HOME);
     // The drive's fuel, and two ticks' own burn.
-    let cost = 1203;
+    let cost = 401;
     assert_eq!(before - fuel(&engine), cost + 2);
     // It is there at once: nothing slides across the screen.
     let ship = engine.grids().get(SHIP).unwrap();

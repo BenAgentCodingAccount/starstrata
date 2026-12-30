@@ -81,17 +81,19 @@
         (item: 99, name: "Titanium", props: {Density: 42, Hardness: 72, Conductivity: 10, SpecificHeat: 40, MeltingPoint: 74, Malleability: 36, EnergyDensity: 0}, color: (206, 214, 236)),
         (item: 150, name: "Aluminium", props: {Density: 26, Hardness: 34, Conductivity: 62, SpecificHeat: 62, MeltingPoint: 28, Malleability: 80, EnergyDensity: 0}, color: (236, 244, 255)),
         (item: 152, name: "Tungsten", props: {Density: 98, Hardness: 94, Conductivity: 34, SpecificHeat: 12, MeltingPoint: 100, Malleability: 10, EnergyDensity: 0}, color: (150, 154, 168)),
+        (item: 169, name: "Uranium", props: {Density: 97, Hardness: 78, Conductivity: 14, SpecificHeat: 10, MeltingPoint: 46, Malleability: 32, EnergyDensity: 0}, color: (176, 188, 150)),
         (item: 117, name: "Plastic", props: {Density: 12, Hardness: 14, Conductivity: 2, SpecificHeat: 76, MeltingPoint: 8, Malleability: 84, EnergyDensity: 0}, graded: false),
         (item: 154, name: "Quartz", props: {Density: 24, Hardness: 78, Conductivity: 2, SpecificHeat: 52, MeltingPoint: 64, Malleability: 4, EnergyDensity: 38}),
         (item: 100, name: "Alloy", props: {Density: 92, Hardness: 48, Conductivity: 97, SpecificHeat: 27, MeltingPoint: 86, Malleability: 74, EnergyDensity: 0}, color: (222, 196, 128)),
         (item: 101, name: "Flux", props: {Density: 34, Hardness: 88, Conductivity: 48, SpecificHeat: 58, MeltingPoint: 68, Malleability: 6, EnergyDensity: 92}),
         (item: 94, name: "Glass", props: {Density: 28, Hardness: 58, Conductivity: 3, SpecificHeat: 48, MeltingPoint: 52, Malleability: 8, EnergyDensity: 0}, graded: false),
-        (item: 95, name: "Fuel", props: {Density: 10, Hardness: 0, Conductivity: 1, SpecificHeat: 82, MeltingPoint: 0, Malleability: 0, EnergyDensity: 74}, graded: false, raw: true),
         // Raw: like what they refine into, but with the rock still in
         (item: 105, name: "Iron", props: {Density: 54, Hardness: 50, Conductivity: 8, SpecificHeat: 42, MeltingPoint: 55, Malleability: 6, EnergyDensity: 0}, raw: true),
         (item: 147, name: "Raw Copper", props: {Density: 58, Hardness: 34, Conductivity: 34, SpecificHeat: 38, MeltingPoint: 40, Malleability: 14, EnergyDensity: 0}, raw: true),
         (item: 149, name: "Bauxite", props: {Density: 32, Hardness: 30, Conductivity: 6, SpecificHeat: 58, MeltingPoint: 44, Malleability: 8, EnergyDensity: 0}, raw: true),
         (item: 151, name: "Raw Tungsten", props: {Density: 76, Hardness: 60, Conductivity: 10, SpecificHeat: 24, MeltingPoint: 84, Malleability: 3, EnergyDensity: 0}, raw: true),
+        (item: 168, name: "Raw Uranium", props: {Density: 74, Hardness: 52, Conductivity: 5, SpecificHeat: 22, MeltingPoint: 48, Malleability: 4, EnergyDensity: 0}, raw: true),
+        (item: 170, name: "Carbon", props: {Density: 18, Hardness: 16, Conductivity: 12, SpecificHeat: 44, MeltingPoint: 70, Malleability: 3, EnergyDensity: 24}, graded: false, raw: true),
         (item: 153, name: "Raw Quartz", props: {Density: 24, Hardness: 66, Conductivity: 1, SpecificHeat: 50, MeltingPoint: 60, Malleability: 2, EnergyDensity: 20}, raw: true),
         (item: 96, name: "Raw Titanium", props: {Density: 46, Hardness: 56, Conductivity: 3, SpecificHeat: 44, MeltingPoint: 66, Malleability: 4, EnergyDensity: 0}, raw: true),
         (item: 97, name: "Raw Alloy", props: {Density: 68, Hardness: 42, Conductivity: 32, SpecificHeat: 36, MeltingPoint: 62, Malleability: 12, EnergyDensity: 0}, raw: true),
@@ -99,7 +101,7 @@
         (item: 116, name: "Ice", props: {Density: 9, Hardness: 12, Conductivity: 4, SpecificHeat: 100, MeltingPoint: 0, Malleability: 1, EnergyDensity: 8}, graded: false, raw: true),
     ],
     // What a cost calls Steel can be of any metal that is this
-    building: (plate: 4, name: "Metal", takes: [AtLeast(Hardness, 25), AtLeast(Malleability, 10)]),
+    building: (plate: 4, name: "Metal Sheet", takes: [AtLeast(Hardness, 25), AtLeast(Malleability, 10)]),
     products: [
         // Circuit Board
         (item: 140, stats: [

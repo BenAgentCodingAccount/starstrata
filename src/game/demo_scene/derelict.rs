@@ -69,7 +69,7 @@ pub const DERELICT_PLAN: Plan = Plan {
 /// What the derelict's storage holds: `(x, y, item kind, count)`.
 pub const DERELICT_LOOT: [(u16, u16, u16, u16); 10] = [
     // The breached store: fuel, a taser and a spare cell, machine parts.
-    (1, 3, 95, 2), // Fuel Canister x2
+    (1, 3, 95, 2), // Fuel Rod x2
     (1, 3, 6, 5),  // Machine Parts x5
     (1, 4, 86, 1), // Taser
     (1, 4, 89, 1), // Weapon Cell
