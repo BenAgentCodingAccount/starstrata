@@ -35,7 +35,7 @@ pub const SHUTTLE_REACTORS: [(u16, u16); 1] = [(6, 15)];
 pub const SHUTTLE_HELM: (u16, u16) = (7, 3);
 
 /// The mining modules on the shuttle's nose, either side of the cockpit's
-/// windows; their ore comes out in the cockpit's corners.
+/// windows; their ore comes out in the bins in the cockpit's corners.
 pub const SHUTTLE_MINING: [(TileKind, (u16, u16)); 2] = [
     (TileKind::MiningModule, (3, 1)),
     (TileKind::MiningModule, (11, 1)),
@@ -70,7 +70,7 @@ pub const SHUTTLE_PLAN: Plan = Plan {
     origin: (SHUTTLE_MARGIN, SHUTTLE_MARGIN),
     rows: &[
         "###ooooo###",
-        "#=^==H.U^=#",
+        "#u^==H.U^u#",
         "#=S.....S=#",
         "#=========#",
         "#####=#####",

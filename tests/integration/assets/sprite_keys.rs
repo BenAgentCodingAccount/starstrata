@@ -175,8 +175,9 @@ fn every_tile_coat_picture_is_there() {
         .map(|e| format!("{}{}", e.key, e.suffix))
         .filter(|key| key.starts_with("tiles/") && !key.starts_with("tiles/paint/"))
         .collect();
-    // And a seedling, a dead plant and two stages of each crop.
-    assert_eq!(coats.len(), 11 + 2 + 2 * defs.crops.crops.len());
+    // And a seedling, a dead plant and two stages of each crop; four grains
+    // of ore, 16 pictures each, and what glints.
+    assert_eq!(coats.len(), 11 + 2 + 2 * defs.crops.crops.len() + 65);
     let missing: Vec<_> = coats.iter().filter(|key| !resolves(key)).collect();
     assert!(missing.is_empty(), "pictures missing: {missing:?}");
 }

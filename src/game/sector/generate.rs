@@ -116,7 +116,7 @@ impl SectorMap {
             Spot::Home => BodyId::HOME_MOON,
             Spot::By(id) => id,
         };
-        let richness = if field { pick(rng, def.richness) } else { 0 };
+        let least = if field { pick(rng, def.richness) } else { 0 };
         let seed = rng.next_u64();
         let silent = rng.range(1, 100) <= u32::from(kind.silent_percent);
         let mut heard = |of| if silent { 0 } else { pick(rng, of) };
@@ -124,9 +124,16 @@ impl SectorMap {
         // A base that hides is plated against radar too.
         let hides = silent && kind.kind == SiteKind::HostileOutpost;
         let radar_rcs = pick(rng, kind.radar_rcs) / if hides { 3 } else { 1 };
+        let name = self.new_name(kind, rng);
+        let coords = self.free_place(def, by, rng);
+        let richness = if field {
+            least + farther(def, coords)
+        } else {
+            0
+        };
         let mut site = SectorSite {
-            name: self.new_name(kind, rng),
-            coords: self.free_place(def, by, rng),
+            name,
+            coords,
             signature: SiteSignature {
                 thermal,
                 em,
@@ -136,7 +143,7 @@ impl SectorMap {
             scan_progress: 0,
             seed,
             richness,
-            tons: super::places::tons(kind.kind, seed, richness),
+            tons: super::places::tons(&def.asteroids, kind.kind, seed, richness),
             ..plain(self.next_id(), kind.kind, by)
         };
         if at_home && field && first && known {
@@ -245,9 +252,15 @@ fn first_field(def: &SectorsDef) -> SectorSite {
         signature: field.signature,
         seed: super::belt::BELT_SEED,
         richness: field.richness,
-        tons: super::places::tons(kind, super::belt::BELT_SEED, field.richness),
+        tons: super::places::tons(&def.asteroids, kind, super::belt::BELT_SEED, field.richness),
         ..plain(id, kind, BodyId::HOME_MOON)
     }
+}
+
+/// How much richer a field at `coords` is for how far it is from home.
+fn farther(def: &SectorsDef, (x, y): (i32, i32)) -> u16 {
+    let (x, y) = (u64::from(x.unsigned_abs()), u64::from(y.unsigned_abs()));
+    ((x * x + y * y).isqrt() / u64::from(def.richer_every)) as u16
 }
 
 fn pick(rng: &mut SimRng, (least, most): Span) -> u16 {

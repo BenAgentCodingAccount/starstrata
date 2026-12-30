@@ -30,6 +30,7 @@ use crate::game::world::TileKind;
 
 mod alerts;
 mod armor;
+mod asteroids;
 mod blood_bag;
 mod bodies;
 mod breach;
@@ -87,6 +88,7 @@ mod wrecks;
 
 pub use alerts::{AlertDef, AlertKind};
 pub use armor::{ArmorDef, ArmorRating};
+pub use asteroids::{AsteroidsDef, Grain, VeinDef};
 pub use blood_bag::BloodBagDef;
 pub use bodies::BodiesDef;
 pub use breach::{ChargeDef, HotGas};

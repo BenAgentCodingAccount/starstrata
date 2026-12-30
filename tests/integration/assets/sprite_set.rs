@@ -38,6 +38,7 @@ const TILES: &[&str] = &[
     "machine_broken",
     "signal_button",
     "card_table",
+    "ore_bin",
     "signal_switch",
     "signal_switch_on",
     "signal_sensor",
@@ -62,6 +63,9 @@ const CROPS: &[&str] = &[
     "strawberry",
 ];
 
+/// The grains of ore laid over rock, one picture for each mask of sides.
+const GRAINS: &[&str] = &["nuggets", "streaks", "crystals", "flakes"];
+
 /// Tiles that join their neighbours: one image alone, and in a folder of
 /// its name one for each mask of sides it runs on to.
 const JOINED_TILES: &[&str] = &[
@@ -73,7 +77,6 @@ const JOINED_TILES: &[&str] = &[
     "airlock_sealed",
     "airlock_open",
     "rock",
-    "ore_vein",
     "roof",
     "roof_window",
     "roof_door",
@@ -341,6 +344,12 @@ fn expected() -> Vec<(String, (u32, u32))> {
             files.push((format!("tiles/{t}/{t}_{m}.png"), (TILE, TILE)));
         }
     }
+    for g in GRAINS {
+        for m in MASKS {
+            files.push((format!("tiles/veins/{g}_{m}.png"), (TILE, TILE)));
+        }
+    }
+    files.push(("tiles/veins/glint.png".into(), (TILE, TILE)));
     for p in PANES {
         files.extend(["s", "e"].map(|h| (format!("tiles/{p}_{h}.png"), (TILE, TILE))));
     }
@@ -470,6 +479,7 @@ fn alpha_is_all_or_nothing_and_tiles_are_opaque() {
             || rel.starts_with(OPEN_EDGE_DIR)
             || rel.starts_with("tiles/damage/")
             || rel.starts_with("tiles/crops/")
+            || rel.starts_with("tiles/veins/")
             || rel.starts_with("tiles/paint/");
         if rel.starts_with("tiles/") && !overlay {
             assert!(!has_clear, "tile {rel} must be fully opaque");
@@ -536,7 +546,7 @@ fn cable_and_pipe_pieces_join_at_the_edges() {
 /// Every set of sides a wall, rock or roof runs on to looks its own way.
 #[test]
 fn walls_rock_and_roofs_differ_by_the_sides_they_join() {
-    for t in ["wall", "rock", "ore_vein", "roof"] {
+    for t in ["wall", "rock", "roof"] {
         let pieces: BTreeSet<_> = MASKS
             .iter()
             .map(|m| open(&format!("tiles/{t}/{t}_{m}.png")).into_raw())

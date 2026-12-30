@@ -140,3 +140,30 @@ fn a_save_keeps_the_stockpiles_and_the_hash() {
     assert_eq!(loaded.stockpiles_on(grid, 0).len(), 9);
     assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
 }
+
+#[test]
+fn an_ore_bin_is_emptied_and_a_storage_unit_is_not() {
+    const IRON: u16 = 105;
+    let (mut engine, _) = room();
+    let map = &mut engine.base_level_mut().tile_map;
+    map.set_tile(8, 2, TileKind::OreBin).unwrap();
+    map.set_tile(8, 5, TileKind::Storage).unwrap();
+    crate::game::storage::spawn_units(&mut engine.ecs);
+    for y in [2, 5] {
+        crate::game::storage::put_in(&mut engine.ecs, Position::primary(8, y), IRON, 60);
+    }
+    mark(&mut engine, (3, 7), (4, 8), StockpileFilter::All);
+    let held = |e: &GameEngine, y| {
+        let unit = crate::game::storage::unit_at(&e.ecs, Position::primary(8, y)).unwrap();
+        contents(&e.ecs, unit).len()
+    };
+    let emptied = |e: &mut GameEngine| held(e, 2) == 0;
+    assert!(until(&mut engine, 3000, emptied), "the bin is emptied");
+    for _ in 0..300 {
+        engine.tick();
+    }
+    assert_eq!(held(&engine, 5), 1, "what is stored stays");
+    let piles = crate::game::read::with_both::<Item, Position>(&engine.ecs);
+    let there = piles.filter(|(_, i, at)| i.item_type_id == IRON && at.x <= 4 && at.y >= 7);
+    assert_eq!(there.map(|(_, i, _)| i.stack_count).sum::<u16>(), 60);
+}

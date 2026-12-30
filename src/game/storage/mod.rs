@@ -17,13 +17,17 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::system::Resource;
 use bevy_ecs::world::World;
 
+use crate::game::crafting::Ware;
 use crate::game::defs::{Defs, TileDef};
+use crate::game::equipment::carried::used_ml;
+use crate::game::equipment::stock::pile_up_made;
 use crate::game::equipment::{Contents, StorageUnit};
 use crate::game::fast_hash::FastMap;
 use crate::game::grid::{Grid, Grids};
 use crate::game::read;
+use crate::game::reservations::ReservedFor;
 use crate::game::spawn_with_id;
-use crate::game::world::{Heading, Position, TileKind, TileMap};
+use crate::game::world::{Heading, Item, Position, TileKind, TileMap};
 
 pub mod stockpile;
 
@@ -197,6 +201,57 @@ pub fn put_in(world: &mut World, at: Position, kind: u16, count: u16) {
     let mut held = held.map_or(Vec::new(), |c| c.0.clone());
     held.push(stack);
     world.entity_mut(unit).insert(Contents(held));
+}
+
+/// Put `count` new `ware` into the unit on `at` as far as it takes them,
+/// topping up what it holds first, and the rest on the floor.
+pub fn stow(world: &mut World, at: Position, ware: Ware, count: u16) {
+    let went_in = unit_at(world, at).map_or(0, |unit| stow_in(world, unit, ware, count));
+    pile_up_made(world, at, (ware.item, ware.variant), count - went_in);
+}
+
+/// How many of item `kind` still go into `unit`.
+fn room_for(world: &World, unit: Entity, kind: u16) -> u16 {
+    let kind = world.resource::<Defs>().item(kind);
+    let holds = unit_def(world, unit).and_then(|def| def.storage.as_ref());
+    let Some((kind, holds)) = kind.zip(holds).filter(|(k, h)| h.admits(k)) else {
+        return 0;
+    };
+    let room = u64::from(holds.capacity_ml).saturating_sub(used_ml(world, unit));
+    u16::try_from(room / u64::from(kind.volume_ml.max(1))).unwrap_or(u16::MAX)
+}
+
+/// Put what `unit` takes of `count` new `ware` into it: how many.
+fn stow_in(world: &mut World, unit: Entity, ware: Ware, count: u16) -> u16 {
+    let takes = room_for(world, unit, ware.item).min(count);
+    let mut left = takes;
+    let mut held = world
+        .get::<Contents>(unit)
+        .map_or(Vec::new(), |c| c.0.clone());
+    for &stack in &held {
+        let claimed = world.get::<ReservedFor>(stack).is_some();
+        if claimed
+            || !world
+                .get::<Item>(stack)
+                .is_some_and(|i| Ware::of(i) == ware)
+        {
+            continue;
+        }
+        if let Some(mut item) = world.get_mut::<Item>(stack) {
+            let more = left.min(item.space_remaining());
+            item.stack_count += more;
+            left -= more;
+        }
+    }
+    while left > 0 {
+        let mut item = world.resource::<Defs>().new_item(ware.item, left);
+        item.variant = ware.variant;
+        item.stack_count = left.min(item.max_stack);
+        left -= item.stack_count;
+        held.push(spawn_with_id(world, item));
+    }
+    world.entity_mut(unit).insert(Contents(held));
+    takes
 }
 
 #[cfg(test)]

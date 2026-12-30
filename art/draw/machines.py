@@ -787,6 +787,21 @@ def stove(c, h):
         c.rect(26, 11, 1, .5, INK).rect(26, 16, 1, .5, INK)
 
 
+def ore_bin(c):
+    """A deep steel bin open at the top, ore heaped in it."""
+    c.add(box(2, 3, 30, 31, 1.6), STEEL, 2, round=1.4)
+    c.add(box(2, 2, 30, 26, 1.6), STEEL, 4, round=1.4)
+    c.flat(box(5, 5, 27, 23), GUN[0])
+    for x, y, r, ramp in ((9, 9, 3.4, ROCK), (16, 8, 3, BROWN), (23, 9, 3.2, ROCK), (8, 15, 3, BROWN), (24, 16, 3, ROCK), (10, 20, 2.8, ROCK),
+                          (22, 20, 2.8, BROWN), (16, 19, 3.2, ROCK), (16, 13, 3.8, ROCK), (13, 16, 2, ORANGE), (20, 12, 1.8, ORANGE)):
+        c.add(ellipse(x, y, r, r * .8), ramp, 4, round=1.6)
+    # Its front, with a painted band and a hatch to empty it by.
+    c.flat(box(4, 27.5, 28, 29.5), ORANGE[3])
+    for x in range(5, 28, 4):
+        c.rect(x, 27.5, 1.5, 2, GUN[1])
+    c.rect(3, 3, 26, .5, STEEL[6])
+
+
 def storage(c, h):
     """Shelving, a tile wide so that rows of it join."""
     c.rect(0, 0, 32, 32, GUN[1])

@@ -3,7 +3,8 @@
 //! left free once every other job is handed out ([`tidy_jobs`]), and only
 //! a few stacks looked at a tick, so a tidy station costs little.
 //!
-//! A stack goes when it lies loose (not in a container), on one of the
+//! A stack goes when it lies loose, or in a unit things only wait in (an
+//! ore bin: `passes_on` in `tiles.ron`) and not in any other, on one of the
 //! player's grids, claimed by nobody and named by no job, not burning,
 //! not marked to be left alone ([`LeftAlone`]),
 //! not hung on an IV stand, and not on a stockpile tile that takes it. Where it goes is
@@ -17,7 +18,10 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::{abort, by_id, JobAssignment, JobKind, JobStage, STOCKPILE_OWNER};
+use bevy_ecs::world::EntityRef;
+
 use crate::game::equipment::carried::{contents, find_by_id};
+use crate::game::equipment::StorageUnit;
 use crate::game::fast_hash::FastSet;
 use crate::game::fire::Burning;
 use crate::game::grid::Grids;
@@ -28,7 +32,7 @@ use crate::game::reservations::ReservedFor;
 use crate::game::schedule::TickCount;
 use crate::game::spacewalk::{can_stay, is_outside};
 use crate::game::storage::stockpile::{KnownPiles, Stockpiles};
-use crate::game::storage::unit_at;
+use crate::game::storage::{unit_at, unit_def};
 use crate::game::world::{Item, PersistId, Position};
 use crate::game::Defs;
 
@@ -40,8 +44,10 @@ pub const TIDY_LOOKS: usize = 8;
 /// The stacks that could be tidied, by `PersistId`: `(entity, where)`.
 pub(crate) fn untidy(world: &World, grids: &Grids) -> Vec<(Entity, Position)> {
     let defs = world.resource::<Defs>();
-    let mut found: Vec<(u64, Entity, Position)> = read::with_both::<Item, Position>(world)
-        .filter_map(|(e, item, &at)| {
+    let loose = read::with_both::<Item, Position>(world).map(|(e, item, &at)| (e, item, at));
+    let mut found: Vec<(u64, Entity, Position)> = loose
+        .chain(waiting(world))
+        .filter_map(|(e, item, at)| {
             let grid = grids.get(at.grid).filter(|g| g.owner.is_player())?;
             let filter = grid.level(at.z)?.stockpiles.get(&at.xy());
             let kept = filter.is_some_and(|&f| defs.stockpile_takes(f, item.item_type_id));
@@ -61,6 +67,22 @@ pub(crate) fn untidy(world: &World, grids: &Grids) -> Vec<(Entity, Position)> {
     found.retain(|(id, ..)| !named.contains(id));
     found.sort_unstable_by_key(|&(id, ..)| id);
     found.into_iter().map(|(_, e, at)| (e, at)).collect()
+}
+
+/// What is in the units things only wait in, and where.
+fn waiting(world: &World) -> impl Iterator<Item = (EntityRef<'_>, &Item, Position)> {
+    let units = read::with_both::<StorageUnit, Position>(world);
+    let bins = units.filter(move |(e, ..)| {
+        let holds = unit_def(world, e.id()).and_then(|d| d.storage.as_ref());
+        holds.is_some_and(|h| h.passes_on)
+    });
+    bins.flat_map(move |(e, _, &at)| {
+        let held = contents(world, e.id()).iter();
+        held.filter_map(move |&item| {
+            let e = world.get_entity(item)?;
+            Some((e, e.get::<Item>()?, at))
+        })
+    })
 }
 
 /// The stockpiles as they are now, with what crew are bringing to them.

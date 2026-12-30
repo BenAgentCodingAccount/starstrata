@@ -19,6 +19,10 @@ pub struct TileCoat {
     pub y: u16,
     /// The picture; `None` for the tile's own again, in another colour.
     pub picture: Option<SpriteId>,
+    /// For a picture that runs on to its neighbours: the sides it does so on
+    /// (N = 1, E = 2, S = 4, W = 8), `picture` being the first of the 16 there
+    /// are, in the order of their masks.
+    pub goes_on: Option<u8>,
     /// Its colour, with its opacity.
     pub color: Color,
 }
@@ -72,6 +76,7 @@ pub(super) fn tile_coats(defs: &Defs, map: &TileMap) -> Vec<TileCoat> {
                 x,
                 y,
                 picture,
+                goes_on: None,
                 color,
             });
         };
@@ -118,6 +123,7 @@ pub(super) fn crop_coats(defs: &Defs, growing: &Growing) -> Vec<TileCoat> {
         x,
         y,
         picture: sprites.crop(crop, growth),
+        goes_on: None,
         color: (255, 255, 255, 255),
     };
     growing.iter().map(coat).collect()

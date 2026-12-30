@@ -248,17 +248,17 @@
     // Ores, only from asteroids (tiles.ron, the rocks' ores), and what a
     // refinery makes of them (refining.ron), which is what things are built
     // with.
-    (id: 96, name: "Titanium Ore", sprite: "entities/items/titanium_ore", held_sprite: "entities/held/titanium_ore", max_stack: 20, mass_g: 900, volume_ml: 200, value: 6, tags: ["material", "ore"]),
-    (id: 97, name: "Rare Alloy Ore", sprite: "entities/items/rare_alloy", held_sprite: "entities/held/rare_alloy", max_stack: 20, mass_g: 1200, volume_ml: 150, value: 8, tags: ["material", "ore"]),
-    (id: 98, name: "Raw Flux Crystal", sprite: "entities/items/flux_crystal", held_sprite: "entities/held/flux_crystal", max_stack: 10, mass_g: 300, volume_ml: 120, value: 12, tags: ["material", "ore"]),
+    (id: 96, name: "Titanium Ore", sprite: "entities/items/titanium_ore", held_sprite: "entities/held/titanium_ore", max_stack: 100, mass_g: 900, volume_ml: 200, value: 6, tags: ["material", "ore"]),
+    (id: 97, name: "Rare Alloy Ore", sprite: "entities/items/rare_alloy", held_sprite: "entities/held/rare_alloy", max_stack: 100, mass_g: 1200, volume_ml: 150, value: 8, tags: ["material", "ore"]),
+    (id: 98, name: "Raw Flux Crystal", sprite: "entities/items/flux_crystal", held_sprite: "entities/held/flux_crystal", max_stack: 100, mass_g: 300, volume_ml: 120, value: 12, tags: ["material", "ore"]),
     (id: 99, name: "Titanium Sheet", sprite: "entities/items/titanium_sheet", held_sprite: "entities/held/titanium_sheet", max_stack: 20, mass_g: 550, volume_ml: 120, value: 15, tags: ["material", "refined"]),
     (id: 100, name: "Alloy Sheet", sprite: "entities/items/alloy_sheet", held_sprite: "entities/held/alloy_sheet", max_stack: 20, mass_g: 1250, volume_ml: 120, value: 18, tags: ["material", "refined"]),
     (id: 101, name: "Flux Wafer", sprite: "entities/items/flux_wafer", held_sprite: "entities/held/flux_wafer", max_stack: 20, mass_g: 400, volume_ml: 120, value: 30, tags: ["material", "refined"]),
     // Iron: refined straight into steel sheets.
-    (id: 105, name: "Iron Ore", sprite: "entities/items/iron_ore", held_sprite: "entities/held/iron_ore", max_stack: 20, mass_g: 1000, volume_ml: 180, value: 2, tags: ["material", "ore"]),
-    // Ice: refined into reactor fuel.
-    (id: 116, name: "Ice", sprite: "entities/items/ice", held_sprite: "entities/held/ice", max_stack: 20, mass_g: 500, volume_ml: 250, value: 2, tags: ["material", "ore"]),
-    // Plastic: made from fuel, for dressings, medicine and suits.
+    (id: 105, name: "Iron Ore", sprite: "entities/items/iron_ore", held_sprite: "entities/held/iron_ore", max_stack: 100, mass_g: 1000, volume_ml: 180, value: 2, tags: ["material", "ore"]),
+    // Ice: melted into water.
+    (id: 116, name: "Ice", sprite: "entities/items/ice", held_sprite: "entities/held/ice", max_stack: 100, mass_g: 500, volume_ml: 250, value: 2, tags: ["material", "ore"]),
+    // Plastic: made from carbon, for dressings, medicine and suits.
     (id: 117, name: "Plastic Sheet", sprite: "entities/items/plastic_sheet", held_sprite: "entities/held/plastic_sheet", max_stack: 20, mass_g: 150, volume_ml: 120, value: 3, tags: ["material", "refined"]),
     // Crops, picked from hydroponics trays. What has no `food` is to be cooked first.
     (id: 118, name: "Potato", sprite: "entities/items/potato", held_sprite: "entities/held/potato", max_stack: 20, mass_g: 150, volume_ml: 200, value: 2, tags: ["food"], burns: Some((ignite_temp: 62000, burn_ticks: 100, heat: 800, oxygen: 250))),
@@ -301,16 +301,16 @@
     (id: 145, name: "Matter Bin", sprite: "entities/items/matter_bin", held_sprite: "entities/held/matter_bin", max_stack: 5, mass_g: 1500, volume_ml: 1500, value: 16, tags: ["material", "component"]),
     (id: 146, name: "Chassis", sprite: "entities/items/chassis", held_sprite: "entities/held/chassis", max_stack: 5, mass_g: 3000, volume_ml: 2500, value: 22, tags: ["material", "component"]),
     // More to build and make things of, and what each is refined from
-    (id: 147, name: "Copper Ore", sprite: "entities/items/copper_ore", held_sprite: "entities/held/copper_ore", max_stack: 20, mass_g: 1000, volume_ml: 170, value: 3, tags: ["material", "ore"]),
+    (id: 147, name: "Copper Ore", sprite: "entities/items/copper_ore", held_sprite: "entities/held/copper_ore", max_stack: 100, mass_g: 1000, volume_ml: 170, value: 3, tags: ["material", "ore"]),
     (id: 148, name: "Copper Sheet", sprite: "entities/items/copper_sheet", held_sprite: "entities/held/copper_sheet", max_stack: 20, mass_g: 1050, volume_ml: 120, value: 7, tags: ["material", "refined"]),
-    (id: 149, name: "Aluminium Ore", sprite: "entities/items/aluminium_ore", held_sprite: "entities/held/aluminium_ore", max_stack: 20, mass_g: 600, volume_ml: 200, value: 3, tags: ["material", "ore"]),
+    (id: 149, name: "Aluminium Ore", sprite: "entities/items/aluminium_ore", held_sprite: "entities/held/aluminium_ore", max_stack: 100, mass_g: 600, volume_ml: 200, value: 3, tags: ["material", "ore"]),
     (id: 150, name: "Aluminium Sheet", sprite: "entities/items/aluminium_sheet", held_sprite: "entities/held/aluminium_sheet", max_stack: 20, mass_g: 320, volume_ml: 120, value: 7, tags: ["material", "refined"]),
-    (id: 151, name: "Tungsten Ore", sprite: "entities/items/tungsten_ore", held_sprite: "entities/held/tungsten_ore", max_stack: 20, mass_g: 1500, volume_ml: 150, value: 9, tags: ["material", "ore"]),
+    (id: 151, name: "Tungsten Ore", sprite: "entities/items/tungsten_ore", held_sprite: "entities/held/tungsten_ore", max_stack: 100, mass_g: 1500, volume_ml: 150, value: 9, tags: ["material", "ore"]),
     (id: 152, name: "Tungsten Sheet", sprite: "entities/items/tungsten_sheet", held_sprite: "entities/held/tungsten_sheet", max_stack: 20, mass_g: 2300, volume_ml: 120, value: 22, tags: ["material", "refined"]),
-    (id: 168, name: "Uranium Ore", sprite: "entities/items/uranium_ore", held_sprite: "entities/held/uranium_ore", max_stack: 20, mass_g: 1500, volume_ml: 160, value: 7, tags: ["material", "ore"]),
+    (id: 168, name: "Uranium Ore", sprite: "entities/items/uranium_ore", held_sprite: "entities/held/uranium_ore", max_stack: 100, mass_g: 1500, volume_ml: 160, value: 7, tags: ["material", "ore"]),
     (id: 169, name: "Uranium Sheet", sprite: "entities/items/uranium_sheet", held_sprite: "entities/held/uranium_sheet", max_stack: 20, mass_g: 2250, volume_ml: 120, value: 17, tags: ["material", "refined"]),
-    (id: 170, name: "Carbon Rock", sprite: "entities/items/carbon_rock", held_sprite: "entities/held/carbon_rock", max_stack: 20, mass_g: 500, volume_ml: 200, value: 2, tags: ["material", "ore"]),
-    (id: 153, name: "Raw Quartz", sprite: "entities/items/raw_quartz", held_sprite: "entities/held/raw_quartz", max_stack: 20, mass_g: 300, volume_ml: 130, value: 3, tags: ["material", "ore"]),
+    (id: 170, name: "Carbon Rock", sprite: "entities/items/carbon_rock", held_sprite: "entities/held/carbon_rock", max_stack: 100, mass_g: 500, volume_ml: 200, value: 2, tags: ["material", "ore"]),
+    (id: 153, name: "Raw Quartz", sprite: "entities/items/raw_quartz", held_sprite: "entities/held/raw_quartz", max_stack: 100, mass_g: 300, volume_ml: 130, value: 3, tags: ["material", "ore"]),
     (id: 154, name: "Quartz Wafer", sprite: "entities/items/quartz_wafer", held_sprite: "entities/held/quartz_wafer", max_stack: 20, mass_g: 320, volume_ml: 120, value: 8, tags: ["material", "refined"]),
     // Limbs, and organs and limbs that were made (crafting.ron, gear)
     (id: 155, name: "Arm", max_stack: 1, mass_g: 3500, volume_ml: 3000, value: 200, tags: ["medical", "organ"], organ: Some((kind: Arm)), sprite: "entities/items/arm", held_sprite: "entities/held/arm", worn_sprite: "entities/limbs/arm"),

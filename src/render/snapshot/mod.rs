@@ -27,6 +27,7 @@ mod stockpiles;
 #[cfg(test)]
 mod tests;
 mod text;
+mod veins;
 
 pub use crate::game::view::{CrewDebug, GroundItemRow};
 #[cfg(feature = "graphics")]

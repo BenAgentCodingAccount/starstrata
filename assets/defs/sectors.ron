@@ -37,8 +37,31 @@
 //   veins:         how good ore is (its grade, 1 to 10): `grade` near home, one
 //                  more for every so many ticks of flight from home, up to `spread` more
 //                  or less from one asteroid and ore to the next, and `rich`
-//                  more in a rare ore vein
-//   richness:      ore veins in each asteroid of a field, (least, most)
+//                  more in a rich vein
+//   richness:      how rich a field is, (least, most), and one richer for
+//                  every `richer_every` map units from home
+//   asteroids:     what those of a field are like (made by src/game/sector/belt.rs)
+//     count:       how many there are, their middles `ring` tiles from where
+//                  ships arrive
+//     tiles:       how large one is, (least, most): a round `body` of so many
+//                  tiles' radius, `lumps` of `lump` on its edge and `bites`
+//                  of `bite` out of it
+//     main:        how many tiles of the ore it is mainly of, in `main_veins`
+//                  veins
+//     rock_gives:  how many pieces a tile of plain rock gives (its `ores` in
+//                  tiles.ron)
+//     gives:       how many a tile of a vein does, by how rich the vein is
+//     poor_percent, rich_percent: how many veins are, in a field of
+//                  richness 0; for each point of that, `richer_percent`
+//                  fewer are poor and as many more rich
+//     pieces:      how many pieces one holds in all; `more_pieces` more at
+//                  most for each point of richness
+//     veins:       every ore: how likely an asteroid is mainly of it
+//                  (`main_weight`, and `far_weight` for each point of
+//                  richness), how many tiles of it there are else, and the
+//                  colour and the grain (Nuggets, Streaks, Crystals,
+//                  Flakes) its veins are drawn in. The fewest and
+//                  poorest must do for one of anything a fabricator makes
 //   derelict:      what a derelict holds: the chance of an armed raider,
 //                  how many stacks, how many more in a silent one, and what they may be, by weight
 //   survivors:     who waits at a distress beacon: how many, how hungry
@@ -96,7 +119,40 @@
         signature: (thermal: 600, em: 20, radar_rcs: 800),
         richness: 3,
     ),
-    richness: (1, 6),
+    richness: (1, 5),
+    richer_every: 4000,
+    asteroids: (
+        count: 5,
+        ring: (40, 47),
+        tiles: (215, 275),
+        body: (7, 8),
+        lumps: 6,
+        lump: (2, 4),
+        bites: 4,
+        bite: (2, 3),
+        main: (60, 80),
+        main_veins: 3,
+        rock_gives: 2,
+        gives: (poor: 4, normal: 7, rich: 12),
+        poor_percent: 35,
+        rich_percent: 10,
+        richer_percent: 4,
+        pieces: (1000, 1400),
+        more_pieces: 30,
+        veins: [
+            (ore: 105, name: "iron", main_weight: 24, tiles: (12, 20), color: (196, 104, 66), grain: Nuggets),
+            (ore: 170, name: "carbon", main_weight: 18, tiles: (10, 16), color: (104, 106, 122), grain: Flakes),
+            (ore: 116, name: "ice", main_weight: 18, tiles: (10, 16), color: (176, 226, 246), grain: Crystals),
+            (ore: 147, name: "copper", main_weight: 11, far_weight: 1, tiles: (8, 12), color: (64, 176, 142), grain: Streaks),
+            (ore: 149, name: "aluminium", main_weight: 11, far_weight: 1, tiles: (8, 12), color: (214, 150, 118), grain: Flakes),
+            (ore: 153, name: "quartz", main_weight: 9, far_weight: 1, tiles: (7, 11), color: (236, 208, 236), grain: Crystals),
+            (ore: 96, name: "titanium", main_weight: 5, far_weight: 2, tiles: (5, 8), color: (126, 146, 196), grain: Streaks),
+            (ore: 168, name: "uranium", main_weight: 4, far_weight: 2, tiles: (6, 8), color: (186, 214, 60), grain: Nuggets),
+            (ore: 151, name: "tungsten", main_weight: 1, far_weight: 1, tiles: (4, 6), color: (112, 92, 132), grain: Streaks),
+            (ore: 97, name: "rare alloy", main_weight: 1, far_weight: 1, tiles: (4, 6), color: (226, 178, 72), grain: Flakes),
+            (ore: 98, name: "flux", main_weight: 0, far_weight: 1, tiles: (4, 6), color: (196, 92, 226), grain: Crystals),
+        ],
+    ),
     veins: (grade: 4, one_more_every: 1500, spread: 3, rich: 1),
     kinds: [
         (

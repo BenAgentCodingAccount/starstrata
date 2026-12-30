@@ -209,8 +209,6 @@ pub struct TileLook {
     pub battery: Option<LookBattery>,
     /// What the mining module on the tile is doing, if it is one.
     pub mining: Option<LookMining>,
-    /// How good the ores in a rock are: "Iron 4, copper 7".
-    pub ores: Option<String>,
     /// What a refinery is doing, in words.
     pub refining: Option<String>,
     /// What grows in a tray, in words.
@@ -409,12 +407,6 @@ impl GameEngine {
             status,
             label: status.label(defs),
         });
-        let ores = crate::game::mining::vein_grades(&self.ecs, self.grids(), grid_id, tile);
-        let ores = ores
-            .iter()
-            .map(|&(ore, n)| format!("{} {n}", defs.item_name(ore)));
-        let ores = ores.collect::<Vec<_>>().join(", ");
-        let ores = (!ores.is_empty()).then(|| format!("Grades: {ores}"));
         let refining = crate::game::refining::status(self.grids(), defs, at);
         let refining = refining.map(|status| status.label(defs));
         let growing = crate::game::farming::label(defs, level, (x, y));
@@ -481,7 +473,6 @@ impl GameEngine {
             powered,
             battery: battery.filter(|_| !roof),
             mining: mining.filter(|_| !roof),
-            ores: ores.filter(|_| !roof),
             refining: refining.filter(|_| !roof),
             growing: growing.filter(|_| !roof),
             fabricating: fabricating.filter(|_| !roof),

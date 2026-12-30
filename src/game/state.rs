@@ -272,6 +272,10 @@ pub struct GridRecord {
     pub owner: crate::game::grid::GridOwner,
     /// Whether its mining modules are switched on. SAVE_VERSION 75+.
     pub mining_on: bool,
+    /// Whether they mine what is not marked, and what they have brought in
+    /// this trip. SAVE_VERSION 148+.
+    pub auto_mine: bool,
+    pub mined: crate::game::mining::Trip,
     /// Whether it is a ship not launched yet.
     pub unfinished: bool,
     /// Its pipes and tanks in nets, with their gas. SAVE_VERSION 91+.
@@ -329,6 +333,9 @@ pub struct LevelRecord {
         std::collections::BTreeMap<crate::game::world::MadeAt, crate::game::building::MadeOf>,
     /// The paint on floor plates, by `(x, y)`. SAVE_VERSION 85+.
     pub tile_paint: std::collections::BTreeMap<(u16, u16), crate::game::world::Paint>,
+    /// The veins in its rock and what is marked to be mined. SAVE_VERSION
+    /// 148+.
+    pub veins: crate::game::world::Veins,
     /// What each wreck was, by `(x, y)`. SAVE_VERSION 53+.
     pub tile_wrecks: std::collections::BTreeMap<(u16, u16), crate::game::world::Wreck>,
     /// Wall fixtures, by where they hang (`(x, y, wall)`, see
@@ -448,6 +455,8 @@ mod tests {
                 lowest: 0,
                 owner: crate::game::grid::GridOwner::Player,
                 mining_on: false,
+                auto_mine: false,
+                mined: Default::default(),
                 unfinished: false,
                 pipes: Vec::new(),
                 name: String::new(),
@@ -470,6 +479,7 @@ mod tests {
                     tile_materials: Default::default(),
                     tile_made: Default::default(),
                     tile_paint: Default::default(),
+                    veins: Default::default(),
                     tile_wrecks: Default::default(),
                     fixtures: Default::default(),
                     map_width: 10,

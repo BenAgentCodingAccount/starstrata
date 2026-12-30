@@ -150,6 +150,7 @@ fn demo_map_contains_all_7_tile_kinds() {
                     | TileKind::MorgueSlab
                     | TileKind::Incinerator
                     | TileKind::EjectionChute
+                    | TileKind::OreBin
                     | TileKind::Bunk
                     | TileKind::Locker
                     | TileKind::Hydroponics
@@ -157,7 +158,7 @@ fn demo_map_contains_all_7_tile_kinds() {
                     | TileKind::OxygenGenerator
                     | TileKind::Battery
                     | TileKind::AsteroidRock
-                    | TileKind::RareOreVein
+                    | TileKind::OreVein
                     | TileKind::MiningModule
                     | TileKind::LaserTurret
                     | TileKind::Refinery

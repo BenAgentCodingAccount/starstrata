@@ -7,6 +7,7 @@ use crate::game::sector::{drive_tank, nearby, SectorId};
 use crate::game::systems::FLIGHT_SPEED;
 use crate::game::thrust::{push, Push};
 use crate::game::trig::rotate;
+use crate::game::view::MiningView;
 use crate::game::world::{TileKind, TileMap};
 
 /// Another grid in the ship's sector.
@@ -54,10 +55,8 @@ pub struct HelmView {
     pub power: (u32, u32),
     /// What that network's batteries hold, and the most they can.
     pub stored: (u32, u32),
-    /// Whether its mining modules are on; `None` without any.
-    pub mining: Option<bool>,
-    /// What each of them does while they are on.
-    pub mining_lines: Vec<String>,
+    /// Its mining; `None` without a mining module.
+    pub mining: Option<MiningView>,
     /// The nearest first.
     pub contacts: Vec<HelmContact>,
 }
@@ -78,7 +77,7 @@ pub(super) fn degrees(angle: u16) -> u16 {
 /// What `grid` is called; a rock has no name of its own.
 fn contact_name(grid: &Grid) -> String {
     let map = grid.level(grid.levels.lowest()).map(|l| &l.tile_map);
-    let is_rock = |k: &TileKind| matches!(k, TileKind::AsteroidRock | TileKind::RareOreVein);
+    let is_rock = |k: &TileKind| matches!(k, TileKind::AsteroidRock | TileKind::OreVein);
     let rock = |m: &TileMap| m.cells().0.iter().any(is_rock);
     match grid.name.is_empty() && map.is_some_and(rock) {
         true => "Asteroid".to_string(),
@@ -117,8 +116,7 @@ impl GameEngine {
             fuel: drive_tank(&self.ecs, grids, ship.id),
             power: (net.demand, net.supply),
             stored: (net.stored, net.storage),
-            mining: self.mining_switch(),
-            mining_lines: self.mining_lines(),
+            mining: self.mining_view(),
             contacts: self.contacts(ship, up, dock.as_ref().ok().map(|l| l.parent.grid)),
             dock: dock.map(|_| ()),
         })

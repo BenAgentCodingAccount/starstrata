@@ -3,6 +3,7 @@
 
 use std::time::Duration;
 
+use starstrata::game::world::Position;
 use starstrata::game::GameEngine;
 use starstrata::render::atmos_colors::AtmosOverlayMode;
 use starstrata::render::graphics::debug_overlay_text;
@@ -92,7 +93,10 @@ pub(super) fn compose_frame(
     if let Some(cam) = camera(backend) {
         starstrata::render::mood_marks::push_mood_marks(&mut snapshot, engine, cam);
         starstrata::render::job_bars::push_job_bars(&mut snapshot, engine, cam);
+        starstrata::render::lot_notes::push_lot_notes(&mut snapshot, engine, cam);
     }
+    let rock = super::rock_pointer::pointed(engine, backend, handler, ui);
+    starstrata::render::rock_marks::push_rock_marks(&mut snapshot, engine, rock);
     super::pointer::push(&mut snapshot, engine, backend, ui);
     let below = super::rts_bar::places_bottom(engine, backend, ui);
     push_atmos_legend(&mut snapshot, backend.width(), below);
@@ -126,7 +130,7 @@ pub(super) fn compose_frame(
     snapshot.ui.extend(log);
     push_inventory(&mut snapshot, engine, backend, handler, ui);
     update_hover(engine, backend, handler, ui);
-    push_hover(&mut snapshot, engine, backend, ui);
+    push_hover(&mut snapshot, engine, backend, (ui, rock));
     let dragged = ui.selection.box_elements(handler, backend);
     snapshot.ui.extend(dragged);
     if let Some(action) = &snapshot.player_action {
@@ -309,25 +313,29 @@ fn push_crosshair(
     snapshot.ui.extend(cross);
 }
 
-/// The hovered tile's outline (not while aiming), and its description in the bottom-right.
+/// The hovered tile's outline (not while aiming), and its description in the
+/// bottom-right; of the `rock` pointed at in mining mode, what it holds.
 fn push_hover(
     snapshot: &mut RenderSnapshot,
     engine: &GameEngine,
     backend: &RenderBackend,
-    ui: &UiState,
+    (ui, rock): (&UiState, Option<Position>),
 ) {
-    let Some((_, _, look)) = &ui.hover else {
-        return;
+    let lines = match (rock, &ui.hover) {
+        (Some(at), _) => engine.rock_lines(at),
+        (None, Some((_, _, look))) => {
+            if !ui.aiming {
+                let outline = starstrata::render::mouse::outline_element(look.x, look.y);
+                snapshot.ui.insert(0, outline);
+            }
+            starstrata::render::mouse::tooltip_lines(
+                look,
+                ui.view.debug_overlay,
+                !snapshot.lighting_enabled,
+            )
+        }
+        (None, None) => return,
     };
-    if !ui.aiming {
-        let outline = starstrata::render::mouse::outline_element(look.x, look.y);
-        snapshot.ui.insert(0, outline);
-    }
-    let lines = starstrata::render::mouse::tooltip_lines(
-        look,
-        ui.view.debug_overlay,
-        !snapshot.lighting_enabled,
-    );
     // Over the free camera's bar, if it shows.
     let bottom = super::rts_bar::top(engine, backend, ui).unwrap_or(backend.height());
     // Over the log's bar, or beside the log when it is open.
@@ -360,7 +368,8 @@ fn push_message(
     // the bottom edge or half the text is drawn off-screen.
     let win = (backend.width(), backend.height());
     let y = if engine.piloting().is_some() {
-        starstrata::render::ui::console::helm::keys_top(win).saturating_sub(36)
+        starstrata::render::ui::console::helm::keys_top(win, engine.mining_switch() == Some(true))
+            .saturating_sub(36)
     } else if snapshot.player_action.is_some() {
         starstrata::render::ui::action_bar_top(backend.height()).saturating_sub(64)
     } else {

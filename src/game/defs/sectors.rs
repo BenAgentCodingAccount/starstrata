@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::Defs;
+use super::{AsteroidsDef, Defs};
 use crate::game::sector::{SectorId, SiteKind, SiteSignature};
 
 /// The least and the most of something, both included.
@@ -30,8 +30,11 @@ pub struct SectorsDef {
     pub home: HomeDef,
     pub away: ArrivalDef,
     pub first_field: FirstFieldDef,
-    /// Ore veins in each asteroid of a field.
+    /// How rich a field is, and how far from home, in map units, one is
+    /// richer by one.
     pub richness: Span,
+    pub richer_every: u16,
+    pub asteroids: AsteroidsDef,
     pub veins: VeinsDef,
     /// What else there is, in the order it is put on the map.
     pub kinds: Vec<SiteKindDef>,
@@ -49,7 +52,7 @@ pub struct VeinsDef {
     pub one_more_every: u16,
     /// The most one is above or below that.
     pub spread: u8,
-    /// How much better a rare ore vein is.
+    /// How much better a rich vein is.
     pub rich: u8,
 }
 
@@ -308,6 +311,12 @@ impl SectorsDef {
         let ok = |l: &LootDef| is_item(l.item) && l.count.0 > 0 && span(l.count) && l.weight > 0;
         if !span(self.richness) || !span(self.derelict.stacks) || loot.is_empty() {
             return Some("richness and the derelicts' stacks are (least, most)".into());
+        }
+        if self.richer_every == 0 {
+            return Some("richer_every is a distance above 0".into());
+        }
+        if let Some(why) = self.asteroids.fault(&is_item) {
+            return Some(why);
         }
         let bad = loot.iter().find(|l| !ok(l))?;
         Some(format!("bad loot: {bad:?}"))

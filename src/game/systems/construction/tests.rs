@@ -117,6 +117,7 @@ fn site_options_floor_variety() {
             SiteAction::Build(crate::game::construction::Structure::MorgueSlab),
             SiteAction::Build(crate::game::construction::Structure::Incinerator),
             SiteAction::Build(crate::game::construction::Structure::EjectionChute),
+            SiteAction::Build(crate::game::construction::Structure::OreBin),
             crate::game::construction::SiteAction::Deconstruct,
         ]
     );

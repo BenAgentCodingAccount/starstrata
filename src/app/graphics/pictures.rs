@@ -569,7 +569,7 @@ impl Shown {
     /// At the helm of the shuttle in space, its mining module two tiles off
     /// a wall of rock and half through the first of it.
     fn mine(&mut self) {
-        use starstrata::game::world::{Heading, Piloting, TileKind, TileMap};
+        use starstrata::game::world::{Heading, Piloting, TileKind};
         use starstrata::game::{demo_scene::SHUTTLE_HELM as HELM, GridId, GridTransform};
         let ship = GridId(1);
         let grids = self.engine.grids_mut();
@@ -577,6 +577,7 @@ impl Shown {
         let shuttle = grids.get_mut(ship).unwrap();
         shuttle.sector = starstrata::game::sector::SectorId::ASTEROID_BELT;
         shuttle.mining_on = true;
+        shuttle.auto_mine = true;
         shuttle.transform = GridTransform::at_tile(900, 900, 0);
         shuttle.previous_transform = shuttle.transform;
         let map = &mut shuttle.level_mut(0).unwrap().tile_map;
@@ -586,9 +587,12 @@ impl Shown {
         }
         map.set_tile(13, 4, TileKind::MiningModule).unwrap();
         map.set_heading(13, 4, Heading::E).unwrap();
-        let rock = TileMap::filled(6, 9, TileKind::AsteroidRock);
-        let id = grids.spawn_grid(rock, GridTransform::at_tile(916, 900, 0), true);
-        grids.get_mut(id).unwrap().sector = starstrata::game::sector::SectorId::ASTEROID_BELT;
+        let defs = &starstrata::game::defs::Defs::builtin().sectors.asteroids;
+        let rocks = starstrata::game::sector::belt::asteroid_belt(defs, 5, 4);
+        for ((rock, _), at) in rocks.into_iter().zip([(915, 895), (893, 878), (917, 917)]) {
+            let id = grids.spawn_grid(rock, GridTransform::at_tile(at.0, at.1, 0), true);
+            grids.get_mut(id).unwrap().sector = starstrata::game::sector::SectorId::ASTEROID_BELT;
+        }
         let player = self.engine.player().unwrap();
         self.engine.ecs.entity_mut(player).insert((
             Position::new(ship, HELM.0, HELM.1 + 1, 0),
@@ -1027,7 +1031,7 @@ fn alerts(s: &mut Shown) {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 158] = [
+const SCENES: [Scene; 159] = [
     // Micrometeoroids seen on their way: the alert, and the log.
     ("meteoroids-coming", |s| {
         s.free();
@@ -1353,6 +1357,25 @@ const SCENES: [Scene; 158] = [
         cam.set_position(7.5, 9.5);
     }),
     ("mining", |s| s.mine()),
+    // A while in, with some rock marked and more pointed at.
+    ("mining-marked", |s| {
+        s.mine();
+        for _ in 0..500 {
+            s.engine.tick();
+        }
+        let rock = s.engine.grids().iter().map(|g| g.id).max().unwrap();
+        let rock = starstrata::game::GridId(rock.0 - 2);
+        for (x, y) in [(5, 8), (6, 8), (6, 9), (7, 9), (5, 5)] {
+            let at = Position::new(rock, x, y, 0);
+            s.engine.enqueue(s.engine.mark_toggle(at));
+            s.engine.tick();
+        }
+        for _ in 0..75 {
+            s.engine.tick();
+        }
+        s.send(&[I::ZoomOut; 9]);
+        s.point((1000, 412));
+    }),
     ("helm", |s| {
         use starstrata::game::world::PlayerCommand::Helm;
         s.mine();

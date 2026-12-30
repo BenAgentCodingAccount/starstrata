@@ -184,6 +184,11 @@ pub struct Grid {
     /// Whether its mining modules drill, switched at its helm
     /// ([`crate::game::mining`]). Off at first. Saved.
     pub mining_on: bool,
+    /// Whether they mine whatever is in reach, not only what is marked. Off
+    /// at first. Saved.
+    pub auto_mine: bool,
+    /// What they have brought in since it last undocked. Saved.
+    pub mined: crate::game::mining::Trip,
     /// Its pipes and what is in them ([`crate::game::pipes`]). The nets
     /// are saved.
     pub pipes: crate::game::pipes::Pipes,
@@ -264,6 +269,8 @@ impl Grid {
             levels: levels.into(),
             sector: SectorId::HOME,
             mining_on: false,
+            auto_mine: false,
+            mined: Default::default(),
             unfinished: false,
             pipes: Default::default(),
             signals: Default::default(),

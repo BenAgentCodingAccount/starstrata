@@ -9,6 +9,7 @@
 
 pub mod helm;
 pub mod machine;
+mod mining;
 
 use super::shape::{Kind, Shape};
 use super::theme::{self, Rgba};

@@ -10,7 +10,8 @@ use crate::render::ui::widgets::{bar, boxed, button, label, Ink, Look, Rich};
 use crate::render::ui::{theme, Align, Rect, UiElement};
 
 const LINE: i32 = 26;
-/// How rich a field is with this many veins to an asteroid, at least.
+/// From what richness on a field is called so.
+const VERY_RICH: u16 = 7;
 const RICH: u16 = 5;
 const FAIR: u16 = 3;
 
@@ -198,12 +199,12 @@ fn what(site: &MapSite) -> Vec<Rich> {
         }
         if let (SiteKind::AsteroidField, Some(richness)) = (kind, richness) {
             let how = match richness {
+                VERY_RICH.. => "very rich",
                 RICH.. => "rich",
                 FAIR.. => "fair",
                 _ => "poor",
             };
-            let ore = Rich::from("Ore: ").ink(Ink::Ore, how);
-            out.push(ore.plain(&format!(", veins to an asteroid: {richness}")));
+            out.push(Rich::from("Ore: ").ink(Ink::Ore, how));
         }
     }
     out.extend(match kind {

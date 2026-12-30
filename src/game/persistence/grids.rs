@@ -28,6 +28,8 @@ pub(super) fn grid_record(grid: &Grid) -> GridRecord {
         levels: grid.levels.iter().map(|(_, l)| level_record(l)).collect(),
         owner: grid.owner,
         mining_on: grid.mining_on,
+        auto_mine: grid.auto_mine,
+        mined: grid.mined.clone(),
         unfinished: grid.unfinished,
         pipes: grid.pipes.nets.clone(),
         name: grid.name.clone(),
@@ -73,6 +75,7 @@ fn level_record(level: &Level) -> LevelRecord {
         tile_materials: map.materials().clone(),
         tile_made: map.all_made().clone(),
         tile_paint: map.painted().clone(),
+        veins: map.veins().clone(),
         tile_wrecks: map.wrecks().clone(),
         fixtures: map.fixtures().clone(),
         map_width: w,
@@ -128,6 +131,8 @@ pub(super) fn grid_from_record(
     grid.sector = record.sector;
     grid.owner = record.owner;
     grid.mining_on = record.mining_on;
+    grid.auto_mine = record.auto_mine;
+    grid.mined.clone_from(&record.mined);
     grid.unfinished = record.unfinished;
     if !crate::game::pipes::are_valid(&record.pipes) {
         return Err(bad(format!("grid {}'s pipes are out of order", record.id)));
@@ -269,6 +274,11 @@ fn level_from_record(record: &LevelRecord, defs: &Defs) -> Result<Level, LoadErr
         on_map(at.0, at.1, "what something is made of")?;
         tile_map.set_made(at, made.clone()).map_err(set_failed)?;
     }
+    let known = |v: &crate::game::world::Vein| defs.item(v.ore).is_some();
+    if !record.veins.tiles.values().all(known) {
+        return Err(bad("a vein is of no ore there is".to_string()));
+    }
+    tile_map.restore_veins(&record.veins).map_err(set_failed)?;
     for (&(x, y), &paint) in &record.tile_paint {
         on_map(x, y, "paint")?;
         if paint.is_plain() || !defs.paint.knows(paint) || !tile_map.takes_paint(x, y) {

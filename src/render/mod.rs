@@ -42,6 +42,8 @@ pub mod job_bars;
 pub mod landing;
 #[cfg(feature = "graphics")]
 pub mod lighting;
+#[cfg(feature = "graphics")]
+pub mod lot_notes;
 pub mod medical_text;
 #[cfg(feature = "graphics")]
 pub mod mood_marks;
@@ -52,6 +54,8 @@ pub mod order_lines;
 pub mod pointer;
 #[cfg(feature = "graphics")]
 pub mod reorient;
+#[cfg(feature = "graphics")]
+pub mod rock_marks;
 pub mod rts_bar;
 #[cfg(feature = "graphics")]
 pub mod selection;

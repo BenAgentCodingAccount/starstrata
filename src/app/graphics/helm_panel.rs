@@ -1,8 +1,8 @@
 //! The helm's display ([`starstrata::render::ui::console::helm`]): there
 //! for as long as the possessed person is at a helm, round the edges of the
 //! screen, so the ship is flown with it on. Its buttons are clicked, or
-//! pressed with the keys on them: F docks or undocks, X switches mining, M
-//! opens the system map to pick where the ship goes, and E stands up.
+//! pressed with the keys on them: F docks or undocks, X switches mining
+//! mode and Z auto-mine, M opens the system map to pick where the ship goes, and E stands up.
 
 use starstrata::game::view::HelmView;
 use starstrata::game::world::PlayerCommand;
@@ -46,9 +46,15 @@ pub(super) fn elements(
     view.map_or(Vec::new(), |v| helm::elements(v, win(backend), cursor))
 }
 
+/// Whether the ship is in mining mode.
+fn mines(engine: &GameEngine) -> bool {
+    engine.mining_switch() == Some(true)
+}
+
 /// Whether framebuffer pixel `fb` is on the display.
 pub(super) fn covers(fb: (f32, f32), engine: &GameEngine, backend: &RenderBackend) -> bool {
-    engine.piloting().is_some() && helm::covers(win(backend), (fb.0 as i32, fb.1 as i32))
+    let at = (fb.0 as i32, fb.1 as i32);
+    engine.piloting().is_some() && helm::covers(win(backend), mines(engine), at)
 }
 
 /// Take `input` if it is one of the display's keys, or a click on it.
@@ -67,6 +73,7 @@ pub(super) fn press(
     let key = match input {
         I::Reload => Some(HelmKey::Dock),
         I::SwapHands => Some(HelmKey::Mining),
+        I::Wield => Some(HelmKey::AutoMine),
         I::ItemMenu => Some(HelmKey::Map),
         I::Interact => Some(HelmKey::Leave),
         I::MouseLeft { x, y } | I::MouseRight { x, y } => {
@@ -75,7 +82,8 @@ pub(super) fn press(
                 return false;
             }
             let left = matches!(input, I::MouseLeft { .. });
-            helm::key_at(win(backend), (fb.0 as i32, fb.1 as i32)).filter(|_| left)
+            let at = (fb.0 as i32, fb.1 as i32);
+            helm::key_at(win(backend), mines(engine), at).filter(|_| left)
         }
         _ => return false,
     };
@@ -95,6 +103,10 @@ fn act(key: HelmKey, engine: &mut GameEngine, ui: &mut UiState) {
         HelmKey::Mining => match engine.mining_switch() {
             Some(on) => engine.enqueue(PlayerCommand::SetMining { on: !on }),
             None => ui.say("This ship has no mining module"),
+        },
+        HelmKey::AutoMine => match engine.mining_view() {
+            Some(m) if m.on => engine.enqueue(PlayerCommand::SetAutoMine { on: !m.auto }),
+            _ => ui.say("Auto-mine is for mining mode: X"),
         },
         HelmKey::Map => ui.screens.push(SystemMapScreen::open(engine, true)),
         HelmKey::Leave => engine.enqueue(PlayerCommand::LeaveHelm),
@@ -177,12 +189,27 @@ mod tests {
     }
 
     #[test]
+    fn auto_mine_is_switched_only_in_mining_mode() {
+        let mut s = scene();
+        let auto = |s: &Scene| s.engine.mining_view().unwrap().auto;
+        assert!(s.press(StarstrataInput::Wield));
+        assert!(s.ui.current_message().is_some(), "it says what it is for");
+        s.engine.tick();
+        assert!(!auto(&s));
+        assert!(s.press(StarstrataInput::SwapHands));
+        s.engine.tick();
+        assert!(s.press(StarstrataInput::Wield));
+        s.engine.tick();
+        assert!(auto(&s));
+    }
+
+    #[test]
     fn clicks_on_it_are_its_own_and_say_why_nothing_comes_of_them() {
         let mut s = scene();
         let on = |key| {
             let all = (0..1280).flat_map(|x| (0..720).step_by(8).map(move |y| (x, y)));
             all.into_iter()
-                .find(|&at| helm::key_at((1280, 720), at) == Some(key))
+                .find(|&at| helm::key_at((1280, 720), false, at) == Some(key))
                 .unwrap()
         };
         let (x, y) = on(HelmKey::Mining);

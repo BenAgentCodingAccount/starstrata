@@ -6,8 +6,8 @@ use super::{tinted, visible_tiles, DrawLayer, ImageKey, Quad};
 use crate::game::world::Heading;
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::frame::RenderAssets;
-use crate::render::graphics::tilemap_renderer::{runs_upright, SpriteSlot, TileSource};
-use crate::render::snapshot::TileCoat;
+use crate::render::graphics::tilemap_renderer::{runs_upright, turn_mask, SpriteSlot, TileSource};
+use crate::render::snapshot::{SpriteId, TileCoat};
 
 /// The coats of `l`'s tiles in view, each lit and stood up as its tile is.
 /// They go over every tile of the layer and under its marks.
@@ -39,7 +39,9 @@ pub fn push_coats(assets: &RenderAssets, l: &DrawLayer, camera: &Camera, quads: 
         };
         let flip = coat.picture.is_none() && look.flip_x;
         let mut quad = slot_quad(slot, &look, l.layer.atmos_overlay, rect, flip);
-        if let Some(id) = coat.picture {
+        if let Some(first) = coat.picture {
+            let sides = coat.goes_on.map_or(0, |sides| turn_mask(sides, turns));
+            let id = first + SpriteId::from(sides);
             // A pane in a wall going north and south is seen from the side.
             let heading = match look.source {
                 TileSource::Sprite(SpriteSlot::Joined(_, m)) if runs_upright(m) => Heading::E,

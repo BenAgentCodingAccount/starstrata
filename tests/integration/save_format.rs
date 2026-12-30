@@ -202,6 +202,11 @@ fn sample_commands() -> Vec<PlayerCommand> {
             to: starstrata::game::sector::SectorId(1),
         },
         PlayerCommand::SetMining { on: true },
+        PlayerCommand::SetAutoMine { on: true },
+        PlayerCommand::MarkRock {
+            at: starstrata::game::world::Position::primary(1, 2),
+            on: true,
+        },
         PlayerCommand::Helm {
             forward: 1,
             strafe: -1,
@@ -545,6 +550,7 @@ fn sample_defs() -> starstrata::game::Defs {
                 capacity_ml: 4000,
                 max_item_ml: 1000,
                 allows: vec!["tool".to_string()],
+                passes_on: true,
             }),
             tags: vec!["tool".to_string()],
             suit_storage_allows: vec!["tank".to_string()],
@@ -708,6 +714,7 @@ fn sample_defs() -> starstrata::game::Defs {
                 capacity_ml: 100_000,
                 max_item_ml: 25_000,
                 allows: vec!["food".to_string()],
+                passes_on: true,
             }),
             battery: Some(starstrata::game::defs::BatteryDef {
                 capacity: 100,
@@ -717,7 +724,6 @@ fn sample_defs() -> starstrata::game::Defs {
             mining: Some(starstrata::game::defs::MiningDef {
                 range_tiles: 6,
                 mine_ticks: 100,
-                yield_per_cycle: 2,
                 helm_pct: 200,
                 mounts_on: vec![TileKind::Wall],
             }),
@@ -1152,6 +1158,8 @@ fn sample_state() -> SimState {
             lowest: -1,
             owner: starstrata::game::grid::GridOwner::Faction(2),
             mining_on: false,
+            auto_mine: true,
+            mined: starstrata::game::mining::Trip(vec![(105, 12)]),
             unfinished: false,
             pipes: vec![starstrata::game::pipes::PipeNet {
                 water: 7,
@@ -1171,6 +1179,19 @@ fn sample_state() -> SimState {
                 stockpiles: [((3, 3), starstrata::game::defs::StockpileFilter::Materials)]
                     .into_iter()
                     .collect(),
+                veins: starstrata::game::world::Veins {
+                    main: Some(105),
+                    tiles: [(
+                        (1, 2),
+                        starstrata::game::world::Vein {
+                            ore: 105,
+                            rich: starstrata::game::world::Richness::Rich,
+                        },
+                    )]
+                    .into_iter()
+                    .collect(),
+                    marked: [(1, 2)].into_iter().collect(),
+                },
                 tile_headings: [((2, 3), starstrata::game::heading::Heading::W)]
                     .into_iter()
                     .collect(),
@@ -1905,7 +1926,7 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (69, 0x71ed_6ad3_72f1_ac1d),
     // 70: sectors (`sectors.ron`, `GridRecord::sector`, `Projectile::sector`,
     // `PlayerCommand::Transit`), tile kinds `AsteroidRock` (32, was `Rock`)
-    // and `RareOreVein` (34).
+    // and `OreVein` (34).
     (70, 0xe940_c074_d850_c341),
     // 71: laser turrets (tile kind `LaserTurret`, 35, and its structure, tile
     // definitions' `turret`, `LevelRecord::turrets`), `Projectile::weapon`
@@ -2142,6 +2163,11 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // of 120 power that warn by the time left: `FuelDef::urgent_below` and
     // `warn_ticks`, `ItemText::note`.
     (147, 0x8dbf49d828d68299),
+    // 148: veins of ore in asteroids and the rock marked to be mined
+    // (`LevelRecord::veins`), `GridRecord::auto_mine` and `mined`, the
+    // commands `SetAutoMine` and `MarkRock`, ore bins; `AsteroidsDef` anew,
+    // without `MiningDef::yield_per_cycle`.
+    (148, 0x7c6c914788cbc45e),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

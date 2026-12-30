@@ -159,6 +159,11 @@ mod tests {
                 to: crate::game::sector::SectorId::ASTEROID_BELT,
             },
             PlayerCommand::SetMining { on: true },
+            PlayerCommand::SetAutoMine { on: true },
+            PlayerCommand::MarkRock {
+                at: crate::game::world::Position::new(crate::game::GridId(2), 3, 4, -1),
+                on: true,
+            },
             PlayerCommand::Helm {
                 forward: -1,
                 strafe: 1,

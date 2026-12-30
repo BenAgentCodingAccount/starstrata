@@ -345,27 +345,42 @@ data cables through ports.
 `src/game/mining/`:
 
 - **An asteroid is a grid**, anchored and nobody's, of `AsteroidRock` and
-  `RareOreVein` tiles on Space, in the belt's sector. Rock collides, and it
+  `OreVein` tiles on Space, in the belt's sector: lumpy, with craters and
+  notches (`sector/belt.rs`). Which ore a vein tile holds and how rich it is
+  is kept beside the tiles (`world/tile_vein.rs`, saved), as is what the
+  asteroid is mainly of; amounts, colours and grains are the `asteroids` of
+  `sectors.ron`. The vein's picture is laid over the rock's in the ore's
+  colour (`render/snapshot/veins.rs`). Rock collides, and it
   takes a lot to break it but by mining (breaking gives no ore). It glows a little (`glow`),
   or it could not be seen.
 - **A module hangs outside**: a Space tile with a hull wall behind it, open
   floor behind that, and Space in front. It faces away from the hull whoever
   builds it, and leaves Space when it is taken down.
-- **On and off** at the ship's helm, all its modules at once
+- **Mining mode** at the ship's helm switches all its modules at once
   (`PlayerCommand::SetMining`, `Grid::mining_on`, saved): off to begin with,
-  and left as it is when nobody is there. Off, they draw no power.
+  and left as it is when nobody is there. Off, they draw no power, and
+  nothing of mining shows at the helm but its button.
+- **What it mines.** Rock the player marked (`MarkRock`, kept with the veins),
+  and with auto-mine on (`SetAutoMine`, `Grid::auto_mine`, saved) any vein,
+  then any rock (`mining/reach.rs`). What rock holds is told only where
+  `GameEngine::reads_rock` says so, the place for a scanner later on.
 - **Power** comes through the hull: it joins the cables in or beside its wall.
-- **Reach.** It drills the nearest rock in the quarter in front of it, up to
+- **Reach.** Of that, the nearest in the quarter in front of it, up to
   `range_tiles`, wherever the ship is turned. Other hulls in between don't stop
   it yet.
-- **A cycle** takes one rock tile and leaves one of its ores (by share, from
-  `SimRng`) behind the hull, on the piles there. Work done is kept while it
-  waits (`Level::mining`, saved).
+- **A cycle** takes one rock tile and puts all it holds behind the hull: into
+  the storage unit there as far as it takes it (an ore bin), the rest on the
+  floor. Plain rock gives one of its ores (by share, from `SimRng`). Work done
+  is kept while it waits (`Level::mining`, saved). What came in since the ship
+  undocked is counted (`Grid::mined`, `mining/haul.rs`).
 - **On screen** (`render/drilling.rs`): a beam from the drill to its rock,
   chips and sparks off it, and an outline on the rock tile that fills as it
-  goes. At that ship's helm a line says what each module does
-  (`mining::status`).
-- **Unloading.** Crew carry ore off a docked ship to a stockpile that takes it.
+  goes. At that ship's helm a pane tells of each module and of
+  the trip (`view/mining.rs`, `render/ui/console/mining.rs`), marked rock is
+  outlined (`render/rock_marks.rs`) and what comes in rises from the drill as
+  a note (`render/lot_notes.rs`).
+- **Unloading.** Crew carry ore off a docked ship to a stockpile that takes it,
+  out of its bins too (`passes_on` in `tiles.ron`: things only wait there).
   Anything carried from one grid to another is said on screen as it is lifted
   (`activity::other::unloading`), or a cargo would seem to vanish.
 
@@ -533,7 +548,8 @@ data cables through ports.
   they change; an open menu sends all zeros. WASD and the arrows don't walk
   or turn the player while piloting. The helm's display is up all the while
   (`render/ui/console/helm.rs`): F undocks, or docks (dim with the reason
-  when it can't), X switches mining, M opens the system map to pick where
+  when it can't), X switches mining
+  mode and Z auto-mine, M opens the system map to pick where
   the ship goes, and E stands up.
 - **Drawing between ticks.** Each grid keeps `previous_transform` (set at
   the start of every tick; presentation only, never saved or hashed).

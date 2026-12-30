@@ -16,6 +16,8 @@ pub enum Status {
     NoBay,
     /// No rock with ore in reach.
     NoRock,
+    /// None that is marked, and auto-mining is off.
+    NoneMarked,
     /// Drilling the rock tile at `rock`, `pct` percent of it done.
     Drilling {
         rock: Position,
@@ -32,6 +34,7 @@ impl Status {
             Status::Unpowered => "Mining: no power".to_string(),
             Status::NoBay => "Mining: blocked, no open floor behind the hull".to_string(),
             Status::NoRock => "Mining: no rock in reach".to_string(),
+            Status::NoneMarked => "Mining: no marked rock in reach".to_string(),
             Status::Drilling { kind, pct, .. } => {
                 format!("Mining: {} {pct}%", defs.tile_name(kind))
             }
@@ -56,7 +59,10 @@ pub fn status(grids: &Grids, defs: &Defs, at: Position) -> Option<Status> {
         return Some(Status::NoBay);
     }
     let Some(rock) = target(grids, defs, at) else {
-        return Some(Status::NoRock);
+        return Some(match grid.auto_mine {
+            true => Status::NoRock,
+            false => Status::NoneMarked,
+        });
     };
     let kind = grids.get(rock.grid)?.level(rock.z)?;
     let kind = kind.tile_map.tile(rock.x, rock.y)?;

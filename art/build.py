@@ -16,7 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 from draw import clothing, crops, effects, food, furniture, games, ground, held, hull, machines, materials, morgue  # noqa: E402
-from draw import medical, openings, organs, paint, people, tools, ways, weapons, worn  # noqa: E402
+from draw import medical, openings, organs, paint, people, tools, veins, ways, weapons, worn  # noqa: E402
 from draw.finish import item, on_deck  # noqa: E402
 from kit import Canvas  # noqa: E402
 
@@ -104,7 +104,7 @@ def tiles():
         for i, h in enumerate("nesw"):
             yield f"tiles/paint/{f.__name__}_{h}", lambda f=f, i=i: f(i)
     # What joins its neighbours: one for each set of sides, and by itself.
-    joined = [(ground, n) for n in ("wall", "rock", "ore_vein", "roof")]
+    joined = [(ground, n) for n in ("wall", "rock", "roof")]
     joined += [(openings, n) for n in ("door_closed", "door_open", "airlock_sealed", "airlock_open", "window",
                                        "window_broken", "roof_window", "roof_door", "roof_airlock")]
     for module, name in joined:
@@ -112,6 +112,11 @@ def tiles():
         yield f"tiles/{name}", lambda f=f: f(0)
         for mask in range(16):
             yield f"tiles/{name}/{name}_{mask_name(mask)}", lambda f=f, m=mask: f(m)
+    # Ore, laid over rock.
+    for grain in veins.GRAINS:
+        for mask in range(16):
+            yield f"tiles/veins/{grain}_{mask_name(mask)}", lambda g=grain, m=mask: veins.vein(g, m)
+    yield "tiles/veins/glint", veins.glint
     # Laid over a window: `_s` in a wall going east and west, `_e` north and south.
     for h, up in (("s", False), ("e", True)):
         yield f"tiles/window_glass_{h}", lambda up=up: openings.window_glass(up)
@@ -155,6 +160,7 @@ def tiles():
     yield "tiles/machine_broken", lambda: on_deck(machines.machine_broken)
     for name in ("signal_button", "signal_switch", "signal_switch_on", "signal_sensor"):
         yield f"tiles/{name}", lambda f=getattr(machines, name): on_deck(f)
+    yield "tiles/ore_bin", lambda: on_deck(machines.ore_bin)
     yield "tiles/card_table", lambda: on_deck(games.card_table)
     yield "tiles/cable_riser", lambda: on_deck(ways.cable_riser)
     for which in ("up", "down", "both"):

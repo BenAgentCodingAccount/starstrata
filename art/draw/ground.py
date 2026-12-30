@@ -152,18 +152,6 @@ def rock(mask):
     return _rock(mask, face)
 
 
-def ore_vein(mask):
-    def face(c):
-        for a, b in (((4, 9), (12, 4)), ((13, 16), (20, 11)), ((20, 11), (27, 12)), ((6, 22), (13, 20)),
-                     ((19, 23), (25, 19))):
-            c.add(line(*a, *b, 1.7), PURPLE, 3, round=1.6)
-        # Crystals standing out of it.
-        for x, y in ((8, 6.5), (17, 13.5), (24, 11.5), (9.5, 21.5), (22, 21.5)):
-            c.add(poly((x - 1.4, y + 1), (x - .8, y - 1.6), (x + .2, y - 2.6), (x + 1.2, y - 1), (x + 1.4, y + 1)), PURPLE, 4, round=.8)
-            c.flat(line(x - .3, y - 1.8, x - .5, y + .4, .3), on(PURPLE[6])).flat(line(x + .5, y - 1, x + .6, y + .4, .3), on(PURPLE[5]))
-    return _rock(mask, face)
-
-
 FACE = 12  # How much of a wall's front is seen under its top.
 
 

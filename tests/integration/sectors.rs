@@ -22,6 +22,7 @@ fn miner() -> GameEngine {
     undock(engine.grids_mut(), SHIP, |_| false).expect("starts docked");
     let ship = engine.grids_mut().get_mut(SHIP).unwrap();
     ship.mining_on = true;
+    ship.auto_mine = true;
     let map = &mut ship.level_mut(0).unwrap().tile_map;
     map.set_tile(MODULE.0, MODULE.1, TileKind::MiningModule)
         .unwrap();
