@@ -325,8 +325,20 @@ impl TryFrom<u8> for TileShape {
 pub fn takes_shape(kind: TileKind) -> bool {
     matches!(
         kind,
-        TileKind::Wall | TileKind::Window | TileKind::BrokenWindow
+        TileKind::Wall | TileKind::Window | TileKind::BrokenWindow | TileKind::AsteroidRock
     )
+}
+
+/// The turn of a shape for a corner, where just two sides next to each
+/// other, by side ([`side_of`]), are `solid`; `None` anywhere else.
+pub fn corner_turn(solid: [bool; 4]) -> Option<u8> {
+    match solid {
+        [false, false, true, true] => Some(0),
+        [true, false, false, true] => Some(1),
+        [true, true, false, false] => Some(2),
+        [false, true, true, false] => Some(3),
+        _ => None,
+    }
 }
 
 /// The tile beside one, by side ([`side_of`]).

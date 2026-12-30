@@ -29,7 +29,9 @@ pub use subfloor::*;
 pub use tile_made::MadeAt;
 pub use tile_map::*;
 pub use tile_paint::{Marking, Paint};
-pub use tile_shape::{side_of, takes_shape, ShapeFacts, ShapeForm, TileShape, BESIDE, PARTS};
+pub use tile_shape::{
+    corner_turn, side_of, takes_shape, ShapeFacts, ShapeForm, TileShape, BESIDE, PARTS,
+};
 pub use tile_vein::{Richness, Vein, Veins};
 pub use tile_wreck::Wreck;
 

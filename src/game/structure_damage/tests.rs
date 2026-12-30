@@ -202,3 +202,19 @@ fn floors_storage_and_missing_tiles_never_break() {
     let result = with_grids(&mut engine.ecs, |w, g| hit_tile(w, g, off, BREACH));
     assert_eq!(result, TileHit::Unbreakable);
 }
+
+#[test]
+fn a_slanted_wall_shot_away_is_planned_anew_as_slanted() {
+    use crate::game::blueprint::Blueprint;
+    use crate::game::world::{ShapeForm, TileShape};
+    let shape = TileShape::new(ShapeForm::Slant, 2, false);
+    let mut engine = room_with(TileKind::Wall);
+    let map = engine.tile_map_mut();
+    map.set_shape(SPOT.0, SPOT.1, Some(shape)).unwrap();
+    while !matches!(hit(&mut engine, BREACH), TileHit::Broken { .. }) {}
+    assert_eq!(engine.tile_map().shape(SPOT.0, SPOT.1), None);
+    let mut plans = engine.ecs.query::<(&Position, &Blueprint)>();
+    let at = Position::primary(SPOT.0, SPOT.1);
+    let plan = plans.iter(&engine.ecs).find(|(p, _)| **p == at);
+    assert_eq!(plan.unwrap().1.action.shape(), Some(shape));
+}

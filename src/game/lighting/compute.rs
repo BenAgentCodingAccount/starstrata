@@ -204,8 +204,8 @@ pub(super) fn spread(
         }
         buckets[usize::from(lvl)] = batch;
     }
-    // What is solid of a shaped tile is lit from its back too, and passes
-    // nothing on.
+    // What is solid of a shaped tile is lit from its back too, and the
+    // walls it stands before through it: they pass nothing on.
     for (li, level) in levels.iter().enumerate() {
         let map = level.tile_map;
         let width = usize::from(map.width());
@@ -221,6 +221,23 @@ pub(super) fn spread(
             if lvl > values[li][idx] {
                 values[li][idx] = lvl;
                 raised(li, idx);
+            }
+        }
+        for &(x, y) in map.shapes().keys() {
+            let lvl = values[li][usize::from(y) * width + usize::from(x)].saturating_sub(1);
+            for (dx, dy) in BESIDE {
+                let beside = x.checked_add_signed(dx).zip(y.checked_add_signed(dy));
+                let wall = beside.filter(|&(x, y)| {
+                    map.in_bounds(x, y)
+                        && map.shape(x, y).is_none()
+                        && blocks_light(level.defs, map, x, y)
+                });
+                let Some((x, y)) = wall else { continue };
+                let idx = usize::from(y) * width + usize::from(x);
+                if lvl > values[li][idx] {
+                    values[li][idx] = lvl;
+                    raised(li, idx);
+                }
             }
         }
     }
@@ -309,6 +326,24 @@ mod tests {
         let lm = compute_light_map(Defs::builtin(), &map, &power, &[], None);
         let at = |x, y| lm.light(x, y).level;
         assert_eq!([at(1, 1), at(1, 2), at(2, 1)], [14, 0, 0]);
+    }
+
+    /// The wall behind a rounded room corner is as good as lit by the room.
+    #[test]
+    fn a_wall_behind_a_shaped_corner_is_lit() {
+        use crate::game::world::{ShapeForm, TileShape};
+        let mut map = TileMap::filled(4, 3, TileKind::Wall);
+        map.set_tile(3, 1, TileKind::Lamp).unwrap();
+        map.set_tile(2, 1, TileKind::Floor).unwrap();
+        let hollow = TileShape::new(ShapeForm::Hollow, 0, false);
+        map.set_shape(1, 1, Some(hollow)).unwrap();
+        let power = PowerStatus {
+            powered: vec![(3, 1)],
+            ..Default::default()
+        };
+        let lm = compute_light_map(Defs::builtin(), &map, &power, &[], None);
+        assert!(light_at(&lm, 1, 1) > 1);
+        assert_eq!(light_at(&lm, 0, 1), light_at(&lm, 1, 1) - 1);
     }
 
     fn empty_map() -> TileMap {

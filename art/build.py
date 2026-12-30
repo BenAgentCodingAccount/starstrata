@@ -117,6 +117,9 @@ def tiles():
         for kind, f in shaped.FACED.items():
             for mask in shaped.ends(solid):
                 yield f"tiles/shaped/{kind}/{shape}_{mask_name(mask)}", lambda f=f, s=solid, m=mask: f(s, m)
+        if shape.startswith("slant"):
+            for mask in shaped.ends(solid):
+                yield f"tiles/shaped/rock/{shape}_{mask_name(mask)}", lambda s=solid, m=mask: shaped.shaped_rock(s, m)
         for kind, f in shaped.ROOFS.items():
             yield f"tiles/shaped/{kind}/{shape}", lambda f=f, s=solid: f(s)
     # Ore, laid over rock.

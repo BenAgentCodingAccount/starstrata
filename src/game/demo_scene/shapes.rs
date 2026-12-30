@@ -13,7 +13,7 @@ use crate::game::level::Level;
 use crate::game::objects::covered_tiles;
 use crate::game::read;
 use crate::game::world::{
-    wall_of, Heading, Position, ShapeForm, TileKind, TileMap, TileShape, BESIDE,
+    corner_turn, wall_of, Heading, Position, ShapeForm, TileKind, TileMap, TileShape, BESIDE,
 };
 use crate::game::GameEngine;
 
@@ -38,14 +38,7 @@ fn beside(map: &TileMap, (x, y): (u16, u16), (dx, dy): (i16, i16)) -> Option<Til
 /// The turn of the corner whose two sides alone are walls, by where it is
 /// solid (0 at the lower left, on clockwise); `None` where that isn't so.
 fn corner(map: &TileMap, at: (u16, u16)) -> Option<u8> {
-    let walls = BESIDE.map(|by| is_wall(beside(map, at, by)));
-    match walls {
-        [false, false, true, true] => Some(0),
-        [true, false, false, true] => Some(1),
-        [true, true, false, false] => Some(2),
-        [false, true, true, false] => Some(3),
-        _ => None,
-    }
+    corner_turn(BESIDE.map(|by| is_wall(beside(map, at, by))))
 }
 
 /// The three tiles off the open sides of a corner of `turn`: beside it, and

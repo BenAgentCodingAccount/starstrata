@@ -23,7 +23,7 @@ use air_tiles::AirTiles;
 pub use heat::{COOL_EVERY, COOL_SHARE};
 use mixing::MixMarks;
 pub use mixing::{mix_across, mix_step, MIX_INTERVAL};
-pub use shaped::air_passes;
+pub use shaped::{air_passes, is_open_to_space};
 pub use step::{atmosphere_step, atmosphere_step_covered, exchange_across};
 
 /// A gas. Air is oxygen and nitrogen; people breathe oxygen out as carbon
@@ -566,7 +566,7 @@ pub(crate) fn keeps_air(kind: TileKind) -> bool {
 /// hold air, and shut doors and airlocks. Not the open part of a slanted
 /// hull corner, which is out in space.
 fn starts_with_air(tile_map: &TileMap, x: u16, y: u16) -> bool {
-    if tile_map.shape(x, y).is_some() && shaped::is_open_to_space(tile_map, x, y) {
+    if tile_map.shape(x, y).is_some() && is_open_to_space(tile_map, x, y) {
         return false;
     }
     holds_air(tile_map, x, y) || tile_map.tile(x, y).is_some_and(keeps_air)

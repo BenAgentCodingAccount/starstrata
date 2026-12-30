@@ -145,6 +145,13 @@ def _rock(mask, face):
     return c
 
 
+def stone():
+    """What `rock` is of, for its shaped edges (`shaped.py`)."""
+    c = Canvas()
+    _stone(c, 11, 2)
+    return c
+
+
 def rock(mask):
     def face(c):
         for x, y, ramp in ((9, 11, STEEL), (23, 6, STEEL), (20, 19, ORANGE)):

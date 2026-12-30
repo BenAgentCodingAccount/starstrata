@@ -1510,3 +1510,28 @@ fn a_reactor_taken_down_leaves_its_floor() {
     assert_eq!(engine.tile_map().tile(5, 6), floor);
     assert_eq!(sites_at(&mut engine, 5, 6) + sites_at(&mut engine, 6, 6), 0);
 }
+
+#[test]
+fn a_slanted_wall_is_built_slanted_and_takes_no_light_on_its_slope() {
+    use crate::game::world::{FixtureKind, ShapeForm, TileShape};
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    give(&mut engine, player, 4, 1);
+    // Solid to the south and the west, open to the north and the east.
+    let shape = TileShape::new(ShapeForm::Slant, 0, false);
+    let wall = SiteAction::Build(Structure::Wall);
+    let action = wall.in_shape(engine.defs(), Some(shape));
+    engine.enqueue(PlayerCommand::PlaceSite { action });
+    engine.tick();
+    engine.enqueue(PlayerCommand::Interact);
+    for _ in 0..25 {
+        engine.tick();
+    }
+    let map = engine.tile_map();
+    assert_eq!(map.tile(5, 6), Some(TileKind::Wall));
+    assert_eq!(map.shape(5, 6), Some(shape));
+    let hangs =
+        |at| crate::game::fixtures::can_hang(engine.defs(), map, FixtureKind::WallLight, at);
+    assert!(!hangs((5, 5, Heading::S)), "over the slope");
+    assert!(hangs((5, 7, Heading::N)), "on its whole side");
+}

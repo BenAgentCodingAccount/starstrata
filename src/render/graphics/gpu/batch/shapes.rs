@@ -21,6 +21,7 @@ pub(super) fn part_of(kind: TileKind) -> ShapedPart {
     match kind {
         TileKind::Window => ShapedPart::Window,
         TileKind::BrokenWindow => ShapedPart::BrokenWindow,
+        TileKind::AsteroidRock => ShapedPart::Rock,
         _ => ShapedPart::Wall,
     }
 }

@@ -6,6 +6,7 @@
 //! the lower, and out of any tile beside Space. Each tile's flow is the sum
 //! of those pushes, as a vector.
 
+use crate::game::atmosphere::is_open_to_space;
 use crate::game::world::{blocks_movement, TileKind, TileMap, TileState};
 
 /// The push drawn as the strongest flow, in pascals. Weaker pushes are
@@ -62,7 +63,8 @@ pub fn air_look(
     AirLook { flow, thin, heat }
 }
 
-/// Every tile of `map` that holds air, row-major.
+/// Every tile of `map` that holds air, row-major. Not a shaped one whose open
+/// part lies in space: nobody looks for air there.
 pub fn airy(map: &TileMap) -> Vec<u32> {
     let (kinds, states) = map.cells();
     let tiles = (0..).zip(kinds.iter().zip(states));
@@ -70,7 +72,8 @@ pub fn airy(map: &TileMap) -> Vec<u32> {
         .filter(|&(_, (&kind, &state))| holds(kind, state))
         .map(|(idx, _)| idx)
         .collect();
-    let shaped = map.shapes().keys().filter(|&&(x, y)| map.is_blocked(x, y));
+    let shaped = map.shapes().keys();
+    let shaped = shaped.filter(|&&(x, y)| map.is_blocked(x, y) && !is_open_to_space(map, x, y));
     airy.extend(shaped.map(|&(x, y)| u32::from(y) * map.width_u32() + u32::from(x)));
     airy.sort_unstable();
     airy

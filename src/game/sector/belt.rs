@@ -7,9 +7,12 @@
 
 use crate::game::defs::{AsteroidsDef, Span, VeinDef};
 use crate::game::grid::GridTransform;
+use crate::game::mining::pieces_in;
 use crate::game::rng::SimRng;
 use crate::game::trig::rotate;
-use crate::game::world::{Richness, TileKind, TileMap, Underlay, Vein};
+use crate::game::world::{
+    corner_turn, Richness, ShapeForm, TileKind, TileMap, TileShape, Underlay, Vein, BESIDE,
+};
 
 /// The seed of the field every game has.
 pub const BELT_SEED: u64 = 0x5EC7_0001;
@@ -41,11 +44,12 @@ pub fn asteroid_belt(
 
 /// How many pieces of ore `map` holds in all.
 pub fn pieces(def: &AsteroidsDef, map: &TileMap) -> u32 {
-    let kinds = map.cells().0.iter();
-    let rock = kinds.filter(|&&k| k == TileKind::AsteroidRock).count();
-    let veins = map.veins().tiles.values();
-    let veins: u32 = veins.map(|v| u32::from(def.gives.of(v.rich))).sum();
-    rock as u32 * u32::from(def.rock_gives) + veins
+    let tiles = (0..map.height()).flat_map(|y| (0..map.width()).map(move |x| (x, y)));
+    let rock = [TileKind::AsteroidRock, TileKind::OreVein];
+    tiles
+        .filter(|&(x, y)| map.tile(x, y).is_some_and(|k| rock.contains(&k)))
+        .map(|at| u32::from(pieces_in(def, map, at, map.vein(at.0, at.1))))
+        .sum()
 }
 
 fn pick(rng: &mut SimRng, (least, most): Span) -> i32 {
@@ -176,7 +180,22 @@ fn fill(def: &AsteroidsDef, rng: &mut SimRng, shape: &Shape, richness: u16) -> T
         let tiles = pick(rng, other.tiles);
         vein(def, &mut map, rng, &mut plain, (other.ore, tiles, richness));
     }
+    slant_edges(&mut map, &plain);
     map
+}
+
+/// Slant the corners of the asteroid's edge, where they are `plain` rock:
+/// ore keeps its whole tile.
+fn slant_edges(map: &mut TileMap, plain: &[(u16, u16)]) {
+    for &(x, y) in plain {
+        let rock = BESIDE.map(|(dx, dy)| {
+            let beside = x.checked_add_signed(dx).zip(y.checked_add_signed(dy));
+            beside.is_some_and(|(x, y)| map.tile(x, y).is_some_and(|k| k != TileKind::Space))
+        });
+        if let Some(turn) = corner_turn(rock) {
+            let _ = map.set_shape(x, y, Some(TileShape::new(ShapeForm::Slant, turn, false)));
+        }
+    }
 }
 
 /// What an asteroid is mainly of. The rare ones are likelier in a rich field.

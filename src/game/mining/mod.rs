@@ -48,7 +48,7 @@ mod vein;
 pub use haul::{Lot, RecentLots, Trip, LOT_SHOWS};
 pub use reach::target;
 pub use status::{modules, status, Status};
-pub use vein::{holds, vein_grade, vein_grades, Holds};
+pub use vein::{holds, pieces_in, vein_grade, vein_grades, Holds};
 
 /// The work each module has done on its present rock, by `(x, y)`: percent
 /// of a plain tick, summed. A module without an entry has done none.

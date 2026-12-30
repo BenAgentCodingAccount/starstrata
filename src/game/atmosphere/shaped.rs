@@ -69,7 +69,7 @@ impl GasMix {
 }
 
 /// Whether air at `(x, y)` could go straight out into space.
-pub(super) fn is_open_to_space(map: &TileMap, x: u16, y: u16) -> bool {
+pub fn is_open_to_space(map: &TileMap, x: u16, y: u16) -> bool {
     BESIDE.into_iter().enumerate().any(|(side, (dx, dy))| {
         let beside = x.checked_add_signed(dx).zip(y.checked_add_signed(dy));
         let space = beside.is_some_and(|(x, y)| map.tile(x, y) == Some(TileKind::Space));

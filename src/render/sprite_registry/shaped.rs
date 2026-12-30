@@ -27,11 +27,13 @@ pub enum ShapedPart {
     Roof,
     /// The roof over a window.
     RoofWindow,
+    /// An asteroid's rock, which is only ever slanted.
+    Rock,
 }
 
 impl ShapedPart {
     /// Every part, in id order.
-    pub const ALL: [ShapedPart; 7] = [
+    pub const ALL: [ShapedPart; 8] = [
         ShapedPart::Wall,
         ShapedPart::Window,
         ShapedPart::BrokenWindow,
@@ -39,6 +41,7 @@ impl ShapedPart {
         ShapedPart::JaggedGlass,
         ShapedPart::Roof,
         ShapedPart::RoofWindow,
+        ShapedPart::Rock,
     ];
 
     fn folder(self) -> &'static str {
@@ -50,7 +53,13 @@ impl ShapedPart {
             ShapedPart::JaggedGlass => "broken_glass",
             ShapedPart::Roof => "roof",
             ShapedPart::RoofWindow => "roof_window",
+            ShapedPart::Rock => "rock",
         }
+    }
+
+    /// Whether there is any of `shape`.
+    pub fn comes_in(self, shape: TileShape) -> bool {
+        self != ShapedPart::Rock || shape.form() == ShapeForm::Slant
     }
 
     /// Whether it has a front, which ends or runs on to the south and the
@@ -145,7 +154,8 @@ impl<'a> SpriteRegistry<'a> {
             .into_iter()
             .zip(KEYS.chunks(TileShape::COUNT))
         {
-            for (shape, key) in TileShape::all().zip(keys) {
+            let shapes = TileShape::all().zip(keys);
+            for (shape, key) in shapes.filter(|(shape, _)| part.comes_in(*shape)) {
                 for ends in 0..EACH as u8 {
                     let there = if part.has_ends() { ends } else { 0 };
                     if with_side(shape, ends) != ends || there != ends {
@@ -182,7 +192,7 @@ mod tests {
         let entries = reg.entries();
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/sprites");
         for part in ShapedPart::ALL {
-            for shape in TileShape::all() {
+            for shape in TileShape::all().filter(|&s| part.comes_in(s)) {
                 for ends in 0..4 {
                     let id = reg.shaped().picture(part, shape, ends);
                     let mut found = entries.iter().filter(|e| e.id == id);

@@ -14,7 +14,9 @@ from math import hypot
 
 from kit import *
 
-from .ground import E, FACE, HULL, N, S, W, wall, roof
+from random import Random
+
+from .ground import E, FACE, HULL, N, S, W, stone, wall, roof
 
 SIZE = 32
 ABOVE = 16  # How much of the tile behind is in the picture.
@@ -302,6 +304,34 @@ def shaped_roof(solid):
 
 def shaped_roof_window(solid):
     return _roof(solid, True)
+
+
+def shaped_rock(solid, mask):
+    """An asteroid's edge: as broken as that of its whole tiles."""
+    c = _picture()
+    body = Body(solid, mask, 7)
+    skin = stone().px
+    r = Random(mask + 5)
+    jag = [r.choice((0, 0, .5, 1, 1, 1.5, 2)) for _ in range(256)]
+    for x, y in body.top:
+        d, dx, dy, over_front = body.rim.get((x, y), (99, 0, 0, False))
+        lit = dx * .46 + dy * .62 < 0
+        h = jag[(x // 3 + y // 5) % 256]
+        colour = skin[x, y]
+        if over_front and d < 1:
+            colour = ROCK[5 if d < .5 else 4]
+        elif not over_front and d < .5:
+            colour = ROCK[0]
+        elif not over_front and d < 1.5 + h:
+            colour = ROCK[4 if lit else 1]
+        elif not over_front and d < 2 + h:
+            colour = ROCK[5 if lit and x % 7 else 3]
+        c.px[x, y + ABOVE * D] = colour
+    for (x, y), (up, h) in body.front.items():
+        k = jag[200 + x // 5 % 40]
+        crack = x % 5 == 0 and 2 + k < up < 5 + 2 * k
+        c.px[x, y + ABOVE * D] = ROCK[0 if up < 1 else (2 if x // 5 % 2 else 0) if crack else 1]
+    return c
 
 
 FACED = {"wall": shaped_wall, "window": shaped_window, "window_broken": shaped_window_broken,
