@@ -8,7 +8,7 @@ use crate::game::systems::FLIGHT_SPEED;
 use crate::game::thrust::{push, Push};
 use crate::game::trig::rotate;
 use crate::game::view::MiningView;
-use crate::game::world::{TileKind, TileMap};
+use crate::game::world::{Position, TileKind, TileMap};
 
 /// Another grid in the ship's sector.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,8 +57,23 @@ pub struct HelmView {
     pub stored: (u32, u32),
     /// Its mining; `None` without a mining module.
     pub mining: Option<MiningView>,
+    /// Who the player flies through, from the free camera.
+    pub through: Option<String>,
     /// The nearest first.
     pub contacts: Vec<HelmContact>,
+}
+
+/// A helm seen from outside it: whose ship, and who stands at it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HelmPost {
+    pub ship: String,
+    pub docked_to: Option<String>,
+    /// How much of full speed its engines can push it to, in thousandths.
+    pub push_permille: u16,
+    /// Who is at it.
+    pub manned: Option<String>,
+    /// Who is on their way to it for the player.
+    pub coming: Option<String>,
 }
 
 /// The most contacts there are, but for those that block the jump.
@@ -86,6 +101,22 @@ fn contact_name(grid: &Grid) -> String {
 }
 
 impl GameEngine {
+    /// The helm at `at`, as it looks to someone not at it.
+    pub(super) fn helm_post(&self, at: Position) -> Option<HelmPost> {
+        let grids = self.grids();
+        let ship = grids.get(at.grid)?;
+        let docked = grids.docks.parent_link(ship.id);
+        let docked = docked.and_then(|link| grids.get(link.parent.grid));
+        let name = |who| self.person_name(who);
+        Some(HelmPost {
+            ship: ship.label(),
+            docked_to: docked.map(Grid::label),
+            push_permille: push(grids, self.defs(), ship.id).permille() as u16,
+            manned: self.at_helm(at).map(name),
+            coming: self.on_way_to_helm(at).map(name),
+        })
+    }
+
     /// The helm the player is at; `None` away from one.
     pub fn helm_view(&self) -> Option<HelmView> {
         let at = self.piloting()?;
@@ -117,6 +148,10 @@ impl GameEngine {
             power: (net.demand, net.supply),
             stored: (net.stored, net.storage),
             mining: self.mining_view(),
+            through: match self.player() {
+                Some(_) => None,
+                None => self.pilot().map(|who| self.person_name(who)),
+            },
             contacts: self.contacts(ship, up, dock.as_ref().ok().map(|l| l.parent.grid)),
             dock: dock.map(|_| ()),
         })

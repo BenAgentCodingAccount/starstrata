@@ -72,7 +72,7 @@ pub(super) fn compose_frame(
         }
         // Only the free camera selects: the rings and orders wait while
         // someone is possessed.
-        if engine.player().is_none() {
+        if engine.is_camera_free() {
             let selected = ui.selection.ids();
             starstrata::render::selection::push_rings(&mut snapshot, engine, selected, cam.zoom());
             let picked = ui.picks.ids();

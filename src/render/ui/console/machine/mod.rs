@@ -37,6 +37,9 @@ pub enum MachineAct {
     BurnAll {
         strip: bool,
     },
+    /// Take a ship's controls, or call off whoever was sent to.
+    TakeControls,
+    CallOff,
     /// Choose other parts for it.
     Parts,
 }

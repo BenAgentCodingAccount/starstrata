@@ -112,9 +112,17 @@ pub(crate) fn run(
             }
             return;
         }
+        // At the helm they stay, until the controls are handed back.
+        PawnOrder::Fly(at) if crate::game::controls::is_at(world, who, at) => {
+            if let Some(mut path) = world.get_mut::<Path>(who) {
+                path.0.clear();
+            }
+            return;
+        }
         _ => {}
     }
-    if acted {
+    // Pushed off the helm they go back to it.
+    if acted && !matches!(order, PawnOrder::Fly(_)) {
         // Only work on a site, a refinery or a fabricator, and looting, take more than the tick they were commanded in.
         let works = world.get::<WorkingOn>(who) == Some(&WorkingOn(order.at()));
         let uses = matches!(order, PawnOrder::Use { .. }) && world.get::<Treating>(who).is_some();
@@ -430,6 +438,9 @@ fn commands_for(
         PawnOrder::ManSensors(at) => {
             crate::game::sensors::is_ready(grids, at).then_some(PlayerCommand::ManSensors)?
         }
+        PawnOrder::Fly(at) => {
+            crate::game::controls::is_helm(grids, at).then_some(PlayerCommand::Interact)?
+        }
         PawnOrder::Farm(at) => {
             let chore = crate::game::farming::chore_at(world.resource(), grids, at);
             chore.map(|_| PlayerCommand::Farm)?
@@ -686,7 +697,8 @@ pub(crate) fn stands(world: &World, grids: &Grids, order: &PawnOrder) -> Vec<Sta
         | PawnOrder::Fabricate { .. }
         | PawnOrder::Stock { .. }
         | PawnOrder::Farm(_)
-        | PawnOrder::ManSensors(_) => {
+        | PawnOrder::ManSensors(_)
+        | PawnOrder::Fly(_) => {
             let defs = world.resource::<Defs>();
             let level = grids.get(at.grid).and_then(|g| g.level(at.z));
             let access = level.and_then(|l| Access::at(defs, &l.tile_map, at.x, at.y));

@@ -5,7 +5,6 @@ use bevy_ecs::world::World;
 
 use crate::game::collision::TileImpacts;
 use crate::game::defs::Defs;
-use crate::game::engine::PossessedActor;
 use crate::game::grid::{GridId, GridVelocity, Grids};
 use crate::game::orders::take_commands;
 use crate::game::schedule::with_grids;
@@ -109,9 +108,7 @@ pub fn flight_system(world: &mut World) {
         // Move, stopping at contact; the velocity becomes the move made.
         let collides = crate::game::collision::collides_by_kind(world.resource::<Defs>());
         let (impacts, stopped) = crate::game::collision::fly(grids, &collides);
-        let flown = world
-            .get_resource::<PossessedActor>()
-            .and_then(|d| d.0)
+        let flown = crate::game::controls::pilot(world)
             .and_then(|p| world.get::<Piloting>(p))
             .map(|p| grids.docks.root(p.grid));
         if stopped.iter().any(|s| Some(s.root) == flown) {

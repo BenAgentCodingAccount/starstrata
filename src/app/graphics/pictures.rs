@@ -508,6 +508,21 @@ impl Shown {
         }
     }
 
+    fn shuttle_helm(&self) -> Position {
+        use starstrata::game::{demo_scene::SHUTTLE_HELM, grid::GridId};
+        Position::new(GridId(1), SHUTTLE_HELM.0, SHUTTLE_HELM.1, 0)
+    }
+
+    /// Wait for whoever was sent to the helm to get there.
+    fn fly_from_afar(&mut self) {
+        for _ in 0..6000 {
+            self.engine.tick();
+            if self.engine.flies_from_afar() {
+                return;
+            }
+        }
+    }
+
     /// Click the steel in the resource readout.
     fn find_steel(&mut self) {
         let (backend, ui) = (&mut self.backend, &mut self.ui);
@@ -1031,7 +1046,7 @@ fn alerts(s: &mut Shown) {
 }
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 159] = [
+const SCENES: [Scene; 161] = [
     // Micrometeoroids seen on their way: the alert, and the log.
     ("meteoroids-coming", |s| {
         s.free();
@@ -1403,6 +1418,25 @@ const SCENES: [Scene; 159] = [
         }
         s.engine.tick();
         glue::start_camera(&mut s.backend, &s.engine);
+    }),
+    // A helm clicked in the free camera, and the ship then flown from afar.
+    ("helm-window", |s| {
+        use super::flying;
+        s.free();
+        let at = s.shuttle_helm();
+        flying::take(at, &[], &mut s.engine, &mut s.ui);
+        s.fly_from_afar();
+        flying::hand_back(&mut s.engine, &mut s.ui);
+        s.engine.tick();
+        glue::look_at(at, &mut s.engine, &mut s.backend);
+        selection::open_console(&s.engine, at, &mut s.ui);
+    }),
+    ("flown", |s| {
+        s.free();
+        let at = s.shuttle_helm();
+        super::flying::take(at, &[], &mut s.engine, &mut s.ui);
+        s.fly_from_afar();
+        glue::settle_camera(&mut s.backend, &s.engine);
     }),
     ("system-map", |s| {
         s.free();

@@ -531,6 +531,13 @@ data cables through ports.
   component to the player (grid, helm tile, and the three controls). Leave
   helm, any move, boarding another grid, or the helm tile ceasing to be a
   helm removes it. It is saved with the player.
+- **From the free camera.** `GameEngine::take_controls` gives a crew member the
+  order `PawnOrder::Fly`, which is never done: they go to the helm and stay.
+  `Controls` (`game/controls.rs`) names them, and `GameEngine::pilot` is whom
+  the player flies through, possessed or not, so the display, the camera and
+  the helm's commands work the same. `hand_back_controls` ends it; so do a
+  pilot who is down, broken down or in bad air, and a helm that is gone. It is
+  not saved: a load finds them by their order.
 - **Commands.** `PlayerCommand::Helm { forward, strafe, turn }` (each -1, 0
   or 1) sets the controls, which hold until the next one;
   `PlayerCommand::LeaveHelm` steps away. Dock and Undock need a pilot.

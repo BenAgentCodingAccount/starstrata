@@ -102,6 +102,8 @@ pub enum MachineIs {
         next: Option<Option<u8>>,
         most_kpa: u32,
     },
+    /// A ship's helm.
+    Helm(super::helm::HelmPost),
     /// A morgue tray, an incinerator or an ejection chute.
     Holder(super::HolderView),
     /// A hydroponics tray.
@@ -190,6 +192,10 @@ impl GameEngine {
                 let is = MachineIs::Holder(self.holder_view(at)?);
                 (defs.tile(kind).name.clone(), is)
             }
+            (None, TileKind::Helm) => {
+                let is = MachineIs::Helm(self.helm_post(at)?);
+                (defs.tile(kind).name.clone(), is)
+            }
             (None, TileKind::Hydroponics) => {
                 let is = MachineIs::Tray(super::farming::tray(
                     defs,
@@ -234,6 +240,10 @@ impl GameEngine {
         self.machine_view(at)?;
         let level = level_of(self.grids(), at)?;
         let kind = level.tile_map.tile(x, y)?;
+        // A helm is taken there and then.
+        if kind == TileKind::Helm {
+            return None;
+        }
         let access = Access::of(self.defs(), kind, level.tile_map.heading(x, y));
         let hand = active_stack(&self.ecs, who);
         let fuels = |i| object_at(&self.ecs, at).map_or(0, |o| fuel::takes(&self.ecs, o.entity, i));

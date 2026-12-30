@@ -80,7 +80,7 @@ pub use farming::{PlantView, TrayView};
 pub use fun::FunView;
 pub use gear::{Gear, Limbs};
 pub use health::{HealthStatus, HealthView, PartHealth};
-pub use helm::{HelmContact, HelmView};
+pub use helm::{HelmContact, HelmPost, HelmView};
 pub use holders::{DrawerView, HolderView};
 pub use item::ItemView;
 pub use load::LoadView;

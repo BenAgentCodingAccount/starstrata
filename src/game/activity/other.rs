@@ -393,6 +393,14 @@ pub fn mood(world: &mut World, who: Entity, tone: Tone, what: &str) {
     );
 }
 
+/// `who` flies the player's ship no longer; `what` became of them.
+pub fn left_helm(world: &mut World, who: Entity, what: &str) {
+    let name = crate::game::names::person_name(world, who);
+    let at = world.get::<Position>(who).copied();
+    let text = format!("{name} {what}");
+    sensors(world, Tone::Warning, text, at.into_iter().collect());
+}
+
 /// The sensors see raiders from the outpost at `from`, here in `left` ticks.
 pub fn raid_seen(world: &mut World, from: SectorId, left: u32) {
     let site = world.resource::<SectorMap>().get(from);

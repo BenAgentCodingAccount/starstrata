@@ -40,6 +40,8 @@ pub enum OrderChoice {
     Fabricator,
     /// The system map.
     SystemMap,
+    /// Fly the ship from the helm there, through whoever is sent to it.
+    TakeControls,
     /// The console of the machine there.
     Console,
     /// The window of what lies there and in the containers there.
@@ -299,6 +301,13 @@ impl Rows<'_> {
         self.refine_row(tile, &mut pages);
         self.fabricator_rows(tile, &mut pages);
         self.sensors_row(tile, &mut pages);
+        if let Some(ship) = self.engine.helm_to_take(tile.at) {
+            pages[0].rows.push(OrderRow {
+                label: format!("Take the controls of {ship}"),
+                able: true,
+                choice: OrderChoice::TakeControls,
+            });
+        }
         if self.engine.machine_view(tile.at).is_some() {
             pages[0].rows.push(OrderRow {
                 label: "Open its console".to_string(),

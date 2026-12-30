@@ -139,6 +139,7 @@ starstrata/
 │   │   ├── signals/     # Signal wires carrying numbers (see docs/design/signals.md): the nets and what they carry, `signals_system` (before power) (`mod.rs`), how a thing on one is set (`wired.rs`), what sensors read (`sense.rs`), what goes by a wire (`obey.rs`), logic boxes (`logic.rs`), setting them (`orders.rs`)
 │   │   ├── laid_nets.rs # Which pipes or signal wires join up, across levels too
 │   │   ├── switching.rs # `turn`: opening, sealing and switching a tile, whoever does it
+│   │   ├── controls.rs  # Flying a ship from the free camera: who stands at the helm for the player (`Controls`, an order `PawnOrder::Fly`), and why the player loses them; taken and handed back in `engine/controls.rs`
 │   │   ├── construction.rs, repair.rs, items.rs   # building sites; mending damage and wrecks (`repair.ron`); item kinds and splitting a stack in place (`split_item_stack`)
 │   │   ├── facing.rs    # Which way a building faces: what turns, how a plan sits by itself, whether it can stand turned that way
 │   │   ├── front.rs     # The sides things are used from (`Access`: front only, all but the back, all round), whether one is open, turning blocked ones

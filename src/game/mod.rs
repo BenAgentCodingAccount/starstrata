@@ -27,6 +27,7 @@ pub mod clock;
 pub mod collapse;
 pub mod collision;
 pub mod construction;
+pub(crate) mod controls;
 pub mod crafting;
 pub mod defence;
 pub mod defs;

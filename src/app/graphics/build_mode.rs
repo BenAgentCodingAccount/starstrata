@@ -261,7 +261,7 @@ pub(super) fn follow(
     handler: &WinitInputHandler,
     ui: &mut UiState,
 ) {
-    if engine.player().is_some() {
+    if !engine.is_camera_free() {
         ui.build.stop();
         return;
     }

@@ -150,7 +150,7 @@ fn room(engine: &GameEngine, backend: &RenderBackend, ui: &UiState) -> Room {
         bottom: h - margin,
         top: TOP,
     };
-    if engine.player().is_some() {
+    if !engine.is_camera_free() {
         return Room {
             left: w / 2 + BESIDE,
             bottom: health_hud::top_edge((w as u32, h as u32)),

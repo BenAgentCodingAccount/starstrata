@@ -65,7 +65,7 @@ impl Picks {
 
     /// Forget what is gone, or in someone's hands.
     pub fn prune(&mut self, engine: &GameEngine) {
-        if engine.player().is_some() {
+        if !engine.is_camera_free() {
             *self = Self::default();
         }
         self.ids.retain(|&id| engine.item_at(id).is_some());
@@ -293,7 +293,7 @@ pub(super) fn carry_to(
 fn bar(engine: &GameEngine, ui: &UiState) -> Option<(String, Vec<ActButton>)> {
     let ids = ui.picks.ids();
     let hidden = ui.picks.is_carrying() || ui.screens.any_open();
-    if ids.is_empty() || hidden || engine.player().is_some() {
+    if ids.is_empty() || hidden || !engine.is_camera_free() {
         return None;
     }
     let mut acts = acts(engine, ids);

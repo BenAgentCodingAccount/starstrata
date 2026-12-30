@@ -231,6 +231,7 @@ impl GameEngine {
             view: None,
         };
 
+        crate::game::controls::restore(&mut engine.ecs);
         engine.rebuild_power_status();
         engine.rebuild_light_map();
         Ok(engine)

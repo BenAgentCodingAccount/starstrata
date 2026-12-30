@@ -1,6 +1,7 @@
 //! What each kind of machine shows on its console.
 
 mod farming;
+mod helm;
 mod pipes;
 mod remains;
 mod signals;
@@ -137,6 +138,7 @@ impl Readout {
             ),
             MachineIs::Wired(wired) => signals::readout(view, wired, near),
             MachineIs::Tray(tray) => farming::tray(view, tray, near),
+            MachineIs::Helm(post) => helm::readout(post, near),
             MachineIs::Holder(holder) => remains::readout(view, holder, near),
             MachineIs::WaterTank { water, next } => water::tank(water, *next, near),
             MachineIs::Melter { water, ice, most } => water::melter(view, water, (*ice, *most)),
