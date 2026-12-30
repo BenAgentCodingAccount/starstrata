@@ -53,6 +53,10 @@ pub(super) fn toggle(engine: &mut GameEngine, ui: &mut UiState) {
         ui.say("Free camera");
         return;
     }
+    // From a ship flown to the one it is flown through.
+    if let Some(who) = engine.pilot() {
+        return possess(who, engine, ui);
+    }
     match ui.possession.last.and_then(|id| engine.body_by_id(id)) {
         Some(who) => possess(who, engine, ui),
         None => ui.say(HOW_TO_POSSESS),

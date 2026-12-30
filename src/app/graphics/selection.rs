@@ -174,7 +174,7 @@ pub(super) fn follow(
     handler: &WinitInputHandler,
     ui: &mut UiState,
 ) {
-    if ui.screens.any_open() || engine.player().is_some() {
+    if ui.screens.any_open() || !engine.is_camera_free() {
         ui.selection.drag = None;
     }
     if let Some(drag) = &mut ui.selection.drag {

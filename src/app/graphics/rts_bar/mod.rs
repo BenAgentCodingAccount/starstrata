@@ -1,7 +1,7 @@
 //! The free camera's bar along the bottom of the window
 //! ([`starstrata::render::rts_bar`] lays it out and draws it): what it
 //! shows, from the engine and the window's state, and what a click on it
-//! does. Shown only with nobody possessed.
+//! does. Shown only in the free camera.
 //!
 //! - Build (B) opens the build palette; Deconstruct and Cancel take the
 //!   mass deconstruct (V) and the drag-cancel (C) tool in hand (a second
@@ -84,14 +84,14 @@ pub(super) fn model(engine: &GameEngine, ui: &UiState) -> BarModel {
     }
 }
 
-/// The bar, with nobody possessed.
+/// The bar, in the free camera.
 pub(super) fn elements(
     engine: &GameEngine,
     backend: &mut RenderBackend,
     handler: &WinitInputHandler,
     ui: &UiState,
 ) -> Vec<UiElement> {
-    if engine.player().is_some() {
+    if !engine.is_camera_free() {
         return Vec::new();
     }
     let cursor = handler.cursor.filter(|_| !ui.screens.any_open());
@@ -103,13 +103,12 @@ pub(super) fn elements(
     bar_elements(&model(engine, ui), w, h, cursor)
 }
 
-/// The bar's top edge, with nobody possessed: what sits at the bottom of
+/// The bar's top edge, in the free camera: what sits at the bottom of
 /// the window goes above it.
 pub(super) fn top(engine: &GameEngine, backend: &RenderBackend, ui: &UiState) -> Option<u32> {
     let (w, h) = (backend.width(), backend.height());
     engine
-        .player()
-        .is_none()
+        .is_camera_free()
         .then(|| bar_top(&model(engine, ui), w, h))
 }
 
@@ -119,17 +118,17 @@ pub(super) fn places_bottom(
     backend: &RenderBackend,
     ui: &UiState,
 ) -> Option<i32> {
-    let bar = engine.player().is_none().then(|| model(engine, ui))?;
+    let bar = engine.is_camera_free().then(|| model(engine, ui))?;
     starstrata::render::rts_bar::places_bottom(&bar, backend.width())
 }
 
-/// Every button's box, with nobody possessed.
+/// Every button's box, in the free camera.
 pub(super) fn bounds(
     engine: &GameEngine,
     backend: &RenderBackend,
     ui: &UiState,
 ) -> Vec<starstrata::render::ui::Rect> {
-    if engine.player().is_some() {
+    if !engine.is_camera_free() {
         return Vec::new();
     }
     bar_rects(&model(engine, ui), backend.width(), backend.height())
@@ -152,7 +151,7 @@ fn under(
     backend: &RenderBackend,
     ui: &UiState,
 ) -> Option<BarButton> {
-    if engine.player().is_some() {
+    if !engine.is_camera_free() {
         return None;
     }
     let (w, h) = (backend.width(), backend.height());

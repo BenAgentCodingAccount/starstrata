@@ -5,6 +5,7 @@ use bevy_ecs::entity::Entity;
 
 use super::{GameEngine, NextPersistId, PossessedActor};
 use crate::game::allegiance::allegiance_of;
+use crate::game::controls::Controls;
 use crate::game::grid::GridId;
 use crate::game::medical::{Body, Lying, Stage};
 use crate::game::pawn_orders::OrderQueue;
@@ -34,6 +35,12 @@ impl GameEngine {
         if self.player() != Some(entity) {
             self.release_player();
         }
+        // Whoever flew for the player leaves the helm, unless it is them.
+        if self.pilot() == Some(entity) {
+            self.ecs.insert_resource(Controls(None));
+            self.clear_orders(entity);
+        }
+        self.hand_back_controls();
         self.ecs.entity_mut(entity).insert(Player);
         self.ecs.insert_resource(PossessedActor(Some(entity)));
         if self.ecs.get::<PersistId>(entity).is_none() {
@@ -99,15 +106,18 @@ impl GameEngine {
     }
 
     /// The grid and level looked at: the possessed person's (adrift, the
-    /// one they are seen from), else where the
-    /// view was left. `None` before anyone was possessed.
+    /// one they are seen from), else that of whom the player flies through,
+    /// else where the view was left. `None` before anyone was possessed.
     pub(super) fn looking_at(&self) -> Option<(GridId, i16)> {
         match self.player() {
             Some(who) => match self.ecs.get::<Drifting>(who) {
                 Some(body) => seen_from(self.grids(), body),
                 None => self.player_position().map(|p| (p.grid, p.z)),
             },
-            None => self.view,
+            None => {
+                let pilot = self.pilot().and_then(|p| self.ecs.get::<Position>(p));
+                pilot.map(|p| (p.grid, p.z)).or(self.view)
+            }
         }
     }
 
@@ -116,7 +126,7 @@ impl GameEngine {
     pub fn look_at_next_level(&mut self, up: bool) -> bool {
         let z = self.view_z() + if up { 1 } else { -1 };
         let grid = self.view_grid();
-        if self.player().is_some() || !grid.levels.contains(z) {
+        if !self.is_camera_free() || !grid.levels.contains(z) {
             return false;
         }
         self.view = Some((grid.id, z));
@@ -139,7 +149,7 @@ impl GameEngine {
     /// lowest. Nobody moves. Returns whether the view moved (not with
     /// someone possessed, or only one grid).
     pub fn look_at_next_grid(&mut self, forward: bool) -> bool {
-        if self.player().is_some() {
+        if !self.is_camera_free() {
             return false;
         }
         let ids = self.grids_to_look_at();
@@ -161,7 +171,7 @@ impl GameEngine {
     /// moves. Returns whether the view is on it now (not with someone
     /// possessed, or no such grid).
     pub fn look_at_grid(&mut self, grid: GridId) -> bool {
-        if self.player().is_some() {
+        if !self.is_camera_free() {
             return false;
         }
         let here = self.view_grid();
@@ -185,7 +195,7 @@ impl GameEngine {
             .grids()
             .get(at.grid)
             .is_some_and(|g| g.levels.contains(at.z));
-        if self.player().is_some() || !there {
+        if !self.is_camera_free() || !there {
             return false;
         }
         self.view = Some((at.grid, at.z));

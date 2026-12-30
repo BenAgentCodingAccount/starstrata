@@ -15,6 +15,7 @@ use super::{
     Cx, FabricatorScreen, MachineScreen, MaterialScreen, Outcome, Screen, TileScreen,
     UnderFloorScreen,
 };
+use crate::app::graphics::flying;
 use crate::app::graphics::system_map::SystemMapScreen;
 
 impl Screen for OrderMenu {
@@ -139,6 +140,14 @@ impl Screen for OrderMenu {
                 cx.ui.picks.carry(ids);
                 Outcome::Close
             }
+            OrderEffect::Choose(OrderRow {
+                choice: OrderChoice::TakeControls,
+                ..
+            }) => {
+                let selected = cx.ui.selection.people(cx.engine);
+                flying::take(self.at, &selected, cx.engine, cx.ui);
+                Outcome::Close
+            }
             OrderEffect::Choose(row) => {
                 let selected = cx.ui.selection.people(cx.engine);
                 let append = cx.handler.modifiers.shift_key();
@@ -152,7 +161,7 @@ impl Screen for OrderMenu {
 
     /// It is for the free camera.
     fn stale(&self, engine: &GameEngine) -> bool {
-        engine.player().is_some()
+        !engine.is_camera_free()
     }
 }
 
@@ -214,6 +223,7 @@ fn give(
         OrderChoice::Page(_)
         | OrderChoice::Look(_)
         | OrderChoice::Fabricator
+        | OrderChoice::TakeControls
         | OrderChoice::Console
         | OrderChoice::Things
         | OrderChoice::UnderFloor
@@ -276,6 +286,7 @@ fn refusal(order: PawnOrder) -> &'static str {
         PawnOrder::Loot { .. } => "There is nothing left to take",
         PawnOrder::Body { deed, .. } => no_body_work(deed),
         PawnOrder::Farm(_) => "It needs nothing now",
+        PawnOrder::Fly(_) => "Nobody selected can take the helm",
         PawnOrder::ManSensors(_) => "There is nothing left to find",
         PawnOrder::Use { .. } => "It would do nothing for them now",
         PawnOrder::Move(_) | PawnOrder::Deconstruct(_) | PawnOrder::CancelSite(_) => {

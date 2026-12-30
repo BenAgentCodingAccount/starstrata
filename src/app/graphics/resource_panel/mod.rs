@@ -53,7 +53,7 @@ impl ResourcePanel {
 
 /// Whether the readout shows now.
 fn shown(engine: &GameEngine, ui: &UiState) -> bool {
-    let wanted = engine.player().is_none() || ui.resources.prefs.show_possessed;
+    let wanted = engine.is_camera_free() || ui.resources.prefs.show_possessed;
     wanted && !ui.view.debug_overlay
 }
 

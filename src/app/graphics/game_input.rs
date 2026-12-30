@@ -43,7 +43,11 @@ pub(super) fn handle_game_input(
         ui.picks.put_away();
         return;
     }
-    if engine.player().is_none() && !possession::needs_nobody(input) {
+    if engine.flies_from_afar() && !super::flying::takes(input) {
+        ui.say("Hand back the controls first: Esc");
+        return;
+    }
+    if engine.is_camera_free() && !possession::needs_nobody(input) {
         possession::handle_free_input(input, engine, backend, handler, ui);
         return;
     }
@@ -62,6 +66,7 @@ pub(super) fn handle_game_input(
         return;
     }
     match input {
+        I::Back if engine.controls_holder().is_some() => super::flying::hand_back(engine, ui),
         I::Back => super::escape_input::open(handler, ui),
         // A fabricator with nothing for them to do now says what it makes,
         // any other machine shows its console.

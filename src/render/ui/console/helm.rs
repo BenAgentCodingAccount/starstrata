@@ -432,7 +432,13 @@ fn keys(deck: &mut Deck, view: &HelmView, [dock, mine, nav, leave]: [Rect; 4]) {
         false => "Pick a destination",
     };
     deck.key(nav, ("NAV MAP", map, "M"), Key::Ready);
-    deck.key(leave, ("STAND UP", "Leave the helm", "E"), Key::Ready);
+    match &view.through {
+        Some(who) => {
+            let note = format!("{who} flies");
+            deck.key(leave, ("HAND BACK", &note, "Esc"), Key::Ready);
+        }
+        None => deck.key(leave, ("STAND UP", "Leave the helm", "E"), Key::Ready),
+    }
 }
 
 #[cfg(test)]
@@ -442,6 +448,7 @@ mod tests {
 
     fn view() -> HelmView {
         HelmView {
+            through: None,
             ship: "Shuttle".to_string(),
             place: "Asteroid belt".to_string(),
             under_way: false,

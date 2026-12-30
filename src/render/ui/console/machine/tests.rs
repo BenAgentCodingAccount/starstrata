@@ -89,3 +89,22 @@ fn the_stations_reactor_reads_as_it_runs() {
     assert!(says(&view, "REACTOR") && says(&view, "FUEL") && says(&view, "LOAD"));
     assert!(says(&view, "LASTS"), "it lasts");
 }
+
+#[test]
+fn a_helm_offers_its_controls_or_calls_off_who_is_coming() {
+    let post = |coming: Option<&str>| {
+        let post = crate::game::view::HelmPost {
+            ship: "Shuttle".to_string(),
+            docked_to: None,
+            push_permille: 1000,
+            manned: None,
+            coming: coming.map(str::to_string),
+        };
+        machine(MachineIs::Helm(post), None)
+    };
+    let does = |view: &MachineView| machine_key(view, true, 0);
+    assert_eq!(does(&post(None)), Some(MachineAct::TakeControls));
+    let coming = post(Some("Mara Voss"));
+    assert_eq!(does(&coming), Some(MachineAct::CallOff));
+    assert!(says(&coming, "Mara Voss is on the way"));
+}

@@ -10,6 +10,7 @@
 //! - `crate::game::systems`: the tick systems, one file per area.
 //! - `crate::game::persistence`: `sim_state()`, `from_sim_state()`, `canonical_hash()`.
 
+mod controls;
 mod debug;
 mod defence;
 mod designate;
@@ -425,7 +426,7 @@ impl GameEngine {
         self.ecs.resource_mut::<Grids>().into_inner()
     }
 
-    /// The grid the possessed person is on; with nobody possessed, the one
+    /// The grid the possessed person or the ship's pilot is on; with neither, the one
     /// the view was left on, or the primary grid. Renderers draw this grid.
     pub fn view_grid(&self) -> &Grid {
         self.looking_at()
@@ -503,7 +504,7 @@ impl GameEngine {
 
     /// The helm the player is flying from, if any.
     pub fn piloting(&self) -> Option<crate::game::world::Piloting> {
-        self.player()
+        self.pilot()
             .and_then(|e| self.ecs.get::<crate::game::world::Piloting>(e))
             .copied()
     }
@@ -736,10 +737,10 @@ impl GameEngine {
         self.enqueue(PlayerCommand::Face { dx, dy });
     }
 
-    /// Queue a command for whoever the player possesses; with nobody
-    /// possessed it goes nowhere.
+    /// Queue a command for whoever the player possesses or flies through
+    /// ([`Self::followed`]); with neither it goes nowhere.
     pub fn enqueue(&mut self, command: PlayerCommand) {
-        if let Some(actor) = self.player() {
+        if let Some(actor) = self.followed() {
             self.enqueue_for(actor, command);
         }
     }
@@ -752,9 +753,9 @@ impl GameEngine {
         }
     }
 
-    /// Number of commands queued for whoever the player possesses.
+    /// Number of commands queued for whoever [`Self::enqueue`] goes to.
     pub fn queued_intents(&self) -> usize {
-        self.player()
+        self.followed()
             .and_then(|actor| self.ecs.get::<PersistId>(actor))
             .map_or(0, |id| self.orders.len(id.0))
     }
@@ -770,6 +771,10 @@ impl GameEngine {
     /// [`Self::tick`] with its systems run by `run`, which gets the
     /// schedule and the world: the benchmarks time each system by itself.
     pub fn tick_with(&mut self, run: impl FnOnce(&mut bevy_ecs::schedule::Schedule, &mut World)) {
+        // The view stays where it is should the controls be lost.
+        if self.flies_from_afar() {
+            self.view = self.looking_at();
+        }
         // Remember where every grid was, for drawing between ticks.
         for grid in self.grids_mut().iter_mut() {
             grid.previous_transform = grid.transform;

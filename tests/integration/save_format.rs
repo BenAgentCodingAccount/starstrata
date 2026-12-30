@@ -1750,6 +1750,7 @@ fn sample_orders() -> Vec<starstrata::game::pawn_orders::PawnOrder> {
             at,
         },
         PawnOrder::Breach { at },
+        PawnOrder::Fly(at),
     ]
 }
 
@@ -2168,6 +2169,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // commands `SetAutoMine` and `MarkRock`, ore bins; `AsteroidsDef` anew,
     // without `MiningDef::yield_per_cycle`.
     (148, 0x7c6c914788cbc45e),
+    // 149: the order `Fly`, to stand at a helm for the player.
+    (149, 0x0e3469ef8a28dec1),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

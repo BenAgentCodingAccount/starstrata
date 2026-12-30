@@ -19,17 +19,18 @@ const PAN_RATE: f32 = 0.8;
 /// ([`CameraMode::of`]), so the two can't disagree.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum CameraMode {
-    /// Nobody is possessed: the camera pans freely.
+    /// Nobody is possessed and no ship flown: the camera pans freely.
     GodPan,
-    /// The camera stays on the possessed person.
+    /// The camera stays on the possessed person, or on whom the player
+    /// flies a ship through.
     LockedFollow,
 }
 
 impl CameraMode {
     pub fn of(engine: &GameEngine) -> Self {
-        match engine.player() {
-            Some(_) => CameraMode::LockedFollow,
-            None => CameraMode::GodPan,
+        match engine.is_camera_free() {
+            false => CameraMode::LockedFollow,
+            true => CameraMode::GodPan,
         }
     }
 
@@ -52,7 +53,7 @@ pub(super) fn settle(cam: &mut Camera, engine: &GameEngine) {
     cam.set_zoom(cam.zoom().clamp(least, most));
     match mode {
         CameraMode::LockedFollow => {
-            if let Some(pos) = engine.player_position() {
+            if let Some(pos) = engine.followed_position() {
                 // Tile centre, matching the tilemap and sprite renderers.
                 cam.set_position(f32::from(pos.x) + 0.5, f32::from(pos.y) + 0.5);
             } else if let Some(afloat) = afloat(engine, 65536) {

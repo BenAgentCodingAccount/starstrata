@@ -1,5 +1,6 @@
 //! The helm's display ([`starstrata::render::ui::console::helm`]): there
-//! for as long as the possessed person is at a helm, round the edges of the
+//! for as long as the possessed person is at a helm, or the player flies
+//! through somebody who is (`flying.rs`), round the edges of the
 //! screen, so the ship is flown with it on. Its buttons are clicked, or
 //! pressed with the keys on them: F docks or undocks, X switches mining
 //! mode and Z auto-mine, M opens the system map to pick where the ship goes, and E stands up.
@@ -109,6 +110,7 @@ fn act(key: HelmKey, engine: &mut GameEngine, ui: &mut UiState) {
             _ => ui.say("Auto-mine is for mining mode: X"),
         },
         HelmKey::Map => ui.screens.push(SystemMapScreen::open(engine, true)),
+        HelmKey::Leave if engine.flies_from_afar() => super::flying::hand_back(engine, ui),
         HelmKey::Leave => engine.enqueue(PlayerCommand::LeaveHelm),
     }
 }

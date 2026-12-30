@@ -16,6 +16,7 @@ use starstrata::render::{RenderBackend, StarstrataInput};
 
 use super::{Cx, MaterialScreen, Outcome, Screen};
 use crate::app::graphics::click::apply_click;
+use crate::app::graphics::flying;
 use crate::app::graphics::glue::player_at;
 
 /// The console of the machine at `at`, or of the `rule` it goes by its
@@ -99,6 +100,10 @@ impl MachineScreen {
         match does {
             MachineAct::Sow(crop) => return cx.engine.sow(self.at, crop),
             MachineAct::SowBeside => return cx.engine.sow_beside(self.at),
+            MachineAct::TakeControls if cx.engine.player().is_none() => {
+                return flying::take(self.at, &[], cx.engine, cx.ui);
+            }
+            MachineAct::CallOff => return flying::hand_back(cx.engine, cx.ui),
             MachineAct::BurnAll { strip } => {
                 let n = cx.engine.burn_strangers(strip);
                 let bodies = if n == 1 { "body" } else { "bodies" };
@@ -128,6 +133,8 @@ impl MachineScreen {
             | MachineAct::Sow(_)
             | MachineAct::Holder(_)
             | MachineAct::BurnAll { .. }
+            | MachineAct::TakeControls
+            | MachineAct::CallOff
             | MachineAct::SowBeside => MenuChoice::Use,
             MachineAct::Farm => MenuChoice::Site(PlayerCommand::Farm),
             MachineAct::Parts => MenuChoice::Parts,
@@ -199,7 +206,7 @@ impl Screen for MachineScreen {
                 self.act(does, cx);
                 // Another window takes its place.
                 match does {
-                    MachineAct::Parts => Outcome::Close,
+                    MachineAct::Parts | MachineAct::TakeControls => Outcome::Close,
                     _ => Outcome::Stay,
                 }
             }

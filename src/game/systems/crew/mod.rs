@@ -4,6 +4,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::query::{Or, QueryFilter, QueryState, With};
 use bevy_ecs::world::World;
 
+use crate::game::controls::Lost;
 use crate::game::equipment::load::extra_step_ticks;
 use crate::game::grid::{GridId, Grids};
 use crate::game::rng::SimRng;
@@ -367,6 +368,7 @@ fn plan(world: &mut World, crew: &mut QueryState<CrewIds, Planned>) {
         .get_resource::<crate::game::engine::PossessedActor>()
         .and_then(|p| p.0);
     with_grids(world, |world, grids| {
+        crate::game::controls::mind(world, grids);
         let people = crew_in_order(world, crew);
         // Free crew take jobs off the board (`crate::game::jobs`).
         crate::game::jobs::dispatch::assign(world, grids, &people);
@@ -419,6 +421,13 @@ fn plan(world: &mut World, crew: &mut QueryState<CrewIds, Planned>) {
                 .is_some()
             {
                 crate::game::jobs::abort(world, entity);
+                // At a helm for the player they stay out of bad air too.
+                if crate::game::controls::holder(world) == Some(entity)
+                    && flee::flee(world, grids, entity)
+                {
+                    crate::game::controls::lose(world, entity, Lost::BadAir);
+                    continue;
+                }
             } else if flee::flee(world, grids, entity)
                 || crate::game::ai::encounter::danger::stop_short(world, grids, entity)
                 || world.get::<crate::game::ai::Engaged>(entity).is_some()

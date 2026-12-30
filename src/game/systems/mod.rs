@@ -31,7 +31,6 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use crate::game::building::Wares;
-use crate::game::engine::PossessedActor;
 
 /// A short message for the player about what their last command did ("Docked",
 /// "At the helm", ...): a presentation resource, not saved or hashed. Taken
@@ -39,11 +38,11 @@ use crate::game::engine::PossessedActor;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, bevy_ecs::system::Resource)]
 pub struct Notice(pub &'static str);
 
-/// Tell the player what `actor`'s command did, when it is them they possess:
+/// Tell the player what `actor`'s command did, when it is them they possess
+/// or fly through ([`crate::game::controls`]):
 /// what anyone else does under orders is not news.
 pub(crate) fn notify(world: &mut World, actor: Entity, text: &'static str) {
-    let possessed = world.get_resource::<PossessedActor>().and_then(|p| p.0);
-    if possessed == Some(actor) {
+    if crate::game::controls::acts_for_player(world, actor) {
         world.insert_resource(Notice(text));
     }
 }

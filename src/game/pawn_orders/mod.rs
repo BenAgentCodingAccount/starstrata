@@ -110,6 +110,9 @@ pub enum PawnOrder {
     /// Break through the shut tile at `at` with a charge or a cutter they
     /// carry ([`crate::game::breach`]).
     Breach { at: Position },
+    /// Take the helm there and stay at it, for the player to fly by
+    /// ([`crate::game::controls`]).
+    Fly(Position),
 }
 
 impl PawnOrder {
@@ -129,6 +132,7 @@ impl PawnOrder {
             | Self::ManSensors(at)
             | Self::Farm(at)
             | Self::Hold(at)
+            | Self::Fly(at)
             | Self::Attack { at, .. }
             | Self::Loot { at, .. }
             | Self::Body { at, .. }
