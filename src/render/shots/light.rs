@@ -7,6 +7,7 @@ use std::collections::HashSet;
 
 use super::look::Shine;
 use crate::game::lighting::kind_blocks_light;
+use crate::game::world::{BESIDE, PARTS};
 use crate::game::Defs;
 use crate::render::snapshot::RenderSnapshot;
 
@@ -66,10 +67,19 @@ fn spread(
             let Some(i) = index((x, y)) else { continue };
             reach(level, &mut layer.light[i], &mut layer.light_hue[i]);
             let state = layer.tile_states.get(i).copied().flatten();
-            if kind_blocks_light(defs.tile(layer.tiles[i]).blocks_light, state) {
+            let blocks =
+                |i: usize, state| kind_blocks_light(defs.tile(layer.tiles[i]).blocks_light, state);
+            let shape = layer.shapes.get(i).copied().flatten();
+            if blocks(i, state) && shape.is_none() {
                 continue;
             }
-            for to in [(x, y - 1), (x + 1, y), (x, y + 1), (x - 1, y)] {
+            for (side, (dx, dy)) in BESIDE.into_iter().enumerate() {
+                // Round what is solid of a tile that a wall fills only part of.
+                let solid = shape.filter(|_| blocks(i, state));
+                if solid.is_some_and(|s| s.side(side) == (0, PARTS)) {
+                    continue;
+                }
+                let to = (x + i64::from(dx), y + i64::from(dy));
                 if seen.insert(to) {
                     next.push(to);
                 }

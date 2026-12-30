@@ -109,6 +109,7 @@ fn share_lists(new: &mut RenderSnapshot, old: &RenderSnapshot) {
     new.tiles.share(&old.tiles);
     new.tile_states.share(&old.tile_states);
     new.headings.share(&old.headings);
+    new.shapes.share(&old.shapes);
     new.light.share(&old.light);
     if !new.light_hue.same(&old.light_hue) && flat(&new.light_hue, &old.light_hue) {
         new.light_hue = old.light_hue.clone();

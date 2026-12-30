@@ -2,6 +2,7 @@
 //! all in integer maths that makes and loses no gas or energy.
 
 use super::heat::share_unsettled;
+use super::shaped::Joint;
 use super::*;
 
 /// One atmosphere step: equalise between neighbours, leak to space, move temperature with air, and exchange heat.
@@ -21,6 +22,8 @@ use super::*;
 ///    - Amount to equalise: `x = (nA·TA − nB·TB) / (2·TA)`.
 ///    - Move `x / FLOW_DIVISOR` from `a` to `b`, rounding toward zero.
 ///    - Split across gases in proportion to `a`'s mix, remainder to largest gas.
+///    - Where something fills part of either (`shaped.rs`), `n` counts by the room there is, and
+///      only the open part of the side between them lets air and heat by.
 /// 3. For each air-holding tile beside a Space tile, lose `n / LEAK_DIVISOR` per Space neighbour:
 ///    vacuum pulls twice as hard as an empty tile would. This air is gone. Map edge is NOT a leak: only actual Space tiles.
 /// 4. Heat exchange between neighbours that both hold air (same row-major order as flow):
@@ -108,17 +111,26 @@ fn move_air(atmos: &mut Atmosphere, covered: &[crate::game::dock::PortSide]) -> 
     let mut moved = false;
     for tile in &air.tiles {
         let idx = tile.idx;
-        for (joined, beside) in [(tile.right, idx + 1), (tile.down, idx + width)] {
+        let [right, down] = air.joints(tile);
+        for (joined, beside, joint) in
+            [(tile.right, idx + 1, right), (tile.down, idx + width, down)]
+        {
             if joined {
                 moved |= flow_between(
                     amounts,
                     back_amounts,
                     back_temperatures,
                     back_energy,
-                    idx,
-                    beside,
+                    (idx, beside),
+                    joint,
                 );
-                moved |= heat_exchange(back_energy, back_amounts, back_temperatures, idx, beside);
+                moved |= heat_exchange(
+                    back_energy,
+                    back_amounts,
+                    back_temperatures,
+                    (idx, beside),
+                    joint,
+                );
             }
         }
         for _ in 0..tile.leaks(width, covered) {
@@ -163,8 +175,9 @@ pub fn exchange_across(
     let temps = [a.temperatures[ia], b.temperatures[ib]];
     let mut amounts = start.clone();
     let mut energy = [a.back_energy[ia], b.back_energy[ib]];
-    let flowed = flow_between(&mut amounts, &start, &temps, &mut energy, 0, 1);
-    let heated = heat_exchange(&mut energy, &start, &temps, 0, 1);
+    let joint = Joint::PLAIN;
+    let flowed = flow_between(&mut amounts, &start, &temps, &mut energy, (0, 1), joint);
+    let heated = heat_exchange(&mut energy, &start, &temps, (0, 1), joint);
     if !flowed && !heated {
         return false;
     }
@@ -197,25 +210,19 @@ fn air_neighbours(
     width: usize,
     height: usize,
 ) -> Vec<usize> {
-    let mut out = Vec::with_capacity(4);
-    let mut add = |nx: usize, ny: usize| {
-        if holds_air(tile_map, nx as u16, ny as u16) {
-            out.push(ny * width + nx);
-        }
-    };
-    if x > 0 {
-        add(x - 1, y);
-    }
-    if x + 1 < width {
-        add(x + 1, y);
-    }
-    if y > 0 {
-        add(x, y - 1);
-    }
-    if y + 1 < height {
-        add(x, y + 1);
-    }
-    out
+    let sides = [
+        (3, x.checked_sub(1), Some(y)),
+        (1, Some(x + 1).filter(|&x| x < width), Some(y)),
+        (0, Some(x), y.checked_sub(1)),
+        (2, Some(x), Some(y + 1).filter(|&y| y < height)),
+    ];
+    let to = sides.into_iter().filter_map(|(side, nx, ny)| {
+        let (nx, ny) = (nx?, ny?);
+        let open =
+            holds_air(tile_map, nx as u16, ny as u16) && tile_map.gap(x as u16, y as u16, side) > 0;
+        open.then_some(ny * width + nx)
+    });
+    to.collect()
 }
 
 /// Push all of tile `from`'s gas and energy out to the tiles `to`, shared
@@ -243,7 +250,8 @@ fn displace(amounts: &mut [Vec<u32>], energy: &mut [u64], from: usize, to: &[usi
     moved
 }
 
-/// Flow between two adjacent tiles that both hold air.
+/// Flow between two adjacent tiles that both hold air, joined as `joint`
+/// tells.
 ///
 /// Returns `true` if at least [`WAKE_FLOW`] moved.
 fn flow_between(
@@ -251,8 +259,8 @@ fn flow_between(
     start_amounts: &[Vec<u32>],
     start_temps: &[u32],
     energy: &mut [u64],
-    idx_a: usize,
-    idx_b: usize,
+    (idx_a, idx_b): (usize, usize),
+    joint: Joint,
 ) -> bool {
     // Use start-of-step values.
     let n_a = total_amount_start(start_amounts, idx_a);
@@ -266,8 +274,14 @@ fn flow_between(
 
     // Higher n*T is the "hotter/more pressurized" side. `u128`: a total of
     // several `u32` gases times a `u32` temperature can pass `u64`.
-    let prod_a = u128::from(n_a) * u128::from(t_a);
-    let prod_b = u128::from(n_b) * u128::from(t_b);
+    // Each is weighed by the other's room: what is squeezed pushes harder.
+    let mut prod_a = u128::from(n_a) * u128::from(t_a);
+    let mut prod_b = u128::from(n_b) * u128::from(t_b);
+    let is_plain = joint.rooms == Joint::PLAIN.rooms;
+    if !is_plain {
+        prod_a *= u128::from(joint.rooms[1]);
+        prod_b *= u128::from(joint.rooms[0]);
+    }
 
     if prod_a == prod_b {
         return false;
@@ -282,17 +296,20 @@ fn flow_between(
 
     // Amount to equalise: x = (nA*TA - nB*TB) / (2*TA)
     // Using the "src" as the higher one: x = (n_src * t_src - n_dst * t_dst) / (2 * t_src)
-    let n_dst = if src_idx == idx_a { n_b } else { n_a };
-    let t_dst = if src_idx == idx_a { t_b } else { t_a };
-
+    // With rooms rA and rB: x = (nA*TA*rB - nB*TB*rA) / (TA * (rA + rB)).
     if t_src == 0 {
         return false;
     }
 
-    let numerator = u128::from(n_src) * u128::from(t_src) - u128::from(n_dst) * u128::from(t_dst);
-    // x <= n_src / 2, so it fits in u64.
-    let x = divide(numerator, 2 * t_src);
-    let flow = x / FLOW_DIVISOR;
+    let numerator = prod_a.abs_diff(prod_b);
+    let share = if is_plain {
+        2
+    } else {
+        joint.rooms.iter().sum()
+    };
+    // x <= n_src, so it fits in u64.
+    let x = divide(numerator, share * t_src);
+    let flow = joint.through(x / FLOW_DIVISOR);
 
     if flow == 0 {
         return false;
@@ -390,8 +407,8 @@ fn heat_exchange(
     energy: &mut [u64],
     start_amounts: &[Vec<u32>],
     start_temps: &[u32],
-    idx_a: usize,
-    idx_b: usize,
+    (idx_a, idx_b): (usize, usize),
+    joint: Joint,
 ) -> bool {
     let n_a = total_amount_start(start_amounts, idx_a);
     let n_b = total_amount_start(start_amounts, idx_b);
@@ -417,7 +434,7 @@ fn heat_exchange(
     let temp_diff = t_hot - t_cold;
     // u128: a total of several gases times a temperature can pass u64.
     let q = u128::from(n_min) * u128::from(temp_diff) / u128::from(HEAT_DIVISOR);
-    let q = u64::try_from(q).unwrap_or(u64::MAX);
+    let q = joint.through(u64::try_from(q).unwrap_or(u64::MAX / 64));
 
     if q == 0 {
         return false;
@@ -507,7 +524,14 @@ mod tests {
         let start = vec![vec![1_000, 0]];
         let mut amounts = vec![vec![0, 0]];
         let mut energy = [30_000_000, 0];
-        let moved = flow_between(&mut amounts, &start, &[30_000, 30_000], &mut energy, 0, 1);
+        let moved = flow_between(
+            &mut amounts,
+            &start,
+            &[30_000, 30_000],
+            &mut energy,
+            (0, 1),
+            Joint::PLAIN,
+        );
         assert!(!moved);
         assert_eq!(energy, [30_000_000, 0], "energy goes only with gas");
     }
@@ -518,7 +542,14 @@ mod tests {
         let mut amounts = start.clone();
         let mut energy = [100, 0];
         // Too little moves to keep a step awake (`WAKE_FLOW`), but it moves.
-        let woke = flow_between(&mut amounts, &start, &[30_000, 0], &mut energy, 0, 1);
+        let woke = flow_between(
+            &mut amounts,
+            &start,
+            &[30_000, 0],
+            &mut energy,
+            (0, 1),
+            Joint::PLAIN,
+        );
         assert!(!woke);
         assert!(amounts[0][1] > 0, "some went");
         assert_eq!(energy[0] + energy[1], 100, "no energy made");
@@ -531,7 +562,14 @@ mod tests {
         let mut energy = [4_000_000_000_000, u64::from(u32::MAX - 10)];
         let before = energy[0] + energy[1];
         // Ten move: too few to keep a step awake (`WAKE_FLOW`).
-        let woke = flow_between(&mut amounts, &start, &[4_000_000_000, 1], &mut energy, 0, 1);
+        let woke = flow_between(
+            &mut amounts,
+            &start,
+            &[4_000_000_000, 1],
+            &mut energy,
+            (0, 1),
+            Joint::PLAIN,
+        );
         assert!(!woke);
         assert_eq!(amounts[0], vec![990, u32::MAX], "only the room left moves");
         assert_eq!(energy[0] + energy[1], before);
@@ -541,7 +579,13 @@ mod tests {
     fn heat_never_moves_more_energy_than_the_hot_tile_has() {
         let start = vec![vec![1_000, 1_000]];
         let mut energy = [5, 0];
-        assert!(heat_exchange(&mut energy, &start, &[30_000, 0], 0, 1));
+        assert!(heat_exchange(
+            &mut energy,
+            &start,
+            &[30_000, 0],
+            (0, 1),
+            Joint::PLAIN
+        ));
         assert_eq!(energy, [0, 5]);
     }
 }

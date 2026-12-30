@@ -9,6 +9,7 @@ use super::drift::Drifting;
 use super::{can_stay, holds};
 use crate::game::defs::Defs;
 use crate::game::grid::{Grid, GridId, Grids, TRANSFORM_UNITS_PER_TILE as TILE};
+use crate::game::guns::surface::is_within;
 use crate::game::world::{Position, TileKind};
 
 /// The most steps a tick's way is followed in.
@@ -37,6 +38,8 @@ enum Spot {
     Clear,
     /// Within reach of it.
     Reach,
+    /// Past what a wall fills of its tile, where nobody can stay.
+    Beside,
     /// In the structure, or something standing outside on it.
     Solid,
 }
@@ -72,12 +75,12 @@ pub(super) fn along(
         let (dx, dy) = (end.0 - start.0, end.1 - start.1);
         let steps = (dx.abs().max(dy.abs()) / (TILE / 2) + 1).min(MOST_STEPS);
         // Someone built over is let out.
-        let inside = spot(defs, grid, z, tile_of(start)) == Spot::Solid;
+        let inside = spot(defs, grid, z, tile_of(start), start) == Spot::Solid;
         let mut before = start;
         for k in 1..=steps {
             let point = (start.0 + dx * k / steps, start.1 + dy * k / steps);
             let tile = tile_of(point);
-            let here = spot(defs, grid, z, tile);
+            let here = spot(defs, grid, z, tile, point);
             body.left_cleared |= is_left && here == Spot::Clear;
             let waits = match is_left {
                 true => !body.left_cleared && wait > 0,
@@ -85,6 +88,7 @@ pub(super) fn along(
             };
             let met = match here {
                 Spot::Reach if !waits => hold_near(defs, grids, grid, z, tile, 0),
+                Spot::Beside if !waits => hold_near(defs, grids, grid, z, tile, REACH),
                 Spot::Solid if !inside => {
                     let hold = hold_near(defs, grids, grid, z, tile, REACH);
                     Some(hold.unwrap_or(Met::Hull {
@@ -118,8 +122,9 @@ fn tile_of(point: (i64, i64)) -> (i64, i64) {
     (point.0.div_euclid(TILE), point.1.div_euclid(TILE))
 }
 
-/// What tile `(x, y)` of level `z` of `grid` is, off the map too.
-fn spot(defs: &Defs, grid: &Grid, z: i16, (x, y): (i64, i64)) -> Spot {
+/// What tile `(x, y)` of level `z` of `grid` is, off the map too, to someone
+/// at `point` in it.
+fn spot(defs: &Defs, grid: &Grid, z: i16, (x, y): (i64, i64), point: (i64, i64)) -> Spot {
     let (Some(level), Ok(x), Ok(y)) = (grid.level(z), u16::try_from(x), u16::try_from(y)) else {
         return Spot::Clear;
     };
@@ -128,7 +133,17 @@ fn spot(defs: &Defs, grid: &Grid, z: i16, (x, y): (i64, i64)) -> Spot {
         None => Spot::Clear,
         Some(TileKind::Space) if level.blocked_by_object(x, y) => Spot::Solid,
         Some(TileKind::Space) if holds(defs, map, x, y) => Spot::Reach,
-        Some(kind) if defs.tile(kind).collides => Spot::Solid,
+        Some(kind) if defs.tile(kind).collides => {
+            let open = map.shape(x, y).is_some_and(|shape| {
+                let within = (point.0.rem_euclid(TILE), point.1.rem_euclid(TILE));
+                !is_within(&shape.facts().outline, within)
+            });
+            if open {
+                Spot::Beside
+            } else {
+                Spot::Solid
+            }
+        }
         Some(_) => Spot::Clear,
     }
 }

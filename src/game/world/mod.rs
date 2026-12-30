@@ -18,6 +18,7 @@ mod tile_made;
 mod tile_map;
 mod tile_material;
 mod tile_paint;
+mod tile_shape;
 mod tile_vein;
 mod tile_wreck;
 
@@ -28,6 +29,7 @@ pub use subfloor::*;
 pub use tile_made::MadeAt;
 pub use tile_map::*;
 pub use tile_paint::{Marking, Paint};
+pub use tile_shape::{side_of, takes_shape, ShapeFacts, ShapeForm, TileShape, BESIDE, PARTS};
 pub use tile_vein::{Richness, Vein, Veins};
 pub use tile_wreck::Wreck;
 

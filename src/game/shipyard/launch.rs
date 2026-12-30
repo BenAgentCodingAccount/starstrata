@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use bevy_ecs::world::World;
 
 use crate::game::activity::other as news;
-use crate::game::atmosphere::holds_air;
+use crate::game::atmosphere::{air_passes, holds_air};
 use crate::game::defs::Defs;
 use crate::game::dock::{ports, DockLink};
 use crate::game::engine::GameEngine;
@@ -16,7 +16,7 @@ use crate::game::medical::hazard::safe_unsuited;
 use crate::game::read;
 use crate::game::schedule::with_grids;
 use crate::game::thrust::push;
-use crate::game::world::{Decoration, Position, TileKind, TileState};
+use crate::game::world::{side_of, Decoration, Position, TileKind, TileState};
 
 /// Something a ship should have.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -150,9 +150,13 @@ fn is_whole(ship: &Grid, link: &DockLink) -> bool {
             let Some(to) = way.step(x, y) else {
                 return false;
             };
+            // Whatever is past a wall's solid side is out of reach.
+            if map.gap(x, y, side_of(way)) == 0 {
+                continue;
+            }
             match map.tile(to.0, to.1) {
                 None | Some(TileKind::Space | TileKind::Open) => return false,
-                Some(_) if to != port.tile && holds_air(map, to.0, to.1) => {
+                Some(_) if to != port.tile && air_passes(map, x, y, side_of(way)) => {
                     if seen.insert(to) {
                         next.push(to);
                     }

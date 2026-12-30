@@ -2,7 +2,8 @@
 //! Pure simulation, no rendering (AGENTS.md Rule #1).
 //!
 //! The types live here; one step's maths in `step.rs`, over the tiles that
-//! hold air (`air_tiles.rs`); each gas mixing on
+//! hold air (`air_tiles.rs`), with less room and narrower ways in where a
+//! wall fills part of one (`shaped.rs`); each gas mixing on
 //! its own, a slower pass, in `mixing/`; heat made (fires) and lost (the
 //! hull's pull toward room temperature) in `heat.rs`; scrubbers and oxygen
 //! generators in `life_support/`; air going into pipes and out in `piped.rs`; tests in `tests.rs`.
@@ -15,12 +16,14 @@ mod heat;
 pub mod life_support;
 mod mixing;
 mod piped;
+mod shaped;
 mod step;
 
 use air_tiles::AirTiles;
 pub use heat::{COOL_EVERY, COOL_SHARE};
 use mixing::MixMarks;
 pub use mixing::{mix_across, mix_step, MIX_INTERVAL};
+pub use shaped::air_passes;
 pub use step::{atmosphere_step, atmosphere_step_covered, exchange_across};
 
 /// A gas. Air is oxygen and nitrogen; people breathe oxygen out as carbon
@@ -270,6 +273,7 @@ impl Atmosphere {
                 }
             }
         }
+        atmos.thin_shaped(tile_map);
         atmos.dirty = true;
         atmos
     }
@@ -286,6 +290,7 @@ impl Atmosphere {
                 }
             }
         }
+        atmos.thin_shaped(tile_map);
         atmos.dirty = true;
         atmos
     }
@@ -535,7 +540,8 @@ impl Atmosphere {
 /// A tile holds air if it's in bounds, not Space, and not blocked by `tile_map.is_blocked`.
 /// So: Floor, Subfloor, Ground, Machine, Storage, open Door, unsealed Airlock hold air.
 /// Wall, closed Door, sealed Airlock, Space do not (the shut doors keep the air
-/// that was in them, `keeps_air`).
+/// that was in them, `keeps_air`). A wall that fills only part of its tile
+/// does, in the rest ([`air_passes`] says where to).
 pub fn holds_air(tile_map: &TileMap, x: u16, y: u16) -> bool {
     if !tile_map.in_bounds(x, y) {
         return false;
@@ -546,7 +552,7 @@ pub fn holds_air(tile_map: &TileMap, x: u16, y: u16) -> bool {
     if tile == TileKind::Space {
         return false;
     }
-    !tile_map.is_blocked(x, y)
+    !tile_map.is_blocked(x, y) || tile_map.shape(x, y).is_some()
 }
 
 /// Whether a tile of `kind` keeps the air in it while it is shut: no air

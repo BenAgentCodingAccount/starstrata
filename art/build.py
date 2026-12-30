@@ -16,7 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 from draw import clothing, crops, effects, food, furniture, games, ground, held, hull, machines, materials, morgue  # noqa: E402
-from draw import medical, openings, organs, paint, people, tools, veins, ways, weapons, worn  # noqa: E402
+from draw import medical, openings, organs, paint, people, shaped, tools, veins, ways, weapons, worn  # noqa: E402
 from draw.finish import item, on_deck  # noqa: E402
 from kit import Canvas  # noqa: E402
 
@@ -112,6 +112,13 @@ def tiles():
         yield f"tiles/{name}", lambda f=f: f(0)
         for mask in range(16):
             yield f"tiles/{name}/{name}_{mask_name(mask)}", lambda f=f, m=mask: f(m)
+    # What fills only part of its tile, half a tile taller than it.
+    for shape, solid in shaped.shapes():
+        for kind, f in shaped.FACED.items():
+            for mask in shaped.ends(solid):
+                yield f"tiles/shaped/{kind}/{shape}_{mask_name(mask)}", lambda f=f, s=solid, m=mask: f(s, m)
+        for kind, f in shaped.ROOFS.items():
+            yield f"tiles/shaped/{kind}/{shape}", lambda f=f, s=solid: f(s)
     # Ore, laid over rock.
     for grain in veins.GRAINS:
         for mask in range(16):

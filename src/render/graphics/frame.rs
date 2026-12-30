@@ -17,10 +17,11 @@ use std::path::Path;
 
 use crate::render::graphics::gpu::batch::{
     layers_back_to_front, other_stacks, push_background, push_coats, push_dabs, push_ghosts,
-    push_grid, push_paint, push_sight, stack_views, Pose, TilesAt, Uprights,
+    push_grid, push_paint, push_shapes, push_sight, stack_views, Pose, TilesAt, Uprights,
 };
 use crate::render::graphics::native::ONE_TILE;
 use crate::render::graphics::raster::draw_quads;
+use crate::render::sprite_registry::{ShapedPictures, SpriteRegistry};
 
 use crate::game::Defs;
 use crate::render::graphics::camera::Camera;
@@ -70,6 +71,8 @@ pub struct RenderAssets {
     pub tilemap: TilemapRenderer,
     /// Entity sprites and their size and anchor.
     pub sprites: SpriteRenderer,
+    /// Which of them shaped walls and windows are drawn with.
+    pub shaped: ShapedPictures,
     /// Text renderer; `None` until a font loads (text is then skipped).
     pub font: Option<FontRenderer>,
     /// Optional `tiles/site.png` overlay drawn on construction site tiles.
@@ -142,6 +145,7 @@ impl RenderAssets {
         let sprite_dir = assets_root.join("sprites");
         self.sprites = SpriteRenderer::new();
         warnings.extend(self.sprites.register_def_sprites(&sprite_dir, defs));
+        self.shaped = SpriteRegistry::new(defs).shaped();
         warnings.extend(self.tilemap.load_tile_sprites(&sprite_dir, defs));
         self.load_site_overlay(&sprite_dir.join("tiles/site.png"));
         warnings
@@ -209,6 +213,7 @@ pub fn draw_frame_cpu(
                 glow: false,
             };
             push_paint(assets, l.layer, camera, at, &mut quads);
+            push_shapes(assets, l.layer, camera, at, &mut quads);
             push_coats(assets, l, camera, &mut quads);
             push_dabs(&l.layer.marks, Pose::IDENTITY, &mut quads);
             let still = Pose::IDENTITY;

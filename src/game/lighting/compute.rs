@@ -1,16 +1,13 @@
 //! Working out light levels: the sources, and how far their light spreads
 //! over one level or over all of a grid's levels at once.
 
-use super::{blocks_light, Light, LightMap, LightSource};
+use super::{blocks_light, kind_blocks_light, Light, LightMap, LightSource};
 use crate::game::defs::{Defs, LightColor};
 use crate::game::power::PowerStatus;
-use crate::game::world::{Position, TileKind, TileMap, TileState};
+use crate::game::world::{Position, TileKind, TileMap, TileShape, TileState, BESIDE};
 
 /// The light the player carries.
 pub const PLAYER_LIGHT: u8 = 5;
-
-/// One side of the grid: (dy, dx), in a fixed order.
-const NEIGHBORS: [(i16, i16); 4] = [(0, -1), (1, 0), (0, 1), (-1, 0)]; // N, E, S, W
 
 /// The inputs for one level's light.
 pub struct LevelLight<'a> {
@@ -189,7 +186,10 @@ pub(super) fn spread(
                 continue;
             }
             let next = lvl - 1;
-            for (dy, dx) in NEIGHBORS {
+            for (side, (dx, dy)) in BESIDE.into_iter().enumerate() {
+                if map.gap_where(x, y, side, |x, y| dark_shape(levels[li].defs, map, x, y)) == 0 {
+                    continue;
+                }
                 let (nx, ny) = (i32::from(x) + i32::from(dx), i32::from(y) + i32::from(dy));
                 if let (Ok(nx), Ok(ny)) = (u16::try_from(nx), u16::try_from(ny)) {
                     raise(values, buckets, li, nx, ny, next);
@@ -204,6 +204,34 @@ pub(super) fn spread(
         }
         buckets[usize::from(lvl)] = batch;
     }
+    // What is solid of a shaped tile is lit from its back too, and passes
+    // nothing on.
+    for (li, level) in levels.iter().enumerate() {
+        let map = level.tile_map;
+        let width = usize::from(map.width());
+        for &(x, y) in map.shapes().keys() {
+            let lit = BESIDE.iter().filter_map(|&(dx, dy)| {
+                let (x, y) = (x.checked_add_signed(dx)?, y.checked_add_signed(dy)?);
+                let passes = !blocks_light(level.defs, map, x, y)
+                    && dark_shape(level.defs, map, x, y).is_none();
+                passes.then(|| values[li][usize::from(y) * width + usize::from(x)])
+            });
+            let idx = usize::from(y) * width + usize::from(x);
+            let lvl = lit.max().unwrap_or(0).saturating_sub(1);
+            if lvl > values[li][idx] {
+                values[li][idx] = lvl;
+                raised(li, idx);
+            }
+        }
+    }
+}
+
+/// The shape of what stops light in part of the tile at `(x, y)`: a pane
+/// lets it through.
+fn dark_shape(defs: &Defs, map: &TileMap, x: u16, y: u16) -> Option<TileShape> {
+    let shape = map.shape(x, y)?;
+    let kind = map.tile(x, y)?;
+    kind_blocks_light(defs.tile(kind).blocks_light, map.state(x, y)).then_some(shape)
 }
 
 /// Whether `(x, y)` is in a row-major list of openings.
@@ -256,6 +284,32 @@ fn sources(level: &LevelLight) -> Vec<LightSource> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn light_goes_round_a_slant_and_not_through_it() {
+        use crate::game::world::{ShapeForm, TileShape};
+        let mut map = TileMap::filled(3, 3, TileKind::Wall);
+        // A bend: from the left into the middle, and down out of it.
+        map.set_tile(0, 1, TileKind::Lamp).unwrap();
+        map.set_tile(1, 2, TileKind::Floor).unwrap();
+        map.set_tile(2, 1, TileKind::Floor).unwrap();
+        let power = PowerStatus {
+            powered: vec![(0, 1)],
+            ..Default::default()
+        };
+        // Solid at the upper right: open to the left and below.
+        map.set_shape(1, 1, Some(TileShape::new(ShapeForm::Slant, 2, false)))
+            .unwrap();
+        let lm = compute_light_map(Defs::builtin(), &map, &power, &[], None);
+        let at = |x, y| lm.light(x, y).level;
+        assert_eq!([at(1, 1), at(1, 2), at(2, 1)], [14, 13, 0]);
+        // Turned away it is lit and stops it.
+        map.set_shape(1, 1, Some(TileShape::new(ShapeForm::Slant, 0, false)))
+            .unwrap();
+        let lm = compute_light_map(Defs::builtin(), &map, &power, &[], None);
+        let at = |x, y| lm.light(x, y).level;
+        assert_eq!([at(1, 1), at(1, 2), at(2, 1)], [14, 0, 0]);
+    }
 
     fn empty_map() -> TileMap {
         TileMap::filled(40, 40, TileKind::Floor)

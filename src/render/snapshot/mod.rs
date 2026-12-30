@@ -50,7 +50,7 @@ pub use site_menu::site_menu_at;
 pub use text::{inventory_lines, snapshot_to_grid};
 
 use crate::game::power::NetworkPower;
-use crate::game::world::{Heading, PlayerCommand, TileKind, TileState};
+use crate::game::world::{Heading, PlayerCommand, TileKind, TileShape, TileState};
 use crate::game::{Defs, GridId, GridTransform, PlayerAction, PlayerActionKind};
 use crate::render::atmos_colors::AtmosOverlayMode;
 use crate::render::ui::UiElement;
@@ -280,6 +280,9 @@ pub struct RenderSnapshot {
     /// reads as the default, `Heading::S`, and so does a missing entry: an
     /// empty list means every tile is drawn at the default heading.
     pub headings: Cells<Heading>,
+    /// Tile shapes, row-major like `tiles`: `None` for one that fills its
+    /// square. Empty when every tile does.
+    pub shapes: Cells<Option<TileShape>>,
     /// Player inventory rows for display: everything carried, in order.
     pub inventory: Vec<InventoryRow>,
     /// Item stacks on the player's tile, sorted by ascending id.

@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use bevy_ecs::system::Local;
 use bevy_ecs::world::World;
 
-use super::{holds_air, Atmosphere, Gas, MIX_INTERVAL};
+use super::{air_passes, holds_air, Atmosphere, Gas, MIX_INTERVAL};
 use crate::game::defs::{Defs, LifeSupport};
 use crate::game::grid::GridId;
 use crate::game::level::Level;
@@ -138,13 +138,14 @@ pub fn in_reach(tile_map: &TileMap, from: (u16, u16), reach: u8) -> Vec<(u16, u1
         let mut next = Vec::new();
         for &(x, y) in &ring {
             let near = [
-                x.checked_sub(1).map(|x| (x, y)),
-                x.checked_add(1).map(|x| (x, y)),
-                y.checked_sub(1).map(|y| (x, y)),
-                y.checked_add(1).map(|y| (x, y)),
+                (3, x.checked_sub(1).map(|x| (x, y))),
+                (1, x.checked_add(1).map(|x| (x, y))),
+                (0, y.checked_sub(1).map(|y| (x, y))),
+                (2, y.checked_add(1).map(|y| (x, y))),
             ];
-            for (nx, ny) in near.into_iter().flatten() {
-                if holds_air(tile_map, nx, ny) && !found.contains(&(nx, ny)) {
+            for (side, beside) in near {
+                let Some((nx, ny)) = beside else { continue };
+                if air_passes(tile_map, x, y, side) && !found.contains(&(nx, ny)) {
                     found.push((nx, ny));
                     next.push((nx, ny));
                 }

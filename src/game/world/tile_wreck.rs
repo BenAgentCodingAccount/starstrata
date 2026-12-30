@@ -43,7 +43,9 @@ impl TileMap {
         let heading = self.heading(x, y);
         let material = self.material(x, y);
         let made = self.made_top(x, y).cloned();
+        let shape = self.shape(x, y);
         self.set_tile(x, y, kind)?;
+        self.set_shape(x, y, shape)?;
         self.set_material(x, y, material)?;
         self.set_made((x, y, Layer::Top), made.unwrap_or_default())?;
         self.set_wreck(x, y, Wreck { was, heading })

@@ -10,7 +10,6 @@
 //!   a suit goes through it, cycling it, so it lets none out
 //!   ([`crate::game::spacewalk::through_lock`]).
 
-use crate::game::atmosphere::holds_air;
 use crate::game::defs::Defs;
 use crate::game::dock::{lets_air_out, open_docked_airlocks, sealed_docked_airlock};
 use crate::game::grid::{GridOwner, Grids};
@@ -91,7 +90,7 @@ pub fn safe_inside(grids: &Grids, defs: &Defs, at: Position) -> bool {
         match level.tile_map.tile(x, y) {
             None | Some(TileKind::Space) => return false,
             // A wall, or shut: nothing comes through.
-            Some(_) if !holds_air(&level.tile_map, x, y) => continue,
+            Some(_) if level.tile_map.is_blocked(x, y) => continue,
             Some(_) => {}
         }
         if !safe_unsuited(defs, grids, at.with_xy(x, y)) {

@@ -34,6 +34,12 @@ impl TilemapRenderer {
         if snapshot.roof_at(idx) {
             return true;
         }
+        // One that fills only part of its square is lit with the room it
+        // is in; at the hull, with the wall.
+        if let Some(shape) = snapshot.shape_at(idx) {
+            let (x, y) = (idx as u32 % snapshot.width, idx as u32 / snapshot.width);
+            return snapshot.is_open_to_space(x, y, shape);
+        }
         let state = snapshot.tile_states.get(idx).copied().flatten();
         kind_blocks_light(self.light_blocks.0[kind as usize], state)
     }

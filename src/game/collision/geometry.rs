@@ -7,7 +7,11 @@
 //! the four. Sines and cosines are 2.30 fixed point from
 //! [`crate::game::trig`], products in `i128`, so every machine gets the
 //! same bits.
+//!
+//! A tile that something fills only part of is tested by what is solid of it
+//! ([`super::shaped`]).
 
+use super::shaped::shaped_overlap;
 use super::{Collides, SolidLevel, CONTACT_SLACK, HALF_TILE};
 use crate::game::grid::{GridTransform, TRANSFORM_UNITS_PER_TILE};
 use crate::game::trig::{cos_q30, sin_q30};
@@ -36,6 +40,16 @@ impl Turn {
             sin,
             reach: reach as i64,
         }
+    }
+
+    /// `(x, y)` turned by it.
+    pub(super) fn turned(&self, (x, y): (i64, i64)) -> (i64, i64) {
+        let (x, y) = (i128::from(x), i128::from(y));
+        let on = |v: i128| (v >> 30) as i64;
+        (
+            on(x * self.cos - y * self.sin),
+            on(x * self.sin + y * self.cos),
+        )
     }
 }
 
@@ -75,7 +89,7 @@ pub(crate) fn level_overlap(
     let turn = Turn::new(rel.angle);
     let (ow, oh) = (i64::from(other.width()), i64::from(other.height()));
     let mut depth = 0i128;
-    for &(mx, my) in &solid.tiles {
+    for &((mx, my), shape) in &solid.tiles {
         let (cx, cy) = rel.to_parent(
             i64::from(mx) * UNIT + HALF_TILE,
             i64::from(my) * UNIT + HALF_TILE,
@@ -92,11 +106,14 @@ pub(crate) fn level_overlap(
                 if !other.tile(ox, oy).is_some_and(|k| collides[k as usize]) {
                     continue;
                 }
-                let d = square_overlap(
-                    &turn,
+                let (dx, dy) = (
                     cx - (i64::from(ox) * UNIT + HALF_TILE),
                     cy - (i64::from(oy) * UNIT + HALF_TILE),
                 );
+                let d = match (shape, other.shape(ox, oy)) {
+                    (None, None) => square_overlap(&turn, dx, dy),
+                    shapes => shaped_overlap(&turn, (dx, dy), shapes),
+                };
                 if d > 0 {
                     depth += i128::from(d);
                     on_pair((mx, my), (ox, oy));

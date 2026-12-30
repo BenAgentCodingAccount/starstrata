@@ -54,8 +54,38 @@ impl TilemapRenderer {
         };
         match group(ty as usize * snapshot.width as usize + tx as usize) {
             None => 0,
-            own => side_mask(snapshot, tx, ty, |idx| group(idx) == own),
+            own => {
+                let mask = side_mask(snapshot, tx, ty, |idx| group(idx) == own);
+                self.flush_sides(snapshot, (tx, ty), mask)
+            }
         }
+    }
+
+    /// `mask` without the sides on which a tile that fills its square
+    /// meets one that is not solid all along there.
+    fn flush_sides(&self, snapshot: &RenderSnapshot, (tx, ty): (u32, u32), mask: u8) -> u8 {
+        let idx = ty as usize * snapshot.width as usize + tx as usize;
+        if snapshot.shapes.is_empty() || snapshot.shape_at(idx).is_some() {
+            return mask;
+        }
+        // A side that is not in `mask` may be off the map.
+        let open = |side: u8, beside: usize, heading| {
+            mask & side != 0
+                && snapshot
+                    .shape_at(beside)
+                    .is_some_and(|s| !s.is_flush(heading))
+        };
+        let width = snapshot.width as usize;
+        let sides = [
+            (1, idx.wrapping_sub(width), Heading::S),
+            (2, idx + 1, Heading::W),
+            (4, idx + width, Heading::N),
+            (8, idx.wrapping_sub(1), Heading::E),
+        ];
+        let open = sides
+            .into_iter()
+            .filter(|&(side, beside, h)| open(side, beside, h));
+        mask & !open.map(|(side, ..)| side).sum::<u8>()
     }
 
     /// The image `visual` draws when it runs on to the sides `mask`, if it

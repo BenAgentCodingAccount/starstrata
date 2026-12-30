@@ -169,12 +169,16 @@ impl LightMap {
 /// (`tiles.ron`: a wall, a door, an airlock), and it is not open (an open
 /// door, an unsealed airlock lets light through).
 ///
+/// Nor does one that fills only part of its square: light goes round what
+/// is solid there, through the sides it leaves open ([`TileMap::gap`]).
+///
 /// Out of bounds counts as blocking so a flood fill never leaves the map.
 pub fn blocks_light(defs: &Defs, tile_map: &TileMap, x: u16, y: u16) -> bool {
     let Some(kind) = tile_map.tile(x, y) else {
         return true;
     };
     kind_blocks_light(defs.tile(kind).blocks_light, tile_map.state(x, y))
+        && tile_map.shape(x, y).is_none()
 }
 
 /// Whether a tile whose kind blocks light or not (`kind_blocks`, from its

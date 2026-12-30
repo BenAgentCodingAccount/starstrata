@@ -22,6 +22,8 @@ mod light_blocks;
 mod look;
 #[cfg(feature = "graphics")]
 mod masks;
+#[cfg(feature = "graphics")]
+mod shaped;
 mod sites;
 #[cfg(all(feature = "graphics", test))]
 mod tests;

@@ -28,6 +28,7 @@ pub(super) fn tile_paint(defs: &Defs, map: &TileMap) -> Vec<TilePaint> {
     let shows = |x, y| {
         let kind = map.tile(x, y);
         kind.is_some_and(|kind| defs.tile(kind).room != RoomPart::Bound)
+            || map.shape(x, y).is_some()
     };
     let painted = map.painted().iter().filter(|(&(x, y), _)| shows(x, y));
     painted

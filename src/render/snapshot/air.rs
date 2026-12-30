@@ -66,10 +66,14 @@ pub fn air_look(
 pub fn airy(map: &TileMap) -> Vec<u32> {
     let (kinds, states) = map.cells();
     let tiles = (0..).zip(kinds.iter().zip(states));
-    tiles
+    let mut airy: Vec<u32> = tiles
         .filter(|&(_, (&kind, &state))| holds(kind, state))
         .map(|(idx, _)| idx)
-        .collect()
+        .collect();
+    let shaped = map.shapes().keys().filter(|&&(x, y)| map.is_blocked(x, y));
+    airy.extend(shaped.map(|&(x, y)| u32::from(y) * map.width_u32() + u32::from(x)));
+    airy.sort_unstable();
+    airy
 }
 
 /// Whether a tile of `kind` in `state` holds air: as
@@ -123,6 +127,10 @@ fn air_flow(tile_map: &TileMap, pressure_pa: &[u32]) -> Vec<[i8; 2]> {
             }
         })
         .collect();
+    let mut cell = cell;
+    for &(x, y) in tile_map.shapes().keys() {
+        cell[usize::from(y) * width + usize::from(x)] = Cell::Air;
+    }
     let mut flow = vec![[0i8; 2]; pressure_pa.len()];
     let mut any_flow = false;
     for y in 0..h {
@@ -133,9 +141,12 @@ fn air_flow(tile_map: &TileMap, pressure_pa: &[u32]) -> Vec<[i8; 2]> {
             }
             let p = i64::from(pressure_pa[idx]);
             let mut push = (0i64, 0i64);
-            for (dx, dy) in [(1i32, 0i32), (-1, 0), (0, 1), (0, -1)] {
+            for (side, dx, dy) in [(1, 1i32, 0i32), (3, -1, 0), (2, 0, 1), (0, 0, -1)] {
                 let (nx, ny) = (i32::from(x) + dx, i32::from(y) + dy);
                 if nx < 0 || ny < 0 || nx >= i32::from(w) || ny >= i32::from(h) {
+                    continue;
+                }
+                if tile_map.gap(x, y, side) == 0 {
                     continue;
                 }
                 let n = ny as usize * width + nx as usize;

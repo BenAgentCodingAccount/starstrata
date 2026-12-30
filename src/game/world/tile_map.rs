@@ -438,6 +438,9 @@ pub struct TileMap {
     /// The ore in the rock ([`super::tile_vein`]). Sparse; an entry goes when
     /// its tile changes kind.
     pub(super) veins: super::Veins,
+    /// The shape of each tile that does not fill its square
+    /// ([`super::tile_shape`]). Sparse; cleared when a tile changes kind.
+    pub(super) shapes: std::collections::BTreeMap<(u16, u16), super::TileShape>,
     /// What each wreck was ([`super::tile_wreck`]). Sparse; cleared when a
     /// tile changes kind.
     pub(super) wrecks: std::collections::BTreeMap<(u16, u16), super::Wreck>,
@@ -487,6 +490,7 @@ impl TileMap {
             made: std::collections::BTreeMap::new(),
             paint: std::collections::BTreeMap::new(),
             veins: super::Veins::default(),
+            shapes: std::collections::BTreeMap::new(),
             wrecks: std::collections::BTreeMap::new(),
             generation: 0,
             door_changes: 0,
@@ -544,6 +548,12 @@ impl TileMap {
     /// Note a change, for consumers comparing [`Self::generation`].
     pub(super) fn changed(&mut self) {
         self.generation += 1;
+    }
+
+    /// Note a change of where air can go.
+    pub(super) fn air_changed(&mut self) {
+        self.changed();
+        self.air_generation += 1;
     }
 
     /// What lies underneath every tile on this map: `Ground` or `Space`.
@@ -742,6 +752,7 @@ impl TileMap {
             self.materials.remove(&(x, y));
             self.forget_made(x, y, kind);
             self.wrecks.remove(&(x, y));
+            self.shapes.remove(&(x, y));
             self.veins.tiles.remove(&(x, y));
             self.veins.marked.remove(&(x, y));
             if !kind.has_floor_plate() {

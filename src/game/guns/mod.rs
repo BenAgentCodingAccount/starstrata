@@ -20,6 +20,7 @@ pub mod flight;
 pub mod path;
 pub mod recharge;
 pub mod stance;
+pub mod surface;
 pub mod trace;
 pub mod weapon;
 

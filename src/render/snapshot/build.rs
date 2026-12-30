@@ -323,6 +323,7 @@ fn space_layer(mut layer: RenderSnapshot) -> RenderSnapshot {
     layer.sites.clear();
     layer.ladders.clear();
     layer.headings = Default::default();
+    layer.shapes = Default::default();
     layer.power = PowerView::default();
     layer.laid = LaidView::default();
     layer.coats = Default::default();
@@ -451,7 +452,8 @@ fn grid_layer_snapshot(
         if !is_shown(idx) {
             continue;
         }
-        let mix = level.atmos.gas_at(idx);
+        let (x, y) = ((idx % width as usize) as u16, (idx / width as usize) as u16);
+        let mix = level.atmos.gas_at(idx).in_room(tile_map.room(x, y));
         pressure_pa[idx] = mix.pressure_pa() as u32;
         temperature_ck[idx] = mix.temperature;
     }
@@ -483,6 +485,7 @@ fn grid_layer_snapshot(
         vision: Default::default(),
         tile_states: ground.states.clone(),
         headings: ground.headings.clone(),
+        shapes: ground.shapes.clone(),
         inventory: Vec::new(),
         ground_items: Vec::new(),
         crew: Cells::default(),

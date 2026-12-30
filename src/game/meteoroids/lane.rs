@@ -4,6 +4,7 @@ use bevy_ecs::world::World;
 
 use crate::game::defs::Defs;
 use crate::game::grid::{Grid, GridId, Grids, TRANSFORM_UNITS_PER_TILE as TILE};
+use crate::game::guns::path::Path;
 use crate::game::guns::trace::{self, ShotTrace};
 use crate::game::guns::{ShotEnd, Weapon};
 use crate::game::heading::Heading;
@@ -48,8 +49,9 @@ pub(super) fn all(defs: &Defs, grid: &Grid) -> Vec<Lane> {
 }
 
 impl Lane {
-    /// The first tile it meets that can break. What can't, floors open to
-    /// space and lattices, it flies over.
+    /// The first tile it meets that can break, in the middle of the lane.
+    /// What can't, floors open to space and lattices, it flies over, and
+    /// past the open part of a wall that does not fill its tile.
     fn first(&self, defs: &Defs, map: &TileMap) -> Option<Position> {
         let long = if self.way.dx() == 0 {
             map.height()
@@ -67,7 +69,9 @@ impl Lane {
             Position::new(self.grid, x, y, self.z)
         };
         let mut tiles = (0..long).map(on);
-        tiles.find(|at| defs.toughness_at(map, at.x, at.y).is_some())
+        tiles.find(|at| {
+            defs.toughness_at(map, at.x, at.y).is_some() && surface(map, *at, self.way).is_some()
+        })
     }
 
     /// What a stone in it hits: the first thing, unless another craft is in
@@ -77,6 +81,19 @@ impl Lane {
         let at = self.first(defs, map)?;
         (!is_shaded(grids, at, self.way)).then_some(at)
     }
+}
+
+/// Where what flies `way` through the middle of `at` meets what is solid of
+/// it, in the tiles of its level; `None` when it passes.
+fn surface(map: &TileMap, at: Position, way: Heading) -> Option<(i64, i64)> {
+    let path = Path {
+        a: before(at, way, 1),
+        b: before(at, way, -1),
+    };
+    let cells = path.cells();
+    let on = (i64::from(at.x), i64::from(at.y));
+    let i = cells.iter().position(|cell| (cell.x, cell.y) == on)?;
+    Some(path.at(path.stopped_in(map, &cells, i)?))
 }
 
 /// Whether a tile of another grid is in the way of what comes to `at`.
@@ -114,14 +131,14 @@ pub(super) fn streak(world: &mut World, grids: &Grids, at: Position, way: Headin
         return;
     };
     let to_world = |(x, y): (i64, i64)| grid.transform.to_parent(x, y);
-    let (x, y) = before(at, way, 0);
-    let edge = |v: i64, d: i8| v - i64::from(d) * TILE / 2;
+    let map = grid.level(at.z).map(|l| &l.tile_map);
+    let met = map.and_then(|map| surface(map, at, way));
     let stone = ShotTrace {
         weapon: Weapon::Meteoroid,
         sector: grid.sector,
         level: grid.transform.level.saturating_add(at.z),
         from: to_world(before(at, way, FAR)),
-        to: to_world((edge(x, way.dx()), edge(y, way.dy()))),
+        to: to_world(met.unwrap_or(before(at, way, 0))),
         until: 65536,
         drift: (0, 0),
         fired: None,
