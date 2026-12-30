@@ -221,7 +221,7 @@ const CALM_REFUELS: usize = 2;
 
 /// Fuel for the reactors on the player's grids running low that nobody is
 /// bringing fuel to: as many whole items as each has room for. The nearly
-/// out (below `warn_below`) all get some; of the others, those with the
+/// out (below `urgent_below`) all get some; of the others, those with the
 /// least left first, [`CALM_REFUELS`] at a time.
 fn refuel_jobs(
     world: &World,
@@ -241,7 +241,7 @@ fn refuel_jobs(
     low.sort_unstable_by_key(|&(left, id, ..)| (left, id));
     let mut jobs = Vec::new();
     for (left, id, def, at) in low {
-        if left >= def.warn_below && under_way >= CALM_REFUELS {
+        if left >= def.urgent_below && under_way >= CALM_REFUELS {
             continue;
         }
         let room = u16::try_from(def.capacity.saturating_sub(left) / def.per_item).unwrap_or(0);

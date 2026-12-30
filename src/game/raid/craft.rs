@@ -46,7 +46,7 @@ pub(super) const LENGTH: u16 = 9;
 
 /// Its reactor (two tiles by two), and how much fuel is in it: full.
 const REACTOR: (u16, u16) = (2, 5);
-const FUEL: u32 = 24_000;
+const FUEL: u32 = 36_000;
 
 /// The backpack.
 const BACKPACK: u16 = 18;

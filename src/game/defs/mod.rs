@@ -438,9 +438,11 @@ pub struct FuelDef {
     pub idle_pct: u8,
     /// Below this, crew are sent to refuel it, a few at a time.
     pub refuel_below: u32,
-    /// Below this, all who can go to refuel it and the player is warned it
-    /// runs low: at most `refuel_below`, so crew have had time to.
-    pub warn_below: u32,
+    /// Below this, all who can go to refuel it: at most `refuel_below`.
+    pub urgent_below: u32,
+    /// The player is warned once what is in all of a network's together lasts
+    /// under this many ticks.
+    pub warn_ticks: u32,
 }
 
 fn one_tile() -> (u8, u8) {

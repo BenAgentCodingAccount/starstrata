@@ -773,7 +773,8 @@ fn sample_defs() -> starstrata::game::Defs {
                 burn_per_tick: 1,
                 idle_pct: 20,
                 refuel_below: 100,
-                warn_below: 150,
+                urgent_below: 150,
+                warn_ticks: 200,
             }),
             fault: Some(starstrata::game::defs::FaultDef {
                 every: 600,
@@ -2137,6 +2138,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (145, 0xe10f067b181acbe0),
     // 146: in the defs, the thought `WokenEarly`.
     (146, 0xb13e43943359d63b),
+    // 147: fuel rods in place of canisters, uranium and carbon rock; reactors
+    // of 120 power that warn by the time left: `FuelDef::urgent_below` and
+    // `warn_ticks`, `ItemText::note`.
+    (147, 0x8dbf49d828d68299),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

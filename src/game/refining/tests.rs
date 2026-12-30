@@ -36,6 +36,7 @@ fn room(reactors: u16) -> GameEngine {
     }
     map.set_tile(AT.0, AT.1, TileKind::Refinery).unwrap();
     let mut engine = GameEngine::new(map);
+    weaken_reactors(&mut engine);
     let level = engine.base_level_mut();
     level.atmos = Atmosphere::new_filled(&level.tile_map);
     for i in 0..reactors {
@@ -372,8 +373,8 @@ fn the_demo_refinery_room_stays_breathable() {
             }
         }
     }
-    let [refinery] = refineries[..] else {
-        panic!("one refinery: {refineries:?}");
+    let [refinery, _] = refineries[..] else {
+        panic!("two refineries: {refineries:?}");
     };
     assert!(
         runs(level_of(engine.grids(), refinery).unwrap(), refinery.xy()),
@@ -398,13 +399,14 @@ fn the_demo_refinery_room_stays_breathable() {
 }
 
 #[test]
-fn crew_make_reactor_fuel_of_ice_before_any_other_ore() {
-    const ICE: u16 = 116;
+fn crew_refine_what_the_reactors_burn_before_any_other_ore() {
+    const URANIUM_ORE: u16 = 168;
+    const URANIUM: u16 = 169;
     let mut engine = room(3);
     worker(&mut engine, (2, 9));
     ore(&mut engine, (4, 9), ALLOY_ORE, 2);
-    ore(&mut engine, (8, 9), ICE, 3);
-    let made = until(&mut engine, 1500, |e| count(e, 95) == 3);
-    assert!(made, "a canister of each");
-    assert_eq!((count(&engine, ICE), count(&engine, ALLOY)), (0, 0));
+    ore(&mut engine, (8, 9), URANIUM_ORE, 3);
+    let made = until(&mut engine, 1500, |e| count(e, URANIUM) == 3);
+    assert!(made, "a sheet of each");
+    assert_eq!((count(&engine, URANIUM_ORE), count(&engine, ALLOY)), (0, 0));
 }

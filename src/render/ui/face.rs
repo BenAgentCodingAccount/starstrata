@@ -1,7 +1,8 @@
-//! Which of the three fonts a line is in: words in the first, figures, keys
+//! Which of the four fonts a line is in: words in the first, figures, keys
 //! and tags in the second, where every sign is as wide as any other, so
 //! that figures stand under one another and don't shift as they change, and
-//! what a machine shows on its own panel in the third.
+//! what a machine shows on its own panel in the third, and a slanted aside in
+//! the last.
 
 /// One of the game's fonts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
@@ -14,6 +15,8 @@ pub enum Face {
     /// Starstrata Plate: heavy capitals, only where a widget asks for them
     /// (`widgets::machine`).
     Machine,
+    /// Chakra Petch slanted: a remark beside what is said (`widgets::note`).
+    Note,
 }
 
 /// The longest unit written after a figure ("45 min", "3 t").

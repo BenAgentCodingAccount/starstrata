@@ -32,11 +32,19 @@ use crate::render::graphics::tilemap_renderer::{draw_site_overlays, TilemapRende
 use crate::render::graphics::ui_draw::draw_ui;
 use crate::render::graphics_errors::GraphicsError;
 use crate::render::snapshot::RenderSnapshot;
+use crate::render::ui::Face;
 
-/// The font figures are in, in the assets folder.
-pub const MONO_FONT: &str = "fonts/JetBrainsMono-Regular.ttf";
-/// The third, drawn by `art/font.py`.
-pub const MACHINE_FONT: &str = "fonts/StarstrataPlate-Bold.ttf";
+/// The fonts of the faces besides the first, in the assets folder, and what is
+/// in each. The last two are made by `art/font.py`.
+pub const FACE_FONTS: [(Face, &str, &str); 3] = [
+    (Face::Mono, "fonts/JetBrainsMono-Regular.ttf", "figures"),
+    (
+        Face::Machine,
+        "fonts/StarstrataPlate-Bold.ttf",
+        "machine readouts",
+    ),
+    (Face::Note, "fonts/StarstrataNote-Oblique.ttf", "remarks"),
+];
 
 /// Background colour behind the map: dark blue-grey `#1E1E23`.
 pub const CLEAR_COLOR: Color = Color {
@@ -89,23 +97,16 @@ impl RenderAssets {
         Ok(())
     }
 
-    /// Gives the text renderer its second font, for figures: nothing
-    /// without a first ([`Self::load_font`]).
-    pub fn load_mono(&mut self, font_bytes: &[u8]) -> Result<(), GraphicsError> {
+    /// Gives the text renderer the font of `face`: nothing without a first
+    /// ([`Self::load_font`]).
+    pub fn load_face(&mut self, face: Face, font_bytes: &[u8]) -> Result<(), GraphicsError> {
         self.font
             .as_mut()
-            .map_or(Ok(()), |f| f.add_mono(font_bytes))
-    }
-
-    /// The same for its third, for machine readouts.
-    pub fn load_machine(&mut self, font_bytes: &[u8]) -> Result<(), GraphicsError> {
-        self.font
-            .as_mut()
-            .map_or(Ok(()), |f| f.add_machine(font_bytes))
+            .map_or(Ok(()), |f| f.add_face(face, font_bytes))
     }
 
     /// Load the game's assets from `assets_root` (the repository's `assets/`
-    /// folder): the fonts `fonts/default.ttf`, [`MONO_FONT`] and [`MACHINE_FONT`], entity sprites from `sprites/`,
+    /// folder): the fonts `fonts/default.ttf`, [`FACE_FONTS`], entity sprites from `sprites/`,
     /// tile sprites from `sprites/tiles/` and the site overlay. `defs` says
     /// which kinds are drawn per heading.
     ///
@@ -128,21 +129,15 @@ impl RenderAssets {
                     .to_string(),
             );
         }
-        let mono_path = assets_root.join(MONO_FONT);
-        let mono = crate::render::graphics::asset_loader::load_font(&mono_path);
-        if !mono.is_ok_and(|bytes| self.load_mono(&bytes).is_ok()) {
-            warnings.push(format!(
-                "failed to load font {}: figures are in the first font",
-                mono_path.display()
-            ));
-        }
-        let machine_path = assets_root.join(MACHINE_FONT);
-        let machine = crate::render::graphics::asset_loader::load_font(&machine_path);
-        if !machine.is_ok_and(|bytes| self.load_machine(&bytes).is_ok()) {
-            warnings.push(format!(
-                "failed to load font {}: machine readouts are in the first font",
-                machine_path.display()
-            ));
+        for (face, path, what) in FACE_FONTS {
+            let path = assets_root.join(path);
+            let bytes = crate::render::graphics::asset_loader::load_font(&path);
+            if !bytes.is_ok_and(|bytes| self.load_face(face, &bytes).is_ok()) {
+                warnings.push(format!(
+                    "failed to load font {}: {what} are in the first font",
+                    path.display()
+                ));
+            }
         }
         let sprite_dir = assets_root.join("sprites");
         self.sprites = SpriteRenderer::new();

@@ -60,13 +60,13 @@ fn distances_and_fuel_are_from_the_ship() {
     // 24 and 18 units off: 30: half a minute, at 300 fuel and 3 a tick.
     assert_eq!(
         (belt(&engine).distance, belt(&engine).fuel),
-        (30, Some(1203))
+        (30, Some(401))
     );
     engine.grids_mut().get_mut(SHIP).unwrap().sector = BELT;
     assert_eq!((belt(&engine).distance, belt(&engine).fuel), (0, None));
     let view = engine.system_map_view(false);
     let home = view.site(SectorId::HOME).unwrap();
-    assert_eq!((home.distance, home.fuel), (30, Some(1203)));
+    assert_eq!((home.distance, home.fuel), (30, Some(401)));
     assert_eq!(view.ships.len(), 1);
     assert_eq!(view.ships[0].coords, (24, -18));
 }

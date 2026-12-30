@@ -180,6 +180,9 @@ fn cut_power(engine: &mut GameEngine) {
     for reactor in reactors {
         engine.ecs.despawn(reactor);
     }
+    // Nor anything stored.
+    let ship = engine.grids_mut().get_mut(SHIP).unwrap();
+    ship.level_mut(0).unwrap().batteries.clear();
 }
 
 #[test]

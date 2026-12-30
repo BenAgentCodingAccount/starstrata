@@ -13,7 +13,7 @@ fn item(name: &str) -> u16 {
     let found = defs()
         .items
         .iter()
-        .find(|i| i.name == format!("Refined {name}"));
+        .find(|i| i.name == format!("{name} Sheet"));
     found.unwrap_or_else(|| panic!("no {name}")).id
 }
 

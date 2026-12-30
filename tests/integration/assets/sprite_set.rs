@@ -280,7 +280,7 @@ const ARM_BAND: std::ops::RangeInclusive<u32> = 2..=TILE - 3;
 
 /// The number of item pictures in `entities/items/`, medicine label masks
 /// (`<item>_label.png`) included.
-const ITEM_COUNT: usize = 172;
+const ITEM_COUNT: usize = 175;
 
 fn sprite_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/sprites")

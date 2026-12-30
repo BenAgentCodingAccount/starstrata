@@ -144,6 +144,6 @@ mod tests {
         engine.ecs.entity_mut(reactor).insert(ReactorFuel(0));
         assert!(labels(&engine, at).is_empty(), "no fuel in hand");
         give(&mut engine, who, 95, 1);
-        assert_eq!(labels(&engine, at), ["Load the Fuel Canister"]);
+        assert_eq!(labels(&engine, at), ["Load the Fuel Rod"]);
     }
 }

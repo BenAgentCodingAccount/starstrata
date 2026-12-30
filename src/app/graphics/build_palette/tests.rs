@@ -59,7 +59,7 @@ fn what_it_says_of_a_thing_comes_from_the_game() {
     assert_eq!(fact("Wall", "Goes on"), "Floor");
     assert_eq!(fact("Wall", "Placing"), "Drag out a line");
     assert_eq!(fact("Reactor", "Size"), "2 by 2 tiles");
-    assert_eq!(fact("Reactor", "Power"), "Makes 20");
+    assert_eq!(fact("Reactor", "Power"), "Makes 120");
     assert!(fact("Scrubber", "Power").starts_with("Uses 1,"));
     assert!(fact("Stove", "Power").starts_with("Uses 1 to "));
     assert!(fact("Storage", "Holds").starts_with("100 L"));
@@ -69,7 +69,7 @@ fn what_it_says_of_a_thing_comes_from_the_game() {
     );
     assert_eq!(
         p.detail(defs, of("Wall")).needs[0].0,
-        "Metal",
+        "Metal Sheet",
         "any will do"
     );
 }

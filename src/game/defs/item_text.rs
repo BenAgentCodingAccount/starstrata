@@ -17,6 +17,10 @@ pub struct ItemText {
     pub class: String,
     /// What it is and what it is for, in a sentence or two.
     pub about: String,
+    /// A remark under that, small and slanted: how it is measured or the
+    /// like. Empty: none.
+    #[serde(default)]
+    pub note: String,
 }
 
 pub(super) fn builtin() -> Vec<ItemText> {
@@ -53,6 +57,31 @@ impl Defs {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A sheet or a wafer is one unit of its material: all take up as much,
+    /// stack alike and say so the same way.
+    #[test]
+    fn sheets_and_wafers_are_one_unit_each_and_say_so() {
+        let defs = Defs::builtin();
+        let made = defs.refining.recipes.iter().map(|r| r.output.0);
+        let made: BTreeSet<u16> = made.collect();
+        assert_eq!(made.len(), 10);
+        let steel = defs.item(4).unwrap();
+        for kind in made {
+            let (def, text) = (defs.item(kind).unwrap(), defs.item_text(kind).unwrap());
+            let name = &def.name;
+            let form = name.split(' ').next_back().unwrap();
+            assert!(["Sheet", "Wafer"].contains(&form), "{name}");
+            assert_eq!(
+                (def.volume_ml, def.max_stack),
+                (steel.volume_ml, steel.max_stack),
+                "{name}"
+            );
+            assert_eq!(text.class, "Refined material", "{name}");
+            let starts = format!("One {} is the standard unit", form.to_lowercase());
+            assert!(text.note.starts_with(&starts), "{name}");
+        }
+    }
 
     #[test]
     fn every_kind_is_told_of_once() {

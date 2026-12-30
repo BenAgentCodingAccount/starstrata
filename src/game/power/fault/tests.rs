@@ -22,6 +22,7 @@ fn room() -> (GameEngine, Entity) {
     }
     map.set_tile(3, 4, TileKind::Machine).unwrap();
     let mut engine = GameEngine::new(map);
+    weaken_reactors(&mut engine);
     let level = engine.base_level_mut();
     level.atmos = Atmosphere::new_filled(&level.tile_map);
     let reactor = engine.spawn_with_id((Position::primary(4, 7), Decoration { kind: 1 }));
@@ -111,7 +112,7 @@ fn idle_crew_fetch_the_parts_and_repair_it() {
     map.set_tile(9, 9, TileKind::Storage).unwrap();
     crate::game::storage::spawn_units(&mut engine.ecs);
     let unit = crate::game::storage::unit_at(&engine.ecs, Position::primary(9, 9)).unwrap();
-    let parts = engine.defs().new_item(PARTS, 1);
+    let parts = engine.defs().new_item(PARTS, 2);
     let parts = engine.spawn_with_id(parts);
     engine.ecs.entity_mut(unit).insert(Contents(vec![parts]));
     spawn_crew_at(&mut engine, 1, 9);

@@ -179,21 +179,15 @@ def battery(c):
     ribs(c, 11, 9.5, 6, 2, GUN, 3)
 
 
-def fuel_canister(c):
-    c.add(box(10, 5, 22, 9, 1.4), GUN, 4, round=1.2)
-    c.add(box(8, 7.6, 24, 28, 2), GUN, 3, round=3)
-    c.add(box(10.6, 11, 21.4, 24, 1), GREEN, 2, round=0)
-    c.add(box(13, 12, 19, 23.4, 2.6), GREEN, 4, round=2.6, sep=False)
-    c.flat(line(15, 14, 15, 21, .5), GREEN[6])
-    c.rect(8, 9, 16, 1, YELLOW[3])
-    for x in range(8, 24, 2):
-        for y, colour in ((8.5, GUN[0]), (25.5, YELLOW[3])):
-            c.flat(poly((x, y + 1.5), (x + 1, y), (x + 2, y), (x + 1, y + 1.5)), colour)
-    c.rect(10.5, 11, 11, .5, GREEN[0]).rect(10.5, 14, 1.5, .5, GREEN[4]).rect(10.5, 17, 1.5, .5, GREEN[4]).rect(10.5, 20, 1.5, .5, GREEN[4])
-    for x, y in ((17, 14), (15.4, 18), (17.4, 20.6)):
-        c.flat(circle(x, y, .55), GREEN[6])
-    threads(c, 12, 6.4, 20, 6.4, 1, 7, GUN[1])
-    screws(c, GUN, (9, 12), (22, 12), (9, 23), (22, 23))
+def fuel_rod(c):
+    """A bundle of three tubes with yellow collars, pellets behind a window."""
+    for x, y in ((-2.8, -2.2), (4.2, 2.6), (.7, .2)):
+        c.add(line(7 + x, 24.4 + y, 23 + x, 6.4 + y, 2.1), STEEL, 4, round=1.8)
+        c.add(line(6.4 + x, 25 + y, 8.4 + x, 22.8 + y, 2.4), GUN, 3, round=1.2)
+        c.add(line(21.8 + x, 7.8 + y, 23.6 + x, 5.8 + y, 2.4), YELLOW, 4, round=1.2)
+        c.flat(line(11.4 + x, 19.4 + y, 18.4 + x, 11.6 + y, .8), GREEN[2], only=True)
+        for k in (0, .33, .66, 1):
+            c.flat(circle(11.4 + x + 7 * k, 19.4 + y - 7.8 * k, .7), GREEN[5], only=True)
 
 
 def ore(c, veins):
@@ -306,67 +300,98 @@ def flux_crystal(c):
     specks(c, box(6, 24, 28, 28), 10, ROCK[5], BLUE[4])
 
 
-def cut_flux_crystal(c):
-    c.add(poly((10, 8), (22, 8), (27, 14), (16, 27), (5, 14)), BLUE, 3, round=.8)
-    c.flat(poly((10, 8.6), (13, 14), (5.6, 14)), BLUE[5])
-    c.flat(poly((10.6, 8.6), (21.4, 8.6), (19, 14), (13, 14)), BLUE[6])
-    c.flat(poly((22, 8.6), (26.4, 14), (19, 14)), BLUE[4])
-    c.flat(poly((5.6, 14), (13, 14), (16, 26.4)), BLUE[4])
-    c.flat(poly((13, 14), (19, 14), (16, 26.4)), BLUE[5])
-    c.flat(poly((19, 14), (26.4, 14), (16, 26.4)), BLUE[3])
-    for a, b in (((10, 8), (13, 14)), ((22, 8), (19, 14)), ((13, 14), (16, 26)), ((19, 14), (16, 26)), ((16, 8), (13, 14)), ((16, 8), (19, 14))):
-        c.flat(line(*a, *b, .25), WHITE[6], only=True)
-    c.flat(line(5.6, 14, 26.4, 14, .25), BLUE[6], only=True)
+def flux_wafer(c):
+    wafers(c, BLUE, 4)
+    c.flat(ring(16, 12.6, 2, .5), WHITE[6], only=True)
 
 
-def ingots(c, ramp, base):
-    for x, y in ((4.6, 17), (15.6, 17), (10, 8)):
-        c.add(poly((x + 2.4, y), (x + 9.4, y), (x + 11.4, y + 4), (x + .4, y + 4)), ramp, base + 1, round=.8)
-        c.add(poly((x + .4, y + 3.6), (x + 11.4, y + 3.6), (x + 11, y + 9), (x + .8, y + 9)), ramp, base, round=.9)
-    for x, y in ((4.6, 17), (15.6, 17), (10, 8)):
-        c.flat(line(x + 3, y + .8, x + 9, y + .8, .3), ramp[6], only=True)
-        c.flat(line(x + 1.6, y + 8.2, x + 10.4, y + 8.2, .25), ramp[1], only=True)
-        c.rect(x + 3.5, y + 5.5, 5, .5, ramp[1])
-        text(c, x + 3.5, y + 6.5, ramp[2], 5)
+def sheets(c, ramp, base):
+    """Three sheets of a refined metal, one on the other: all metals alike but
+    for their colour and what is done to the top one."""
+    for dy in (6, 3, 0):
+        c.add(poly((8, 8 + dy), (27, 8 + dy), (24, 19 + dy), (5, 19 + dy)), ramp, base - 1 if dy else base, round=1)
+    c.flat(poly((13, 9.5), (17, 9.5), (13, 17.5), (9, 17.5)), ramp[base + 1])
+    c.flat(poly((19, 9.5), (20.5, 9.5), (16.5, 17.5), (15, 17.5)), ramp[base + 1])
+    c.flat(line(8.4, 8.6, 26.4, 8.6, .25), ramp[6], only=True)
+    for dy in (3, 6):
+        c.flat(line(6, 18 + dy, 23, 18 + dy, .25), ramp[min(base + 1, 6)], only=True)
 
 
-def refined_titanium(c):
-    ingots(c, STEEL, 4)
-    c.rect(12.5, 9.5, 5, 1, STEEL[2]).rect(12.5, 10.5, 5, .5, STEEL[6])
+def wafers(c, ramp, base):
+    """Three thin round slices of a crystal, one on the other."""
+    for dy in (7, 3.5, 0):
+        c.add(ellipse(16, 13.6 + dy, 11, 6.6), ramp, base - 1, round=1)
+        c.add(ellipse(16, 12.6 + dy, 11, 6.4), ramp, base if dy else base + 1, round=1.4, sep=False)
+    c.flat(cut(ellipse(16, 12.6, 9.4, 5.2), ellipse(16, 12.6, 8.8, 4.7)), ramp[base - 1], only=True)
+    c.flat(poly((13.4, 8.4), (16.4, 8.2), (12, 17), (9.4, 16)), ramp[6], only=True)
+    c.flat(line(19.6, 8.8, 15.6, 17.2, .35), ramp[6], only=True)
+    c.flat(circle(22, 14.6, .6), WHITE[6], only=True)
 
 
-def refined_alloy(c):
-    ingots(c, YELLOW, 3)
-    for x, y in ((8, 24), (19, 24), (13.4, 15)):
-        c.rect(x, y, 4, 1, PURPLE[3])
-    c.rect(12.5, 9.5, 5, 1, YELLOW[2]).rect(12.5, 10.5, 5, .5, YELLOW[6])
+def titanium_sheet(c):
+    sheets(c, STEEL, 5)
+    c.flat(line(22.4, 9.6, 19.4, 17.4, .3), BLUE[4], only=True)
 
 
-def refined_copper(c):
-    ingots(c, ORANGE, 3)
-    c.rect(12.5, 9.5, 5, 1, BROWN[3]).rect(12.5, 10.5, 5, .5, ORANGE[6])
+def alloy_sheet(c):
+    sheets(c, YELLOW, 4)
+    c.flat(poly((22, 9.5), (23.6, 9.5), (20.2, 17.5), (18.6, 17.5)), PURPLE[3], only=True)
 
 
-def refined_aluminium(c):
-    ingots(c, WHITE, 3)
-    c.rect(12.5, 9.5, 5, 1, WHITE[1]).rect(12.5, 10.5, 5, .5, WHITE[6])
+def copper_sheet(c):
+    sheets(c, ORANGE, 3)
+    c.flat(poly((23.4, 8.4), (26.6, 8.4), (25.6, 11.4)), TEAL[3], only=True)
+    text(c, 18.4, 15, BROWN[2], 3, 1.5)
 
 
-def refined_tungsten(c):
-    ingots(c, GUN, 2)
-    c.rect(12.5, 9.5, 5, 1, GUN[0]).rect(12.5, 10.5, 5, .5, GUN[5])
-    for x, y in ((8, 24), (19, 24), (13.4, 15)):
-        c.rect(x, y, 4, 1, TEAL[3])
+def aluminium_sheet(c):
+    sheets(c, WHITE, 4)
+    for x in (21.4, 22.8, 24.2):
+        c.flat(line(x, 9.6, x - 3, 17.4, .2), WHITE[2], only=True)
 
 
-def cut_quartz(c):
-    """A round lens blank, clear through."""
-    c.add(circle(16, 16.6, 11), GLASS, 3, round=2.4)
-    c.add(circle(16, 16, 8.6), GLASS, 5, round=4, sep=False)
-    c.flat(ring(16, 16.4, 9.4, .5), GLASS[2])
-    c.flat(arc(16, 16, 6.6, 1, 200, 280), WHITE[6], only=True).flat(arc(16, 16, 6.8, .6, 30, 80), GLASS[3], only=True)
-    c.flat(poly((14, 10), (17, 9.6), (12.4, 22), (10.4, 20.6)), GLASS[6])
-    c.flat(circle(21, 21.6, .7), WHITE[6])
+def tungsten_sheet(c):
+    sheets(c, GUN, 2)
+    c.flat(poly((22, 9.5), (23.6, 9.5), (20.2, 17.5), (18.6, 17.5)), TEAL[3], only=True)
+
+
+def uranium_sheet(c):
+    """Dull and greenish, with a yellow warning stripe over one corner."""
+    sheets(c, GREEN, 2)
+    c.flat(poly((20.6, 8.4), (23, 8.4), (19.2, 18.6), (16.8, 18.6)), YELLOW[4], only=True)
+    c.flat(line(23.6, 9.6, 20.4, 18, .25), GUN[1], only=True)
+
+
+def uranium_ore(c):
+    def veins(c):
+        for p in (((8, 12), (12, 9.4), (16.6, 11), (15, 14.4), (9.6, 15.4)), ((18, 17.6), (23, 15.4), (26, 18.6), (21.4, 21)),
+                  ((7, 22), (11.4, 21), (13.6, 24), (8.4, 26))):
+            c.add(poly(*p), YELLOW, 3, round=1.6)
+        for x, y, r in ((13.4, 19, 1.5), (22.6, 24, 1.3), (17, 8.8, 1)):
+            c.add(circle(x, y, r), GREEN, 3, round=1.2)
+        c.dot(YELLOW[5], (10, 12), (14, 12), (22, 17), (10, 23))
+        c.dot(GREEN[5], (13, 18), (22, 23))
+    ore(c, veins)
+
+
+def carbon_rock(c):
+    """Black lumps, wet with tar."""
+    c.add(poly((15, 15), (20, 12), (26, 17), (27.4, 25), (22, 27), (15, 25)), GUN, 1, round=3)
+    c.add(poly((6, 14), (12, 7), (18, 8), (21, 15), (19, 23), (10, 24), (5, 20)), GUN, 2, round=4)
+    c.add(poly((5, 22), (9, 19), (14, 21), (15, 27), (6, 27.4)), GUN, 1, round=2.6)
+    for a in (((7, 14.4), (11, 13), (13, 9)), ((11, 13), (13.4, 17), (11, 22)), ((19, 13.8), (21, 18), (26, 20))):
+        c.flat(path(a, .3), GUN[0], only=True)
+    c.flat(poly((12.4, 8.6), (15.4, 8.8), (12, 12.4), (10, 12.4)), GUN[5], only=True)
+    c.flat(poly((20.4, 13.6), (22, 14.2), (19.4, 17), (18.4, 16.4)), GUN[4], only=True)
+    c.flat(circle(8.6, 23, .9), GUN[5], only=True)
+    c.add(curve((17.4, 17), (18.2, 21), (17.6, 25.6), 1.2), BROWN, 1, round=1)
+    c.flat(line(17.2, 18, 17.6, 23.6, .25), BROWN[4], only=True)
+    specks(c, box(4, 6, 28, 28), 14, GUN[4], GUN[0], seed=7)
+
+
+def quartz_wafer(c):
+    """Clear through."""
+    wafers(c, GLASS, 4)
 
 
 def plastic_sheet(c):

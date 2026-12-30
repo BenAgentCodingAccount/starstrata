@@ -51,6 +51,7 @@ fn room(
         map.set_heading(x, HUNG.1, Heading::N).unwrap();
     }
     let mut engine = GameEngine::new(map);
+    weaken_reactors(&mut engine);
     let level = engine.base_level_mut();
     level.atmos = Atmosphere::new_filled(&level.tile_map);
     for i in 0..reactors {

@@ -172,13 +172,14 @@ fn the_stations_air_stays_good() {
     }
 }
 
-/// The station's reactors all run low together: its stores hold two
-/// canisters for each, a full load.
+/// What the station starts with, in its reactors and its stores, lasts it
+/// about two hours of play as it is used at first.
 #[test]
-fn the_station_holds_a_full_load_of_fuel_for_every_reactor() {
-    use crate::game::power::fuel::fuel_def;
+fn the_station_starts_with_two_hours_of_fuel() {
+    use crate::game::power::fuel::{burn_permille, fuel_def};
     use crate::game::world::Decoration;
-    let engine = GameEngine::new_demo_scene();
+    let mut engine = GameEngine::new_demo_scene();
+    engine.tick();
     let reactors: Vec<_> = crate::game::read::with::<Decoration>(&engine.ecs)
         .filter(|(e, _)| e.get::<Position>().is_some_and(|p| p.grid.0 == 0))
         .filter_map(|(_, d)| fuel_def(engine.defs(), d.kind))
@@ -192,8 +193,21 @@ fn the_station_holds_a_full_load_of_fuel_for_every_reactor() {
         let of_kind = stock.iter().filter(|s| s.2 == kind);
         of_kind.map(|s| u32::from(s.3)).sum()
     };
-    let needed: u32 = reactors.iter().map(|f| f.capacity / f.per_item).sum();
-    assert!(held(reactors[0].item) >= needed);
+    let def = reactors[0];
+    let (x, y) = crate::game::demo_scene::STATION_REACTOR;
+    let rate = burn_permille(engine.grids(), Position::primary(x, y), &def);
+    let has = reactors.len() as u32 * def.capacity + held(def.item) * def.per_item;
+    let ticks = u64::from(has) * 1000 / u64::from(rate) / reactors.len() as u64;
+    assert!(
+        (66_000..=100_000).contains(&ticks),
+        "{} minutes",
+        ticks / 600
+    );
+    // Three or four of the five are enough.
+    let power = &engine.grids().primary().level(0).unwrap().power;
+    let used = power.networks.iter().map(|n| n.demand).max().unwrap();
+    let one = engine.defs().power_output(1);
+    assert!((3..=4).contains(&used.div_ceil(one)), "{used} drawn");
 }
 
 /// Every vent of the demo gives air from a pipe an air supply feeds, and

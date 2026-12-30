@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::game::atmosphere::{GasMix, STANDARD_AMOUNT};
-use crate::game::power::fuel::ReactorFuel;
+use crate::game::power::fuel::{fuel_of, ReactorFuel};
 
 fn kinds(engine: &GameEngine) -> Vec<AlertKind> {
     engine.alerts().iter().map(|a| a.kind).collect()
@@ -35,36 +35,59 @@ fn the_demo_starts_with_nothing_wrong_and_stays_so() {
     assert_eq!(kinds(&engine), [], "the derelict's raider is no alert");
 }
 
-#[test]
-fn a_reactor_low_on_fuel_is_an_alert_until_refuelled() {
-    let mut engine = GameEngine::new_demo_scene();
-    let mut reactors: Vec<(u64, Entity, Position)> = read::with::<Decoration>(&engine.ecs)
+/// The fuelled objects of the station, by `PersistId`: which, and where.
+fn reactors(engine: &GameEngine) -> Vec<(Entity, Position)> {
+    let mut found: Vec<(u64, Entity, Position)> = read::with::<Decoration>(&engine.ecs)
         .filter_map(|(e, _)| Some((e.get::<PersistId>()?.0, e.id(), *e.get::<Position>()?)))
-        .filter(|(_, _, at)| at.grid == GridId::PRIMARY)
+        .filter(|&(_, e, at)| at.grid == GridId::PRIMARY && fuel_of(&engine.ecs, e).is_some())
         .collect();
-    reactors.sort_unstable_by_key(|&(id, ..)| id);
-    let (_, reactor, at) = reactors[0];
-    let (_, def) = fuel_of(&engine.ecs, reactor).unwrap();
+    found.sort_unstable_by_key(|r| r.0);
+    found.into_iter().map(|(_, e, at)| (e, at)).collect()
+}
+
+#[test]
+fn a_network_low_on_fuel_is_one_alert_with_the_minutes_left_in_all_of_it() {
+    let mut engine = GameEngine::new_demo_scene();
+    engine.tick();
+    let fuelled = reactors(&engine);
+    assert_eq!(fuelled.len(), 5);
+    let fill = |engine: &mut GameEngine, each: u32| {
+        for (reactor, _) in read::with::<ReactorFuel>(&engine.ecs)
+            .map(|(e, _)| (e.id(), ()))
+            .collect::<Vec<_>>()
+        {
+            engine.ecs.entity_mut(reactor).insert(ReactorFuel(each));
+        }
+    };
+    let low = |engine: &GameEngine| {
+        let all = engine.alerts().into_iter();
+        all.filter(|a| a.kind == AlertKind::LowFuel && a.at.grid == GridId::PRIMARY)
+            .collect::<Vec<_>>()
+    };
+    let (_, def) = fuel_of(&engine.ecs, fuelled[0].0).unwrap();
+    fill(&mut engine, def.capacity);
     engine
         .ecs
-        .entity_mut(reactor)
-        .insert(ReactorFuel(def.warn_below));
-    assert_eq!(
-        alert(&engine, AlertKind::LowFuel),
-        None,
-        "at the line: not yet"
-    );
-    engine
-        .ecs
-        .entity_mut(reactor)
-        .insert(ReactorFuel(def.warn_below - 1));
-    assert_eq!(alert(&engine, AlertKind::LowFuel), Some(at));
-    // The derelict's empty reactor is not the player's: no alert of its own.
-    engine
-        .ecs
-        .entity_mut(reactor)
-        .insert(ReactorFuel(def.capacity));
-    assert_eq!(kinds(&engine), []);
+        .entity_mut(fuelled[1].0)
+        .insert(ReactorFuel(def.per_item));
+    assert_eq!(low(&engine), [], "one of them low: the others have enough");
+    fill(&mut engine, 6_000);
+    engine.ecs.entity_mut(fuelled[2].0).insert(ReactorFuel(10));
+    let alerts = low(&engine);
+    let [one] = &alerts[..] else {
+        panic!("{alerts:?}");
+    };
+    assert_eq!(one.at, fuelled[2].1, "the lowest of them");
+    assert!(one.what.contains(" min left in 5 reactors"), "{}", one.what);
+    assert!(one.what.ends_with("13 in stock"), "{}", one.what);
+    // Once dry they put out nothing, and are still one network.
+    fill(&mut engine, 0);
+    engine.tick();
+    engine.tick();
+    let alerts = low(&engine);
+    assert_eq!(alerts.len(), 1, "{alerts:?}");
+    let what = &alerts[0].what;
+    assert!(what.contains("out of fuel in 5 reactors"), "{what}");
 }
 
 #[test]

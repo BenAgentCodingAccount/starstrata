@@ -310,16 +310,16 @@ mod tests {
     #[test]
     fn ore_is_not_what_it_is_refined_into() {
         expect(
-            "hauled 5 Titanium Ore and 3 Refined Titanium",
+            "hauled 5 Titanium Ore and 3 Titanium Sheet",
             &[
                 (Ink::Ore, "Titanium Ore"),
-                (Ink::Material, "Refined Titanium"),
+                (Ink::Material, "Titanium Sheet"),
             ],
         );
         expect(
-            "4 Fuel Canister, 2 Gauze, 1 Blood Bag (O-)",
+            "4 Fuel Rod, 2 Gauze, 1 Blood Bag (O-)",
             &[
-                (Ink::Fuel, "Fuel Canister"),
+                (Ink::Fuel, "Fuel Rod"),
                 (Ink::Medicine, "Gauze"),
                 (Ink::Medicine, "Blood Bag (O-)"),
             ],

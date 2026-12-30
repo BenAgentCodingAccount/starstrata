@@ -23,7 +23,7 @@ pub const STATION_REACTOR: (u16, u16) = (80, 98);
 /// The galley's stove, on level 0.
 pub const STATION_STOVE: (u16, u16) = (80, 80);
 
-/// Engineering's fabricator, on level 0.
+/// The first of engineering's two fabricators, on level 0.
 pub const STATION_FABRICATOR: (u16, u16) = (76, 97);
 
 /// The sensors the station starts with, one of each kind, outside command's
@@ -51,9 +51,9 @@ pub const STATION_SENSORS: [(TileKind, (u16, u16)); 3] = [
 ///   ammunition, a recharger).
 /// - **South, west to east:** command (63..=71, behind its door: two sensor
 ///   consoles, the sensors outside its south wall), engineering (73..=87,
-///   behind its door: machines, the fabricator, the reactor, batteries, the
+///   behind its door: machines, two fabricators, a reactor, batteries, the
 ///   riser and the ladder at (74, 100) down to the reactor hall), the refinery (89..=99,
-///   behind its door, six air intakes round it to take in its fumes, lockers on
+///   behind its door, two refineries, six air intakes round them to take in their fumes, lockers on
 ///   its south wall), storage (101..=115: two racks of storage units, a recharger).
 ///
 /// Every room has a cable run round its walls, fed from the corridor's two
@@ -85,7 +85,7 @@ pub const STATION_PLAN: Plan = Plan {
         "#=V.....G=#=.............=#=G........=#=.............=#",
         "#=..TTT..=#=..M...M...M..=#=..V...V..=#=.SSSSS.SSSSS.=#",
         "#=..TTT..=#===============#===========#=.............=#",
-        "#=.......=#=..F........PP=#=.V.VNV.V.=#=.SSSSS.SSSSS.=#",
+        "#=.......=#=..F.......FPP=#=.VNVNV.V.=#=.SSSSS.SSSSS.=#",
         "#=.......=#=............P=#=t........=#=.............=#",
         "#=......T=#=............P=#=W........=#=.............=#",
         "#=.U.U.M.=#=hV.........GR=#=.........=#=V..........GC=#",

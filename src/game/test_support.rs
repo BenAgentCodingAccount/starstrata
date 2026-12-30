@@ -21,6 +21,24 @@ pub(crate) fn player_pos(engine: &GameEngine) -> Position {
     engine.player_position().expect("player position")
 }
 
+/// What a reactor puts out in tests of a network with too little.
+pub(crate) const WEAK: u32 = 20;
+
+/// The game's definitions, but for reactors of [`WEAK`] power, so that a few
+/// machines are more than one can feed.
+pub(crate) fn weak_defs() -> crate::game::Defs {
+    let mut defs = crate::game::Defs::builtin().clone();
+    let reactor = defs.decorations.iter_mut().find(|d| d.kind == 1).unwrap();
+    reactor.power_output = WEAK;
+    defs
+}
+
+/// Make the reactors of `engine` weak ones ([`weak_defs`]). A game loaded from
+/// it has the real ones.
+pub(crate) fn weaken_reactors(engine: &mut GameEngine) {
+    engine.ecs.insert_resource(weak_defs());
+}
+
 /// PersistId of the highest-id item of `item_type_id` on the player's tile,
 /// if any.
 pub(crate) fn ground_item_id_at_player(engine: &mut GameEngine, item_type_id: u16) -> Option<u64> {

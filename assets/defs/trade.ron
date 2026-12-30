@@ -34,7 +34,7 @@
         (item: 5, count: (20, 60), weight: 8),
         (item: 6, count: (5, 20), weight: 8),
         (item: 3, count: (3, 10), weight: 4),
-        (item: 95, count: (10, 30), weight: 8),
+        (item: 95, count: (4, 12), weight: 8),
         (item: 148, count: (10, 40), weight: 6),
         (item: 150, count: (10, 30), weight: 5),
         (item: 152, count: (3, 12), weight: 3),

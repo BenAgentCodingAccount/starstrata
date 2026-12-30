@@ -63,6 +63,8 @@ Optional crates, built only with the `graphics` feature (the window renderer).
 - **OFL License Text**: See [`assets/fonts/OFL.txt`](assets/fonts/OFL.txt)
 - **Copyright Notice**: Included in [`assets/fonts/OFL.txt`](assets/fonts/OFL.txt) per OFL §1.2
 
+`assets/fonts/StarstrataNote-Oblique.ttf` is the same font slanted by `art/font.py`, renamed, under the same license and copyright notice.
+
 > **OFL Restriction (Section 2)**: The font software is not distributed standalone. It is bundled solely as part of the Starstrata application.
 
 ---

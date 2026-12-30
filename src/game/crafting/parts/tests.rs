@@ -186,10 +186,10 @@ fn a_bank_holds_and_passes_more_and_what_no_longer_fits_is_lost() {
     engine.tick();
     let gained = charge(&engine) - before;
     assert_eq!(
-        gained, 20,
-        "all the reactor gives, over what a plain one takes"
+        gained,
+        crate::game::defs::scaled(def.max_charge_rate, 2200),
+        "more than a plain one takes"
     );
-    assert!(def.max_charge_rate < 20);
     engine.base_level_mut().batteries.insert(AT, most);
     // It loads with more in it than a plain one holds.
     let state = engine.sim_state();
@@ -239,7 +239,8 @@ fn a_reactor_gives_more_burns_less_and_fails_less() {
         assert_eq!(StatOverrides::mult(Some(stats), stat), much, "{stat:?}");
     }
     engine.tick();
-    assert_eq!(engine.power_status().networks[0].supply, 30);
+    let whole = engine.defs().power_output(1);
+    assert_eq!(engine.power_status().networks[0].supply, whole * 3 / 2);
     let left = |e: &GameEngine| e.ecs.get::<ReactorFuel>(reactor).unwrap().0;
     let burns = |e: &mut GameEngine| {
         let before = left(e);

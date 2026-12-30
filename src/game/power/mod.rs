@@ -68,6 +68,9 @@ const NEIGHBORS: [(i16, i16); 4] = [(0, -1), (0, 1), (-1, 0), (1, 0)];
 /// 4-side adjacency, plus the machines/producers touching them.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct NetworkPower {
+    /// Which of all networks it is: the same on every level and grid it
+    /// reaches, and another's never. Good for one tick.
+    pub group: usize,
     /// Sum of the power output of connected producers.
     pub supply: u32,
     /// `MACHINE_DRAW × (number of connected machines that are on)`.
@@ -559,6 +562,7 @@ fn allocate(
     let left = banks.iter().zip(&after);
     let whole = |n: u64| u32::try_from(n).unwrap_or(u32::MAX);
     let totals = NetworkPower {
+        group: 0,
         supply,
         demand,
         machines,
@@ -599,6 +603,31 @@ pub fn output_of(its: Option<&StatOverrides>, base: u32) -> u32 {
     StatOverrides::scaled(its, Stat::PowerOutputMult, base)
 }
 
+/// The layers of the kinds of cable ([`SubfloorKind`]).
+const CABLE_LAYERS: [u8; 3] = [1, 2, 3];
+
+/// The network of the producer of `kind` at `at`, running or not: one that puts
+/// out nothing is on none by [`network_at`], so the cables beside it tell.
+pub fn network_of_producer<'a>(
+    defs: &crate::game::defs::Defs,
+    grids: &'a Grids,
+    kind: u16,
+    at: Position,
+) -> Option<&'a NetworkPower> {
+    if let Some(network) = network_at(grids, at) {
+        return Some(network);
+    }
+    let power = &grids.get(at.grid)?.level(at.z)?.power;
+    let tiles = crate::game::objects::footprint(defs, kind, at).into_iter();
+    let beside = tiles.flat_map(|p| Heading::ALL.map(|h| p.faced(h)));
+    let network = beside.flatten().find_map(|(x, y)| {
+        CABLE_LAYERS
+            .iter()
+            .find_map(|&layer| power.tiles.cable_network(x, y, layer))
+    });
+    power.networks.get(network?)
+}
+
 /// Computes `PowerStatus` for the given tile map.
 ///
 /// A machine tile, or a producer's `Position` tile, is connected to a network
@@ -608,7 +637,15 @@ pub fn output_of(its: Option<&StatOverrides>, base: u32) -> u32 {
 /// Uses the built-in definitions and no overrides: for tests and tools. The
 /// power system uses the game's own definitions and overrides.
 pub fn compute_power_status(tile_map: &TileMap, decorations: &[(Position, u16)]) -> PowerStatus {
-    let defs = crate::game::defs::Defs::builtin();
+    status_with(crate::game::defs::Defs::builtin(), tile_map, decorations)
+}
+
+/// [`compute_power_status`] by `defs`.
+fn status_with(
+    defs: &crate::game::defs::Defs,
+    tile_map: &TileMap,
+    decorations: &[(Position, u16)],
+) -> PowerStatus {
     let producers: Vec<Producer> = decorations
         .iter()
         .map(|(p, kind)| Producer {
@@ -721,7 +758,7 @@ pub fn share_across(grids: &[&GridNetworks], joins: &[(NetRef, NetRef)], banks: 
                 (banks.def_of(g, at), charge.unwrap_or_default())
             })
             .collect();
-        let (totals, powered, after) = allocate(&parts, &held);
+        let (mut totals, powered, after) = allocate(&parts, &held);
         let before = held.iter().map(|(_, charge)| charge);
         let changed = cells.iter().zip(before.zip(&after));
         charges.extend(
@@ -732,6 +769,7 @@ pub fn share_across(grids: &[&GridNetworks], joins: &[(NetRef, NetRef)], banks: 
         for (part, x, y, wall) in powered {
             out[ids[group[part]].0].record(x, y, wall);
         }
+        totals.group = root;
         group_totals[root] = Some(totals);
     }
     for (&(g, _), &root) in ids.iter().zip(&roots) {

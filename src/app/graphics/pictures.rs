@@ -471,10 +471,10 @@ impl Shown {
             let font = include_bytes!("../../../assets/fonts/default.ttf");
             let renderer = glue::graphics_renderer(&mut backend).unwrap();
             renderer.assets_mut().load_font(font).unwrap();
-            let mono = include_bytes!("../../../assets/fonts/JetBrainsMono-Regular.ttf");
-            renderer.assets_mut().load_mono(mono).unwrap();
-            let machine = include_bytes!("../../../assets/fonts/StarstrataPlate-Bold.ttf");
-            renderer.assets_mut().load_machine(machine).unwrap();
+            for (face, path, _) in starstrata::render::graphics::frame::FACE_FONTS {
+                let bytes = starstrata::assets::embedded_bytes(Path::new(path)).unwrap();
+                renderer.assets_mut().load_face(face, &bytes).unwrap();
+            }
         }
         let dir = tempfile::tempdir().unwrap();
         let mut ui = UiState {
@@ -1656,7 +1656,7 @@ const SCENES: [Scene; 158] = [
             item.variant = graded(&mut s.engine.ecs, 148, grade);
             s.engine.spawn_with_id((at, item));
         }
-        let on = s.find("Refined Copper");
+        let on = s.find("Copper Sheet");
         s.point(on);
     }),
     ("resources-menu", |s| {

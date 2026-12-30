@@ -8,9 +8,9 @@
 //! - Fire: something burns on the player's grids.
 //! - Reactor fault: a reactor on the player's grids that went wrong and
 //!   leaks heat until repaired ([`crate::game::power::fault`]).
-//! - Low fuel: a reactor on the player's grids with little left
-//!   (`warn_below`, `decorations.ron`), though crew are sent to refuel it
-//!   some time before (`refuel_below`).
+//! - Low fuel: a power network of the player's whose reactors together have
+//!   fuel for less than `warn_ticks` (`decorations.ron`) as it is used now;
+//!   one for each network (`fuel.rs`).
 //! - Vacuum: a tile that holds air on the player's grids, below the
 //!   pressure that hurts an unsealed body (`medical.ron` `vacuum`).
 //! - Low oxygen: such a tile with air, but too little oxygen for a breath
@@ -33,6 +33,8 @@
 //! - No room in morgue: one of the player's own dead lies about, and no
 //!   drawer is free.
 
+mod fuel;
+
 use bevy_ecs::entity::Entity;
 
 use super::super::engine::GameEngine;
@@ -46,7 +48,6 @@ use crate::game::grid::{Grid, GridId, GridOwner};
 use crate::game::medical::{Body, Stage};
 use crate::game::people::people;
 use crate::game::power::fault::ReactorFault;
-use crate::game::power::fuel::fuel_of;
 use crate::game::read;
 use crate::game::remains::holder::{room, Kind};
 use crate::game::remains::{is_own, places};
@@ -202,10 +203,6 @@ impl GameEngine {
         // Those there is a drawer for are on their way there.
         let without = dead.into_iter().skip(free);
         without.map(|(_, who, at)| self.about(who, at)).collect()
-    }
-
-    fn low_fuel(&self) -> Vec<Found> {
-        self.objects_that(|e| fuel_of(&self.ecs, e).is_some_and(|(left, d)| left < d.warn_below))
     }
 
     fn fire_on_ours(&self) -> Vec<Found> {

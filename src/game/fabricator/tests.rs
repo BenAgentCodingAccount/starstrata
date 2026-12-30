@@ -37,6 +37,7 @@ pub(super) fn room(reactors: u16) -> GameEngine {
     }
     map.set_tile(AT.0, AT.1, TileKind::Fabricator).unwrap();
     let mut engine = GameEngine::new(map);
+    weaken_reactors(&mut engine);
     let level = engine.base_level_mut();
     level.atmos = Atmosphere::new_filled(&level.tile_map);
     for i in 0..reactors {

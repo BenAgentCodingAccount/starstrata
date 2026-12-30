@@ -15,7 +15,7 @@ fn builtin_files_parse_and_hold_todays_numbers() {
     assert_eq!(defs.tile(TileKind::Door).default_use, Use::Toggle);
     assert_eq!(defs.tile(TileKind::Helm).default_use, Use::Pilot);
     assert_eq!(defs.tile(TileKind::Wall).default_use, Use::Nothing);
-    assert_eq!(defs.power_output(1), 20);
+    assert_eq!(defs.power_output(1), 120);
     assert_eq!(defs.power_output(99), 0);
     assert_eq!(defs.item_name(9999), "Unknown");
 }
@@ -93,7 +93,7 @@ fn a_stockpile_takes_what_has_its_tags() {
     assert!(takes(StockpileFilter::Materials, 4), "steel");
     assert!(!takes(StockpileFilter::Materials, 2), "a ration");
     assert!(takes(StockpileFilter::Food, 2));
-    assert!(takes(StockpileFilter::Fuel, 95), "a fuel canister");
+    assert!(takes(StockpileFilter::Fuel, 95), "a fuel rod");
     assert!(takes(StockpileFilter::All, 1) && takes(StockpileFilter::All, 999));
     assert!(!takes(StockpileFilter::Weapons, 999), "an unknown kind");
 }

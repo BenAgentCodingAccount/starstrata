@@ -396,7 +396,7 @@ fn snapshot_site_menu_on_a_reactor_tile_offers_only_deconstruct() {
         rows,
         vec![(
             "Deconstruct".to_string(),
-            "10 Steel Sheet + 5 Machine Parts + 4 Refined Titanium".to_string()
+            "20 Steel Sheet + 10 Machine Parts + 10 Titanium Sheet".to_string()
         )]
     );
 }

@@ -259,7 +259,7 @@ impl GameEngine {
             left,
             most: def.capacity,
             lasts: lasts(left, &def, burn_permille(self.grids(), at, &def), its),
-            low: left < def.warn_below,
+            low: left < def.urgent_below,
         });
         let is = MachineIs::Reactor {
             output,
