@@ -49,6 +49,8 @@ fn what_it_says_of_a_thing_comes_from_the_game() {
     let (p, s) = open();
     let defs = s.engine.defs();
     let all: Vec<&Entry> = p.tabs.iter().flat_map(Tab::entries).collect();
+    let makes = all.iter().flat_map(|e| &e.makes);
+    let all: Vec<&Entry> = all.iter().copied().chain(makes).collect();
     let of = |name: &str| *all.iter().find(|e| e.name == name).unwrap();
     let fact = |name: &str, what: &str| {
         let facts = &of(name).facts;
@@ -57,7 +59,7 @@ fn what_it_says_of_a_thing_comes_from_the_game() {
     };
     assert_eq!(of("Wall").cost, [(4, 1)]);
     assert_eq!(fact("Wall", "Goes on"), "Floor");
-    assert_eq!(fact("Wall", "Placing"), "Drag out a line");
+    assert_eq!(fact("Wall", "Placing"), "Drag out a line, at a slant too");
     assert_eq!(fact("Reactor", "Size"), "2 by 2 tiles");
     assert_eq!(fact("Reactor", "Power"), "Makes 120");
     assert!(fact("Scrubber", "Power").starts_with("Uses 1,"));
@@ -211,4 +213,57 @@ fn beside_someone_picking_asks_what_to_build_it_of() {
     find(&mut p, "Wall");
     assert_eq!(act(&mut p, &mut s, I::Confirm, None), Outcome::Close);
     assert!(s.ui.screens.any_open(), "the question");
+}
+
+/// Cable is one card: a colour's button takes that one in hand, and the
+/// window opens on it from then on.
+#[test]
+fn the_makes_of_a_thing_share_a_card() {
+    let (mut p, mut s) = open();
+    let names = |p: &BuildPalette| -> Vec<String> {
+        let all = p.tabs.iter().flat_map(Tab::entries);
+        all.map(|e| e.name.clone()).collect()
+    };
+    let known = names(&p);
+    assert!(known.contains(&"Yellow Cable".to_string()));
+    assert!(!known.contains(&"Red Cable".to_string()));
+    find(&mut p, "Yellow Cable");
+    assert_eq!(p.view(s.engine.defs()).cards[0].makes.len(), 3);
+    act(&mut p, &mut s, I::SlotKey(1), None);
+    assert_eq!(p.picked().unwrap().name, "Red Cable");
+    let white = act(&mut p, &mut s, CLICK, Some(PaletteHit::Make(0, 2)));
+    assert_eq!(white, Outcome::Close);
+    let cable = starstrata::game::world::SubfloorKind::Cable3;
+    let lay = BuildTool::Place(SiteAction::Lay(cable));
+    assert_eq!(s.ui.build.tool, lay);
+    s.ui.build.stop();
+    let mut again = BuildPalette::open(&s.engine, None).choosing(&s.ui.build.makes);
+    again.search = "Red Cable".into();
+    assert_eq!(again.picked().unwrap().name, "White Cable", "found by any");
+}
+
+#[test]
+fn a_wall_is_built_in_the_shape_chosen() {
+    use starstrata::game::world::{ShapeForm, TileShape};
+    let slant = TileShape::new(ShapeForm::Slant, 0, false);
+    let (mut p, mut s) = open();
+    find(&mut p, "Wall");
+    act(&mut p, &mut s, I::Reload, None);
+    act(&mut p, &mut s, I::Rest, None);
+    assert_eq!(p.view(s.engine.defs()).shape, Some(Some(slant.next_turn())));
+    act(&mut p, &mut s, CLICK, Some(PaletteHit::Shape(1)));
+    act(&mut p, &mut s, I::Confirm, None);
+    let wall = SiteAction::Build(Structure::Wall);
+    let slanted = wall.in_shape(s.engine.defs(), Some(slant.next_turn()));
+    assert_eq!(s.ui.build.tool, BuildTool::Place(slanted));
+
+    // Beside someone too, as it shows on the tile before them.
+    let (mut p, mut s) = beside();
+    find(&mut p, "Wall");
+    act(&mut p, &mut s, I::Reload, None);
+    let plan = p.plan(&s.engine).unwrap();
+    assert_eq!(plan.action.unwrap().shape(), Some(slant));
+    find(&mut p, "Bunk");
+    act(&mut p, &mut s, I::Reload, None);
+    assert_eq!(s.ui.current_message(), Some("That comes in one shape"));
 }

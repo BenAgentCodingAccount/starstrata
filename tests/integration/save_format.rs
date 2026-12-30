@@ -2190,7 +2190,7 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (149, 0x0e3469ef8a28dec1),
     // 150: walls and windows that fill part of their tile
     // (`LevelRecord::tile_shapes`), and building them (`SiteAction::Shaped`).
-    (150, 0x0),
+    (150, 0x378ee97a0d3e56bc),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

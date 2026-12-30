@@ -36,7 +36,13 @@ mod tests {
     fn another_of_what_is_there_faces_the_same_way() {
         let engine = GameEngine::new_demo_scene();
         let of = |x, y| engine.build_of(Position::primary(x, y));
-        assert_eq!(of(62, 78), Some((SiteAction::Build(Structure::Wall), None)));
+        let wall = SiteAction::Build(Structure::Wall);
+        assert_eq!(of(64, 78), Some((wall, None)));
+        // The hull's corner: another as slanted as it.
+        let shape = engine.tile_map().shape(62, 78);
+        assert!(shape.is_some());
+        let corner = wall.in_shape(engine.defs(), shape);
+        assert_eq!(of(62, 78), Some((corner, None)));
         assert_eq!(of(0, 0), None, "space");
         let (x, y) = STATION_FABRICATOR;
         let (action, turned) = of(x, y).unwrap();

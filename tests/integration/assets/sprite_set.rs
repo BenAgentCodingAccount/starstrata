@@ -391,6 +391,12 @@ fn expected() -> Vec<(String, (u32, u32))> {
         }
     }
     files.push(("entities/reactor.png".into(), (2 * TILE, 2 * TILE)));
+    let defs = starstrata::game::Defs::builtin();
+    let entries = starstrata::render::sprite_registry::SpriteRegistry::new(defs).entries();
+    let shaped = entries
+        .iter()
+        .filter(|e| e.key.starts_with("tiles/shaped/"));
+    files.extend(shaped.map(|e| (e.file(), (TILE, TILE * 3 / 2))));
     files.push(("entities/item.png".into(), (TILE, TILE)));
     files
 }
@@ -479,6 +485,7 @@ fn alpha_is_all_or_nothing_and_tiles_are_opaque() {
             || rel.starts_with(OPEN_EDGE_DIR)
             || rel.starts_with("tiles/damage/")
             || rel.starts_with("tiles/crops/")
+            || rel.starts_with("tiles/shaped/")
             || rel.starts_with("tiles/veins/")
             || rel.starts_with("tiles/paint/");
         if rel.starts_with("tiles/") && !overlay {

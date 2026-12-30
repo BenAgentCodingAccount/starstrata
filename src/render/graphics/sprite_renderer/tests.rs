@@ -1418,6 +1418,11 @@ fn register_def_sprites_missing_item_and_crew_falls_back() {
     // The reactor's picture is there, so its blueprint's is too.
     let ghosts = entries.iter().filter(|e| e.ghost);
     let ghosts = ghosts.filter(|e| e.key != "entities/reactor").count();
+    // Each shape of wall and window, in every part.
+    let shaped = entries
+        .iter()
+        .filter(|e| e.key.starts_with("tiles/shaped/"));
+    let effects = effects + shaped.count();
     // A whole painted plate and each pattern.
     let paint = 1 + Defs::builtin().paint.patterns.len();
     assert_eq!(

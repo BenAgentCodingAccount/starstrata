@@ -48,8 +48,8 @@ def shapes():
 def ends(solid):
     """The sets of sides N and S it may run on to: those it is solid along."""
     dots = [(i + .5) / D for i in range(SIZE * D)]
-    north = any(solid(x, .1) for x in dots[2:-2])
-    south = any(solid(x, 31.9) for x in dots[2:-2])
+    north = any(solid(x, .01) for x in dots[2:-2])
+    south = any(solid(x, 31.99) for x in dots[2:-2])
     return [m for m in (0, N, S, N | S) if (north or not m & N) and (south or not m & S)]
 
 

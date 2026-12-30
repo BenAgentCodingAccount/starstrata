@@ -390,7 +390,8 @@ impl BuildPalette {
     /// What is pointed at, on the tile before the person, if it builds
     /// something there.
     fn plan(&self, engine: &GameEngine) -> Option<Plan> {
-        engine.faced_plan(self.builds()?, self.turned())
+        let action = self.builds()?.in_shape(engine.defs(), self.shape);
+        engine.faced_plan(action, self.turned())
     }
 
     /// The way R turned what is pointed at; `None` as it sits by itself.
@@ -402,7 +403,8 @@ impl BuildPalette {
     /// R beside someone: turn what is pointed at, if it has a front.
     fn turn(&mut self, cx: &mut Cx) {
         let engine: &GameEngine = cx.engine;
-        if self.builds().is_some_and(|a| a.takes_shape(engine.defs())) {
+        let picked = self.picked().and_then(Entry::builds);
+        if picked.is_some_and(|a| a.takes_shape(engine.defs())) {
             match self.shape {
                 Some(shape) => self.shape = Some(shape.next_turn()),
                 None => cx

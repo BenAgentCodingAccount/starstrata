@@ -563,8 +563,12 @@ pub(crate) fn keeps_air(kind: TileKind) -> bool {
 }
 
 /// Whether a tile starts with air in it where a hull is filled: those that
-/// hold air, and shut doors and airlocks.
+/// hold air, and shut doors and airlocks. Not the open part of a slanted
+/// hull corner, which is out in space.
 fn starts_with_air(tile_map: &TileMap, x: u16, y: u16) -> bool {
+    if tile_map.shape(x, y).is_some() && shaped::is_open_to_space(tile_map, x, y) {
+        return false;
+    }
     holds_air(tile_map, x, y) || tile_map.tile(x, y).is_some_and(keeps_air)
 }
 
