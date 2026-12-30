@@ -14,7 +14,7 @@ use crate::render::sprite_registry::ShapedPart;
 
 /// How far a shaped tile's picture goes up over the tile behind it, in
 /// tiles.
-const ABOVE: f32 = 0.5;
+pub(super) const ABOVE: f32 = 0.5;
 
 /// The part a shaped tile of `kind` is drawn as.
 pub(super) fn part_of(kind: TileKind) -> ShapedPart {

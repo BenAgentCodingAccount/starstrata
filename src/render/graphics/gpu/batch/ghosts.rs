@@ -3,9 +3,10 @@
 //! on the side it faces.
 
 use super::{ImageKey, Pose, Quad, Space};
+use crate::game::heading::Heading;
 use crate::render::graphics::frame::RenderAssets;
 use crate::render::graphics::framebuffer::Color as Rgba;
-use crate::render::snapshot::{Color, RenderSnapshot};
+use crate::render::snapshot::{Color, RenderSnapshot, SpriteId};
 
 /// The edge's width, in tiles.
 const EDGE: f32 = 1.0 / 16.0;
@@ -39,7 +40,16 @@ pub fn push_ghosts(
             quad.mul = [r, g, b, a];
             quads.push(quad);
         }
-        let picture = ghost.picture.filter(|_| laid.is_none());
+        if let Some((part, shape)) = ghost.shaped {
+            let id = assets.shaped.picture(part, shape.turned(turns), 0);
+            if assets.sprites.images(id).is_some() {
+                let mut quad = shaped_quad(tile, id);
+                quad.mul = blueprint((r, g, b, a));
+                quads.push(quad);
+            }
+        }
+        let drawn = laid.is_some() || ghost.shaped.is_some();
+        let picture = ghost.picture.filter(|_| !drawn);
         let images = picture.and_then(|id| assets.sprites.images(id));
         if let Some((id, (images, _))) = picture.zip(images) {
             let pick = images.pick(facing);
@@ -74,6 +84,19 @@ pub fn push_ghosts(
             quad.pose = own;
         }
     }
+}
+
+/// The picture `id` of a shaped piece on `tile`: half a tile taller.
+fn shaped_quad([x0, y0, x1, y1]: [f32; 4], id: SpriteId) -> Quad {
+    let rect = [x0, y0 - super::shapes::ABOVE, x1, y1];
+    Quad::image(Space::World, rect, ImageKey::Entity(id, Heading::S))
+}
+
+/// `color` as blue as other blueprints' pictures, which are tinted as they
+/// load ([`crate::render::graphics::blueprint_tint`]).
+fn blueprint((r, g, b, a): Color) -> [u8; 4] {
+    let part = |v: u8, of: u32| (u32::from(v) * of / 255) as u8;
+    [part(r, 160), part(g, 205), b, part(a, 205)]
 }
 
 fn solid(rect: [f32; 4], (r, g, b, a): Color) -> Quad {

@@ -71,6 +71,12 @@ pub fn tool_badge(text: String, win_w: u32, below: Option<i32>) -> UiElement {
     }
 }
 
+/// Where what belongs to the tool in hand goes, under its badge
+/// ([`tool_badge`]).
+pub fn under_tool_badge(below: Option<i32>) -> i32 {
+    (under_mode(below) + ONE_LINE_HEIGHT + 6) as i32
+}
+
 /// What the overlay on the world shows (`text`), under the tool in hand
 /// at the top of a window `win_w` wide.
 pub fn overlay_badge(text: String, win_w: u32, below: Option<i32>) -> UiElement {

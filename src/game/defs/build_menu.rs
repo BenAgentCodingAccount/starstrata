@@ -31,6 +31,16 @@ pub struct BuildThing {
     /// Where it goes, when the kinds it is built on don't say it.
     #[serde(default)]
     pub goes_on: Option<String>,
+    /// Other makes of it, chosen on its card: colours, stronger glass.
+    #[serde(default)]
+    pub also: Vec<BuildThing>,
+}
+
+impl BuildThing {
+    /// It, then its other makes.
+    pub fn makes(&self) -> impl Iterator<Item = &BuildThing> {
+        std::iter::once(self).chain(&self.also)
+    }
 }
 
 /// Something that can be built.
@@ -92,7 +102,8 @@ impl Defs {
     /// nothing else is.
     pub(super) fn validate_build_menu(&self) -> Result<(), String> {
         let groups = self.build_menu.iter().flat_map(|c| &c.groups);
-        let things: Vec<&BuildThing> = groups.flat_map(|g| &g.things).collect();
+        let things = groups.flat_map(|g| &g.things);
+        let things: Vec<&BuildThing> = things.flat_map(BuildThing::makes).collect();
         for what in self.buildables() {
             let n = things.iter().filter(|t| t.what == what).count();
             if n != 1 {

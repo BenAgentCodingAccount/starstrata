@@ -38,9 +38,40 @@ pub(super) struct Entry {
     /// The rules, each a name and what it says.
     pub facts: Vec<(String, String)>,
     pub pick: Pick,
+    /// The colour it is known by, on its button on the card.
+    pub color: Option<(u8, u8, u8)>,
+    /// Every make of it, itself the first, where there is more than one;
+    /// and which is chosen.
+    pub makes: Vec<Entry>,
+    pub make: usize,
 }
 
 impl Entry {
+    /// The make chosen.
+    pub fn chosen(&self) -> &Entry {
+        self.makes.get(self.make).unwrap_or(self)
+    }
+
+    /// `all` makes of one thing as one card, `None` with none.
+    fn of_makes(mut all: Vec<Entry>) -> Option<Entry> {
+        match all.len() {
+            0 | 1 => all.pop(),
+            _ => Some(Entry {
+                makes: all.clone(),
+                ..all.swap_remove(0)
+            }),
+        }
+    }
+
+    /// What picking it builds, hangs or lays.
+    pub fn builds_or_lays(&self) -> Option<SiteAction> {
+        match self.pick {
+            Pick::Tool(BuildTool::Place(action))
+            | Pick::Do(PlayerCommand::PlaceSite { action }) => Some(action),
+            _ => None,
+        }
+    }
+
     /// What picking it builds.
     pub fn builds(&self) -> Option<SiteAction> {
         match self.pick {
@@ -87,7 +118,7 @@ pub(super) fn all(defs: &Defs, color: PaintColorId) -> Vec<Tab> {
     let mut tabs = things(defs, tool);
     tabs.push(Tab {
         paints: true,
-        ..Tab::new("Floor Paint", brushes(defs, color))
+        ..Tab::new("Decorations", brushes(defs, color))
     });
     tabs.push(Tab::new("Orders & Zones", box_tools(defs)));
     tabs
@@ -107,7 +138,8 @@ pub(super) fn at_tile(defs: &Defs, rows: &[SiteMenuRow]) -> Vec<Tab> {
         Some(Pick::Do(row.command))
     });
     let menu = defs.build_menu.iter().flat_map(|c| &c.groups);
-    let listed: Vec<Buildable> = menu.flat_map(|g| &g.things).map(|t| t.what).collect();
+    let things = menu.flat_map(|g| &g.things);
+    let listed: Vec<Buildable> = things.flat_map(|t| t.makes()).map(|t| t.what).collect();
     let rest = rows
         .iter()
         .filter(|row| !listed.iter().any(|&what| builds(what, row)));
@@ -131,7 +163,11 @@ fn things(defs: &Defs, pick: impl Fn(&BuildThing) -> Option<Pick>) -> Vec<Tab> {
         let groups = category.groups.iter().map(|group| Group {
             name: group.name.clone(),
             entries: (group.things.iter())
-                .filter_map(|thing| Some(entry(defs, &sprites, thing, pick(thing)?)))
+                .filter_map(|thing| {
+                    let makes = thing.makes();
+                    let entry = |t| Some(entry(defs, &sprites, t, pick(t)?));
+                    Entry::of_makes(makes.filter_map(entry).collect())
+                })
                 .collect(),
         });
         let groups = groups.filter(|g| !g.entries.is_empty()).collect();
@@ -145,7 +181,14 @@ fn entry(defs: &Defs, sprites: &SpriteRegistry, thing: &BuildThing, pick: Pick) 
     let planned = matches!(pick, Pick::Tool(_));
     let mut facts = facts(defs, thing, planned);
     if planned && draws_lines(defs, action) {
-        facts.push(("Placing".into(), "Drag out a line".into()));
+        let how = match action.takes_shape(defs) {
+            true => "Drag out a line, at a slant too",
+            false => "Drag out a line",
+        };
+        facts.push(("Placing".into(), how.into()));
+    }
+    if action.takes_shape(defs) {
+        facts.push(("Shapes".into(), "F for the next, R turns it".into()));
     }
     Entry {
         name: action.label(defs),
@@ -157,6 +200,20 @@ fn entry(defs: &Defs, sprites: &SpriteRegistry, thing: &BuildThing, pick: Pick) 
         icon: sprites.ghost(action),
         facts,
         pick,
+        color: match thing.what {
+            Buildable::Laid(kind) => Some(defs.subfloor(kind).color),
+            Buildable::Material(id) => {
+                let glass = defs.material(id).and_then(|m| m.glass);
+                glass.map(|g| g.color)
+            }
+            Buildable::Structure(s) => {
+                let kind = defs.structure(s).becomes;
+                defs.tile(kind).glass.map(|g| g.color)
+            }
+            _ => None,
+        },
+        makes: Vec::new(),
+        make: 0,
     }
 }
 
@@ -299,6 +356,9 @@ fn plain(name: &str, about: &str, line: &str, pick: Pick) -> Entry {
         icon: None,
         facts: Vec::new(),
         pick,
+        color: None,
+        makes: Vec::new(),
+        make: 0,
     }
 }
 
@@ -383,7 +443,7 @@ pub(super) fn brushes(defs: &Defs, color: PaintColorId) -> Vec<Group> {
         Brush::Clean,
     ));
     vec![Group {
-        name: "Paint with".into(),
+        name: "Floor paint".into(),
         entries,
     }]
 }

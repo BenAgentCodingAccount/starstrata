@@ -658,7 +658,7 @@ fn stated(s: &mut crate::game::state::SimState) -> &mut crate::game::state::Leve
 fn a_malformed_save_is_refused_not_a_panic() {
     use crate::game::state::SimState;
     type Break = fn(&mut SimState);
-    let cases: [(&str, Break); 35] = [
+    let cases: [(&str, Break); 36] = [
         ("no grids", |s| s.grids.clear()),
         ("two grids, one id", |s| s.grids.push(s.grids[0].clone())),
         ("a grid with no levels", |s| s.grids[0].levels.clear()),
@@ -701,6 +701,13 @@ fn a_malformed_save_is_refused_not_a_panic() {
             level.tiles[0] = crate::game::world::tile_to_discriminant(TileKind::Floor);
             let id = crate::game::defs::MaterialId(1);
             level.tile_materials.insert((0, 0), id);
+        }),
+        ("a shape on a floor", |s| {
+            use crate::game::world::{ShapeForm, TileShape};
+            let level = &mut s.grids[0].levels[0];
+            level.tiles[0] = crate::game::world::tile_to_discriminant(TileKind::Floor);
+            let shape = TileShape::new(ShapeForm::Slant, 0, false);
+            level.tile_shapes.insert((0, 0), shape);
         }),
         ("paint on no floor plate", |s| {
             let level = &mut s.grids[0].levels[0];

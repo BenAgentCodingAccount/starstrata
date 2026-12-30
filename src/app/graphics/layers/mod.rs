@@ -10,7 +10,7 @@ use super::glue::window_to_fb;
 use super::state::UiState;
 use super::{
     activity_panel, alerts_panel, debug_menu, helm_panel, inventory_panel, person_bar, picks,
-    resource_panel, rts_bar, skills_panel, suit_panel, top_hud,
+    resource_panel, rts_bar, shape_bar, skills_panel, suit_panel, top_hud,
 };
 use crate::app::winit_input::WinitInputHandler;
 
@@ -19,6 +19,7 @@ use crate::app::winit_input::WinitInputHandler;
 pub(super) enum Layer {
     Debug,
     Alerts,
+    Shapes,
     Person,
     Skills,
     Picks,
@@ -32,9 +33,10 @@ pub(super) enum Layer {
 }
 
 /// Every layer, the last drawn first.
-const FROM_TOP: [Layer; 12] = [
+const FROM_TOP: [Layer; 13] = [
     Layer::Debug,
     Layer::Alerts,
+    Layer::Shapes,
     Layer::Person,
     Layer::Skills,
     Layer::Picks,
@@ -58,6 +60,7 @@ impl Layer {
         match self {
             Self::Debug => debug_menu::covers(fb, backend, ui),
             Self::Alerts => alerts_panel::covers(fb, engine, backend, ui),
+            Self::Shapes => shape_bar::covers(fb, engine, backend, ui),
             Self::Person => person_bar::covers(fb, engine, backend),
             Self::Skills => skills_panel::covers(fb, backend, ui),
             Self::Picks => picks::covers(fb, engine, backend, ui),
@@ -105,6 +108,7 @@ pub(super) fn click(
     match layer {
         Layer::Debug => debug_menu::click(input, engine, backend, handler, ui),
         Layer::Alerts => alerts_panel::click(input, fb, engine, backend, ui),
+        Layer::Shapes => shape_bar::click(input, fb, engine, backend, ui),
         Layer::Person => person_bar::click(input, fb, engine, backend, ui),
         Layer::Skills => skills_panel::click(input, engine, backend, handler, ui),
         Layer::Picks => picks::click(input, engine, backend, handler, ui),

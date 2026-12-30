@@ -1,7 +1,8 @@
 //! The free camera's build mode: B (or the bar's Build button) opens a
 //! palette of tools ([`super::build_palette`]), and the tool picked plans blueprints with the mouse. Walls, windows, floor,
-//! subfloor and what is laid on it are dragged out in a straight line;
-//! anything else goes on the tile clicked; Mass deconstruct takes the top
+//! subfloor and what is laid on it are dragged out in a line,
+//! walls and windows at a slant too, and in the shape picked
+//! ([`super::shape_bar`]); anything else goes on the tile clicked; Mass deconstruct takes the top
 //! layer off a dragged rectangle, floor paint paints one at once, and Cancel plans cancels the blueprints
 //! and construction sites in one. While a tool is in hand a badge names
 //! it ([`badge`]). Before the button
@@ -55,6 +56,9 @@ pub(super) struct BuildMode {
     pub turned: Option<Heading>,
     /// The paint colour last chosen, kept with no tool in hand.
     pub color: Option<PaintColorId>,
+    /// The makes last chosen in the build window of what has several, kept
+    /// too.
+    pub makes: Vec<SiteAction>,
     /// The tile pressed on, while the button is down.
     from: Option<Position>,
 }
@@ -94,6 +98,7 @@ impl BuildMode {
     pub fn take(&mut self, tool: BuildTool) {
         *self = Self {
             color: self.color,
+            makes: std::mem::take(&mut self.makes),
             ..Self::with(tool)
         };
     }
@@ -125,6 +130,10 @@ pub(super) fn draws_lines(defs: &Defs, action: SiteAction) -> bool {
             TileKind::Wall | TileKind::Window | TileKind::Floor | TileKind::Subfloor
         )
     };
+    // A shaped piece goes in one by one: a plain line slants by itself.
+    if action.shape().is_some() {
+        return false;
+    }
     match action {
         SiteAction::Build(s) => matches!(
             s,
@@ -145,13 +154,16 @@ pub(super) fn badge(defs: &Defs, build: &BuildMode, blocked: bool) -> Option<Str
     }
     let name = tool_name(defs, tool);
     let turns = match tool {
-        BuildTool::Place(action) => facing::turns(defs, action),
+        BuildTool::Place(action) => facing::turns(defs, action) || action.shape().is_some(),
         BuildTool::Paint(brush) => marking_turns(defs, brush),
         _ => false,
     };
     let turn = match tool {
         BuildTool::Place(SiteAction::Lay(_)) => "R to take up instead  ·  ",
         BuildTool::Place(SiteAction::TakeUp(_)) => "R to lay instead  ·  ",
+        BuildTool::Place(action) if action.takes_shape(defs) && !turns => {
+            "Drag it out, at a slant too  ·  F for shapes  ·  "
+        }
         _ if turns => "R to turn  ·  ",
         _ => "",
     };
@@ -228,6 +240,16 @@ pub(super) fn turn(
         }
         BuildTool::Place(SiteAction::TakeUp(kind)) => {
             ui.build.tool = BuildTool::Place(SiteAction::Lay(kind));
+            return;
+        }
+        BuildTool::Place(action) if action.takes_shape(engine.defs()) => {
+            match action.shape() {
+                Some(shape) => {
+                    let turned = action.in_shape(engine.defs(), Some(shape.next_turn()));
+                    ui.build.tool = BuildTool::Place(turned);
+                }
+                None => ui.say("Pick a shape first (F): a whole one looks the same every way"),
+            }
             return;
         }
         BuildTool::Place(action) => action,

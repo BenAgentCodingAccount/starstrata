@@ -300,9 +300,20 @@ fn sample_site_actions() -> Vec<SiteAction> {
     let builds = Structure::ALL.into_iter().map(SiteAction::Build);
     let side = starstrata::game::world::Heading::N;
     let kind = starstrata::game::world::FixtureKind::WallLight;
+    let slanted = sample_shape();
     builds
         .chain([
             SiteAction::BuildMaterial(starstrata::game::defs::MaterialId(1)),
+            SiteAction::Shaped(
+                starstrata::game::construction::Shapeable::Structure(Structure::Wall),
+                slanted,
+            ),
+            SiteAction::Shaped(
+                starstrata::game::construction::Shapeable::Material(
+                    starstrata::game::defs::MaterialId(1),
+                ),
+                slanted,
+            ),
             SiteAction::BuildObject(1),
             SiteAction::Deconstruct,
             SiteAction::Mount { kind, side },
@@ -329,6 +340,11 @@ fn sample_site_actions() -> Vec<SiteAction> {
             SiteAction::Refit(starstrata::game::defs::Host::Object(1)),
         ])
         .collect()
+}
+
+fn sample_shape() -> starstrata::game::world::TileShape {
+    use starstrata::game::world::{ShapeForm, TileShape};
+    TileShape::new(ShapeForm::Low, 1, true)
 }
 
 /// One example of every `TileState` variant, in declaration order (checked
@@ -1321,6 +1337,7 @@ fn sample_state() -> SimState {
                 tile_materials: [((2, 4), starstrata::game::defs::MaterialId(1))]
                     .into_iter()
                     .collect(),
+                tile_shapes: [((2, 5), sample_shape())].into_iter().collect(),
                 tile_paint: [(
                     (2, 4),
                     starstrata::game::world::Paint {
@@ -2171,6 +2188,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (148, 0x7c6c914788cbc45e),
     // 149: the order `Fly`, to stand at a helm for the player.
     (149, 0x0e3469ef8a28dec1),
+    // 150: walls and windows that fill part of their tile
+    // (`LevelRecord::tile_shapes`), and building them (`SiteAction::Shaped`).
+    (150, 0x0),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

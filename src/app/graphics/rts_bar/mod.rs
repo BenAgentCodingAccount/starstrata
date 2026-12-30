@@ -205,7 +205,8 @@ fn press(
         BarButton::Map => ui.screens.push(SystemMapScreen::open(engine, false)),
         BarButton::Tool(BarTool::Build) => {
             ui.build.stop();
-            ui.screens.push(BuildPalette::open(engine, ui.build.color));
+            let palette = BuildPalette::open(engine, ui.build.color);
+            ui.screens.push(palette.choosing(&ui.build.makes));
         }
         BarButton::Tool(tool) => {
             let tool = if tool == BarTool::Deconstruct {
